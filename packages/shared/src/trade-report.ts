@@ -398,7 +398,7 @@ export function buildTradeSummaryDualTableCsv(rawSnap: TradeOverviewPublished): 
       `# 中国海关医疗器械进出口年度/期间统计汇总表`,
       `统计期间=${snap.period}`,
       `字典版本=${snap.dictVersion}`,
-      `releaseId=${snap.releaseId}`,
+      `发布版本=${snap.releaseId}`,
     ]
       .map(escapeCsvCell)
       .join(","),
@@ -597,7 +597,7 @@ export function buildTradeReportHtml(
     rankingDim === "partners"
       ? `二、前十大贸易伙伴流向与双边份额（按${flowShort}额排序）`
       : rankingDim === "regions"
-        ? `二、国内收发货人注册地省市 Top 10（按${flowShort}额排序）`
+        ? `二、国内收发货人注册地省市前 10（按${flowShort}额排序）`
         : `二、海关贸易方式构成排名（按${flowShort}额排序）`;
   const rankingNameHeader =
     rankingDim === "partners" ? "贸易伙伴" : rankingDim === "regions" ? "收发货人注册地" : "贸易方式";
@@ -620,7 +620,7 @@ export function buildTradeReportHtml(
     rankingDim === "partners"
       ? `图 3 · 前十大贸易伙伴（${flowShort}侧）`
       : rankingDim === "regions"
-        ? `图 3 · 国内省市注册地 Top 10（${flowShort}侧）`
+        ? `图 3 · 国内省市注册地前 10（${flowShort}侧）`
         : `图 3 · 海关贸易方式构成（${flowShort}侧）`;
 
   const chartBlock = (title: string, svg?: string) =>
@@ -679,7 +679,7 @@ export function buildTradeReportHtml(
     <header>
       <h1>中国医疗器械海关进出口与供应链集中度态势研判报告（${escapeHtml(snap.period)}）</h1>
       <div class="meta">
-        数据来源：中华人民共和国海关总署统计平台 (USD) · 字典版本：${escapeHtml(snap.dictVersion)} · 快照版本 releaseId：${escapeHtml(snap.releaseId)} · 覆盖月份：${escapeHtml(startMonthLabel)} 至 ${escapeHtml(endMonthLabel)}
+        数据来源：中华人民共和国海关总署统计平台（美元） · 字典版本：${escapeHtml(snap.dictVersion)} · 发布版本：${escapeHtml(snap.releaseId)} · 覆盖月份：${escapeHtml(startMonthLabel)} 至 ${escapeHtml(endMonthLabel)}
       </div>
     </header>
 
@@ -731,7 +731,7 @@ export function buildTradeReportHtml(
       <thead>
         <tr>
           <th>一级类别</th>
-          <th class="num">税号数</th>
+          <th class="num">8 位海关税号数</th>
           <th class="num">出口额(亿美元)</th>
           <th class="num">出口同比</th>
           <th class="num">进口额(亿美元)</th>
@@ -760,7 +760,7 @@ export function buildTradeReportHtml(
     </table>
 
     <footer>
-      溯源校验：releaseId=${escapeHtml(snap.releaseId)} · dictVersion=${escapeHtml(snap.dictVersion)} · 原始批次=${snap.sourceBatches.length} 批（首批次 SHA-256: ${escapeHtml(snap.sourceBatches[0]?.sourceSha256 ?? "N/A")}）。
+      溯源校验：发布版本 ${escapeHtml(snap.releaseId)} · 字典版本 ${escapeHtml(snap.dictVersion)} · 覆盖 ${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项 8 位海关税号 · 原始批次 ${snap.sourceBatches.length} 批（首批次校验摘要：${escapeHtml(snap.sourceBatches[0]?.sourceSha256 ?? "无")}）。
     </footer>
   </div>
 </body>

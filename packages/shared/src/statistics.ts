@@ -39,6 +39,18 @@ export type MethodologyBreak = {
   reference_href?: string;
 };
 
+export const METHODOLOGY_COMPARABILITY_LABEL: Record<MethodologyBreak["comparability"], string> = {
+  non_comparable: "不可比",
+  adjusted: "口径调整后可比",
+  expanded_scope: "统计范围扩大",
+};
+
+export function describeMethodologyComparability(
+  comparability: MethodologyBreak["comparability"],
+): string {
+  return METHODOLOGY_COMPARABILITY_LABEL[comparability];
+}
+
 export type StatisticSourceRef = {
   organization: string;
   document_title: string;
@@ -314,7 +326,7 @@ export function resolveAllowedChartType(stat: Statistic, requested?: ChartTypeId
 }
 
 /**
- * 客户端单一事实源投影：确保 ECharts 图表、原地数据表、CSV、4-Sheet XLSX、原生 PPTX 与 Copy for AI 100% 数值一致
+ * 客户端单一事实源投影：确保图表、数据表、CSV、Excel 多表底稿、PPT 与供 AI 使用文本数值一致
  */
 export function projectStatisticView(stat: Statistic, state: StatisticViewState = {}): ProjectedStatisticView {
   const chartType = resolveAllowedChartType(stat, state.chartType);
@@ -420,7 +432,7 @@ export function projectStatisticView(stat: Statistic, state: StatisticViewState 
     });
   }
 
-  // 5. 多序列折线/分组比较强制执行 Top 5 绘制上限（ADR-002），超出序列保留在数据表并标注「未画出」
+  // 5. 多序列折线/分组比较强制执行前 5 条绘制上限（ADR-002），超出序列保留在数据表并标注「未画出」
   const maxSeries = state.maxPlottedSeries ?? 5;
   let rankedSeries = [...derivedBySeries];
   if (rankedSeries.length > maxSeries) {
@@ -550,7 +562,7 @@ export function formatStatisticCitation(
 }
 
 /**
- * 生成 9 要素齐全的结构化 Copy for AI Markdown 数据包（含明确禁止推断红线）
+ * 生成供 AI 使用的结构化统计 Markdown 数据包（含口径说明与使用限制）
  */
 export function buildCopyForAiMarkdown(
   stat: Statistic,
@@ -566,7 +578,7 @@ export function buildCopyForAiMarkdown(
     "",
     "## 1. 统计范围与当前筛选",
     `- **统计编号**：\`${stat.statistic_id}\`（发布版本：\`${stat.version}\`，发布时间：\`${stat.published_at.slice(0, 10)}\`）`,
-    `- **关联指标**：V3 序号 \`${stat.indicator_refs.v3_seqs.join(", ")}\`${stat.indicator_refs.v12_codes?.length ? ` · V12 编码 \`${stat.indicator_refs.v12_codes.join(", ")}\`` : ""}`,
+    `- **关联指标**：指标序号 \`${stat.indicator_refs.v3_seqs.join(", ")}\`${stat.indicator_refs.v12_codes?.length ? ` · 编码 \`${stat.indicator_refs.v12_codes.join(", ")}\`` : ""}`,
     `- **时间跨度**：${proj.periods[0] ?? ""} 至 ${proj.periods[proj.periods.length - 1] ?? ""}（原始覆盖：${stat.coverage.time_span}）`,
     `- **地域与样本范围**：${stat.coverage.geographic_scope} · ${stat.coverage.sample_scope}`,
     `- **计量单位**：${proj.unit}`,
@@ -598,7 +610,9 @@ export function buildCopyForAiMarkdown(
   if (stat.methodology.methodology_breaks.length > 0) {
     lines.push("", "## 4. 口径变更说明");
     for (const brk of stat.methodology.methodology_breaks) {
-      lines.push(`- **${brk.effective_period}**（${brk.short_label}）：${brk.explanation}（可比性：\`${brk.comparability}\`）`);
+      lines.push(
+        `- **${brk.effective_period}**（${brk.short_label}）：${brk.explanation}（可比性：${describeMethodologyComparability(brk.comparability)}）`,
+      );
     }
   }
 
@@ -637,7 +651,7 @@ export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): St
       entity_refs: { regions: ["CN"] },
       topic_tags: ["overview", "trade"],
       title: "中国医疗器械海关进出口年度总额与顺逆差走势",
-      subtitle: `中国海关 ${snap.dictVersion} 字典 164 项 HS8 汇总 · 单位：亿美元`,
+      subtitle: `中国海关 ${snap.dictVersion} 字典 164 项 8 位海关税号汇总 · 单位：亿美元`,
       insight: snap.narrativeSummary.multiYearParagraph || snap.narrativeSummary.headline,
       summary_kpi: {
         headline_value: (snap.totals.totalUsd / 1e8).toFixed(2),
@@ -711,7 +725,7 @@ export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): St
       sources: [
         {
           organization: "中华人民共和国海关总署",
-          document_title: `海关统计数据在线查询平台（MDES 发布批次 ${snap.releaseId.slice(0, 8)}）`,
+          document_title: `海关统计数据在线查询平台（发布版本 ${snap.releaseId.slice(0, 8)}）`,
           page_or_section: `覆盖期间 ${snap.period}`,
           source_url: "http://stats.customs.gov.cn/",
         },
@@ -719,7 +733,7 @@ export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): St
       coverage: {
         time_span: `${periods[0]} – ${periods[periods.length - 1]}`,
         geographic_scope: "中国大陆关境",
-        sample_scope: `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位 HS 税号`,
+        sample_scope: `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位海关税号`,
       },
       related_statistic_ids: ["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"],
     });
@@ -728,7 +742,7 @@ export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): St
   return results;
 }
 
-// ==================== 一等公民目录实体与关系图谱契约 ====================
+// ==================== 目录实体与关系图谱契约 ====================
 
 export type CatalogKind =
   | "model"
