@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { IconChevronDown } from "@tabler/icons-react";
+import { IconChevronDown, IconSearch } from "@tabler/icons-react";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +20,8 @@ type AppHeaderProps = {
   nav: NavItem[];
   /** 页眉「资料查询」下拉菜单项（桌面端呈现） */
   referenceNav?: NavItem[];
+  /** 可选：点击页眉搜索图标时打开按需全站搜索弹层 */
+  onSearchOpen?: () => void;
   /** 右侧操作区（主题切换等），窄屏仍显示 */
   actions?: ReactNode;
   /** 吸顶。/__design 里展示静态样例时关掉 */
@@ -31,7 +34,15 @@ type AppHeaderProps = {
  * 高 56px：左标志、中间当前页标题、右主导航 + 「资料查询」下拉；下沿 3px brand-navy + 1px 白缝 + 2px brand-sky 双线。
  * 窄屏隐藏主导航，由 TabBar 承担。不用渐变。
  */
-export function AppHeader({ title, nav, referenceNav, actions, sticky = true, className }: AppHeaderProps) {
+export function AppHeader({
+  title,
+  nav,
+  referenceNav,
+  onSearchOpen,
+  actions,
+  sticky = true,
+  className,
+}: AppHeaderProps) {
   const hasNav = nav.length > 0 || Boolean(referenceNav && referenceNav.length > 0);
   const isRefActive = Boolean(referenceNav?.some((item) => item.current));
 
@@ -100,7 +111,22 @@ export function AppHeader({ title, nav, referenceNav, actions, sticky = true, cl
             )}
           </nav>
         )}
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {(onSearchOpen || actions) && (
+          <div className="flex shrink-0 items-center gap-1">
+            {onSearchOpen && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onSearchOpen}
+                aria-label="全站搜索"
+                title="全站搜索（快捷键 /）"
+              >
+                <IconSearch aria-hidden="true" />
+              </Button>
+            )}
+            {actions}
+          </div>
+        )}
       </div>
       <div aria-hidden="true" className="h-0.75 bg-brand-navy" />
       <div aria-hidden="true" className="mt-px h-0.5 bg-brand-sky" />

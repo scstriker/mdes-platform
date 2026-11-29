@@ -1,0 +1,648 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useLocation } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  describeMethodologyComparability,
+  toStatisticListItem,
+  V2_SEED_STATISTICS,
+  type StatisticDetailResponse,
+  type StatisticVersionsResponse,
+} from "@mdes/shared";
+import { AppShell } from "../src/app/app-shell";
+import { resolveLegacyHashRedirect } from "../src/app/router";
+import { AppHeader } from "../src/components/itei/app-header";
+import HeaderSearchDialog, {
+  HeaderSearchPanel,
+  submitHeaderSearch,
+} from "../src/components/layout/header-search-dialog";
+import { PageHead } from "../src/components/layout/page-head";
+import { queryKeys } from "../src/lib/api/queries";
+import GlobalSearchPage from "../src/pages/search";
+import StatisticDetailPage from "../src/pages/statistic-detail";
+
+const UIH_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
+const MRI_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function renderStatisticDetail(opts: {
+  statisticId: string;
+  searchParams?: string;
+  isHistorical?: boolean;
+  latestVersion?: string;
+}): string {
+  const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === opts.statisticId)!;
+  const related = V2_SEED_STATISTICS.filter((s) => s.statistic_id !== stat.statistic_id)
+    .slice(0, 4)
+    .map((s) => toStatisticListItem(s, s.version));
+
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const vParam = new URLSearchParams(opts.searchParams ?? "").get("v") ?? "";
+  qc.setQueryData(queryKeys.statisticDetail(stat.statistic_id, vParam), {
+    statistic: stat,
+    latest_version: opts.latestVersion ?? stat.version,
+    is_historical_version: opts.isHistorical ?? false,
+    related,
+  } satisfies StatisticDetailResponse);
+  qc.setQueryData(queryKeys.statisticVersions(stat.statistic_id), {
+    statistic_id: stat.statistic_id,
+    latest_version: opts.latestVersion ?? stat.version,
+    items: [
+      {
+        version: stat.version,
+        content_hash: stat.content_hash,
+        published_at: stat.published_at,
+      },
+    ],
+  } satisfies StatisticVersionsResponse);
+
+  const path = opts.searchParams
+    ? `/statistics/${stat.statistic_id}?${opts.searchParams}`
+    : `/statistics/${stat.statistic_id}`;
+
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <NuqsTestingAdapter searchParams={opts.searchParams ?? ""}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/statistics/:id" element={<StatisticDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </NuqsTestingAdapter>
+    </QueryClientProvider>,
+  );
+}
+
+/** 极简事件 DOM 桩：用于验证 AppHeader 搜索按钮点击与 HeaderSearchPanel 真实导航交互 */
+function installInteractiveDomStub() {
+  const windowListeners = new Map<string, Set<(e: unknown) => void>>();
+
+  class StubNode {
+    nodeType = 1;
+    tagName: string;
+    namespaceURI = "http://www.w3.org/1999/xhtml";
+    style: Record<string, unknown> = {};
+    children: StubNode[] = [];
+    parentNode: StubNode | null = null;
+    ownerDocument: unknown;
+    attributes = new Map<string, string>();
+    listeners = new Map<string, Set<(e: unknown) => void>>();
+    value = "";
+    textContent = "";
+    selected = false;
+    defaultSelected = false;
+
+    constructor(tagName: string, ownerDoc: unknown) {
+      this.tagName = tagName.toUpperCase();
+      this.ownerDocument = ownerDoc;
+    }
+
+    get options() {
+      return this.children.filter((c) => c.tagName === "OPTION");
+    }
+
+    get firstChild() {
+      return this.children[0] ?? null;
+    }
+    setAttribute(k: string, v: string) {
+      this.attributes.set(k, String(v));
+    }
+    removeAttribute(k: string) {
+      this.attributes.delete(k);
+    }
+    getAttribute(k: string) {
+      return this.attributes.get(k) ?? null;
+    }
+    appendChild<T extends StubNode>(child: T): T {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    removeChild<T extends StubNode>(child: T): T {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    }
+    insertBefore<T extends StubNode>(child: T, refNode: StubNode | null): T {
+      child.parentNode = this;
+      if (!refNode) {
+        this.children.push(child);
+        return child;
+      }
+      const idx = this.children.indexOf(refNode);
+      if (idx >= 0) this.children.splice(idx, 0, child);
+      else this.children.push(child);
+      return child;
+    }
+    addEventListener(type: string, cb: (e: unknown) => void) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type)!.add(cb);
+    }
+    removeEventListener(type: string, cb: (e: unknown) => void) {
+      this.listeners.get(type)?.delete(cb);
+    }
+    dispatchEvent(event: { type: string; target?: unknown; currentTarget?: unknown; bubbles?: boolean; preventDefault?: () => void }) {
+      const evt = {
+        ...event,
+        target: event.target ?? this,
+        currentTarget: this,
+        preventDefault: event.preventDefault ?? (() => {}),
+        stopPropagation: () => {},
+      };
+      let node: StubNode | null = this;
+      while (node) {
+        for (const cb of node.listeners.get(event.type) ?? []) {
+          cb(evt);
+        }
+        if (event.bubbles === false) break;
+        node = node.parentNode;
+      }
+      return true;
+    }
+    focus() {}
+    contains(other: StubNode | null): boolean {
+      if (!other) return false;
+      if (other === this) return true;
+      return this.children.some((c) => c instanceof StubNode && c.contains(other));
+    }
+    getAllText(): string {
+      const parts: string[] = [];
+      if (this.textContent) parts.push(this.textContent);
+      for (const ch of this.children) {
+        if (ch instanceof StubNode) {
+          parts.push(ch.getAllText());
+        } else if (typeof (ch as unknown as { nodeValue?: string }).nodeValue === "string") {
+          parts.push((ch as unknown as { nodeValue: string }).nodeValue);
+        }
+      }
+      return parts.join("");
+    }
+    findAll(pred: (n: StubNode) => boolean): StubNode[] {
+      const out: StubNode[] = [];
+      if (pred(this)) out.push(this);
+      for (const ch of this.children) {
+        if (ch instanceof StubNode) out.push(...ch.findAll(pred));
+      }
+      return out;
+    }
+  }
+
+  class StubIFrame extends StubNode {}
+
+  const doc: Record<string, unknown> = {
+    nodeType: 9,
+    documentElement: null as unknown,
+    body: null as unknown,
+    activeElement: null as unknown,
+    defaultView: null as unknown,
+    title: "",
+    createElement(tag: string) {
+      return new StubNode(tag, doc);
+    },
+    createElementNS(_ns: string, tag: string) {
+      return new StubNode(tag, doc);
+    },
+    createTextNode(text: string) {
+      return { nodeType: 3, nodeValue: text, ownerDocument: doc };
+    },
+    createComment(text: string) {
+      return { nodeType: 8, nodeValue: text, ownerDocument: doc };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const docEl = new StubNode("html", doc);
+  const bodyEl = new StubNode("body", doc);
+  doc.documentElement = docEl;
+  doc.body = bodyEl;
+  doc.activeElement = bodyEl;
+  docEl.appendChild(bodyEl);
+
+  const win = {
+    document: doc,
+    Node: StubNode,
+    Element: StubNode,
+    HTMLElement: StubNode,
+    HTMLIFrameElement: StubIFrame,
+    history: { scrollRestoration: "auto" },
+    scrollTo: () => {},
+    scrollY: 0,
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    getComputedStyle: () => ({ animationName: "none", getPropertyValue: () => "" }),
+    addEventListener(type: string, cb: (e: unknown) => void) {
+      if (!windowListeners.has(type)) windowListeners.set(type, new Set());
+      windowListeners.get(type)!.add(cb);
+    },
+    removeEventListener(type: string, cb: (e: unknown) => void) {
+      windowListeners.get(type)?.delete(cb);
+    },
+    dispatchWindowKey(key: string, opts: { tagName?: string; metaKey?: boolean; ctrlKey?: boolean } = {}) {
+      let prevented = false;
+      const evt = {
+        key,
+        metaKey: Boolean(opts.metaKey),
+        ctrlKey: Boolean(opts.ctrlKey),
+        altKey: false,
+        target: { tagName: opts.tagName ?? "BODY", isContentEditable: false },
+        preventDefault: () => {
+          prevented = true;
+        },
+      };
+      for (const cb of windowListeners.get("keydown") ?? []) {
+        cb(evt);
+      }
+      return prevented;
+    },
+    matchMedia: () => ({
+      matches: false,
+      media: "",
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+    }),
+    requestAnimationFrame: (cb: FrameRequestCallback) => {
+      cb(16);
+      return 1;
+    },
+    cancelAnimationFrame: () => {},
+  };
+  doc.defaultView = win;
+
+  class StubMutationObserver {
+    observe() {}
+    disconnect() {}
+  }
+
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("HTMLElement", StubNode);
+  vi.stubGlobal("HTMLIFrameElement", StubIFrame);
+  vi.stubGlobal("MutationObserver", StubMutationObserver);
+  vi.stubGlobal("sessionStorage", win.sessionStorage);
+  vi.stubGlobal("localStorage", win.localStorage);
+  vi.stubGlobal("getComputedStyle", win.getComputedStyle);
+
+  const container = new StubNode("div", doc);
+  bodyEl.appendChild(container);
+  return { container, bodyEl, win };
+}
+
+describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外框、旧锚点重定向与单栏统计简报", () => {
+  it("PageHead 仅输出精简 <h1>、可选右侧平实链接与深层详情面包屑，不含眉标、导语与徽章", () => {
+    const simpleHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PageHead title="品类市场" link={{ label: "全部统计成果", to: "/statistics" }} />
+      </MemoryRouter>,
+    );
+
+    expect(simpleHtml).toContain("<h1");
+    expect(simpleHtml).toContain("品类市场");
+    expect(simpleHtml).toContain('href="/statistics"');
+    expect(simpleHtml).toContain("全部统计成果");
+    expect(simpleHtml).not.toContain('aria-label="位置"');
+    expect(simpleHtml).not.toContain('data-slot="card"');
+    expect(simpleHtml).not.toContain("rounded-pill");
+
+    const detailHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PageHead
+          title="联影医疗"
+          breadcrumbs={[
+            { label: "产业总览", href: "/" },
+            { label: "企业", href: "/enterprises" },
+            { label: "联影医疗" },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    expect(detailHtml).toContain('aria-label="位置"');
+    expect(detailHtml).toContain('href="/enterprises"');
+    expect(detailHtml).toContain("<h1");
+  });
+
+  it("AppShell 移除常驻搜索条与底部声明块，保留 AppFooter；/search 页顶直接展平 ScopedSearchBar", () => {
+    const nonSearchRouter = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <AppShell />,
+          children: [{ path: "markets", element: <section><h1>品类市场</h1></section> }],
+        },
+      ],
+      { initialEntries: ["/markets"] },
+    );
+    const shellHtml = renderToStaticMarkup(<RouterProvider router={nonSearchRouter} />);
+    expect(shellHtml).toContain("<footer");
+    expect(shellHtml).toContain("机械工业仪器仪表综合技术经济研究所（ITEI）");
+    expect(shellHtml).toContain('aria-label="全站搜索"');
+    expect(shellHtml).not.toContain('role="search"');
+    expect(shellHtml).not.toContain("数据编制与口径说明");
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const searchPageHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/search?q=磁共振"]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(searchPageHtml).toContain('role="search"');
+    expect(searchPageHtml).toContain('id="system-indicator-search"');
+  });
+
+  it("AppHeader 搜索按钮、HeaderSearchDialog 与 HeaderSearchPanel 导航至 /search 并关闭弹层", async () => {
+    const headerHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <AppHeader title="医疗器械产业数据平台" nav={[]} onSearchOpen={() => {}} />
+      </MemoryRouter>,
+    );
+
+    expect(headerHtml).toContain('aria-label="全站搜索"');
+    expect(headerHtml).toContain("/");
+    expect(typeof HeaderSearchDialog).toBe("function");
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const panelHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/products"]}>
+          <HeaderSearchPanel onDone={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(panelHtml).toContain('role="search"');
+    expect(panelHtml).toContain('aria-label="检索范围"');
+    expect(panelHtml).toContain('type="search"');
+    expect(panelHtml).toContain("常用检索");
+    expect(panelHtml).toContain("uMR Jupiter");
+
+    // 1. 真实点击 AppHeader 搜索按钮触发 onSearchOpen，且 AppShell 点击搜索图标可拉起懒加载 HeaderSearchDialog
+    const { container, win } = installInteractiveDomStub();
+    const rafSpy = vi.spyOn(win, "requestAnimationFrame");
+    const headerOpenSpy = vi.fn();
+    const headerRoot = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      headerRoot.render(
+        <MemoryRouter>
+          <AppHeader title="医疗器械产业数据平台" nav={[]} onSearchOpen={headerOpenSpy} />
+        </MemoryRouter>,
+      );
+    });
+    const searchTrigger = container.findAll((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "全站搜索")[0];
+    expect(searchTrigger).toBeDefined();
+    await act(async () => {
+      searchTrigger!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(headerOpenSpy).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      headerRoot.unmount();
+    });
+
+    // 2. AppShell 全局 / 快捷键与页眉搜索按钮：非输入态拦截并拉起懒加载 HeaderSearchDialog，INPUT/修饰键与 /search 路由放行
+    const marketsRouter = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <AppShell />,
+          children: [
+            { path: "markets", element: <section><h1>品类市场</h1></section> },
+            { path: "search", element: <section><h1>全站检索</h1></section> },
+          ],
+        },
+      ],
+      { initialEntries: ["/markets"] },
+    );
+    const shellRoot = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      shellRoot.render(
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={marketsRouter} />
+        </QueryClientProvider>,
+      );
+    });
+    expect(rafSpy).toHaveBeenCalledTimes(0);
+    expect(win.dispatchWindowKey("/", { tagName: "INPUT" })).toBe(false);
+    expect(win.dispatchWindowKey("/", { tagName: "TEXTAREA" })).toBe(false);
+    expect(win.dispatchWindowKey("/", { metaKey: true })).toBe(false);
+    expect(win.dispatchWindowKey("/", { ctrlKey: true })).toBe(false);
+    expect(rafSpy).toHaveBeenCalledTimes(0);
+
+    let openedBySlash = false;
+    await act(async () => {
+      openedBySlash = win.dispatchWindowKey("/", { tagName: "BODY" });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(openedBySlash).toBe(true);
+    // HeaderSearchDialog(open=true) 懒加载挂载并触发自动聚焦 requestAnimationFrame
+    expect(rafSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+
+    // 导航至 /search 后全局 / 交由页顶 ScopedSearchBar 处理，不再由 AppShell 拦截
+    await act(async () => {
+      await marketsRouter.navigate("/search");
+    });
+    expect(win.dispatchWindowKey("/", { tagName: "BODY" })).toBe(false);
+    await act(async () => {
+      shellRoot.unmount();
+    });
+
+    // 2b. 点击 AppShell 页眉搜索按钮同样拉起懒加载 HeaderSearchDialog(open=true)
+    rafSpy.mockClear();
+    const clickRouter = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <AppShell />,
+          children: [{ path: "markets", element: <section><h1>品类市场</h1></section> }],
+        },
+      ],
+      { initialEntries: ["/markets"] },
+    );
+    const clickShellRoot = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      clickShellRoot.render(
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={clickRouter} />
+        </QueryClientProvider>,
+      );
+    });
+    expect(rafSpy).toHaveBeenCalledTimes(0);
+    const shellSearchBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "全站搜索",
+    )[0];
+    expect(shellSearchBtn).toBeDefined();
+    await act(async () => {
+      shellSearchBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(rafSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+    await act(async () => {
+      clickShellRoot.unmount();
+    });
+
+    // 3. 真实点击常用检索项：触发 MemoryRouter 跳转至 /search?q=uMR+Jupiter 并调用 onDone 关闭弹层
+    let currentLocation = "";
+    function LocationProbe() {
+      const loc = useLocation();
+      currentLocation = `${loc.pathname}${loc.search}`;
+      return null;
+    }
+    const onDoneSpy = vi.fn();
+    const root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/products"]}>
+            <LocationProbe />
+            <HeaderSearchPanel onDone={onDoneSpy} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+
+    const buttons = container.findAll((n) => n.tagName === "BUTTON");
+    const hotQueryBtn = buttons.find(
+      (b) =>
+        b.textContent === "uMR Jupiter" ||
+        b.children.some((c) => (c as unknown as { nodeValue?: string }).nodeValue === "uMR Jupiter"),
+    );
+    expect(hotQueryBtn).toBeDefined();
+    await act(async () => {
+      hotQueryBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+
+    expect(onDoneSpy).toHaveBeenCalledTimes(1);
+    expect(currentLocation).toBe("/search?q=uMR+Jupiter");
+
+    await act(async () => {
+      root.unmount();
+    });
+
+    // 4. 回归：当检索词在当前子领域无直接命中、仅命中关联指标（secondaryMatches）时，仍展示指标建议而不回落空态
+    const secondaryRoot = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      secondaryRoot.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/search?scope=trade&q=注册与备案"]}>
+            <HeaderSearchPanel onDone={() => {}} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const secondaryText = container.getAllText();
+    expect(secondaryText).toContain("注册与备案");
+    expect(secondaryText).not.toContain("未匹配到快速预览词条");
+    await act(async () => {
+      secondaryRoot.unmount();
+    });
+
+    // 指定子领域提交同步构造 scope 参数
+    const navSpy = vi.fn();
+    const doneSpy = vi.fn();
+    submitHeaderSearch({
+      query: "uMR Jupiter",
+      scope: "/products",
+      navigate: navSpy,
+      onDone: doneSpy,
+    });
+    expect(navSpy).toHaveBeenCalledWith("/search?q=uMR+Jupiter&scope=products");
+    expect(doneSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("历史省域与趋势锚点统一重定向至对应独立统计详情页", () => {
+    expect(resolveLegacyHashRedirect("/", "#fig-overview-provinces")).toBe(
+      "/statistics/STAT-REG-PROVINCE-STOCK",
+    );
+    expect(resolveLegacyHashRedirect("/enterprises", "#fig-enterprises-provinces")).toBe(
+      "/statistics/STAT-REG-PROVINCE-STOCK",
+    );
+    expect(resolveLegacyHashRedirect("/", "#fig-overview-density")).toBe(
+      "/statistics/STAT-REG-DENSITY-PER100",
+    );
+    expect(resolveLegacyHashRedirect("/enterprises", "#fig-enterprises-density")).toBe(
+      "/statistics/STAT-REG-DENSITY-PER100",
+    );
+    expect(resolveLegacyHashRedirect("/products", "#fig-products-trend")).toBe(
+      "/statistics/STAT-REG-CLASS3-TREND",
+    );
+    expect(resolveLegacyHashRedirect("/enterprises", "#institutions-directory")).toBe(
+      "/institutions",
+    );
+    expect(resolveLegacyHashRedirect("/", "")).toBeNull();
+  });
+
+  it("单栏居中 StatisticDetailPage 仅渲染一次标题、保留 stat-headline 与工具条、折叠口径来源且清除摘要卡/哈希/红线编号", () => {
+    const uihHtml = renderStatisticDetail({ statisticId: UIH_STAT.statistic_id });
+
+    // 1. 单栏居中 max-w-4xl，无右侧 4 列侧栏
+    expect(uihHtml).toContain("max-w-4xl");
+    expect(uihHtml).not.toContain("lg:grid-cols-12");
+    expect(uihHtml).not.toContain("<aside");
+
+    // 2. 标题全页仅渲染一次（位于 <h1> 中）
+    expect(uihHtml).toContain("<h1");
+    expect(uihHtml.split(UIH_STAT.title).length - 1).toBe(1);
+
+    // 3. 保留核心读数 stat-headline（% 紧贴数字无多余空格），移除旧 3 列摘要卡与 content_hash
+    const headlineMatch = uihHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
+    expect(headlineMatch).not.toBeNull();
+    expect(headlineMatch![1]).toContain("18.99%");
+    expect(headlineMatch![1]).not.toContain("18.99 %");
+    expect(uihHtml).not.toContain("核心统计摘要");
+    expect(uihHtml).not.toContain(UIH_STAT.content_hash);
+    expect(uihHtml).not.toContain(UIH_STAT.content_hash.slice(0, 12));
+
+    // 4. 画布上方单行工具条 + bare 画布 + 无布局跳动的状态朗读节点
+    expect(uihHtml).toContain("图表与数据表视图切换");
+    expect(uihHtml).toContain("图表设置");
+    expect(uihHtml).toContain("下载");
+    expect(uihHtml).toContain("引用与分享");
+    expect(uihHtml).toContain('role="status"');
+    expect(uihHtml).toContain('data-slot="figure-canvas"');
+    expect(uihHtml).not.toContain("Copy for AI");
+    expect(uihHtml).not.toContain("4-Sheet");
+
+    // 5. 折叠区「口径、限制与来源」保留 sec-sources、统计编号与版本切换 aria-pressed，无「红线 1」编号
+    expect(uihHtml).toContain("<details");
+    expect(uihHtml).toContain("口径、限制与来源");
+    expect(uihHtml).toContain('aria-labelledby="sec-sources"');
+    expect(uihHtml).toContain("正文第 87 页");
+    expect(uihHtml).toContain(UIH_STAT.statistic_id);
+    expect(uihHtml).toContain('aria-label="版本切换"');
+    expect(uihHtml).toContain('aria-pressed="true"');
+    expect(uihHtml).not.toContain("红线 1");
+
+    // 6. 底部紧凑「相关统计」
+    expect(uihHtml).toContain("相关统计");
+
+    // 7. 口径变更复用 @mdes/shared 的 describeMethodologyComparability 中文标签
+    const mriHtml = renderStatisticDetail({ statisticId: MRI_STAT.statistic_id });
+    const breakCompLabel = describeMethodologyComparability(
+      MRI_STAT.methodology.methodology_breaks[0]!.comparability,
+    );
+    expect(mriHtml).toContain(breakCompLabel);
+    expect(mriHtml).not.toContain("红线 1");
+
+    // 8. URL query 参数 view=table & chart=line 精确复现视图状态与复位按钮
+    const tableViewHtml = renderStatisticDetail({
+      statisticId: MRI_STAT.statistic_id,
+      searchParams: "view=table&chart=line",
+    });
+    expect(tableViewHtml).toContain("<table");
+    expect(tableViewHtml).toContain("恢复默认视角");
+  });
+});

@@ -3,21 +3,6 @@
  * 对应《医疗器械产业数据系统指标体系 V3.0》与 V2 单项统计及目录实体契约。
  */
 
-export type HeroSlideKind = "bluebook" | "medtech" | "reg-chart" | "trade-chart";
-
-export type HeroCarouselSlide = {
-  id: string;
-  kind: HeroSlideKind;
-  thumbLabel: string;
-  title: string;
-  synopsis: string;
-  href: string;
-  ctaLabel: string;
-  posterKicker?: string;
-  posterLines?: readonly [string, string];
-  posterFoot?: string;
-};
-
 export type HomepageBriefing = {
   id: string;
   coverVariant: "quarterly" | "domestic";
@@ -117,41 +102,6 @@ export const ISSUE = {
       ],
     },
   ] satisfies readonly ResearchQuestionStripItem[],
-
-  regTrendSeries: [
-    { period: "2021", domesticCount: 1185, importCount: 763, domesticShare: 60.8 },
-    { period: "2022", domesticCount: 1796, importCount: 704, domesticShare: 71.8 },
-    { period: "2023", domesticCount: 1982, importCount: 672, domesticShare: 74.7 },
-    { period: "2024", domesticCount: 2114, importCount: 698, domesticShare: 75.2 },
-    { period: "2025", domesticCount: 2386, importCount: 688, domesticShare: 77.6 },
-    { period: "2026Q1-Q3", domesticCount: 1890, importCount: 512, domesticShare: 78.7 },
-  ] as const,
-
-  tradeTrendSeries: [
-    { period: "2025Q1", exportUsd: 96.2, importUsd: 90.8, surplusUsd: 5.4 },
-    { period: "2025Q2", exportUsd: 99.4, importUsd: 92.1, surplusUsd: 7.3 },
-    { period: "2025Q3", exportUsd: 97.6, importUsd: 91.3, surplusUsd: 6.3 },
-    { period: "2025Q4", exportUsd: 104.8, importUsd: 93.5, surplusUsd: 11.3 },
-    { period: "2026Q1", exportUsd: 101.5, importUsd: 88.6, surplusUsd: 12.9 },
-    { period: "2026Q2", exportUsd: 104.3, importUsd: 89.5, surplusUsd: 14.8 },
-    { period: "2026Q3", exportUsd: 106.8, importUsd: 90.3, surplusUsd: 16.5 },
-  ] as const,
-
-  heroSlides: [
-    {
-      id: "slide-bluebook",
-      kind: "bluebook",
-      thumbLabel: "季度监测报告",
-      title: "《中国高端医学影像装备运行监测与磁共振产业链专题报告（2026 年第 3 期）》发布",
-      synopsis:
-        "机械工业仪器仪表综合技术经济研究所发布 2026 年第 3 期专题报告，固定引用统计版本，汇总审评准入、公开采购、企业年报与海关整机零件进口数据。",
-      href: "/reports/mdes-2026q3-high-end-imaging-report",
-      ctaLabel: "阅读本期报告",
-      posterKicker: "ITEI · 2026 年第 3 期",
-      posterLines: ["医疗器械产业运行", "监测报告"],
-      posterFoot: "机械工业仪器仪表综合技术经济研究所",
-    },
-  ] satisfies readonly HeroCarouselSlide[],
 
   homepageBriefings: [
     {

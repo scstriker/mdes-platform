@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { detectCatalogAliasCorrection, V2_SEED_CATALOG_RECORDS } from "@mdes/shared";
 import { IconArrowRight, IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { EmptyState, formatNumber, Notice, Tag, TextLink } from "@/components/itei";
+import { ScopedSearchBar } from "@/components/layout/scoped-search-bar";
 import { useGlobalSearch, useTradeOverview } from "@/lib/api";
 import {
   buildPublicSearchUrl,
@@ -277,7 +278,9 @@ export default function GlobalSearchPage() {
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-6 md:px-8 md:py-8">
+    <>
+      <ScopedSearchBar mode="public" />
+      <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-6 md:px-8 md:py-8">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="title-page text-brand-navy">
@@ -528,6 +531,7 @@ export default function GlobalSearchPage() {
           })}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
