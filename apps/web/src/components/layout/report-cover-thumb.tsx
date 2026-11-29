@@ -27,7 +27,7 @@ export function ReportCoverThumb({ variant, label, className }: ReportCoverThumb
     <span
       aria-hidden="true"
       className={cn(
-        "relative inline-flex h-16 w-28 shrink-0 items-center overflow-hidden border border-border",
+        "relative inline-flex h-16 w-32 shrink-0 items-center overflow-hidden border border-border",
         isLightSubstrate ? "border-l-4 border-l-brand-navy bg-surface-sunken" : "border-l-4 border-l-brand-sky bg-banner-bg",
         className,
       )}
@@ -42,7 +42,7 @@ export function ReportCoverThumb({ variant, label, className }: ReportCoverThumb
       />
       <span
         className={cn(
-          "relative z-10 px-2.5 py-1 body font-semibold whitespace-nowrap",
+          "relative z-10 px-2 py-1 body-sm font-semibold whitespace-nowrap",
           isLightSubstrate ? "bg-surface/90 text-ink" : "bg-banner-bg/85 text-on-banner",
         )}
       >

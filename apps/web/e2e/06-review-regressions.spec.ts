@@ -59,10 +59,14 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
   }) => {
     const searchInput = page.locator("#system-indicator-search");
 
-    // 场景 A：即使当前身处「注册与产品」子页，在顶部搜索框搜「磁共振」也进入独立 /search 搜索页，且无任何宏观统计图遮挡
+    // 场景 A：即使当前身处「产品型号」子页，通过页眉搜索弹层搜「磁共振」也进入独立 /search 搜索页，且无任何宏观统计图遮挡
     await page.goto("/products");
-    await searchInput.fill("磁共振");
-    await searchInput.press("Enter");
+    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
+    const dialog = page.getByRole("dialog", { name: "全站搜索" });
+    await expect(dialog).toBeVisible();
+    const dialogInput = dialog.getByLabel("检索关键词");
+    await dialogInput.fill("磁共振");
+    await dialogInput.press("Enter");
     await expect(page).toHaveURL(/\/search\?q=/);
     await expect(page.getByRole("heading", { level: 1, name: /「磁共振」的搜索结果/ })).toBeVisible();
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
@@ -148,7 +152,7 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(liveSection).toContainText("TRD-005");
   });
 
-  test("6. [P2] StatistaFigure 导出的 SVG 包含完整出版物图卡要素（标题、副标题、徽标、图表与数据来源注释）", async ({
+  test("6. [P2] StatistaFigure 导出的 SVG 包含完整出版物图卡要素（标题、副标题、真实数据、参考线与平实中文来源）", async ({
     page,
   }) => {
     await page.goto("/trade");
@@ -163,15 +167,16 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     expect(svgPath).toBeTruthy();
     const svgXml = fs.readFileSync(svgPath!, "utf8");
 
-    expect(svgXml).toContain("图 2 · 供应链来源国集中度");
     expect(svgXml).toContain("高端影像与内镜核心部件进口高度集中");
-    expect(svgXml).toContain("核心组件 CR3 最高 83.6%");
-    // 同时校验 ECharts 绘图区真实图形节点与数值标签已被完整嵌入，而非误抓按钮图标 SVG
+    expect(svgXml).toContain("关键整机零部件与五大品类进口来源国 CR3（单位：%）");
+    // 同时校验 ECharts 绘图区真实图形节点、参考线与数值标签已被完整嵌入，而非误抓按钮图标 SVG
     expect(svgXml).toContain("83.6%");
     expect(svgXml).toContain("70% 高集中度线");
     expect(svgXml).toContain("数据来源：");
-    expect(svgXml).toContain("中国海关 8 位 HS 商品编码原产国统计");
+    expect(svgXml).toContain("中国海关 8 位海关税号原产国统计");
     expect(svgXml).toContain("CR3 指前三位进口原产国金额占同类进口总额比重");
+    expect(svgXml).not.toContain("图 2 ·");
+    expect(svgXml).not.toContain("8 位 HS");
   });
 
   test("7. [PR #3 P2×2] 新建导入：手动字段映射（corrected_amount=20 覆盖原 value_num=10、无标准列时保留面板恢复）与默认「融合更新」单条覆盖不重复", async ({

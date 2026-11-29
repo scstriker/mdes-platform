@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { IconExternalLink, IconRotate, IconX } from "@tabler/icons-react";
 import {
@@ -195,27 +195,52 @@ export default function ProductsPage() {
     });
   }, [comparedModels]);
 
-  function updateParams(updates: Record<string, string | null>) {
-    const next = new URLSearchParams(searchParams);
-    for (const [k, v] of Object.entries(updates)) {
-      if (!v) next.delete(k);
-      else next.set(k, v);
-    }
-    setSearchParams(next, { replace: true });
-  }
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(updates)) {
+            if (!v) next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
-  function toggleCompareSlug(slug: string, itemCategory: string | undefined) {
-    const exists = selectedCompareSlugs.includes(slug);
-    let nextSlugs: string[];
-    if (exists) {
-      nextSlugs = selectedCompareSlugs.filter((s) => s !== slug);
-    } else {
-      if (selectedCompareSlugs.length >= 2) return;
-      if (lockedCompareCategory && itemCategory && lockedCompareCategory !== itemCategory) return;
-      nextSlugs = [...selectedCompareSlugs, slug];
-    }
-    updateParams({ compare: nextSlugs.length > 0 ? nextSlugs.join(",") : null });
-  }
+  const toggleCompareSlug = useCallback(
+    (slug: string, itemCategory: string | undefined) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const current = (next.get("compare") ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 2);
+          const exists = current.includes(slug);
+          let nextSlugs: string[];
+          if (exists) {
+            nextSlugs = current.filter((s) => s !== slug);
+          } else {
+            if (current.length >= 2) return prev;
+            const firstCategory = allModels.find((m) => m.slug === current[0])?.category ?? "";
+            if (firstCategory && itemCategory && firstCategory !== itemCategory) return prev;
+            nextSlugs = [...current, slug];
+          }
+          if (nextSlugs.length > 0) next.set("compare", nextSlugs.join(","));
+          else next.delete("compare");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [allModels, setSearchParams],
+  );
 
   function resetAllFilters() {
     setSearchParams(new URLSearchParams(), { replace: true });
@@ -337,8 +362,7 @@ export default function ProductsPage() {
         },
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedCompareSlugs, lockedCompareCategory, udiViewActive],
+    [selectedCompareSlugs, lockedCompareCategory, udiViewActive, toggleCompareSlug],
   );
 
   return (

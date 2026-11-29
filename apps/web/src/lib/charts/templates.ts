@@ -114,9 +114,9 @@ function buildMethodologyBreakMarkLine(projected: ProjectedStatisticView, theme:
       lineStyle: { color: theme.brandRed, type: "dashed" as const, width: 1.5 },
       label: {
         show: true,
-        position: "insideEndTop" as const,
+        position: "end" as const,
         distance: 4,
-        formatter: brk.short_label,
+        formatter: "口径断点",
         color: theme.brandRed,
         fontSize: 11,
         fontWeight: 600,

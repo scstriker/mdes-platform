@@ -27,6 +27,27 @@ test.describe("外框 · 桌面", () => {
     expect(textRight).toBeLessThanOrEqual(deco!.x + 0.5);
   });
 
+  test("非首页保留 AppFooter、无 PublicationFooter 与常驻搜索条；页眉搜索图标与 / 快捷键按需打开弹层", async ({
+    page,
+  }) => {
+    await page.goto("/markets");
+    await expect(page.getByRole("contentinfo")).toHaveCount(1);
+    await expect(page.getByRole("contentinfo")).toBeVisible();
+    await expect(page.getByRole("region", { name: "全站搜索" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "全站搜索" })).toHaveCount(0);
+
+    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
+    const dialog = page.getByRole("dialog", { name: "全站搜索" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("检索关键词")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    await page.keyboard.press("/");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("检索关键词")).toBeFocused();
+  });
+
   test("宽屏由文档滚动，滚动条在视口右缘，页眉吸顶", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto("/__design?theme=light");
@@ -87,6 +108,16 @@ test.describe("外框 · 窄屏", () => {
     const tabTop = (await page.getByRole("navigation", { name: "主导航" }).boundingBox())!.y;
     const lastBottom = await page.locator("main").evaluate((el) => el.getBoundingClientRect().bottom);
     expect(lastBottom).toBeLessThanOrEqual(tabTop + 1);
+  });
+
+  test("窄屏核心页面 390px 零横向溢出（含型号详情、市场、贸易与报告）", async ({ page }) => {
+    for (const route of ["/products/umr-jupiter", "/markets", "/trade", "/reports"]) {
+      await page.goto(route);
+      await expect(page.locator("main h1")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth, `${route} scrollWidth=${scrollWidth}`).toBeLessThanOrEqual(390);
+    }
   });
 });
 

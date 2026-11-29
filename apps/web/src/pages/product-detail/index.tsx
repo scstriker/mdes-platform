@@ -116,7 +116,7 @@ export default function ProductDetailPage() {
   return (
     <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
       {/* 头部：面包屑 + 型号名 + 制造企业 + 顶部比较按钮 + 首屏直列核心参数与系统组成 */}
-      <header className="grid gap-4 border-b border-border pb-6">
+      <header className="grid min-w-0 gap-4 border-b border-border pb-6">
         <Breadcrumbs items={breadcrumbs} />
 
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -172,7 +172,7 @@ export default function ProductDetailPage() {
                     className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                   >
                     <span>{reviewLinkLabel}</span>
-                    <IconExternalLink size={14} aria-hidden="true" />
+                    <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                   </a>
                 )}
               </div>
@@ -189,7 +189,7 @@ export default function ProductDetailPage() {
       </header>
 
       {/* 规格参数与默认折叠的 UDI-DI 包装层级 */}
-      <section aria-labelledby="model-specs-heading" className="grid gap-4">
+      <section aria-labelledby="model-specs-heading" className="grid min-w-0 gap-4">
         <SectionTitle level={2} as="h2">
           <span id="model-specs-heading">规格参数</span>
         </SectionTitle>
@@ -225,7 +225,7 @@ export default function ProductDetailPage() {
                       className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                     >
                       <span>{param.source_label}</span>
-                      <IconExternalLink size={14} aria-hidden="true" />
+                      <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                     </a>
                   ) : (
                     <span className="body-sm text-ink-muted">{param.source_label}</span>
@@ -237,11 +237,11 @@ export default function ProductDetailPage() {
         </Table>
 
         {udiPackages.length > 0 && (
-          <details className="border border-border bg-surface">
+          <details className="min-w-0 border border-border bg-surface">
             <summary className="cursor-pointer bg-surface-sunken px-4 py-3 body font-semibold text-brand-navy focus-ring">
               UDI-DI 标识与包装层级（{udiPackages.length} 条）
             </summary>
-            <div className="border-t border-border p-4">
+            <div className="min-w-0 border-t border-border p-4">
               <Table dense>
                 <TableCaption className="sr-only">UDI-DI 包装标识层级明细表</TableCaption>
                 <TableHeader>
@@ -269,8 +269,8 @@ export default function ProductDetailPage() {
       </section>
 
       {/* 技术路线与注册准入（桌面双栏，手机顺读） */}
-      <div className="grid gap-8 border-t border-border pt-8 lg:grid-cols-2">
-        <section aria-labelledby="model-tech-heading" className="grid content-start gap-4">
+      <div className="grid min-w-0 gap-8 border-t border-border pt-8 lg:grid-cols-2">
+        <section aria-labelledby="model-tech-heading" className="grid min-w-0 content-start gap-4">
           <SectionTitle level={2} as="h2">
             <span id="model-tech-heading">技术路线</span>
           </SectionTitle>
@@ -303,7 +303,7 @@ export default function ProductDetailPage() {
           />
         </section>
 
-        <section aria-labelledby="model-reg-heading" className="grid content-start gap-4">
+        <section aria-labelledby="model-reg-heading" className="grid min-w-0 content-start gap-4">
           <SectionTitle level={2} as="h2">
             <span id="model-reg-heading">注册与准入</span>
           </SectionTitle>
@@ -341,7 +341,7 @@ export default function ProductDetailPage() {
                         className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                       >
                         <span>{reviewLinkLabel}</span>
-                        <IconExternalLink size={14} aria-hidden="true" />
+                        <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                       </a>
                     )}
                   </div>
@@ -355,7 +355,7 @@ export default function ProductDetailPage() {
       </div>
 
       {/* 公开采购记录 */}
-      <section aria-labelledby="model-deals-heading" className="grid gap-4 border-t border-border pt-8">
+      <section aria-labelledby="model-deals-heading" className="grid min-w-0 gap-4 border-t border-border pt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <SectionTitle level={2} as="h2">
             <span id="model-deals-heading">公开采购记录</span>
@@ -408,10 +408,10 @@ export default function ProductDetailPage() {
                       href={annUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                      className="inline-flex min-w-0 max-w-full items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                     >
                       <span>{deal.source_title}</span>
-                      <IconExternalLink size={14} aria-hidden="true" />
+                      <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                     </a>
                   )}
                 </li>
@@ -422,7 +422,7 @@ export default function ProductDetailPage() {
       </section>
 
       {/* 实际应用（与公开采购记录严格分列） */}
-      <section aria-labelledby="model-activations-heading" className="grid gap-4 border-t border-border pt-8">
+      <section aria-labelledby="model-activations-heading" className="grid min-w-0 gap-4 border-t border-border pt-8">
         <SectionTitle level={2} as="h2">
           <span id="model-activations-heading">实际应用</span>
         </SectionTitle>
@@ -449,10 +449,10 @@ export default function ProductDetailPage() {
                   href={act.source_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                 >
                   <span>{act.source_title}</span>
-                  <IconExternalLink size={14} aria-hidden="true" />
+                  <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                 </a>
               </li>
             ))}
@@ -461,7 +461,7 @@ export default function ProductDetailPage() {
       </section>
 
       {/* 所属品类与进出口贸易关联 */}
-      <section aria-labelledby="model-trade-heading" className="grid gap-4 border-t border-border pt-8">
+      <section aria-labelledby="model-trade-heading" className="grid min-w-0 gap-4 border-t border-border pt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <SectionTitle level={2} as="h2">
             <span id="model-trade-heading">所属品类与进出口贸易</span>

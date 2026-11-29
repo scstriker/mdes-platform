@@ -8,22 +8,32 @@ const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
 test.describe("前端重构专项验收：部委智库门户、同轴范围搜索、Statista图表与前后台隔离", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("1. /system 轴线对齐、6 张一级领域表列宽像素级一致，且默认锁定本栏搜索建议", async ({ page }) => {
+  test("1. /system 轴线对齐、6 张一级领域表列宽像素级一致，且页眉搜索弹层与 /search 搜索栏同轴可用", async ({
+    page,
+  }) => {
     await page.goto("/system");
     await expect(page.getByRole("heading", { level: 1, name: /指标目录/ })).toBeVisible();
     await page.waitForLoadState("networkidle");
 
-    // 校验页眉内容左边界 === 检索栏左边界 === 左侧目录左边界；右侧表格右边界 === 搜索框右边界
+    // 校验页眉内容左边界 === 标题左边界 === 左侧目录左边界；右侧表格右边界 === 页眉内容右边界
     const headerLogoBox = await page.locator("header a").first().boundingBox();
-    const searchFormBox = await page.locator("main form[role=search]").first().boundingBox();
+    const headerContentRight = await page
+      .locator("header > div")
+      .first()
+      .evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return rect.right - parseFloat(cs.paddingRight);
+      });
+    const h1Box = await page.locator("main h1").boundingBox();
     const tocNavBox = await page.getByRole("navigation", { name: /一级领域目录/ }).boundingBox();
     const tables = page.locator("main table");
     await expect(tables).toHaveCount(6);
     const firstTableBox = await tables.first().boundingBox();
 
+    expect(Math.abs(headerLogoBox!.x - h1Box!.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(headerLogoBox!.x - tocNavBox!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(headerLogoBox!.x - searchFormBox!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(searchFormBox!.x + searchFormBox!.width - (firstTableBox!.x + firstTableBox!.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(headerContentRight - (firstTableBox!.x + firstTableBox!.width))).toBeLessThanOrEqual(1);
 
     // 校验全部 6 张一级领域表的各列 th 左边界完全一致（误差 <= 1px）
     const allHeaderPositions = await tables.evaluateAll((tbls) =>
@@ -40,7 +50,19 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
       }
     }
 
-    // 校验顶部全局搜索框默认面向全站跨库检索，且聚焦弹出搜索建议面板
+    // 非检索页不挂载常驻搜索条，点击页眉搜索图标按需打开弹层且默认面向全站跨库检索
+    await expect(page.getByRole("region", { name: "全站搜索" })).toHaveCount(0);
+    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
+    const dialog = page.getByRole("dialog", { name: "全站搜索" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("检索范围")).toHaveValue("/search");
+    await expect(dialog.getByText("常用检索")).toBeVisible();
+
+    // 进入 /search 页后页顶直接展平同轴搜索栏，且聚焦弹出搜索建议面板
+    await page.goto("/search");
+    const searchHeaderLogoBox = await page.locator("header a").first().boundingBox();
+    const searchFormBox = await page.locator("main form[role=search]").first().boundingBox();
+    expect(Math.abs(searchHeaderLogoBox!.x - searchFormBox!.x)).toBeLessThanOrEqual(1);
     await expect(page.getByLabel("检索范围")).toHaveValue("/search");
     await page.locator("#system-indicator-search").focus();
     await expect(page.getByRole("region", { name: "搜索建议" })).toBeVisible();
@@ -90,31 +112,62 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
     await expect(page).toHaveURL(/\/admin\/observations\?indicator_id=TRD-001$/);
   });
 
-  test("3. 智库总览首页核心判断与依据图卡、全站跨库检索及子页默认范围搜索闭环", async ({ page }) => {
+  test("3. 极简两屏首页核心判断与依据图卡、省域统计直链与旧锚点重定向、页眉搜索进入 /search 闭环", async ({
+    page,
+  }) => {
     await page.goto("/");
     const h1 = page.locator("main h1");
     await expect(h1).toContainText("医疗器械产业运行监测报告");
     await page.waitForLoadState("networkidle");
 
-    // 验证智库总览首页左侧「查看依据」直达锁定的统计快照，且首屏趋势图与省域对比图卡完整呈现
+    // 首屏：左侧「查看依据」「阅读本期报告」与右侧唯一精简嵌入趋势图
     const evidenceLink = page.getByRole("link", { name: /查看依据/ });
     await expect(evidenceLink).toBeVisible();
     await expect(evidenceLink).toHaveAttribute("href", "/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
+    await expect(page.getByRole("link", { name: /阅读本期报告/ })).toHaveAttribute(
+      "href",
+      "/reports/mdes-2026q3-high-end-imaging-report",
+    );
     await expect(page.locator("#fig-overview-class3-trend")).toBeVisible();
-    await expect(page.locator("#fig-overview-provinces")).toBeVisible();
-    await expect(page.locator("#fig-overview-density")).toBeVisible();
+    await expect(page.locator("#fig-overview-provinces")).toHaveCount(0);
+    await expect(page.locator("#fig-overview-density")).toHaveCount(0);
 
-    // 验证前台顶部搜索栏选择领域并检索统一进入独立搜索结果页 /search（零无关宏观图表遮挡）
-    const bannerSearch = page.getByRole("region", { name: "全站搜索" }).locator("form[role=search]");
-    await bannerSearch.getByLabel("检索范围").selectOption("/products");
-    await bannerSearch.locator("#system-indicator-search").fill("磁共振");
-    await bannerSearch.getByRole("button", { name: /检索/ }).click();
+    // 二屏：「本期重点专题与报告」6 行纯文字目录及省域统计独立页链接
+    const dirSection = page.locator('section[aria-labelledby="overview-directory-heading"]');
+    await expect(dirSection.locator("ul > li")).toHaveCount(6);
+    await expect(dirSection.getByRole("link", { name: "有效证存量" })).toHaveAttribute(
+      "href",
+      "/statistics/STAT-REG-PROVINCE-STOCK",
+    );
+    await expect(dirSection.getByRole("link", { name: "持证密度" })).toHaveAttribute(
+      "href",
+      "/statistics/STAT-REG-DENSITY-PER100",
+    );
+    await expect(dirSection.getByRole("link", { name: "全部统计成果" })).toHaveAttribute("href", "/statistics");
+
+    // 通过页眉搜索弹层选择领域并检索，统一进入独立搜索结果页 /search（零无关宏观图表遮挡）
+    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
+    const dialog = page.getByRole("dialog", { name: "全站搜索" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel("检索范围").selectOption("/products");
+    await dialog.getByLabel("检索关键词").fill("磁共振");
+    await dialog.getByRole("button", { name: "检索", exact: true }).click();
     await expect(page).toHaveURL(/\/search\?q=.*&scope=products/);
     await expect(page.getByRole("heading", { level: 1, name: /「磁共振」的搜索结果/ })).toBeVisible();
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
     await expect(page.locator("main")).toContainText("磁共振成像系统 · uMR Jupiter");
     await expect(page.getByLabel("检索范围")).toHaveValue("/products");
     await expect(page.getByText("领域：注册与产品")).toBeVisible();
+
+    // 旧省域图锚点书签平滑重定向至独立统计详情页
+    await page.goto("/#fig-overview-provinces");
+    await expect(page).toHaveURL(/\/statistics\/STAT-REG-PROVINCE-STOCK$/);
+    await page.goto("/#fig-overview-density");
+    await expect(page).toHaveURL(/\/statistics\/STAT-REG-DENSITY-PER100$/);
+    await page.goto("/enterprises#fig-enterprises-provinces");
+    await expect(page).toHaveURL(/\/statistics\/STAT-REG-PROVINCE-STOCK$/);
+    await page.goto("/enterprises#fig-enterprises-density");
+    await expect(page).toHaveURL(/\/statistics\/STAT-REG-DENSITY-PER100$/);
   });
 
   test("4. 按需输出全量 14+ 页面多视口验收截图", async ({ page }) => {

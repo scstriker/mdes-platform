@@ -738,7 +738,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 <p className="label text-ink-muted">{kpi.label}</p>
                 <p className="numeral text-brand-navy tabular-nums">
                   {kpi.value}
-                  {kpi.unit && <span className="ml-1.5 body font-normal text-ink-muted">{kpi.unit}</span>}
+                  {kpi.unit && <span className="ml-1.5 whitespace-nowrap body font-normal text-ink-muted">{kpi.unit}</span>}
                 </p>
                 <p className="caption text-ink-muted">{kpi.subline}</p>
               </div>

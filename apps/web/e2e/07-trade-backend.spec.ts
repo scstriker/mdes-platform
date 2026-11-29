@@ -217,7 +217,8 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     await expect(page.getByTestId("trade-narrative-summary")).toBeVisible();
     await expect(page.locator("#fig-trade-category-donut")).toBeVisible();
     await expect(page.locator("#fig-trade-structure-ranking")).toBeVisible();
-    await expect(page.getByRole("tab", { name: /医疗器械品类结构 \(11类\)/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "医疗器械品类结构", exact: true })).toBeVisible();
+    await expect(page.locator("#fig-trade-category-donut")).toContainText("11 大类");
 
     // 验证一键导出 A4 分析报告 HTML（含全部 4 张 SVG）与 Excel 口径双表统计汇总 CSV
     const [reportDownload] = await Promise.all([
@@ -315,5 +316,12 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
         ).toEqual([]);
       }
     }
+
+    // 校验实时发布态 /trade 在 390px 窄屏下零横向溢出
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/trade?period=2024-01");
+    await expect(page.getByTestId("trade-release-meta")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });

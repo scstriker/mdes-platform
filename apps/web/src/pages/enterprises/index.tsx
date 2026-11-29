@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { IconRotate, IconX } from "@tabler/icons-react";
 import {
@@ -116,26 +116,50 @@ export default function EnterprisesPage() {
       .filter((e): e is CatalogRecord => Boolean(e));
   }, [selectedSlugs, allEnterprises]);
 
-  function updateParams(updates: Record<string, string | null>) {
-    const next = new URLSearchParams(searchParams);
-    for (const [k, v] of Object.entries(updates)) {
-      if (!v || v === "all") next.delete(k);
-      else next.set(k, v);
-    }
-    setSearchParams(next, { replace: true });
-  }
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(updates)) {
+            if (!v || v === "all") next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
-  function toggleCompareEnterprise(slug: string) {
-    const exists = selectedSlugs.includes(slug);
-    let next: string[];
-    if (exists) {
-      next = selectedSlugs.filter((s) => s !== slug);
-    } else {
-      if (selectedSlugs.length >= 5) return;
-      next = [...selectedSlugs, slug];
-    }
-    updateParams({ compare: next.length > 0 ? next.join(",") : null });
-  }
+  const toggleCompareEnterprise = useCallback(
+    (slug: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const current = (next.get("compare") ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 5);
+          const exists = current.includes(slug);
+          let updated: string[];
+          if (exists) {
+            updated = current.filter((s) => s !== slug);
+          } else {
+            if (current.length >= 5) return prev;
+            updated = [...current, slug];
+          }
+          if (updated.length > 0) next.set("compare", updated.join(","));
+          else next.delete("compare");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   function resetAllFilters() {
     setSearchParams(new URLSearchParams(), { replace: true });
@@ -223,8 +247,7 @@ export default function EnterprisesPage() {
         },
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedSlugs],
+    [selectedSlugs, toggleCompareEnterprise],
   );
 
   return (

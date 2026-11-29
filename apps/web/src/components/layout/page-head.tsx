@@ -34,7 +34,7 @@ export function PageHead({ title, titleId, link, action, breadcrumbs, className 
           {title}
         </h1>
         {action ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-3">{action}</div>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">{action}</div>
         ) : link ? (
           <TextLink to={link.to} className="shrink-0 body-sm">
             {link.label}

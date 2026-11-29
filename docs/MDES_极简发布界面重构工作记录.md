@@ -1,82 +1,116 @@
 # MDES 极简发布界面重构工作记录
 
-- 启动日期：`2026-11-29`
+- 启动与收口日期：`2026-11-29`
 - 基线分支与起点提交：`main` @ `41c327e`（干净工作区）
-- 实施分支：`refactor/minimalist-publication-ui`（按 5 个独立可验证批次推进，仅本地提交）
-- 架构决策记录：[ADR-006 极简发布界面、按需搜索弹层与单栏统计简报](decisions/ADR-006-minimalist-publication-ui.md)
-- 权威规格与计划：[PRD_V2_STATISTICS.md](../../docs/PRD_V2_STATISTICS.md) · [MDES_极简发布界面重构方案与实施计划.md](../../docs/MDES_极简发布界面重构方案与实施计划.md)
+- 实施分支：`refactor/minimalist-publication-ui`（共 5 个本地提交，未推送远端）
+- 架构决策记录：`mdes-platform/docs/decisions/ADR-006-minimalist-publication-ui.md`
+- 权威规格与计划：`docs/PRD_V2_STATISTICS.md`、`docs/MDES_极简发布界面重构方案与实施计划.md`
 
 ## 一、重构目标与保留底座
 
-本轮重构在 `main` @ `41c327e` 上实施“内容直达、减法优先”的前台瘦身，让部委与行业研究读者直接完成核验和查询。改造覆盖外框与按需搜索、双模式统计组件、单栏统计页和两屏首页，同时统一查询页头、精简配图并清洗底层中文文案。
+本轮重构在 `main` @ `41c327e` 上实施“内容直达、减法优先”的前台瘦身，让部委与行业研究读者直接完成核验和查询。改造覆盖公共外框、按需搜索弹层、双模式统计组件、单栏统计简报和两屏首页，同时统一查询页头、精简配图并清洗底层中文文案。
 
 以下能力完整保留，不作退化：
 
 - ITEI 设计系统 Token 与 `apps/web/tests/style-rules.test.ts` 样式门禁。
 - Cloudflare D1 `0010` 双平面存储、`rows_read = 1` 列式不可变统计快照与离线单文件 `mdes-demo.html` 同构层。
 - ECharts 6 三阶段实例复用、离屏白底 SVG/PNG、`write-excel-file` 和 `pptxgenjs` 按需导出栈。
-- 5 年实采海关贸易数据与本地 D1 状态（严禁触碰 `data/customs-raw/` 与 `apps/api/.wrangler/state/`）。
+- 5 年实采海关贸易数据与本地 D1 状态（未触碰 `data/customs-raw/` 与 `apps/api/.wrangler/state/`）。
 - `/admin/*` 数据治理后台、`AdminShell` 检索栏、全站底行 `AppFooter`（`role="contentinfo"`）、旧书签重定向和全部 5 项核心业务验收流。
 
-## 二、改造前环境基线（2026-11-29 实测）
+## 二、改造前后实测指标对比（2026-11-29）
 
-### 核心基线指标
+### 核心指标与包体积对比
 
-在 `mdes-platform/` 从 `main` @ `41c327e` 切出 `refactor/minimalist-publication-ui` 后，改动任何代码前采集到以下基线数据，供 Batch 5 对比核验：
-
-| 指标项 | 改造前基线（`main` @ `41c327e`） | 改造后实测（待 Batch 5 回填） |
-| --- | --- | --- |
-| Token 校验（`npm run tokens:check -w @mdes/web`） | 通过（`token 产物与 tokens.json 一致`） | 待回填 |
-| 单元与集成测试（`npm test`） | 27 个测试文件 / 188 个用例全部通过（`@mdes/shared` 5 文件 49 用例、`@mdes/api` 11 文件 74 用例、`@mdes/web` 11 文件 65 用例） | 待回填 |
-| 入口 JS 体积（`apps/web/dist/assets/index-BTO0fI2T.js`） | `657.93 kB`（`657,930 B`），gzip `206.91 kB` | 待回填 |
-| 入口 CSS 体积（`apps/web/dist/assets/index-D0W_H51H.css`） | `60.54 kB`（`60,535 B`），gzip `11.27 kB` | 待回填 |
-| 大型按需分包参考 | `echarts` `679.56 kB`（gzip `233.28 kB`）、`pptxgen` `373.14 kB`（gzip `126.77 kB`）、`export-xlsx` `76.30 kB`（gzip `22.05 kB`）、`statista-figure` `56.32 kB`（gzip `16.77 kB`） | 待回填 |
-| 视觉素材目录（`apps/web/src/assets/visuals/`） | 8 个文件，总计 `128,794` 字节 | 待回填 |
-| Playwright E2E 用例列表（`playwright test --list`） | 8 个规格文件 / 177 个用例（`01-readme-acceptance.spec.ts` 至 `08-v2-portal-acceptance.spec.ts`） | 待回填 |
-
-### 视觉配图基线清单（`apps/web/src/assets/visuals/`）
-
-| 文件名 | 改造前字节数 | 计划处置 |
-| --- | ---: | --- |
-| `banner-trade.webp` | `40,526` | Batch 3 随 `/trade` 去横幅删除 |
-| `banner-enterprises.webp` | `35,460` | Batch 2 删除（零引用） |
-| `hero-medtech-focus.webp` | `15,544` | Batch 2 删除（零引用） |
-| `banner-products.webp` | `12,930` | Batch 2 删除（零引用） |
-| `hero-bluebook-q3.webp` | `10,618` | Batch 2 删除（零引用） |
-| `banner-reports.webp` | `8,530` | Batch 3 随报告封面去重删除 |
-| `pub-cover-domestic.webp` | `2,672` | 保留（研究报告封面缩略图） |
-| `pub-cover-quarterly.webp` | `2,514` | 保留（研究报告封面缩略图） |
-
-说明：Batch 3 将新增 1 张无文字写实磁共振临床场景图 `scene-mri-clinical.webp`（控制在 35 KB 以内），专用于 `/technologies` 技术路线页。
-
-## 三、分批实施台账
-
-| 批次 | 实施范围与核心交付 | 验证状态 | Commit SHA |
+| 指标项 | 改造前基线（`main` @ `41c327e`） | 改造后实测（Batch 5 收口） | 净变化与核验结论 |
 | --- | --- | --- | --- |
-| Batch 1 | 收敛 `docs/PRD_V2_STATISTICS.md`、在 `docs/MDES全站页面改造设计记录.md` 顶部补充合并说明、新增 `ADR-006` 与本工作记录（仓库与根目录同步）；新增 `packages/shared/tests/copy-cleanliness.test.ts` 并清洗 `v2-seed.ts`、`statistics.ts`、`trade-report.ts`、`issue.ts`、`system-v3.ts` | 执行中（待 Batch 1 集成验证） | 待提交 |
-| Batch 2 | 删除 `hero-carousel.tsx`、`indicator-search.tsx`、`publication-footer.tsx` 与 4 张零引用图片；新增按需懒加载 `HeaderSearchDialog` 与统一 `PageHead`；重构 `AppShell`、`AppHeader`、`StatisticFigure`（`embedded`/`bare`）和单栏 `/statistics/:id` | 待执行 | 待回填 |
-| Batch 3 | 置入 `scene-mri-clinical.webp`；重构两屏 `/` 首页、精简 `/products/:slug`、4 区块 `/enterprises/:slug`、配场景图的 `/technologies`、精简 `/reports` 与 `/reports/:slug`、去横幅的 `/trade`（同步删除 `page-visual-banner.tsx`、`banner-trade.webp` 和 `banner-reports.webp`） | 待执行 | 待回填 |
-| Batch 4 | 用 `PageHead` 与单行筛选统一 `/markets`、`/products`、`/enterprises`、`/statistics`、5 个资料查询页、`/search`、`/system`、`/system/:seq` 和 `/__design` | 待执行 | 待回填 |
-| Batch 5 | 同步 4 个受影响测试文件，串行跑通 `tokens:check`、`npm test`、`npm run build`、`npm run build:demo`、`npm run e2e`，完成 8 页 `1440×900` 与 `390×844` 浅深主题截图核查并回填本记录 | 待执行 | 待回填 |
+| Token 校验（`npm run tokens:check -w @mdes/web`） | 通过（`token 产物与 tokens.json 一致`） | 通过（`token 产物与 tokens.json 一致`） | 零漂移 |
+| 单元与集成测试（`npm test`） | 27 套件 / 188 用例（`@mdes/shared` 5/49、`@mdes/api` 11/74、`@mdes/web` 11/65） | 32 套件 / 213 用例（`@mdes/shared` 6/55、`@mdes/api` 11/74、`@mdes/web` 15/84） | 净增 `+5` 套件 / `+25` 用例，全绿 |
+| 入口 JS 体积（`apps/web/dist/assets/`） | `index-BTO0fI2T.js`：`657.93 kB`（`657,930 B`），gzip `206.91 kB` | `index-c7H5Nvqj.js`：`656.82 kB`（`656,815 B`），gzip `206.34 kB` | 净减 `1.11 kB`（gzip `-0.57 kB`） |
+| 入口 CSS 体积（`apps/web/dist/assets/`） | `index-D0W_H51H.css`：`60.54 kB`（`60,535 B`），gzip `11.27 kB` | `index-fkwGd8R8.css`：`56.71 kB`（`56,712 B`），gzip `10.82 kB` | 净减 `3.83 kB`（gzip `-0.45 kB`） |
+| 统计图卡分包（`statista-figure`） | `56.32 kB`（gzip `16.77 kB`） | `35.03 kB`（gzip `9.91 kB`） | gzip 缩减 `40.9%` |
+| 按需懒加载独立分包（不进首屏） | `echarts` `679.56 kB`（gzip `233.28 kB`）、`pptxgen` `373.14 kB`（gzip `126.77 kB`）、`export-xlsx` `76.30 kB`（gzip `22.05 kB`） | `header-search-dialog` `9.47 kB`（gzip `3.38 kB`）、`export-svg-png` `7.56 kB`（gzip `3.31 kB`）、`export-xlsx` `76.28 kB`（gzip `22.04 kB`）、`export-pptx` `4.77 kB`（gzip `2.26 kB`）、`pptxgen.es` `373.14 kB`（gzip `126.77 kB`）、`echarts` `679.56 kB`（gzip `233.28 kB`） | `dist/index.html` 仅引用入口 JS 和 CSS，搜索弹层与导出库均按需加载 |
+| 离线单文件包（`npm run build:demo -w @mdes/web`） | 未单列采集 | `dist-demo/mdes-demo.html`：`2.89 MB`（`3,030,401 B`；CSS `56.71 kB` / gzip `10.82 kB`，JS `2,972.84 kB` / gzip `924.85 kB`） | 构建通过，离线可用 |
+| 视觉素材目录（`apps/web/src/assets/visuals/`） | 8 个文件，总计 `128,794 B` | 3 个文件，总计 `31,720 B` | 净减 `97,074 B`（`-75.4%`） |
+| Playwright E2E 端到端测试 | 基线列表：8 规格 / 177 用例 | 全量实跑：8 规格 / 179 用例全部通过（`14.4 min`，0 失败，0 跳过） | 净增 `+2` 用例，含 140 项 WCAG 2.1 AA 零违规 |
 
-## 四、Batch 1 文档与底层文案清单
+### 视觉配图与冗余组件清理清单
 
-### 文档收敛交付（5 个文件）
+全站删除 4 个冗余组件：`hero-carousel.tsx`、`indicator-search.tsx`、`publication-footer.tsx` 和 `page-visual-banner.tsx`，并清理 `apps/web/src/content/issue.ts` 中的零引用死代码。`apps/web/src/assets/visuals/` 前后明细如下：
 
-1. `docs/PRD_V2_STATISTICS.md`：合并历史设计与极简减法规则，作为当前唯一权威产品规格。
-2. `docs/MDES全站页面改造设计记录.md`：顶部补充合并去向说明，原文作为历史设计记录保留。
-3. `mdes-platform/docs/decisions/ADR-006-minimalist-publication-ui.md`：记录前台外框、按需搜索、双模式统计组件、两屏首页、统一页头和文案配图决策。
-4. `mdes-platform/docs/MDES_极简发布界面重构工作记录.md`：仓库内实施台账与基线数据。
-5. `docs/MDES_极简发布界面重构工作记录.md`：根目录镜像副本，便于跨目录查阅。
+| 文件名 | 改造前字节数 | 改造后字节数 | 最终处置 |
+| --- | ---: | ---: | --- |
+| `banner-trade.webp` | `40,526` | `0` | Batch 3 随 `/trade` 去横幅删除 |
+| `banner-enterprises.webp` | `35,460` | `0` | Batch 2 删除（零引用） |
+| `hero-medtech-focus.webp` | `15,544` | `0` | Batch 2 删除（零引用） |
+| `banner-products.webp` | `12,930` | `0` | Batch 2 删除（零引用） |
+| `hero-bluebook-q3.webp` | `10,618` | `0` | Batch 2 删除（零引用） |
+| `banner-reports.webp` | `8,530` | `0` | Batch 3 随报告封面去重删除 |
+| `pub-cover-domestic.webp` | `2,672` | `2,672` | 保留（研究报告封面缩略图） |
+| `pub-cover-quarterly.webp` | `2,514` | `2,514` | 保留（研究报告封面缩略图） |
+| `scene-mri-clinical.webp` | `0` | `26,534` | Batch 3 新增（无文字磁共振临床场景图，小于 35 KB 上限） |
+| **合计** | **`128,794`** | **`31,720`** | **净减 `97,074 B`（`-75.4%`）** |
 
-### 底层数据与文案清洗范围
+## 三、分批提交台账
 
-- `packages/shared/tests/copy-cleanliness.test.ts`：先红后绿校验公开输出不含开发期内部提示、行业黑话和多余英文缩写，且保留全部核验数值与出处。
-- `packages/shared/src/v2-seed.ts`、`statistics.ts`、`trade-report.ts`：清理纠偏说明泄漏、翻译可比性与导出页脚标签，保持数据结构键值和 `{releaseId}` UUID 不变。
-- `apps/web/src/content/system-v3.ts`、`issue.ts`：统一 L1 汇总数字，修复更新频率字段拼接错误，清理零引用死代码并清洗用户可见文案。
+| 批次 | 提交范围与核心交付 | 验证状态 | Commit SHA |
+| --- | --- | --- | --- |
+| Batch 1 | `docs(v2,shared): 收敛极简发布规范、新增 ADR-006 并清洗底层文案`：合并收敛 `docs/PRD_V2_STATISTICS.md`，在 `docs/MDES全站页面改造设计记录.md` 顶部补充合并说明，新增 `ADR-006` 与本工作记录；新增 `packages/shared/tests/copy-cleanliness.test.ts` 并清洗 `v2-seed.ts`、`statistics.ts`、`trade-report.ts`、`issue.ts` 和 `system-v3.ts` | 已通过并提交 | `6e09f02` |
+| Batch 2 | `feat(web): 瘦身公共外框、改为按需搜索弹层并重构单栏统计简报`：删除 3 个死组件和 4 张未用图片；新增懒加载 `HeaderSearchDialog` 与统一 `PageHead`；重构 `AppShell`、`AppHeader`、`StatisticFigure`（`embedded`/`bare`）和单栏 `/statistics/:id` | 已通过并提交 | `4e8933d` |
+| Batch 3 | `feat(web): 精简首页、实体详情页、研究报告与进出口贸易页`：置入 `scene-mri-clinical.webp`；重构两屏 `/` 首页、精简 `/products/:slug`、4 区块 `/enterprises/:slug`、配场景图的 `/technologies`、精简 `/reports` 与 `/reports/:slug`、去横幅的 `/trade`；同步删除 `page-visual-banner.tsx`、`banner-trade.webp` 和 `banner-reports.webp` | 已通过并提交 | `978df98` |
+| Batch 4 | `feat(web): 统一市场页与全部资料查询页极简骨架并清理冗余标签`：用 `PageHead` 与单行筛选统一 `/markets`、`/products`、`/enterprises`、`/statistics`、5 个资料查询页、`/search`、`/system`、`/system/:seq` 和 `/__design` | 已通过并提交 | `b5c580f` |
+| Batch 5 | `test(e2e,docs): 完成极简重构全量端到端与无障碍验收并收口工作记录`：同步更新 5 份 E2E 规格（`02`、`05`、`06`、`07`、`08`），清理 `reports/data.ts` 5 处残留词，修复 `enterprises/index.tsx` 与 `products/index.tsx` 复选框筛选状态滞后问题，修复 32 图验收发现的 4 项界面与 `390 px` 溢出缺陷，完成 5 步串行门禁并收口本工作记录 | 全量门禁通过（本批次收口提交） | 本次提交 |
 
-## 五、全量验收与视觉截图核查（待 Batch 5 回填）
+## 四、最终 5 步串行门禁实测结果
 
-- 自动化门禁结果（`tokens:check`、`npm test`、`npm run build`、`npm run build:demo -w @mdes/web`、`npm run e2e`）：待回填。
-- 核心 8 页 `1440×900` 与 `390×844` 浅深主题 32 张截图核查结论：待回填。
-- 改造前后包体积与静态素材净变化汇总：待回填。
+在 `mdes-platform/` 串行执行以下 5 项验收命令，全部零报错通过，且 `git status -s` 无未跟踪临时文件：
+
+1. `npm run tokens:check -w @mdes/web`：通过（`token 产物与 tokens.json 一致`）。
+2. `npm test`：通过，32 套件 / 213 用例全绿（`@mdes/shared` 6 套件 55 用例、`@mdes/api` 11 套件 74 用例、`@mdes/web` 15 套件 84 用例，含 `style-rules.test.ts` 13/13）。
+3. `npm run build`：通过（shared、web、api 全量编译通过，`dist/index.html` 仅引用入口 JS 和 CSS）。
+4. `npm run build:demo -w @mdes/web`：通过，产出 `dist-demo/mdes-demo.html`（`2.89 MB`，`3,030,401 B`）。
+5. `npm run e2e`：通过，8 规格 / 179 用例全绿（耗时 `14.4 min`，0 失败，0 跳过）。各规格结果如下：
+
+| E2E 规格文件 | 通过数 | 核心覆盖内容 |
+| --- | :---: | --- |
+| `01-readme-acceptance.spec.ts` | 6/6 | 首页、指标目录和基础业务验收 |
+| `02-shell.spec.ts` | 10/10 | 单行 `AppFooter`、无 `PublicationFooter` 与常驻搜索条、页眉搜索弹层与 `/` 快捷键，以及 `/products/umr-jupiter`、`/markets`、`/trade`、`/reports` 的 `390 px` 零横向溢出 |
+| `03-resilience.spec.ts` | 4/4 | 异常降级与错误反馈 |
+| `04-a11y.spec.ts` | 140/140 | 35 路由 × `1440×900` 和 `390×844` × 浅色和深色主题，零 WCAG 2.1 AA 违规 |
+| `05-refactor-alignment.spec.ts` | 4/4 | `/system` 轴线和列宽、页眉搜索弹层与 `/search` 搜索栏、两屏首页及 4 条旧锚点重定向 |
+| `06-review-regressions.spec.ts` | 7/7 | `/products` 页眉搜索触发、`/trade` SVG 导出文本和去噪断言 |
+| `07-trade-backend.spec.ts` | 3/3 | 真实海关入库、UUID 溯源、导出、无障碍及发布后 `390 px` `/trade?period=2024-01` 零溢出 |
+| `08-v2-portal-acceptance.spec.ts` | 5/5 | 5 项核心业务验收流、4 组旧书签重定向、`UDI-DI` 折叠展开、报告锁版、标准纠偏及 `.xlsx`/`.pptx` 下载校验 |
+
+## 五、差量审计与 32 张实机截图核验
+
+### 差量与规范审计结论
+
+对 `main...HEAD` 全量改动和 Batch 5 修复完成只读审查，四项硬红线全部通过：
+
+- 文案与写作规范：公共页面、`packages/shared` 与搜索索引零禁用词、零英文缩写泄漏、零 `STAT-` 编号泄漏，审计中发现的 `apps/web/src/pages/reports/data.ts` 5 处残留词已清零。
+- 后台与外框边界：`/admin/*` 与 `AdminShell` 零修改；`AppFooter` 完整保留；非检索前台已移除 `PublicationFooter` 与常驻 `ScopedSearchBar`。
+- 样式与资源清理：`style-rules.test.ts` 13/13 通过；4 个死组件与 6 张冗余图片已删除，`scene-mri-clinical.webp` 体积 `26,534 B`，符合 35 KB 上限。
+- 业务缺陷修复：修复 E2E 暴露的 `enterprises/index.tsx` 与 `products/index.tsx` 复选框回调闭包滞后问题，重置筛选后勾选对比状态不再回滚。
+
+### 32 张实机截图核验与缺陷修复
+
+在实时本地 API 与 `dist-e2e` 预览环境下，对核心 8 页的 `1440×900` 和 `390×844` 浅深主题共 32 张截图完成逐张目视核查。首轮捕获的 4 项界面问题已全部修复并通过二轮 32 图复验：
+
+1. `390 px` `/trade` 横向溢出（原 `scrollWidth = 425`）：将 `page-head.tsx` 操作区 `shrink-0` 改为 `min-w-0 max-w-full`，并在 `trade/index.tsx` 与 `live-trade-view.tsx` 单位节点补齐 `whitespace-nowrap`。
+2. `390 px` `/products/umr-jupiter` 横向溢出（原 `scrollWidth = 406`）：将 `product-detail/index.tsx` 出处外链改为 `min-w-0 max-w-full`、图标加 `shrink-0`、外层容器补 `min-w-0`，并在 `markets/index.tsx` 同步防护。
+3. `/reports` 封面缩略图期次文字裁切：将 `report-cover-thumb.tsx` 宽度由 `w-28` 扩至 `w-32`，并调整标签内边距与字号。
+4. 首页 `fig-overview-class3-trend` 口径断点文字碰撞：将 `lib/charts/templates.ts` 断点标注改为水平置顶短标“口径断点”，不再压盖数值标签。
+
+二轮 32 图核验结果（32/32 全部通过，零控制台和页面报错，零横向溢出）：
+
+| 核验路由 | `1440×900` 浅色 | `1440×900` 深色 | `390×844` 浅色 | `390×844` 深色 |
+| --- | --- | --- | --- | --- |
+| `/` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
+| `/statistics/STAT-ENT-UIH-RD-RATIO` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
+| `/products/umr-jupiter` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
+| `/enterprises/united-imaging` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
+| `/markets` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
+| `/technologies` | `sw = 1440` · 2 图正常 · 通过 | `sw = 1440` · 2 图正常 · 通过 | `sw = 390` · 2 图正常 · 通过 | `sw = 390` · 2 图正常 · 通过 |
+| `/trade` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
+| `/reports` | `sw = 1440` · 3 图正常 · 通过 | `sw = 1440` · 3 图正常 · 通过 | `sw = 390` · 3 图正常 · 通过 | `sw = 390` · 3 图正常 · 通过 |

@@ -380,10 +380,10 @@ export default function MarketsPage() {
                   href={act.source_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                 >
                   <span>{act.source_title}</span>
-                  <IconExternalLink size={14} aria-hidden="true" />
+                  <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                 </a>
               </li>
             ))}
