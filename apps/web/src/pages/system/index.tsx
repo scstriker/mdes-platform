@@ -1,21 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { matchesQuery } from "@mdes/shared";
-import { DataTable, formatNumber, Tag, TextLink, type DataTableColumn } from "@/components/itei";
-import { StatistaFigure, type StatistaTableColumn } from "@/components/layout/statista-figure";
+import { DataTable, TextLink, type DataTableColumn } from "@/components/itei";
+import { PageHead } from "@/components/layout/page-head";
 import {
   DATA_FORM_LABEL,
   LEVEL1_SECTIONS,
   SYSTEM_INDICATORS,
-  SYSTEM_L1,
-  SYSTEM_L2,
-  SYSTEM_PHASE1,
   SYSTEM_TOTAL,
   type DataForm,
   type IndicatorPhase,
   type SystemIndicator,
 } from "@/content/system-v3";
-import { statistaHorizontalBarOption, type ChartTheme } from "@/lib/charts/theme";
 import { cn } from "@/lib/utils";
 
 const FORM_FILTERS: readonly { key: DataForm; label: string }[] = [
@@ -24,6 +20,12 @@ const FORM_FILTERS: readonly { key: DataForm; label: string }[] = [
   { key: "text", label: "含结构化文本" },
 ];
 
+const PHASE_LABEL: Record<IndicatorPhase, string> = {
+  phase1: "已上线",
+  partial: "重点覆盖",
+  later: "规划拓展",
+};
+
 function stripLevel1Prefix(name: string) {
   return name.replace(/^[一二三四五六七八九十]+、/, "");
 }
@@ -31,63 +33,6 @@ function stripLevel1Prefix(name: string) {
 function stripLevel2Prefix(name: string) {
   return name.replace(/^（[一二三四五六七八九十]+）/, "");
 }
-
-function formatHeadlineMetric(metric: string) {
-  return metric
-    .replace("二期规划接入", "规划拓展接入")
-    .replace("一期纳入", "已上线")
-    .replace("二期规划", "规划拓展");
-}
-
-function renderCoverageCell(phase: IndicatorPhase) {
-  if (phase === "phase1") {
-    return (
-      <Tag size="sm" tone="info">
-        已上线
-      </Tag>
-    );
-  }
-  if (phase === "partial") {
-    return (
-      <Tag size="sm" tone="neutral">
-        重点覆盖
-      </Tag>
-    );
-  }
-  return <span className="caption text-ink-muted">规划拓展</span>;
-}
-
-const OVERVIEW_TABLE_COLUMNS: readonly StatistaTableColumn[] = [
-  { key: "domain", title: "一级业务领域" },
-  { key: "l2Count", title: "二级分类（类）", align: "right" },
-  { key: "total", title: "三级指标（项）", align: "right" },
-  { key: "share", title: "体系占比", align: "right" },
-  { key: "online", title: "已上线及重点覆盖（项）", align: "right" },
-];
-
-const OVERVIEW_DOMAIN_DATA = LEVEL1_SECTIONS.map((sec) => {
-  const items = SYSTEM_INDICATORS.filter((i) => i.level1 === sec.name);
-  const l2Count = new Set(items.map((i) => i.level2)).size;
-  const onlineCount = items.filter((i) => i.phase1).length;
-  const pct = ((items.length / SYSTEM_TOTAL) * 100).toFixed(1);
-  return {
-    id: sec.id,
-    domain: stripLevel1Prefix(sec.name),
-    l2Count,
-    total: items.length,
-    share: `${pct}%`,
-    online: onlineCount,
-    barLabel: `${items.length} 项（${pct}%）`,
-  };
-}).sort((a, b) => b.total - a.total);
-
-const OVERVIEW_TABLE_ROWS: readonly Record<string, string | number>[] = OVERVIEW_DOMAIN_DATA.map((d) => ({
-  domain: d.domain,
-  l2Count: d.l2Count,
-  total: d.total,
-  share: d.share,
-  online: d.online,
-}));
 
 export default function SystemPage() {
   const [params, setParams] = useSearchParams();
@@ -190,19 +135,6 @@ export default function SystemPage() {
 
   const hasActiveFilter = Boolean(rawQuery) || onlineOnly || selectedForms.length > 0;
 
-  const overviewChartOption = useCallback(
-    (t: ChartTheme) =>
-      statistaHorizontalBarOption(t, {
-        categories: OVERVIEW_DOMAIN_DATA.map((d) => d.domain),
-        values: OVERVIEW_DOMAIN_DATA.map((d) => d.total),
-        labels: OVERVIEW_DOMAIN_DATA.map((d) => d.barLabel),
-        highlightTopN: 2,
-        rightPadding: 116,
-        max: 14,
-      }),
-    [],
-  );
-
   const columns: DataTableColumn<SystemIndicator>[] = useMemo(
     () => [
       { key: "seq", title: "序号", type: "code", colClassName: "w-14" },
@@ -253,36 +185,27 @@ export default function SystemPage() {
         type: "status",
         colClassName: "w-26",
         value: (r) => r.phase,
-        cell: (r) => renderCoverageCell(r.phase),
+        cell: (r) => (
+          <span
+            className={cn(
+              "caption whitespace-nowrap",
+              r.phase === "phase1" ? "font-semibold text-brand-navy" : "text-ink-muted",
+            )}
+          >
+            {PHASE_LABEL[r.phase]}
+          </span>
+        ),
       },
     ],
     [],
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      <header className="grid gap-5">
-        <div className="grid gap-1.5">
-          <p className="caption text-ink-muted">方法论与数据字典</p>
-          <h1 className="title-page text-brand-navy">指标目录（V3.0）</h1>
-          <p className="max-w-3xl body text-ink">
-            按 6 大业务领域、14 个二级分类组织全部 33 项三级监测指标，统一界定计量单位、数据形态、更新频度与权威统计口径。
-          </p>
-        </div>
-
-        <div className="border-t-2 border-brand-navy border-b border-border py-4">
-          <div className="grid grid-cols-2 gap-y-4 sm:grid-cols-4 sm:divide-x sm:divide-border lg:grid-cols-5">
-            <SummaryStat label="一级业务领域" value={SYSTEM_L1} className="pr-4" />
-            <SummaryStat label="二级指标分类" value={SYSTEM_L2} className="sm:px-5" />
-            <SummaryStat label="三级监测指标" value={SYSTEM_TOTAL} className="pr-4 sm:px-5" />
-            <SummaryStat label="已上线及重点覆盖" value={SYSTEM_PHASE1} className="sm:pl-5 lg:px-5" />
-            <div className="col-span-2 flex flex-col justify-between gap-1 border-t border-border pt-3 sm:col-span-4 lg:col-span-1 lg:border-t-0 lg:pt-0 lg:pl-5">
-              <p className="body-sm font-semibold text-brand-navy">日度 / 月度 / 季度 / 年度权威同步</p>
-              <p className="caption text-ink-muted">数据更新机制</p>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-6 md:px-8 md:py-8">
+      <PageHead
+        title="指标目录"
+        link={{ label: "全部统计成果 →", to: "/statistics" }}
+      />
 
       {hasActiveFilter && (
         <div
@@ -330,7 +253,7 @@ export default function SystemPage() {
                           : "cursor-pointer border-l-2 border-transparent text-ink hover:text-brand-navy",
                     )}
                   >
-                    <span className="min-w-0">{s.name}</span>
+                    <span className="min-w-0">{stripLevel1Prefix(s.name)}</span>
                     <span className="shrink-0 caption tabular-nums text-ink-muted">{count}</span>
                   </button>
                 </li>
@@ -381,69 +304,39 @@ export default function SystemPage() {
           </fieldset>
         </nav>
 
-        <div className="min-w-0 flex-1 grid gap-10">
-          {!rawQuery && (
-            <StatistaFigure
-              id="fig-system-overview"
-              eyebrow="体系结构总览"
-              title="企业与机构、政策与监管两大领域合计覆盖逾六成核心监测指标"
-              subtitle="《医疗器械产业数据系统指标体系》6 大一级业务领域三级指标数量分布（单位：项）"
-              badge={{ label: "共 6 大领域 · 33 项三级指标", tone: "info" }}
-              option={overviewChartOption}
-              ariaLabel="医疗器械产业数据系统指标体系六大一级业务领域三级指标数量分布：企业与机构 12 项、政策与监管 9 项、审评注册与上市准入 4 项、产品 4 项、知识产权与标准 3 项、进出口贸易 1 项"
-              height={208}
-              tableColumns={OVERVIEW_TABLE_COLUMNS}
-              tableRows={OVERVIEW_TABLE_ROWS}
-              exportName="mdes-system-v3-overview"
-              source="机械工业仪器仪表综合技术经济研究所（ITEI）《医疗器械产业数据系统指标体系（V3.0）》"
-              note="全体系共设 6 大一级业务领域、14 个二级分类、33 项三级监测指标。"
-            />
-          )}
-
+        <div className="grid min-w-0 flex-1 gap-10">
           {byLevel1.length === 0 ? (
             <div className="grid gap-2 border-y border-border py-8">
-              <p className="body text-ink">没有符合当前检索与筛选条件的三级指标。</p>
+              <p className="body text-ink">没有符合当前筛选条件的三级指标。</p>
               <p className="body-sm text-ink-muted">
-                可尝试放宽左侧目录筛选条件，或{" "}
+                可放宽左侧筛选条件，或{" "}
                 <button
                   type="button"
                   onClick={resetAllFilters}
                   className="cursor-pointer body-sm text-link hover:underline focus-ring"
                 >
                   重置全部筛选条件
-                </button>{" "}
-                查看完整 33 项三级指标目录。
+                </button>
+                。
               </p>
             </div>
           ) : (
             byLevel1.map((section) => {
-              const l2Count = new Set(section.items.map((i) => i.level2)).size;
+              const titleText = stripLevel1Prefix(section.name);
               return (
-                <section key={section.id} id={section.id} className="grid scroll-mt-24 gap-4">
-                  <div className="grid gap-2 border-b-2 border-brand-navy pb-3">
+                <section key={section.id} id={section.id} className="grid scroll-mt-24 gap-3">
+                  <div className="grid gap-1 border-b-2 border-brand-navy pb-2.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h2 className="title-section text-brand-navy">{section.name}</h2>
-                      <p className="caption text-ink-muted">
-                        二级 {l2Count} 类 · 三级 {section.items.length} 项
-                        <TextLink to={section.subpageHref} className="body-sm ml-2.5">
-                          {section.subpageLabel} →
-                        </TextLink>
-                      </p>
+                      <h2 className="title-section text-brand-navy">{titleText}</h2>
+                      <TextLink to={section.subpageHref} className="body-sm">
+                        {section.subpageLabel} →
+                      </TextLink>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                      <p className="body-sm text-ink-muted">{section.summary}</p>
-                      <Tag
-                        size="sm"
-                        tone={section.id === "l1-ip" ? "neutral" : "info"}
-                        className="h-auto py-0.5 whitespace-normal"
-                      >
-                        {formatHeadlineMetric(section.headlineMetric)}
-                      </Tag>
-                    </div>
+                    <p className="body-sm text-ink-muted">{section.summary}</p>
                   </div>
 
                   <DataTable
-                    caption={`${section.name}三级指标目录`}
+                    caption={`${titleText}三级指标目录`}
                     columns={columns}
                     data={section.items}
                     getRowId={(r) => r.seq}
@@ -456,19 +349,10 @@ export default function SystemPage() {
           )}
 
           <p className="border-t border-border pt-3 caption text-ink-muted">
-            编排说明：指标序号（01–38）沿用体系标准编码，历史精简合并条目保留原位编号以保持跨期文献与专报引用稳定。
+            编排说明：指标序号（01–38）沿用 V2.0 标准编码，历史精简合并条目保留原位编号以维持跨期文献与报告引用稳定。
           </p>
         </div>
       </div>
-    </div>
-  );
-}
-
-function SummaryStat({ label, value, className }: { label: string; value: number; className?: string }) {
-  return (
-    <div className={cn("grid content-start gap-0.5", className)}>
-      <p className="numeral-lg text-brand-navy tabular-nums">{formatNumber(value)}</p>
-      <p className="caption text-ink-muted">{label}</p>
     </div>
   );
 }

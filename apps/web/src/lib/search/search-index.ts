@@ -15,7 +15,7 @@ import {
   type TradeOverviewResponse,
   type UnifiedSearchHit,
 } from "@mdes/shared";
-import { DATA_FORM_LABEL, SYSTEM_INDICATORS } from "@/content/system-v3";
+import { DATA_FORM_LABEL, formatIndicatorFrequency, SYSTEM_INDICATORS } from "@/content/system-v3";
 import { formatDateTime } from "@/lib/datetime";
 import { MAPPERS } from "@/lib/import-mappers";
 import { IMPORT_STATUS } from "@/lib/labels";
@@ -129,7 +129,9 @@ export function resolveCatalogDirectHref(record: CatalogRecord): string {
 export function mapSeedStatisticToSuggestion(stat: Statistic): SearchSuggestionItem {
   const kpiText = stat.summary_kpi.headline_value.endsWith("%")
     ? stat.summary_kpi.headline_value
-    : `${stat.summary_kpi.headline_value} ${stat.summary_kpi.unit}`;
+    : stat.summary_kpi.unit === "%"
+      ? `${stat.summary_kpi.headline_value}%`
+      : `${stat.summary_kpi.headline_value} ${stat.summary_kpi.unit}`;
   const directHref = `/statistics/${encodeURIComponent(stat.statistic_id)}`;
   const sourceOrg = stat.sources.map((s) => `${s.organization} ${s.document_title}`).join(" ");
 
@@ -137,17 +139,16 @@ export function mapSeedStatisticToSuggestion(stat: Statistic): SearchSuggestionI
     id: stat.statistic_id,
     scope: "/statistics",
     scopeLabel: "统计成果库",
-    badge: `统计 v${stat.version}`,
+    badge: "统计成果",
     title: stat.title,
     subtitle: `${stat.summary_kpi.period}：${kpiText} · ${stat.subtitle}`,
     href: buildPublicSearchUrl({ q: stat.title.slice(0, 12), scope: "/statistics", item: stat.statistic_id }),
     subpageHref: directHref,
     fields: [
-      { label: "统计编号与版本", value: `${stat.statistic_id}（v${stat.version}）` },
       { label: "核心读数", value: `${stat.summary_kpi.period} · ${kpiText}` },
-      { label: "研判洞察", value: stat.insight },
+      { label: "核心结论", value: stat.insight },
       { label: "覆盖范围", value: `${stat.coverage.time_span} · ${stat.coverage.geographic_scope}` },
-      { label: "权威来源", value: stat.sources.map((s) => `${s.organization}《${s.document_title}》`).join("；") },
+      { label: "数据来源", value: stat.sources.map((s) => `${s.organization}《${s.document_title}》`).join("；") },
     ],
     keywords: `${stat.statistic_id} ${stat.slug} ${stat.title} ${stat.subtitle} ${stat.insight} ${stat.topic_tags.join(" ")} ${stat.indicator_refs.v3_seqs.join(" ")} ${(stat.entity_refs.hs_codes ?? []).join(" ")} ${(stat.entity_refs.product_models ?? []).join(" ")} ${(stat.entity_refs.enterprises ?? []).join(" ")} ${sourceOrg}`.toLowerCase(),
   };
@@ -188,10 +189,10 @@ export function mapCatalogRecordToSuggestion(record: CatalogRecord): SearchSugge
     href: buildPublicSearchUrl({ q: record.code ?? record.title.slice(0, 12), scope, item: record.id }),
     subpageHref: directHref,
     fields: [
-      ...(record.code ? [{ label: "规范编码 / 文号", value: record.code }] : []),
+      ...(record.code ? [{ label: "编号 / 文号", value: record.code }] : []),
       ...record.summary_fields.map((f) => ({ label: f.label, value: f.value })),
       {
-        label: "权威出处",
+        label: "数据来源",
         value: `${record.source_title}${record.source_page ? `（${record.source_page}）` : ""}`,
       },
     ],
@@ -279,7 +280,7 @@ const V2_SEED_CODES = new Set<string>(
 );
 
 export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
-  // 0. V2 一等公民标准统计成果与权威目录实体（优先命中并直达各拆分详情/核验页）
+  // 0. 已发布统计成果与核心目录条目（优先命中并直达各详情与查询页）
   ...V2_SEED_STATISTICS.map(mapSeedStatisticToSuggestion),
   ...V2_SEED_CATALOG_RECORDS.map(mapCatalogRecordToSuggestion),
 
@@ -302,7 +303,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
         fields: [
           { label: "编号 / 注册证号", value: r.certOrCode },
           { label: "准入通道", value: r.channelLabel },
-          { label: "器械品类赛道", value: r.category },
+          { label: "器械品类", value: r.category },
           { label: "注册人 / 备案人", value: r.registrant },
           { label: "来源与产地", value: r.originRegion },
           { label: "批准 / 公示日期", value: r.approvalDate },
@@ -331,9 +332,9 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
           { label: "资质与板块", value: e.boardLabel },
           { label: "注册省市", value: e.province },
           { label: "批次与上市形态", value: e.statusBatch },
-          { label: "器械营收与研发强度", value: e.revenueAndRd },
-          { label: "国际化与市场注记", value: e.overseasNote },
-          { label: "核心装备产线", value: e.coreBusiness },
+          { label: "营收与研发投入", value: e.revenueAndRd },
+          { label: "境外业务说明", value: e.overseasNote },
+          { label: "主要产品线", value: e.coreBusiness },
         ],
         keywords: `${e.shortName} ${e.entityCode} ${e.coreBusiness} ${e.boardLabel} ${e.province} ${e.statusBatch} ${e.revenueAndRd} ${e.overseasNote}`.toLowerCase(),
       };
@@ -357,7 +358,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
         { label: "所在省市", value: inst.province },
         { label: "依托建设单位", value: inst.hostUnit },
         { label: "批复与资质说明", value: inst.qualificationNote },
-        { label: "专业攻关领域", value: inst.specialtyScope },
+        { label: "专业领域", value: inst.specialtyScope },
       ],
       keywords: `${inst.name} ${inst.hostUnit} ${inst.categoryLabel} ${inst.province} ${inst.specialtyScope} ${inst.qualificationNote}`.toLowerCase(),
     };
@@ -395,13 +396,13 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       scopeLabel: "进出口贸易",
       badge: "海关大类",
       title: c.category,
-      subtitle: `HS ${c.hsRange} · 出口 ${c.exportUsd} 亿美元 / 进口 ${c.importUsd} 亿美元（CR3 ${c.importCr3}）`,
+      subtitle: `税号 ${c.hsRange} · 出口 ${c.exportUsd} 亿美元 / 进口 ${c.importUsd} 亿美元（CR3 ${c.importCr3}）`,
       href: buildPublicSearchUrl({ q: c.category, scope: "/trade", item: id }),
       subpageHref: `/trade?q=${encodeURIComponent(c.category)}#trade-directory-heading`,
       fields: [
-        { label: "海关 HS 编码范围", value: c.hsRange },
-        { label: "出口额（2026Q1-Q3）", value: `${c.exportUsd.toFixed(1)} 亿美元（同比 ${c.yoy}）` },
-        { label: "进口额（2026Q1-Q3）", value: `${c.importUsd.toFixed(1)} 亿美元` },
+        { label: "海关税号范围", value: c.hsRange },
+        { label: "出口额（2026 年前三季度）", value: `${c.exportUsd.toFixed(1)} 亿美元（同比 ${c.yoy}）` },
+        { label: "进口额（2026 年前三季度）", value: `${c.importUsd.toFixed(1)} 亿美元` },
         { label: "贸易顺逆差", value: `${c.surplusUsd >= 0 ? "+" : ""}${c.surplusUsd.toFixed(1)} 亿美元` },
         { label: "进口来源国集中度 CR3", value: c.importCr3 },
         { label: "前三位原产国", value: c.topOrigins },
@@ -421,9 +422,9 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       href: buildPublicSearchUrl({ q: h.hsCode, scope: "/trade", item: id }),
       subpageHref: `/trade?tab=hs&q=${encodeURIComponent(h.hsCode)}#trade-directory-heading`,
       fields: [
-        { label: "8 位海关 HS 税号", value: h.hsCode },
+        { label: "8 位海关税号", value: h.hsCode },
         { label: "归属海关品类", value: h.category },
-        { label: "进口规模（2026Q1-Q3）", value: `${h.importUsd.toFixed(1)} 亿美元` },
+        { label: "进口规模（2026 年前三季度）", value: `${h.importUsd.toFixed(1)} 亿美元` },
         { label: "进口来源集中度 CR3", value: h.cr3 },
         { label: "前三大进口来源国", value: h.topOrigins },
         { label: "供应链结构说明", value: h.supplyNote },
@@ -469,8 +470,8 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
           { label: "报告序列", value: b.series },
           { label: "发布日期", value: b.date },
           { label: "核心摘要", value: b.summary },
-          { label: "关键研判结论", value: b.keyFindings.join("；") },
-          { label: "标准文献引用", value: b.citation },
+          { label: "主要结论", value: b.keyFindings.join("；") },
+          { label: "文献引用", value: b.citation },
         ],
         keywords: `${b.title} ${b.series} ${b.summary} ${b.keyFindings.join(" ")}`.toLowerCase(),
       };
@@ -492,7 +493,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
         { label: "发文机关与层级", value: `${p.agency}（${p.level}）` },
         { label: "发布日期", value: p.publishDate },
         { label: "政策主题", value: p.topic },
-        { label: "核心医疗装备条款摘要", value: p.clauseSummary },
+        { label: "条款摘要", value: p.clauseSummary },
       ],
       keywords: `${p.docNo} ${p.title} ${p.agency} ${p.topic} ${p.level} ${p.clauseSummary}`.toLowerCase(),
     };
@@ -510,9 +511,9 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       subpageHref: `/regulation/registrations?subkind=guideline&q=${encodeURIComponent(g.title.slice(0, 8))}`,
       fields: [
         { label: "通告文号", value: g.noticeNo },
-        { label: "技术审评赛道", value: `${g.category}（分类目录 ${g.classCode}）` },
+        { label: "审评类别", value: `${g.category}（分类目录 ${g.classCode}）` },
         { label: "发布年份与状态", value: `${g.year} · ${g.versionStatus}` },
-        { label: "核心审评关注要点", value: g.reviewPoints },
+        { label: "审评关注要点", value: g.reviewPoints },
       ],
       keywords: `${g.noticeNo} ${g.title} ${g.category} ${g.classCode} ${g.reviewPoints}`.toLowerCase(),
     };
@@ -566,16 +567,16 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       scopeLabel: "指标与口径",
       badge: `指标 ${ind.seq}`,
       title: `${ind.seq} ${ind.name}`,
-      subtitle: `${ind.level1.replace(/^[一二三四五六]、/, "")} · 来源：${ind.source} · 频度：${ind.frequency}`,
+      subtitle: `${ind.level1.replace(/^[一二三四五六]、/, "")} · 来源：${ind.source} · ${formatIndicatorFrequency(ind.frequency)}`,
       href: `/system/${ind.seq}`,
       subpageHref: `/system/${ind.seq}`,
       fields: [
         { label: "所属领域与二级分类", value: `${ind.level1} / ${ind.level2}` },
-        { label: "权威数据来源", value: ind.source },
-        { label: "计量单位与更新频度", value: `${ind.unit} · ${ind.frequency}` },
+        { label: "数据来源", value: ind.source },
+        { label: "计量单位与更新频度", value: `${ind.unit} · ${formatIndicatorFrequency(ind.frequency)}` },
         { label: "数据形态", value: ind.dataForms.map((f) => DATA_FORM_LABEL[f]).join("、") },
-        { label: "记录内容定义", value: ind.recordWhat },
-        { label: "可回答典型问题", value: ind.canAnswer.join(" ") },
+        { label: "记录内容", value: ind.recordWhat },
+        { label: "常见分析问题", value: ind.canAnswer.join(" ") },
       ],
       keywords: `${ind.seq} ${ind.name} ${ind.level1} ${ind.level2} ${ind.source} ${ind.frequency} ${ind.recordWhat} ${ind.canAnswer.join(" ")} ${ind.v12Codes.join(" ")}`.toLowerCase(),
     }),
@@ -639,8 +640,8 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       subpageHref: `/trade?period=${periodParam}&tab=categories&q=${encodeURIComponent(c.category)}#trade-directory-heading`,
       fields: [
         { label: "统计期间与字典", value: `${snap.period} · 字典 ${snap.dictVersion}` },
-        { label: "发布版本 releaseId", value: snap.releaseId },
-        { label: "包含 HS8 税号数", value: `${c.hs8Count} 项（${c.hsRange}）` },
+        { label: "发布版本", value: snap.releaseId },
+        { label: "包含 8 位海关税号数", value: `${c.hs8Count} 项（${c.hsRange}）` },
         { label: "出口额", value: `${formatUsdToYi(c.exportUsd, 4)} 亿美元（${c.exportUsd.toLocaleString("zh-CN")} 美元，同比 ${formatYoyPct(c.exportYoyPct)}）` },
         { label: "进口额", value: `${formatUsdToYi(c.importUsd, 4)} 亿美元（${c.importUsd.toLocaleString("zh-CN")} 美元，同比 ${formatYoyPct(c.importYoyPct)}）` },
         { label: "贸易顺逆差", value: `${formatBalanceYi(c.balanceUsd, 4)} 亿美元（${c.balanceUsd.toLocaleString("zh-CN")} 美元）` },
@@ -658,16 +659,16 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       id,
       scope: "/trade",
       scopeLabel: "进出口贸易",
-      badge: `HS8 · ${snap.period}`,
+      badge: `8 位税号 · ${snap.period}`,
       title: `${h.hs8} ${h.itemName}`,
       subtitle: `${h.category} · 进口 ${formatUsdToYi(h.importUsd, 4)} 亿美元 / 出口 ${formatUsdToYi(h.exportUsd, 4)} 亿美元`,
       href: buildPublicSearchUrl({ q: h.hs8, scope: "/trade", item: id }),
       subpageHref: `/trade?period=${periodParam}&tab=hs&q=${encodeURIComponent(h.hs8)}#trade-directory-heading`,
       fields: [
-        { label: "8 位海关 HS 税号", value: `${h.hs8}（HS6 ${h.hs6}）` },
+        { label: "8 位海关税号", value: `${h.hs8}（6 位税号 ${h.hs6}）` },
         { label: "归属一级类别", value: h.category },
         { label: "统计期间与字典", value: `${snap.period} · 字典 ${snap.dictVersion}` },
-        { label: "发布版本 releaseId", value: snap.releaseId },
+        { label: "发布版本", value: snap.releaseId },
         { label: "进口规模", value: `${formatUsdToYi(h.importUsd, 4)} 亿美元（${h.importUsd.toLocaleString("zh-CN")} 美元）` },
         { label: "出口规模", value: `${formatUsdToYi(h.exportUsd, 4)} 亿美元（${h.exportUsd.toLocaleString("zh-CN")} 美元）` },
         { label: "进口来源集中度 CR3", value: cr3Text },

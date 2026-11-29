@@ -1,20 +1,18 @@
 import { useSearchParams } from "react-router";
-import { Page } from "@/components/layout/page";
+import { PageHead } from "@/components/layout/page-head";
 import { Gallery } from "./gallery";
 
 /**
- * /__design 组件验收页：逐个展示 ITEI 组件层的各种状态，浅色与深色各一屏，
- * 与设计系统 showcase.html 对照验收。?theme=light 或 ?theme=dark 只看一种主题。
+ * /__design 组件验收页：逐个展示 ITEI 与 MDES 组件层的各种状态，浅色与深色各一屏。
+ * ?theme=light 或 ?theme=dark 只看一种主题。
  */
 export default function DesignPage() {
   const [params] = useSearchParams();
   const only = params.get("theme");
   const themes: ("light" | "dark")[] = only === "light" || only === "dark" ? [only] : ["light", "dark"];
   return (
-    <Page
-      title="组件验收"
-      lead="ITEI 组件层逐个展示各状态，浅色与深色各一屏，对照设计系统 showcase.html 验收。悬停、按下等动态状态请在页面上操作核对。"
-    >
+    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-6 md:px-8 md:py-8">
+      <PageHead title="组件验收" />
       <div className="grid gap-8">
         {themes.map((theme) => (
           <section
@@ -29,6 +27,6 @@ export default function DesignPage() {
           </section>
         ))}
       </div>
-    </Page>
+    </div>
   );
 }

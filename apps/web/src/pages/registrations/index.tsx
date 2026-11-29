@@ -9,16 +9,9 @@ import {
   IconFilterOff,
   IconSearch,
 } from "@tabler/icons-react";
-import {
-  Breadcrumbs,
-  EmptyState,
-  Field,
-  formatNumber,
-  Tag,
-  TextLink,
-  type TagTone,
-} from "@/components/itei";
+import { EmptyState, Field, formatNumber, TextLink } from "@/components/itei";
 import { FilterSelect, type FilterOption } from "@/components/layout/filter-select";
+import { PageHead } from "@/components/layout/page-head";
 import { QueryError } from "@/components/layout/query-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,11 +21,11 @@ import { cn } from "@/lib/utils";
 
 type SubkindTabKey = "all" | "cert" | "priority" | "guideline";
 
-const SUBKIND_TABS: readonly { key: SubkindTabKey; label: string; desc: string }[] = [
-  { key: "all", label: "全部准入与审评记录", desc: "汇总注册证书、创新获批、优先审批决定与审查指导原则" },
-  { key: "cert", label: "证书（常规与创新注册证）", desc: "常规第三类注册证（reg）与创新特别审查获批证书（innov）" },
-  { key: "priority", label: "优先审批", desc: "临床急需、儿童或罕见病医疗器械优先审批决定事件" },
-  { key: "guideline", label: "审查指导原则", desc: "国家药监局器审中心（CMDE）技术审评指导原则" },
+const SUBKIND_TABS: readonly { key: SubkindTabKey; label: string }[] = [
+  { key: "all", label: "全部" },
+  { key: "cert", label: "注册证书" },
+  { key: "priority", label: "优先审批" },
+  { key: "guideline", label: "审查指导原则" },
 ];
 
 const REGION_OPTIONS: FilterOption[] = [
@@ -40,14 +33,14 @@ const REGION_OPTIONS: FilterOption[] = [
   { value: "北京", label: "北京" },
   { value: "广东", label: "广东" },
   { value: "江苏", label: "江苏" },
-  { value: "全国", label: "全国通用（指导原则）" },
+  { value: "全国", label: "全国" },
 ];
 
-const SUBKIND_BADGE: Record<string, { label: string; tone: TagTone }> = {
-  innov: { label: "创新医疗器械注册证", tone: "info" },
-  reg: { label: "常规医疗器械注册证", tone: "success" },
-  priority: { label: "优先审批通道", tone: "warning" },
-  guideline: { label: "注册审查指导原则", tone: "neutral" },
+const SUBKIND_LABEL: Record<string, string> = {
+  innov: "创新医疗器械注册证",
+  reg: "常规医疗器械注册证",
+  priority: "优先审批",
+  guideline: "注册审查指导原则",
 };
 
 type CoveredModelItem = { slug: string; label: string };
@@ -132,31 +125,10 @@ export default function RegistrationsQueryPage() {
 
   return (
     <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-6 md:px-8 md:py-8">
-      <div className="grid gap-3">
-        <Breadcrumbs
-          items={[
-            { label: "产业总览", href: "/" },
-            { label: "资料查询", href: "/regulation/registrations" },
-            { label: "注册与准入" },
-          ]}
-        />
-
-        <header className="grid gap-2 border-b-2 border-brand-navy pb-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div className="grid gap-1">
-              <p className="label text-brand-navy">资料查询 · V3 指标 01 / 02 / 03 / 24</p>
-              <h1 className="title-page text-brand-navy">医疗器械注册与准入核验库</h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 body-sm">
-              <TextLink to="/statistics/STAT-REG-CLASS3-TREND">查看三类首次注册趋势统计 →</TextLink>
-              <TextLink to="/products">前往产品与型号库 →</TextLink>
-            </div>
-          </div>
-          <p className="max-w-4xl body text-ink-muted">
-            严格区分「注册证书」、「器审中心受理号」、「优先审批审查事件」与「注册审查指导原则」四类记录实体；单张注册证与所覆盖的具体产品型号保持一对多关联，不混写同一编码列。
-          </p>
-        </header>
-      </div>
+      <PageHead
+        title="注册与准入"
+        link={{ label: "三类首次注册趋势 →", to: "/statistics/STAT-REG-CLASS3-TREND" }}
+      />
 
       {/* 子类别切换页签 */}
       <div
@@ -169,9 +141,11 @@ export default function RegistrationsQueryPage() {
           return (
             <button
               key={tab.key}
+              id={`reg-tab-${tab.key}`}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls="reg-results-panel"
               onClick={() => selectTab(tab.key)}
               className={cn(
                 "-mb-px cursor-pointer border-b-2 py-2.5 body-sm transition-colors focus-ring",
@@ -186,8 +160,9 @@ export default function RegistrationsQueryPage() {
         })}
       </div>
 
-      {/* 检索与地区筛选栏 */}
-      <section aria-label="注册与准入筛选条件" className="grid gap-4 border border-border bg-surface-sunken p-4">
+      <div id="reg-results-panel" role="tabpanel" aria-labelledby={`reg-tab-${activeTab}`} className="grid gap-6">
+        {/* 单行筛选栏 */}
+      <section aria-label="注册与准入筛选条件" className="grid gap-3 border-b border-border pb-4">
         <div className="grid gap-4 md:grid-cols-12">
           <Field label="证号 / 产品名 / 注册人 / 器审受理号" className="md:col-span-8">
             <div className="relative flex items-center">
@@ -203,7 +178,7 @@ export default function RegistrationsQueryPage() {
           </Field>
 
           <FilterSelect
-            label="所属省市 / 适用地域"
+            label="所属省市"
             value={region}
             onChange={(val) => void setRegion(val || null)}
             options={REGION_OPTIONS}
@@ -212,44 +187,16 @@ export default function RegistrationsQueryPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 caption text-ink-muted">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>快捷核验样本：</span>
-            <button
-              type="button"
-              onClick={() => {
-                void setSubkindParam(null);
-                void setChannelParam(null);
-                void setQ("国械注准20223061141");
-              }}
-              className="cursor-pointer border border-border bg-surface px-2.5 py-0.5 caption font-semibold text-brand-navy hover:border-brand-navy hover:bg-info-bg focus-ring"
-            >
-              国械注准20223061141（联影 5T 磁共振）
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void setSubkindParam("guideline");
-                void setChannelParam(null);
-                void setQ("磁共振");
-              }}
-              className="cursor-pointer border border-border bg-surface px-2.5 py-0.5 caption font-semibold text-brand-navy hover:border-brand-navy hover:bg-info-bg focus-ring"
-            >
-              磁共振审查指导原则
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span>
-              当前匹配 <strong className="font-semibold tabular-nums text-ink">{formatNumber(filteredItems.length)}</strong> 条记录
-            </span>
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <IconFilterOff size={15} aria-hidden="true" />
-                重置条件
-              </Button>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 caption text-ink-muted">
+          <span>
+            匹配 <strong className="font-semibold tabular-nums text-ink">{formatNumber(filteredItems.length)}</strong> 条记录
+          </span>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              <IconFilterOff size={15} aria-hidden="true" />
+              重置条件
+            </Button>
+          )}
         </div>
       </section>
 
@@ -258,13 +205,13 @@ export default function RegistrationsQueryPage() {
         <QueryError error={catalogQuery.error} onRetry={() => void catalogQuery.refetch()} />
       ) : catalogQuery.isPending && filteredItems.length === 0 ? (
         <div className="grid gap-3" aria-busy="true">
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
         </div>
       ) : filteredItems.length === 0 ? (
         <EmptyState
           title="未找到匹配的注册证、审批决定或审查指导原则"
-          description="请核对注册证编号、器审受理号或切换上方记录类别页签。"
+          description="请核对注册证编号、器审受理号或切换上方记录分类。"
           action={
             hasFilters ? (
               <Button variant="secondary" size="sm" onClick={resetFilters}>
@@ -274,7 +221,7 @@ export default function RegistrationsQueryPage() {
           }
         />
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-border border-b border-border">
           {filteredItems.map((rec) => (
             <RegistrationRecordRow
               key={rec.id}
@@ -285,6 +232,7 @@ export default function RegistrationsQueryPage() {
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }
@@ -298,7 +246,7 @@ function RegistrationRecordRow({
   expanded: boolean;
   onToggle: () => void;
 }) {
-  const badge = SUBKIND_BADGE[record.subkind ?? ""] ?? { label: record.subkind ?? "准入记录", tone: "neutral" as const };
+  const kindLabel = SUBKIND_LABEL[record.subkind ?? ""] ?? record.subkind ?? "准入记录";
   const detail = record.detail ?? {};
   const registrant = typeof detail.registrant === "string" ? detail.registrant : null;
   const registrantSlug = typeof detail.registrant_slug === "string" ? detail.registrant_slug : null;
@@ -309,22 +257,18 @@ function RegistrationRecordRow({
   const coveredModels = Array.isArray(detail.covered_models) ? (detail.covered_models as CoveredModelItem[]) : [];
   const basisLinks = Array.isArray(detail.basis_links) ? (detail.basis_links as BasisLinkItem[]) : [];
 
+  const metaParts = [kindLabel, statusText, record.region, record.period].filter(Boolean);
+
   return (
     <li data-testid={`reg-row-${record.id}`} className="py-5">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="grid min-w-0 flex-1 gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="grid min-w-0 flex-1 gap-1">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 caption text-ink-muted">
               {record.code && <span className="code font-semibold text-brand-navy">{record.code}</span>}
-              <Tag size="sm" tone={badge.tone}>
-                {badge.label}
-              </Tag>
-              <Tag size="sm" tone="success">
-                {statusText}
-              </Tag>
-              {record.region && <span className="caption text-ink-muted">地域：{record.region}</span>}
-              {record.period && <span className="caption text-ink-muted">批准/发布期：{record.period}</span>}
-            </div>
+              {record.code && metaParts.length > 0 && <span aria-hidden="true">·</span>}
+              <span>{metaParts.join(" · ")}</span>
+            </p>
 
             <h2 className="title-sub text-brand-navy">{record.title}</h2>
             <p className="body-sm text-ink-muted">{record.subtitle}</p>
@@ -333,12 +277,12 @@ function RegistrationRecordRow({
           <Button variant="ghost" size="sm" onClick={onToggle} aria-expanded={expanded}>
             {expanded ? (
               <>
-                收起核验档案
+                收起详情
                 <IconChevronUp size={15} aria-hidden="true" />
               </>
             ) : (
               <>
-                展开核验档案
+                展开详情
                 <IconChevronDown size={15} aria-hidden="true" />
               </>
             )}
@@ -346,57 +290,59 @@ function RegistrationRecordRow({
         </div>
 
         {/* 核心关键字段行：注册人、独立器审受理号与覆盖型号清单 */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l-2 border-brand-navy bg-surface-sunken px-3.5 py-2.5 body-sm">
-          {registrant && (
-            <span>
-              <span className="text-ink-muted">注册人：</span>
-              {registrantSlug ? (
-                <TextLink to={`/enterprises/${encodeURIComponent(registrantSlug)}`} className="font-semibold">
-                  {registrant}
-                </TextLink>
-              ) : (
-                <strong className="font-semibold text-ink">{registrant}</strong>
-              )}
-            </span>
-          )}
-
-          {acceptanceNo && (
-            <span className="inline-flex flex-wrap items-center gap-2">
+        {(registrant || acceptanceNo || coveredModels.length > 0) && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l-2 border-brand-navy bg-surface-sunken px-3.5 py-2.5 body-sm">
+            {registrant && (
               <span>
-                <span className="text-ink-muted">器审受理号：</span>
-                <strong className="code font-semibold text-brand-navy">{acceptanceNo}</strong>
+                <span className="text-ink-muted">注册人：</span>
+                {registrantSlug ? (
+                  <TextLink to={`/enterprises/${encodeURIComponent(registrantSlug)}`} className="font-semibold">
+                    {registrant}
+                  </TextLink>
+                ) : (
+                  <strong className="font-semibold text-ink">{registrant}</strong>
+                )}
               </span>
-              {reviewReportUrl && (
-                <a
-                  href={reviewReportUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
-                >
-                  审评报告{reviewReportPage}
-                  <IconExternalLink size={13} aria-hidden="true" />
-                </a>
-              )}
-            </span>
-          )}
+            )}
 
-          {coveredModels.length > 0 && (
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <span className="text-ink-muted">覆盖型号（{coveredModels.length} 项）：</span>
-              {coveredModels.map((mdl, idx) => (
-                <span key={mdl.slug} className="inline-flex items-center gap-1">
-                  <Link
-                    to={`/products/${encodeURIComponent(mdl.slug)}`}
-                    className="font-semibold text-link hover:underline focus-ring"
-                  >
-                    {mdl.label}
-                  </Link>
-                  {idx < coveredModels.length - 1 && <span className="text-ink-muted">、</span>}
+            {acceptanceNo && (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span>
+                  <span className="text-ink-muted">器审受理号：</span>
+                  <strong className="code font-semibold text-brand-navy">{acceptanceNo}</strong>
                 </span>
-              ))}
-            </span>
-          )}
-        </div>
+                {reviewReportUrl && (
+                  <a
+                    href={reviewReportUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+                  >
+                    审评报告{reviewReportPage}
+                    <IconExternalLink size={13} aria-hidden="true" />
+                  </a>
+                )}
+              </span>
+            )}
+
+            {coveredModels.length > 0 && (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span className="text-ink-muted">覆盖型号（{coveredModels.length} 项）：</span>
+                {coveredModels.map((mdl, idx) => (
+                  <span key={mdl.slug} className="inline-flex items-center gap-1">
+                    <Link
+                      to={`/products/${encodeURIComponent(mdl.slug)}`}
+                      className="font-semibold text-link hover:underline focus-ring"
+                    >
+                      {mdl.label}
+                    </Link>
+                    {idx < coveredModels.length - 1 && <span className="text-ink-muted">、</span>}
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+        )}
 
         {expanded && (
           <div className="grid gap-4 border border-border bg-surface p-4">
@@ -431,7 +377,7 @@ function RegistrationRecordRow({
 
             {basisLinks.length > 0 && (
               <div className="grid gap-2 border-t border-border pt-3">
-                <p className="caption font-semibold text-brand-navy">交叉核验原始公文与审评报告出处</p>
+                <p className="caption font-semibold text-brand-navy">原文依据</p>
                 <ul className="grid gap-1.5">
                   {basisLinks.map((b) => (
                     <li key={b.url} className="body-sm">
@@ -452,7 +398,7 @@ function RegistrationRecordRow({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 caption text-ink-muted">
               <span>
-                权威来源：{record.source_title}
+                来源：{record.source_title}
                 {record.source_page ? `（${record.source_page}）` : ""}
               </span>
               {record.source_url && (
@@ -462,7 +408,7 @@ function RegistrationRecordRow({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
                 >
-                  查阅官方发布原件
+                  查看原文
                   <IconExternalLink size={13} aria-hidden="true" />
                 </a>
               )}

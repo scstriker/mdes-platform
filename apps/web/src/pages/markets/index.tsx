@@ -4,30 +4,25 @@ import { IconExternalLink, IconRotate } from "@tabler/icons-react";
 import {
   matchesQuery,
   V2_SEED_CATALOG_RECORDS,
-  V2_SEED_STATISTICS,
   type CatalogRecord,
   type ClinicalActivationItem,
 } from "@mdes/shared";
 import {
-  Breadcrumbs,
   DataTable,
-  Descriptions,
-  Notice,
   SectionTitle,
-  Tag,
   TextLink,
   type DataTableColumn,
 } from "@/components/itei";
-import { StatisticFigure } from "@/components/layout/statista-figure";
+import { PageHead } from "@/components/layout/page-head";
 import { Button } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/input";
-import { useCatalogList, useStatisticDetail } from "@/lib/api/queries";
+import { useCatalogList } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_OPTIONS = [
   { value: "", label: "全部品类" },
-  { value: "mri", label: "磁共振成像 (mri)" },
-  { value: "surgical-robot", label: "手术机器人 (surgical-robot)" },
+  { value: "mri", label: "磁共振成像" },
+  { value: "surgical-robot", label: "手术机器人" },
 ] as const;
 
 const REGION_OPTIONS = [
@@ -83,15 +78,10 @@ function mapDealRecordToRow(rec: CatalogRecord): MarketDealRow {
   };
 }
 
-function findSeedStat(id: string) {
-  return V2_SEED_STATISTICS.find((s) => s.statistic_id === id)!;
-}
-
 /**
- * 品类市场与公开招采监测页（/markets 与 /markets/:slug）：
- * - 首屏呈现品类、地区、年份筛选器并与 URL 查询参数实时同步；
- * - 严格分离「可逐笔核查公告原文的公立医院公开采购样本」与「全国市场规模核算及预测（STAT-MKT-MRI-PROCUREMENT）」；
- * - 关联海关整机（90181310）与零件（90181390）贸易统计及已核实医院临床启用事件。
+ * 品类市场页（/markets 与 /markets/:slug）：
+ * - 首屏直达紧凑筛选栏、公开采购记录表与已核实临床启用记录；
+ * - 底部提供单行参考链接直达全国市场规模统计及海关成套装置/零件贸易查询。
  */
 export default function MarketsPage() {
   const { slug } = useParams<{ slug?: string }>();
@@ -113,12 +103,6 @@ export default function MarketsPage() {
     period: period || undefined,
     q: trimmedQ || undefined,
   });
-
-  const mriSizingQuery = useStatisticDetail("STAT-MKT-MRI-PROCUREMENT");
-  const mriTradeQuery = useStatisticDetail("STAT-TRD-MRI-HS8");
-
-  const mriSizingStat = mriSizingQuery.data?.statistic ?? findSeedStat("STAT-MKT-MRI-PROCUREMENT");
-  const mriTradeStat = mriTradeQuery.data?.statistic ?? findSeedStat("STAT-TRD-MRI-HS8");
 
   const dealRecords = useMemo(() => {
     if (catalogQuery.data) {
@@ -186,11 +170,11 @@ export default function MarketsPage() {
         cell: (row) => (
           <div className="grid min-w-0 gap-0.5">
             <span className="font-semibold text-ink">{row.buyer}</span>
-            <div className="flex flex-wrap items-center gap-2 caption text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 caption text-ink-muted">
               <span className="code text-brand-navy">{row.projectCode}</span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>{row.region}</span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>{row.subkind}</span>
             </div>
           </div>
@@ -231,7 +215,7 @@ export default function MarketsPage() {
       {
         key: "announcementUrl",
         title: "官方公告原文",
-        colClassName: "w-44",
+        colClassName: "w-40",
         cell: (row) =>
           row.announcementUrl ? (
             <a
@@ -251,135 +235,104 @@ export default function MarketsPage() {
     [],
   );
 
-  const categoryHeadingLabel =
-    category === "mri"
-      ? "医用磁共振成像设备（MRI）品类市场与公开招采监测"
-      : category === "surgical-robot"
-        ? "腔镜与骨科手术机器人品类市场监测"
-        : "医疗器械品类市场与公立医院公开招采监测";
-
   return (
-    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      {/* 面包屑与首屏标题 + 筛选器 */}
-      <header className="grid gap-5 border-b border-border pb-6">
-        <Breadcrumbs
-          items={
-            category === "mri"
-              ? [{ label: "产业总览", href: "/" }, { label: "市场", href: "/markets" }, { label: "磁共振成像 (MRI)" }]
-              : [{ label: "产业总览", href: "/" }, { label: "市场" }]
-          }
-        />
-
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="grid gap-1.5">
-            <p className="label text-brand-navy">品类市场监测 · 公开招采样本与全国规模分列核验</p>
-            <h1 className="title-page text-ink">{categoryHeadingLabel}</h1>
-            <p className="body text-ink-muted">
-              先限定产品品类、地区与年份核查可追溯至原始公告的公立医院中标标的；全国年度销售规模与海关整机/零件进口按各自法定统计口径单列。
-            </p>
-          </div>
-          {hasFilters && (
-            <Button variant="secondary" size="sm" onClick={resetFilters}>
+    <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
+      <PageHead
+        title="品类市场"
+        action={
+          hasFilters ? (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
               <IconRotate size={14} aria-hidden="true" />
-              重置筛选条件
+              重置筛选
             </Button>
-          )}
+          ) : undefined
+        }
+      />
+
+      {/* 紧凑单行筛选栏 */}
+      <div
+        role="region"
+        aria-label="品类市场筛选"
+        className="grid grid-cols-1 gap-3 border border-border bg-surface-sunken p-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div className="grid gap-1">
+          <label htmlFor="markets-category-select" className="caption font-semibold text-ink-muted">
+            产品品类
+          </label>
+          <select
+            id="markets-category-select"
+            value={category}
+            onChange={(e) => updateFilter({ category: e.target.value })}
+            className={cn(controlClass, "h-9 body-sm")}
+          >
+            {CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* 首屏 URL 同步筛选条 */}
-        <div
-          role="region"
-          aria-label="市场样本筛选条"
-          className="grid grid-cols-1 gap-3 border border-border bg-surface-sunken p-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <div className="grid gap-1">
-            <label htmlFor="markets-category-select" className="label text-ink-muted">
-              产品品类
-            </label>
-            <select
-              id="markets-category-select"
-              value={category}
-              onChange={(e) => updateFilter({ category: e.target.value })}
-              className={cn(controlClass, "h-10")}
-            >
-              {CATEGORY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid gap-1">
-            <label htmlFor="markets-region-select" className="label text-ink-muted">
-              采购地区
-            </label>
-            <select
-              id="markets-region-select"
-              value={region}
-              onChange={(e) => updateFilter({ region: e.target.value })}
-              className={cn(controlClass, "h-10")}
-            >
-              {REGION_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid gap-1">
-            <label htmlFor="markets-period-select" className="label text-ink-muted">
-              公告年份
-            </label>
-            <select
-              id="markets-period-select"
-              value={period}
-              onChange={(e) => updateFilter({ period: e.target.value })}
-              className={cn(controlClass, "h-10")}
-            >
-              {PERIOD_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid gap-1">
-            <label htmlFor="markets-keyword-input" className="label text-ink-muted">
-              项目编号/医院/型号检索
-            </label>
-            <input
-              id="markets-keyword-input"
-              type="search"
-              value={rawQ}
-              onChange={(e) => updateFilter({ q: e.target.value })}
-              placeholder="如 西安交大、WXZB(2024)-016、uMR Jupiter"
-              className={cn(controlClass, "h-10")}
-            />
-          </div>
+        <div className="grid gap-1">
+          <label htmlFor="markets-region-select" className="caption font-semibold text-ink-muted">
+            采购地区
+          </label>
+          <select
+            id="markets-region-select"
+            value={region}
+            onChange={(e) => updateFilter({ region: e.target.value })}
+            className={cn(controlClass, "h-9 body-sm")}
+          >
+            {REGION_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
-      </header>
 
-      {/* 第 2 层：公开采购记录主表（置前响应筛选，确保单笔核验一屏直达） */}
-      <section aria-labelledby="public-procurement-heading" className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid gap-1">
-            <SectionTitle level={2} as="h2">
-              <span id="public-procurement-heading">公开采购记录</span>
-            </SectionTitle>
-            <p className="body-sm text-ink-muted">
-              当前筛选命中 <strong className="font-semibold tabular-nums text-brand-navy">{dealRows.length}</strong>{" "}
-              笔已核实公立医疗机构公开招采成交记录
-              {coveredRegions.length > 0 ? `（覆盖地区：${coveredRegions.join("、")}）` : ""}。点击型号可查看技术参数与注册证，点击公告直达采购人原始网页。
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 body-sm">
-            <TextLink to="/markets?category=mri&region=陕西&period=2024">
-              快捷筛选：陕西 · 2024 · 磁共振
-            </TextLink>
-          </div>
+        <div className="grid gap-1">
+          <label htmlFor="markets-period-select" className="caption font-semibold text-ink-muted">
+            公告年份
+          </label>
+          <select
+            id="markets-period-select"
+            value={period}
+            onChange={(e) => updateFilter({ period: e.target.value })}
+            className={cn(controlClass, "h-9 body-sm")}
+          >
+            {PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid gap-1">
+          <label htmlFor="markets-keyword-input" className="caption font-semibold text-ink-muted">
+            项目编号 / 医院 / 型号
+          </label>
+          <input
+            id="markets-keyword-input"
+            type="search"
+            value={rawQ}
+            onChange={(e) => updateFilter({ q: e.target.value })}
+            placeholder="如 西安交大、WXZB(2024)-016、uMR Jupiter"
+            className={cn(controlClass, "h-9 body-sm")}
+          />
+        </div>
+      </div>
+
+      {/* 公开采购记录主表 */}
+      <section aria-labelledby="public-procurement-heading" className="grid gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <SectionTitle level={2} as="h2">
+            <span id="public-procurement-heading">公开采购记录</span>
+          </SectionTitle>
+          <span className="caption tabular-nums text-ink-muted">
+            共 {dealRows.length} 笔{coveredRegions.length > 0 ? ` · ${coveredRegions.join("、")}` : ""}
+          </span>
         </div>
 
         <DataTable
@@ -388,109 +341,38 @@ export default function MarketsPage() {
           data={dealRows}
           getRowId={(r) => r.id}
           loading={catalogQuery.isLoading && !catalogQuery.data && dealRows.length === 0}
-          empty="当前品类、地区与年份组合下暂无已核实的公开采购公告样本，请调整或重置筛选条件。"
+          empty="当前筛选条件下暂无公开采购记录，请调整或重置筛选。"
         />
       </section>
 
-      {/* 第 3 层：样本覆盖边界说明（左） + 全国市场规模与海关整机零件进口统计（右） */}
-      <section aria-labelledby="markets-sizing-heading" className="grid gap-6 border-t border-border pt-8 lg:grid-cols-12">
-        <div className="grid content-start gap-4 lg:col-span-4">
-          <SectionTitle level={2} as="h2">
-            <span id="markets-sizing-heading">样本覆盖与全国规模口径说明</span>
-          </SectionTitle>
-
-          <Notice tone="info" title="单笔公开采购样本与全国销售规模严格分列">
-            上方「公开采购记录」仅统计已关联原始中标公告的公立医院具体标包（当前命中 {dealRows.length}{" "}
-            笔）；右侧「国内医用 MRI 市场规模」为全国二级及以上公立医院招采与上市厂商分部综合核算值（2026–2027 年为截至 2025-12 冻结预测），两者严禁混算。
-          </Notice>
-
-          <Descriptions
-            columns={1}
-            items={[
-              {
-                term: "已核验公开招采样本范围",
-                value: `共 ${dealRows.length} 笔成交标的 · 覆盖 ${coveredRegions.length > 0 ? coveredRegions.join("、") : "暂无匹配地区"} · 保留项目编号、数量、币种与原公告链接`,
-              },
-              {
-                term: "全国规模核算统计（STAT-MKT-MRI-PROCUREMENT）",
-                value: "2025 年国内医用 MRI 实际规模 124.6 亿元；2026 年预测 136.0 亿元（冻结时点 2025-12）",
-              },
-              {
-                term: "海关整机与零件进口对账（STAT-TRD-MRI-HS8）",
-                value: (
-                  <div className="grid gap-1.5">
-                    <span>2024 年成套装置（90181310）进口 263.11 百万美元，零件（90181390）进口 312.48 百万美元。</span>
-                    <div className="flex flex-wrap items-center gap-3 body-sm">
-                      <TextLink to="/trade?q=90181310" className="font-semibold">
-                        查 90181310 成套装置 →
-                      </TextLink>
-                      <TextLink to="/trade?q=90181390" className="font-semibold">
-                        查 90181390 磁共振零件 →
-                      </TextLink>
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                term: "关联型号与技术路线",
-                value: (
-                  <div className="flex flex-wrap items-center gap-3 body-sm">
-                    <TextLink to="/products/umr-jupiter">uMR Jupiter 型号档案</TextLink>
-                    <TextLink to="/products/umr-880">uMR 880 型号档案</TextLink>
-                    <TextLink to="/technologies/ultra-high-field-5t-mri">5T 超导磁共振技术</TextLink>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </div>
-
-        <div className="grid gap-6 lg:col-span-8">
-          <StatisticFigure
-            id="fig-markets-mri-procurement"
-            eyebrow="全国规模核算与历史预测对照 · STAT-MKT-MRI-PROCUREMENT"
-            statistic={mriSizingStat}
-            height={264}
-          />
-
-          <StatisticFigure
-            id="fig-markets-mri-hs8"
-            eyebrow="跨境供应链对照 · 整机 90181310 vs 零件 90181390"
-            statistic={mriTradeStat}
-            height={264}
-          />
-        </div>
-      </section>
-
-      {/* 第 4 层：经官方公告核实的医院临床启用记录（与采购中标记录独立列示） */}
+      {/* 已核实医院临床启用记录（与采购中标记录分列） */}
       {verifiedActivations.length > 0 && (
-        <section aria-labelledby="markets-activations-heading" className="grid gap-4 border-t border-border pt-8">
-          <div className="grid gap-1">
-            <SectionTitle level={2} as="h2">
-              <span id="markets-activations-heading">已核实的临床开机启用事件</span>
-            </SectionTitle>
-            <p className="body-sm text-ink-muted">
-              依据卫生健康行政部门或公立医院正式启用通告整理，独立于政府采购中标日期统计。
-            </p>
-          </div>
+        <section aria-labelledby="markets-activations-heading" className="grid gap-3 border-t border-border pt-6">
+          <SectionTitle level={2} as="h2">
+            <span id="markets-activations-heading">已核实临床启用记录</span>
+          </SectionTitle>
 
           <ul className="divide-y divide-border border-y border-border">
             {verifiedActivations.map((act) => (
-              <li key={`${act.hospital}-${act.activated_date}`} className="flex flex-wrap items-center justify-between gap-4 py-4">
-                <div className="grid gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Tag size="sm" tone="success">
-                      正式开机启用
-                    </Tag>
+              <li
+                key={`${act.hospital}-${act.activated_date}`}
+                className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 py-3.5"
+              >
+                <div className="grid min-w-0 gap-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span className="font-semibold text-ink">{act.hospital}</span>
-                    <span className="caption text-ink-muted">（{act.city} · 启用日期 {act.activated_date}）</span>
+                    <span className="caption text-ink-muted">
+                      {act.city} · {act.activated_date} 启用
+                    </span>
                   </div>
                   <p className="body-sm text-ink-muted">
-                    关联型号：
-                    <TextLink to={`/products/${encodeURIComponent(act.modelSlug)}`} className="mx-1 font-semibold">
+                    <TextLink to={`/products/${encodeURIComponent(act.modelSlug)}`} className="font-semibold">
                       {act.modelLabel}
                     </TextLink>
-                    · {act.summary}
+                    <span aria-hidden="true" className="mx-1.5">
+                      ·
+                    </span>
+                    <span>{act.summary}</span>
                   </p>
                 </div>
 
@@ -498,7 +380,7 @@ export default function MarketsPage() {
                   href={act.source_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                  className="inline-flex shrink-0 items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                 >
                   <span>{act.source_title}</span>
                   <IconExternalLink size={14} aria-hidden="true" />
@@ -508,6 +390,29 @@ export default function MarketsPage() {
           </ul>
         </section>
       )}
+
+      {/* 底部单行参考链接：全国市场规模统计 + 海关成套装置/零件贸易查询 */}
+      <nav
+        aria-label="相关统计与贸易查询"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-5 body-sm"
+      >
+        <span className="caption font-semibold text-ink-muted">相关统计与贸易查询</span>
+        <TextLink to="/statistics/STAT-MKT-MRI-PROCUREMENT" className="font-semibold">
+          全国医用磁共振市场规模统计
+        </TextLink>
+        <span aria-hidden="true" className="text-ink-muted">
+          ·
+        </span>
+        <TextLink to="/trade?q=90181310" className="font-semibold">
+          查 90181310 成套装置
+        </TextLink>
+        <span aria-hidden="true" className="text-ink-muted">
+          ·
+        </span>
+        <TextLink to="/trade?q=90181390" className="font-semibold">
+          查 90181390 磁共振零件
+        </TextLink>
+      </nav>
     </div>
   );
 }

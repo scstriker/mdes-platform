@@ -53,6 +53,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { V2_SEED_STATISTICS } from "@mdes/shared";
 import { CLIENT_ERROR_CODES, errorMessage, rowErrorMessage, SERVER_ERROR_CODES, useHealth } from "@/lib/api";
+import { PageHead } from "@/components/layout/page-head";
 import { StatisticFigure, StatistaFigure } from "@/components/layout/statista-figure";
 import { baseOption, categoryAxis, LazyChart, valueAxis, type ChartTheme } from "@/lib/charts/lazy-chart";
 import { statistaHorizontalBarOption } from "@/lib/charts/theme";
@@ -224,6 +225,27 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
                   <IconRefresh />
                 </Button>
               }
+            />
+          </div>
+        </div>
+      </Demo>
+
+      <Demo title="PageHead（统一极简页头）" note="一行主标题 + 可选右侧平实链接；深层详情页按需配面包屑">
+        <div className="grid gap-6">
+          <div>
+            <StateLabel>查询列表页页头</StateLabel>
+            <PageHead title="品类市场" link={{ label: "全部统计成果 →", to: "/statistics" }} />
+          </div>
+          <div>
+            <StateLabel>深层详情页页头（带面包屑）</StateLabel>
+            <PageHead
+              title="上海联影医疗科技股份有限公司"
+              breadcrumbs={[
+                { label: "产业总览", href: "/" },
+                { label: "企业", href: "/enterprises" },
+                { label: "联影医疗" },
+              ]}
+              link={{ label: "企业目录 →", to: "/enterprises" }}
             />
           </div>
         </div>
@@ -683,22 +705,38 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
             { name: "一次性医用耗材", cr3: "34.2%" },
           ]}
           exportName="design-statista-demo"
-          source="中国海关 8 位 HS 编码统计数据"
-          note="支持右上角原地切换三线数据表及一键导出矢量 SVG 配图"
+          source="中国海关 8 位税号统计数据"
+          note="前三大来源国占比超过 70% 时按高集中度口径重点提示"
         />
       </Demo>
 
       <Demo
-        title="StatisticFigure 2.0（标准统计成果容器）"
-        note="6 类视觉语法模板 · 实虚线预测与口径断点标注 · Copy for AI · 离屏白底 SVG/2xPNG 与懒加载 4-Sheet XLSX / 原生 PPTX"
+        title="StatisticFigure（双模式统计图卡）"
+        note="embedded 嵌入模式（首页、企业与研究报告）与 bare 裸画布模式（单项统计简报页），按需加载矢量图片、Excel 多表底稿与幻灯片导出"
       >
         <div className="grid gap-6">
-          <StatisticFigure statistic={V2_SEED_STATISTICS[0]!} />
-          <StatisticFigure statistic={V2_SEED_STATISTICS[4]!} />
-          <StatisticFigure
-            statistic={V2_SEED_STATISTICS[5]!}
-            defaultViewState={{ chartType: "line" }}
-          />
+          <div>
+            <StateLabel>嵌入模式（variant=&quot;embedded&quot;）</StateLabel>
+            <StatisticFigure variant="embedded" statistic={V2_SEED_STATISTICS[0]!} />
+          </div>
+          <div>
+            <StateLabel>报告锁版嵌入（variant=&quot;embedded&quot; + 锁版底注与对照最新版链接）</StateLabel>
+            <StatisticFigure
+              variant="embedded"
+              statistic={V2_SEED_STATISTICS[4]!}
+              footnote="本期报告锁定版本 2026.06.1"
+              compareLatestHref="/statistics/STAT-ENT-UIH-RD-RATIO"
+              compareLatestLabel="对照最新版"
+            />
+          </div>
+          <div>
+            <StateLabel>裸画布模式（variant=&quot;bare&quot;）：用于单项统计简报页，不重复标题与页脚</StateLabel>
+            <StatisticFigure
+              variant="bare"
+              statistic={V2_SEED_STATISTICS[5]!}
+              defaultViewState={{ chartType: "line" }}
+            />
+          </div>
         </div>
       </Demo>
 

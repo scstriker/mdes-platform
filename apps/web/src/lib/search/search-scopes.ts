@@ -48,9 +48,9 @@ export type SearchSuggestionItem = {
   subtitle: string;
   href: string;
   keywords: string;
-  /** 供搜索结果页内联展开展示完整结构化档案字段 */
+  /** 供搜索结果页内联展开展示结构化档案字段 */
   fields?: readonly SearchDetailField[];
-  /** 指向一等公民实体页、统计工作台或资料查询页的直达链接 */
+  /** 指向实体详情页、单项统计页或资料查询页的直达链接 */
   subpageHref?: string;
   /** 可选：命中废止或误写别名时的提示 */
   aliasNote?: string;
@@ -61,7 +61,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     scope: "/search",
     label: "全站跨库检索",
     shortLabel: "全站跨库",
-    placeholder: "检索统计图表、产品型号(uMR Jupiter)、注册证号、企业与检验院、HS税号或YY/GB标准…",
+    placeholder: "检索统计、产品型号（uMR Jupiter）、注册证号、企业与机构、海关税号或技术标准…",
     hotQueries: [
       { label: "uMR Jupiter", query: "uMR Jupiter" },
       { label: "国械注准20223061141", query: "国械注准20223061141" },
@@ -75,7 +75,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     scope: "/statistics",
     label: "统计成果库",
     shortLabel: "统计成果库",
-    placeholder: "检索已发布统计标题、核心读数、研发占比、进口规模或三类首次注册趋势…",
+    placeholder: "检索已发布统计标题、研发占比、进口规模或三类首次注册趋势…",
     hotQueries: [
       { label: "联影研发投入占比", query: "联影医疗研发投入" },
       { label: "磁共振整机与零件进口", query: "90181310" },
@@ -87,7 +87,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     scope: "/markets",
     label: "市场与技术",
     shortLabel: "市场与技术",
-    placeholder: "检索公立医院公开招采项目（如 WXZB(2024)-016）或核心技术路线…",
+    placeholder: "检索公开采购项目（如 WXZB(2024)-016）或技术路线…",
     hotQueries: [
       { label: "西安交大二附院 5T 采购", query: "WXZB(2024)-016" },
       { label: "5T 超高场磁共振技术", query: "超高场磁共振" },
@@ -123,7 +123,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     scope: "/trade",
     label: "进出口贸易",
     shortLabel: "进出口贸易",
-    placeholder: "检索医疗器械海关品类、HS 税号（如 90181310、9022.3000）或贸易伙伴国…",
+    placeholder: "检索医疗器械海关品类、8 位海关税号（如 90181310、9022.3000）或贸易伙伴…",
     hotQueries: [
       { label: "CT 球管 9022.3000", query: "9022.3000" },
       { label: "磁共振 9018.1310", query: "9018.1310" },
@@ -136,7 +136,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     scope: "/reports",
     label: "政策与报告",
     shortLabel: "政策与报告",
-    placeholder: "检索研究报告、产业政策文号、YY/GB 标准号或官方统计年报…",
+    placeholder: "检索研究报告、产业政策文号、标准编号或官方统计年报…",
     hotQueries: [
       { label: "YY 9706.233-2021", query: "YY 9706.233-2021" },
       { label: "国发〔2024〕7号", query: "国发〔2024〕7号" },
@@ -149,7 +149,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     scope: "/system",
     label: "指标与口径",
     shortLabel: "指标与口径",
-    placeholder: "检索三级指标序号、指标名称、数据来源或典型研判问题…",
+    placeholder: "检索三级指标序号、指标名称、数据来源或常见分析问题…",
     hotQueries: [
       { label: "01 注册与备案明细", query: "注册与备案" },
       { label: "02 创新医疗器械", query: "创新医疗器械" },
