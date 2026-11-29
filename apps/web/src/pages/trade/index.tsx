@@ -2,9 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { IconArrowRight } from "@tabler/icons-react";
 import { matchesQuery } from "@mdes/shared";
-import bannerTrade from "@/assets/visuals/banner-trade.webp";
 import { DataTable, formatNumber, Notice, Tag, TextLink, type DataTableColumn } from "@/components/itei";
-import { PageVisualBanner } from "@/components/layout/page-visual-banner";
+import { PageHead } from "@/components/layout/page-head";
 import { QueryError } from "@/components/layout/query-error";
 import { StatistaFigure, type StatistaTableColumn } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
@@ -107,15 +106,9 @@ export default function TradePage() {
       return (
         <section className="bg-surface">
           <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
-            <PageVisualBanner
-              title="医疗器械进出口贸易与供应链集中度"
-              summary="按统计期间读取中国海关月度美元已发布快照，未齐备的年度或季度不提前混算发布。"
-              image={bannerTrade}
-              actions={
-                <TextLink to="/system/38" className="inline-flex items-center gap-1 body">
-                  查看海关贸易统计口径 →
-                </TextLink>
-              }
+            <PageHead
+              title="医疗器械进出口贸易"
+              link={{ label: "统计口径与说明", to: "/system/38" }}
             />
             <div data-testid="trade-unpublished-period" className="grid gap-4">
               <Notice
@@ -159,10 +152,9 @@ export default function TradePage() {
     return (
       <section className="bg-surface">
         <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
-          <PageVisualBanner
-            title="医疗器械进出口贸易与供应链集中度"
-            summary="基于中国海关 8 位 HS 商品编码统计，跟踪医疗器械进出口演变与关键装备原产国集中度。"
-            image={bannerTrade}
+          <PageHead
+            title="医疗器械进出口贸易"
+            link={{ label: "统计口径与说明", to: "/system/38" }}
           />
           <QueryError error={err} onRetry={() => tradeOverview.refetch()} />
         </div>
@@ -245,7 +237,7 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
         primary: true,
         cell: (r) => <span className="font-semibold text-ink">{r.category}</span>,
       },
-      { key: "hsRange", title: "海关 HS 编码范围", type: "code", colClassName: "w-44" },
+      { key: "hsRange", title: "海关税号范围", type: "code", colClassName: "w-44" },
       { key: "exportUsd", title: "出口额(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
       { key: "importUsd", title: "进口额(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
       {
@@ -282,7 +274,7 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
 
   const hsColumns: DataTableColumn<HighConcentrationHsRow>[] = useMemo(
     () => [
-      { key: "hsCode", title: "8位 HS 税号", type: "code", colClassName: "w-32" },
+      { key: "hsCode", title: "8 位海关税号", type: "code", colClassName: "w-32" },
       {
         key: "itemName",
         title: "装备与关键核心部件名称",
@@ -302,11 +294,14 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
         type: "status",
         align: "right",
         colClassName: "w-28",
-        cell: (r) => (
-          <Tag size="sm" tone={parseFloat(r.cr3) >= 70 ? "warning" : "info"}>
-            {r.cr3}
-          </Tag>
-        ),
+        cell: (r) =>
+          parseFloat(r.cr3) >= 70 ? (
+            <Tag size="sm" tone="warning">
+              {r.cr3}
+            </Tag>
+          ) : (
+            <span className="tabular-nums text-ink-muted">{r.cr3}</span>
+          ),
       },
       { key: "topOrigins", title: "前三大来源国", colClassName: "w-44" },
     ],
@@ -340,22 +335,16 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
       {/* Band 1: Header & Open 4-Column Rule-Line KPI Strip */}
       <section className="bg-surface">
         <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
-          <PageVisualBanner
-            title="医疗器械进出口贸易与供应链集中度"
-            summary="基于中国海关 8 位 HS 商品编码统计，跟踪五大医疗器械品类进出口演变与关键装备原产国集中度（CR3）。"
-            image={bannerTrade}
-            actions={
-              <TextLink to="/system/38" className="inline-flex items-center gap-1 body">
-                查看海关贸易统计口径 →
-              </TextLink>
-            }
+          <PageHead
+            title="医疗器械进出口贸易"
+            link={{ label: "统计口径与说明", to: "/system/38" }}
           />
 
           {showEmptyBanner && (
             <div data-testid="trade-empty-status">
               <Notice
                 tone="info"
-                title="当前尚无已发布的海关月度统计快照（status: empty）"
+                title="当前尚无已发布的海关月度统计快照"
                 action={
                   <Button size="sm" variant="secondary" asChild>
                     <Link to="/admin/import?seq=38">前往 38 号导入向导</Link>
@@ -403,11 +392,6 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
             <div className="grid gap-6 lg:grid-cols-2">
               <StatistaFigure
                 id="fig-trade-trend"
-                eyebrow={
-                  leftView === "trend"
-                    ? "图 1 · 进出口规模与顺差演变"
-                    : "图 1 · 前五大伙伴国双边份额"
-                }
                 title={
                   leftView === "trend"
                     ? "医疗器械贸易顺差持续走阔，2026 前三季出口同比增长 6.6%"
@@ -417,11 +401,6 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
                   leftView === "trend"
                     ? "2021—2026年前三季度 · 中国海关医疗器械进出口额与顺差（单位：亿美元）"
                     : "2026年前三季度 · 前五大贸易伙伴占中国医疗器械进口与出口比重（单位：%）"
-                }
-                badge={
-                  leftView === "trend"
-                    ? { label: "前三季顺差 44.2 亿美元", tone: "info" }
-                    : { label: "前五进口合计 66.9%", tone: "info" }
                 }
                 controls={
                   <div
@@ -467,7 +446,7 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
                 tableColumns={leftView === "trend" ? TREND_TABLE_COLUMNS : PARTNER_FIG_COLUMNS}
                 tableRows={leftView === "trend" ? TREND_TABLE_ROWS : PARTNER_FIG_ROWS}
                 exportName={leftView === "trend" ? "mdes-trade-trend" : "mdes-trade-partners"}
-                source="中国海关总署统计快讯（8 位 HS 编码归并）"
+                source="中国海关总署统计快讯（8 位海关税号归并）"
                 note={
                   leftView === "trend"
                     ? "2021—2025 年为全年报关值，2026Q1-Q3 为 1—9 月累计值"
@@ -477,17 +456,15 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
 
               <StatistaFigure
                 id="fig-trade-concentration"
-                eyebrow="图 2 · 供应链来源国集中度"
                 title="高端影像与内镜核心部件进口高度集中，前三来源国占比均逾七成"
                 subtitle="2026年前三季度 · 关键整机零部件与五大品类进口来源国 CR3（单位：%）"
-                badge={{ label: "核心组件 CR3 最高 83.6%", tone: "warning" }}
                 option={tradeConcentrationBarOption}
                 ariaLabel="2026年前三季度关键整机零部件与五大品类进口来源国集中度 CR3 横向排名条形图"
                 height={328}
                 tableColumns={CR3_TABLE_COLUMNS}
                 tableRows={CR3_TABLE_ROWS}
                 exportName="mdes-trade-cr3"
-                source="中国海关 8 位 HS 商品编码原产国统计"
+                source="中国海关 8 位海关税号原产国统计"
                 note="CR3 指前三位进口原产国金额占同类进口总额比重"
               />
             </div>
@@ -501,10 +478,10 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="grid gap-1">
               <h2 id="trade-directory-heading" className="title-sub text-brand-navy">
-                医疗器械贸易品类结构与关键税号查询台
+                医疗器械贸易品类与税号明细
               </h2>
               <p className="caption text-ink-muted">
-                2026 年前三季度海关 8 位 HS 编码汇总；海关报关离岸与到岸统计口径不同于上市企业年报境外本地产销营业收入。
+                2026 年前三季度 8 位海关税号汇总；海关报关口径不同于上市企业年报境外营业收入。
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -521,7 +498,7 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
                   else next.delete("q");
                   setSearchParams(next, { replace: true });
                 }}
-                placeholder="筛选本表品类、HS税号或国家…"
+                placeholder="筛选品类、8 位海关税号或国家…"
                 className="h-9 w-56 rounded-sm border border-border-strong bg-surface px-3 body-sm text-ink outline-none focus:border-brand-navy"
               />
               <span className="caption text-ink-muted tabular-nums">
@@ -555,9 +532,6 @@ function BenchmarkTradeFallback({ showEmptyBanner }: { showEmptyBanner?: boolean
                   )}
                 >
                   {tab.label}
-                  {normalizedQ && (
-                    <span className="ml-1.5 caption text-ink-muted tabular-nums">({formatNumber(tab.count)})</span>
-                  )}
                 </button>
               );
             })}

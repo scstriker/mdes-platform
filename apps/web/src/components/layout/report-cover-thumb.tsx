@@ -1,14 +1,12 @@
 import pubCoverDomestic from "@/assets/visuals/pub-cover-domestic.webp";
 import pubCoverQuarterly from "@/assets/visuals/pub-cover-quarterly.webp";
-import bannerReports from "@/assets/visuals/banner-reports.webp";
 import { cn } from "@/lib/utils";
 
-export type ReportCoverVariant = "quarterly" | "domestic" | "supply";
+export type ReportCoverVariant = "quarterly" | "domestic";
 
 const COVER_IMAGE: Record<ReportCoverVariant, string> = {
   quarterly: pubCoverQuarterly,
   domestic: pubCoverDomestic,
-  supply: bannerReports,
 };
 
 type ReportCoverThumbProps = {
