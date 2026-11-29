@@ -34,39 +34,92 @@ function renderReportPageWithClient(qc: QueryClient, slug = "mdes-2026q3-high-en
   );
 }
 
-describe("PR #5 审查修复核验：离线 demo-api 贸易统计适配与研究报告锁版防回退", () => {
-  it("离线 demo-api 在 /api/statistics 列表、详情、历史 ?v=、版本列表与全站搜索中完整合并海关快照适配统计", async () => {
+describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快照、海关修订 ETag 与研究报告锁版防回退", () => {
+  it("离线 demo-api 在 /api/statistics 列表、详情、历史 ?v=、强 ETag 与版本列表中完整支持海关修订版（r2/r1）与种子多版本不可变快照", async () => {
     const listRes = await demoFetch("/api/statistics?topic=trade");
     expect(listRes.status).toBe(200);
     const listPage = (await listRes.json()) as StatisticListPage;
     const trdItem = listPage.items.find((i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL");
     expect(trdItem).toBeDefined();
-    expect(trdItem?.version).toBe("2026-10.20bd2985");
+    expect(trdItem?.version).toBe("2026-10.20bd2985.r2");
 
     const latestRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
     expect(latestRes.status).toBe(200);
+    const latestEtag = latestRes.headers.get("etag");
+    const legacyLatestEtag = '"trd-annual-20bd2985-105c-4927-982a-cbd68a71562b"';
+    expect(latestEtag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
+    expect(latestEtag).not.toBe(legacyLatestEtag);
     const latestDetail = (await latestRes.json()) as StatisticDetailResponse;
-    expect(latestDetail.statistic.version).toBe("2026-10.20bd2985");
-    expect(latestDetail.latest_version).toBe("2026-10.20bd2985");
+    expect(latestDetail.statistic.version).toBe("2026-10.20bd2985.r2");
+    expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r2");
     expect(latestDetail.is_historical_version).toBe(false);
+    expect(latestDetail.statistic.subtitle).toContain("8 位海关税号");
 
-    // 历史 ?v= 锁版访问返回旧发布批次快照并标记 is_historical_version = true
+    // 持有旧版强 ETag 访问最新 URL 返回 200（非陈旧 304），持有新 ETag 返回 304
+    const staleRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
+      headers: { "If-None-Match": legacyLatestEtag },
+    });
+    expect(staleRes.status).toBe(200);
+    const notModLatest = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
+      headers: { "If-None-Match": latestEtag! },
+    });
+    expect(notModLatest.status).toBe(304);
+
+    // 显式请求同一 release 的历史 r1 版本返回原正文与原强 ETag
+    const legacySameRelRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985");
+    expect(legacySameRelRes.status).toBe(200);
+    expect(legacySameRelRes.headers.get("etag")).toBe(legacyLatestEtag);
+    expect(legacySameRelRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const legacySameRel = (await legacySameRelRes.json()) as StatisticDetailResponse;
+    expect(legacySameRel.statistic.version).toBe("2026-10.20bd2985");
+    expect(legacySameRel.latest_version).toBe("2026-10.20bd2985.r2");
+    expect(legacySameRel.is_historical_version).toBe(true);
+    expect(legacySameRel.statistic.subtitle).toContain("164 项 HS8 汇总");
+
+    // 历史 ?v= 锁版访问旧发布批次快照并标记 is_historical_version = true
     const histRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2025-12.11111111");
     expect(histRes.status).toBe(200);
+    expect(histRes.headers.get("etag")).toBe('"trd-annual-11111111-2222-3333-4444-555555555555"');
     expect(histRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     const histDetail = (await histRes.json()) as StatisticDetailResponse;
     expect(histDetail.statistic.version).toBe("2025-12.11111111");
-    expect(histDetail.latest_version).toBe("2026-10.20bd2985");
+    expect(histDetail.latest_version).toBe("2026-10.20bd2985.r2");
     expect(histDetail.is_historical_version).toBe(true);
     expect(histDetail.statistic.dataset.periods).toEqual(["2022", "2023", "2024", "2025"]);
 
     const verRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     expect(verRes.status).toBe(200);
     const verBody = (await verRes.json()) as StatisticVersionsResponse;
-    expect(verBody.items.map((v) => v.version)).toEqual(["2026-10.20bd2985", "2025-12.11111111"]);
+    expect(verBody.items.map((v) => v.version)).toEqual([
+      "2026-10.20bd2985.r2",
+      "2026-10.20bd2985",
+      "2025-12.11111111.r2",
+      "2025-12.11111111",
+    ]);
 
     const missRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2025-12.deadbeef");
     expect(missRes.status).toBe(404);
+    const badRevRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985.r1");
+    expect(badRevRes.status).toBe(404);
+
+    // P1-1 离线演示多版本一致：STAT-TRD-MRI-HS8 最新版为 2026.10.2，历史 ?v=2026.10.1 保留原出处与原 ETag
+    const mriLatestRes = await demoFetch("/api/statistics/STAT-TRD-MRI-HS8");
+    expect(mriLatestRes.status).toBe(200);
+    const mriLatest = (await mriLatestRes.json()) as StatisticDetailResponse;
+    expect(mriLatest.statistic.version).toBe("2026.10.2");
+    expect(mriLatest.statistic.sources[0]?.document_title).toBe(
+      "中国海关统计数据在线查询平台（2024 年度对账参照）",
+    );
+
+    const mriHistRes = await demoFetch("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1");
+    expect(mriHistRes.status).toBe(200);
+    expect(mriHistRes.headers.get("etag")).toBe('"sha256-trd-mri-hs8-2026101"');
+    const mriHist = (await mriHistRes.json()) as StatisticDetailResponse;
+    expect(mriHist.is_historical_version).toBe(true);
+    expect(mriHist.latest_version).toBe("2026.10.2");
+    expect(mriHist.statistic.sources[0]?.document_title).toBe(
+      "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
+    );
 
     const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("进出口年度总额")}`);
     expect(searchRes.status).toBe(200);

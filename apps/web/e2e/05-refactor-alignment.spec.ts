@@ -50,13 +50,17 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
       }
     }
 
-    // 非检索页不挂载常驻搜索条，点击页眉搜索图标按需打开弹层且默认面向全站跨库检索
+    // 非检索页不挂载常驻搜索条，点击页眉搜索图标按需打开弹层且默认面向全站跨库检索；Escape 取消后焦点回到页眉按钮
     await expect(page.getByRole("region", { name: "全站搜索" })).toHaveCount(0);
-    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
+    const headerSearchBtn = page.getByRole("banner").getByRole("button", { name: "全站搜索" });
+    await headerSearchBtn.click();
     const dialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel("检索范围")).toHaveValue("/search");
     await expect(dialog.getByText("常用检索")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(headerSearchBtn).toBeFocused();
 
     // 进入 /search 页后页顶直接展平同轴搜索栏，且聚焦弹出搜索建议面板
     await page.goto("/search");
@@ -162,12 +166,20 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
     // 旧省域图锚点书签平滑重定向至独立统计详情页
     await page.goto("/#fig-overview-provinces");
     await expect(page).toHaveURL(/\/statistics\/STAT-REG-PROVINCE-STOCK$/);
+    await page.goto("/#fig-enterprises-provinces");
+    await expect(page).toHaveURL(/\/statistics\/STAT-REG-PROVINCE-STOCK$/);
     await page.goto("/#fig-overview-density");
+    await expect(page).toHaveURL(/\/statistics\/STAT-REG-DENSITY-PER100$/);
+    await page.goto("/#fig-enterprises-density");
     await expect(page).toHaveURL(/\/statistics\/STAT-REG-DENSITY-PER100$/);
     await page.goto("/enterprises#fig-enterprises-provinces");
     await expect(page).toHaveURL(/\/statistics\/STAT-REG-PROVINCE-STOCK$/);
     await page.goto("/enterprises#fig-enterprises-density");
     await expect(page).toHaveURL(/\/statistics\/STAT-REG-DENSITY-PER100$/);
+
+    // 企业详情旧 #mod-segments 锚点自动激活「主营业务结构」图表标签
+    await page.goto("/enterprises/united-imaging#mod-segments");
+    await expect(page.getByRole("tab", { name: "主营业务结构" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("4. 按需输出全量 14+ 页面多视口验收截图", async ({ page }) => {

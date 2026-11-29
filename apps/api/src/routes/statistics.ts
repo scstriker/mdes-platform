@@ -1,9 +1,12 @@
 import type { Hono } from "hono";
 import {
-   adaptTradeSnapshotToStatistics,
+  adaptTradeSnapshotToStatistics,
+  formatTradeStatisticVersion,
+  LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+  LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
   matchesQuery,
   normalizeTradeOverviewSnapshot,
-  parseTradePeriod,
+  parseTradeStatisticVersion,
   tokenizeQuery,
   toStatisticListItem,
   type Statistic,
@@ -116,21 +119,8 @@ async function loadHistoricalAdaptedTradeStatistics(
   requestedVersion: string,
   dictVersion = DEFAULT_DICT_VERSION,
 ): Promise<Statistic[]> {
-  const trimmed = requestedVersion.trim();
-  if (!trimmed) return [];
-
-  let targetPeriod: string | null = null;
-  let releaseToken = trimmed;
-
-  const dotIdx = trimmed.lastIndexOf(".");
-  if (dotIdx > 0) {
-    const candidatePeriod = trimmed.slice(0, dotIdx);
-    const candidateRelease = trimmed.slice(dotIdx + 1);
-    if (parseTradePeriod(candidatePeriod) && /^[0-9a-zA-Z_-]{8,}$/.test(candidateRelease)) {
-      targetPeriod = candidatePeriod;
-      releaseToken = candidateRelease;
-    }
-  }
+  const parsed = parseTradeStatisticVersion(requestedVersion);
+  if (!parsed) return [];
 
   const relRow = await db
     .prepare(
@@ -141,11 +131,12 @@ async function loadHistoricalAdaptedTradeStatistics(
        ORDER BY version_seq DESC, rowid DESC
        LIMIT 1`,
     )
-    .bind(dictVersion, releaseToken, `${releaseToken}%`)
+    .bind(dictVersion, parsed.releaseToken, `${parsed.releaseToken}%`)
     .first<{ release_id: string; published_months_json: string; available_periods_json: string }>();
 
   if (!relRow) return [];
 
+  let targetPeriod = parsed.period;
   if (!targetPeriod) {
     const months = (JSON.parse(relRow.published_months_json) as string[]).slice().sort();
     targetPeriod = months.at(-1) ?? null;
@@ -165,7 +156,7 @@ async function loadHistoricalAdaptedTradeStatistics(
   if (!snapRow) return [];
   const snap = JSON.parse(snapRow.payload_json) as TradeOverviewPublished;
   snap.availablePeriods = JSON.parse(relRow.available_periods_json) as string[];
-  return adaptTradeSnapshotToStatistics(normalizeTradeOverviewSnapshot(snap));
+  return adaptTradeSnapshotToStatistics(normalizeTradeOverviewSnapshot(snap), parsed.revision);
 }
 
 async function listAdaptedTradeStatisticVersions(
@@ -175,29 +166,100 @@ async function listAdaptedTradeStatisticVersions(
 ): Promise<StatisticVersionEntry[]> {
   const { results } = await db
     .prepare(
-      `SELECT release_id, published_months_json, created_at
+      `SELECT release_id, published_months_json, available_periods_json, created_at
        FROM trade_release
        WHERE dict_version = ?1
-       ORDER BY version_seq DESC, rowid DESC`,
+       ORDER BY version_seq DESC, rowid DESC
+       LIMIT 20`,
     )
     .bind(dictVersion)
-    .all<{ release_id: string; published_months_json: string; created_at: string }>();
+    .all<{
+      release_id: string;
+      published_months_json: string;
+      available_periods_json: string;
+      created_at: string;
+    }>();
+
+  const resolvedReleases = results
+    .map((r) => {
+      const months = (JSON.parse(r.published_months_json) as string[]).slice().sort();
+      const latestMonth = months.at(-1);
+      if (!latestMonth) return null;
+      return {
+        releaseId: r.release_id,
+        latestMonth,
+        availablePeriods: JSON.parse(r.available_periods_json) as string[],
+        createdAt: r.created_at,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  const snapBatch =
+    resolvedReleases.length > 0
+      ? await db.batch<{ payload_json: string }>(
+          resolvedReleases.map((r) =>
+            db
+              .prepare(
+                `SELECT payload_json
+                 FROM trade_period_snapshot
+                 WHERE dict_version = ?1 AND period = ?2 AND release_id = ?3`,
+              )
+              .bind(dictVersion, r.latestMonth, r.releaseId),
+          ),
+        )
+      : [];
 
   const seen = new Set<string>();
   const entries: StatisticVersionEntry[] = [];
 
-  for (const r of results) {
-    const months = (JSON.parse(r.published_months_json) as string[]).slice().sort();
-    const latestMonth = months.at(-1);
-    if (!latestMonth) continue;
-    const version = `${latestMonth}.${r.release_id.slice(0, 8)}`;
-    if (seen.has(version)) continue;
-    seen.add(version);
-    entries.push({
-      version,
-      content_hash: version === latestAdapted.version ? latestAdapted.content_hash : `trd-annual-${r.release_id}`,
-      published_at: version === latestAdapted.version ? latestAdapted.published_at : r.created_at,
-    });
+  for (let i = 0; i < resolvedReleases.length; i++) {
+    const r = resolvedReleases[i]!;
+    const snapRow = snapBatch[i]?.results[0];
+    let normalizedSnap: TradeOverviewPublished | null = null;
+    if (snapRow) {
+      const snap = JSON.parse(snapRow.payload_json) as TradeOverviewPublished;
+      snap.availablePeriods = r.availablePeriods;
+      normalizedSnap = normalizeTradeOverviewSnapshot(snap);
+    }
+
+    const v2Version = formatTradeStatisticVersion(r.latestMonth, r.releaseId, LATEST_TRADE_STATISTIC_ADAPTER_REVISION);
+    if (!seen.has(v2Version)) {
+      if (v2Version === latestAdapted.version) {
+        seen.add(v2Version);
+        entries.push({
+          version: v2Version,
+          content_hash: latestAdapted.content_hash,
+          published_at: latestAdapted.published_at,
+        });
+      } else if (normalizedSnap) {
+        const adaptedV2 = adaptTradeSnapshotToStatistics(normalizedSnap, LATEST_TRADE_STATISTIC_ADAPTER_REVISION).find(
+          (s) => s.statistic_id === latestAdapted.statistic_id,
+        );
+        if (adaptedV2) {
+          seen.add(v2Version);
+          entries.push({
+            version: adaptedV2.version,
+            content_hash: adaptedV2.content_hash,
+            published_at: adaptedV2.published_at,
+          });
+        }
+      }
+    }
+
+    const v1Version = formatTradeStatisticVersion(r.latestMonth, r.releaseId, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION);
+    if (!seen.has(v1Version)) {
+      const adaptedV1 = normalizedSnap
+        ? adaptTradeSnapshotToStatistics(normalizedSnap, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).find(
+            (s) => s.statistic_id === latestAdapted.statistic_id,
+          )
+        : undefined;
+      seen.add(v1Version);
+      entries.push({
+        version: v1Version,
+        content_hash: adaptedV1?.content_hash ?? `trd-annual-${r.releaseId}`,
+        published_at: adaptedV1?.published_at ?? r.createdAt,
+      });
+    }
   }
 
   if (!seen.has(latestAdapted.version)) {

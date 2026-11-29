@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type {
-  ApiErrorBody,
-  CatalogDetailResponse,
-  CatalogPage,
-  GlobalSearchResult,
-  Statistic,
-  StatisticDetailResponse,
-  StatisticListPage,
-  StatisticVersionsResponse,
-  TradeImportResponse,
-  TradeOverviewPublished,
+import {
+  V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_SEED_STATISTICS,
+  type ApiErrorBody,
+  type CatalogDetailResponse,
+  type CatalogPage,
+  type GlobalSearchResult,
+  type Statistic,
+  type StatisticDetailResponse,
+  type StatisticListPage,
+  type StatisticVersionsResponse,
+  type TradeImportResponse,
+  type TradeOverviewPublished,
 } from "@mdes/shared";
+import { seedV2Statements } from "../src/v2-store";
 import { startHarness, type Harness } from "./helpers/harness";
 
 const DICT_VERSION = "202601";
@@ -320,45 +323,240 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       releaseId: "rel-does-not-exist",
     });
 
-    // 已发布海关快照自动合并进 GET /api/statistics，且一等公民统计路径支持历史 ?v= 锁版与版本列表
+    // 已发布海关快照自动合并进 GET /api/statistics，且一等公民统计路径支持历史 ?v= 锁版、强 ETag 校验与版本列表
     const statsRes = await h.request("/api/statistics?topic=trade");
     const statsPage = (await statsRes.json()) as StatisticListPage;
     expect(statsPage.items.some((i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL")).toBe(true);
 
     const release2 = snap2.releaseId;
-    const expectedLatestTradeVer = `2024-12.${release2.slice(0, 8)}`;
-    const expectedHistTradeVer = `2024-12.${release1.slice(0, 8)}`;
+    const expectedLatestTradeVer = `2024-12.${release2.slice(0, 8)}.r2`;
+    const expectedLegacyLatestTradeVer = `2024-12.${release2.slice(0, 8)}`;
+    const expectedHistR2TradeVer = `2024-12.${release1.slice(0, 8)}.r2`;
+    const expectedHistR1TradeVer = `2024-12.${release1.slice(0, 8)}`;
+    const legacyLatestEtag = `"trd-annual-${release2}"`;
+    const legacyHistEtag = `"trd-annual-${release1}"`;
 
+    // 默认最新 URL 返回 r2 修订版、修订后中文正文与全新内容派生强 ETag
     const trdLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
     expect(trdLatestRes.status).toBe(200);
+    const latestTradeEtag = trdLatestRes.headers.get("etag");
+    expect(latestTradeEtag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
+    expect(latestTradeEtag).not.toBe(legacyLatestEtag);
     const trdLatest = (await trdLatestRes.json()) as StatisticDetailResponse;
     expect(trdLatest.statistic.version).toBe(expectedLatestTradeVer);
     expect(trdLatest.latest_version).toBe(expectedLatestTradeVer);
     expect(trdLatest.is_historical_version).toBe(false);
+    expect(trdLatest.statistic.subtitle).toContain("8 位海关税号");
+    expect(trdLatest.statistic.sources[0]?.document_title).toContain("发布版本");
+    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位海关税号");
     expect(trdLatest.statistic.summary_kpi.headline_value).toBe((snap2.totals.totalUsd / 1e8).toFixed(2));
 
+    // P1-2 核心回归：持有旧版强 ETag（trd-annual-<release2>）访问最新 URL 必须返回 200（绝不误返陈旧 304）
+    const staleCacheLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
+      headers: { "If-None-Match": legacyLatestEtag },
+    });
+    expect(staleCacheLatestRes.status).toBe(200);
+    expect(staleCacheLatestRes.headers.get("etag")).toBe(latestTradeEtag);
+
+    // 持有最新 r2 强 ETag 访问最新 URL 正常命中 304
+    const freshCacheLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
+      headers: { "If-None-Match": latestTradeEtag! },
+    });
+    expect(freshCacheLatestRes.status).toBe(304);
+
+    // 显式请求同一 release2 的历史版本 ?v=2024-12.<rel2> 仍严格返回原正文、原强 ETag 与 immutable 缓存头
+    const trdLegacySameRelRes = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedLegacyLatestTradeVer)}`,
+    );
+    expect(trdLegacySameRelRes.status).toBe(200);
+    expect(trdLegacySameRelRes.headers.get("etag")).toBe(legacyLatestEtag);
+    expect(trdLegacySameRelRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const trdLegacySameRel = (await trdLegacySameRelRes.json()) as StatisticDetailResponse;
+    expect(trdLegacySameRel.statistic.version).toBe(expectedLegacyLatestTradeVer);
+    expect(trdLegacySameRel.latest_version).toBe(expectedLatestTradeVer);
+    expect(trdLegacySameRel.is_historical_version).toBe(true);
+    expect(trdLegacySameRel.statistic.subtitle).toContain("164 项 HS8 汇总");
+    expect(trdLegacySameRel.statistic.sources[0]?.document_title).toContain("MDES 发布批次");
+    expect(trdLegacySameRel.statistic.coverage.sample_scope).toContain("8 位 HS 税号");
+
+    // 历史 ?v= 路径配合原强 ETag 命中 304
+    const trdLegacyNotMod = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedLegacyLatestTradeVer)}`,
+      { headers: { "If-None-Match": legacyLatestEtag } },
+    );
+    expect(trdLegacyNotMod.status).toBe(304);
+
+    // 旧发布批次 release1 的历史 r1 与 r2 版本均可按 ?v= 精确锁版取回且各自独立 ETag
     const trdHistRes = await h.request(
-      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistTradeVer)}`,
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistR1TradeVer)}`,
     );
     expect(trdHistRes.status).toBe(200);
+    expect(trdHistRes.headers.get("etag")).toBe(legacyHistEtag);
     expect(trdHistRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     const trdHist = (await trdHistRes.json()) as StatisticDetailResponse;
-    expect(trdHist.statistic.version).toBe(expectedHistTradeVer);
+    expect(trdHist.statistic.version).toBe(expectedHistR1TradeVer);
     expect(trdHist.latest_version).toBe(expectedLatestTradeVer);
     expect(trdHist.is_historical_version).toBe(true);
     expect(trdHist.statistic.dataset.series[0]?.values[0]).toBe(
       Math.round((snap1.annualTrend[0]!.exportUsd / 1e8) * 100) / 100,
     );
 
+    const trdHistR2Res = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistR2TradeVer)}`,
+    );
+    expect(trdHistR2Res.status).toBe(200);
+    const trdHistR2Etag = trdHistR2Res.headers.get("etag");
+    expect(trdHistR2Etag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
+    expect(trdHistR2Etag).not.toBe(legacyHistEtag);
+    expect(trdHistR2Etag).not.toBe(latestTradeEtag);
+    const trdHistR2 = (await trdHistR2Res.json()) as StatisticDetailResponse;
+    expect(trdHistR2.statistic.version).toBe(expectedHistR2TradeVer);
+    expect(trdHistR2.is_historical_version).toBe(true);
+
+    // /versions 列表包含新版与历史修订版本，且每条 content_hash 与对应 ETag 一致
     const trdVersRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     expect(trdVersRes.status).toBe(200);
     const trdVers = (await trdVersRes.json()) as StatisticVersionsResponse;
     expect(trdVers.latest_version).toBe(expectedLatestTradeVer);
     expect(trdVers.items[0]?.version).toBe(expectedLatestTradeVer);
-    expect(trdVers.items.map((v) => v.version)).toContain(expectedHistTradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedLegacyLatestTradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR2TradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR1TradeVer);
+    expect(trdVers.items.find((v) => v.version === expectedLatestTradeVer)?.content_hash).toBe(
+      trdLatest.statistic.content_hash,
+    );
+    expect(trdVers.items.find((v) => v.version === expectedLegacyLatestTradeVer)?.content_hash).toBe(
+      `trd-annual-${release2}`,
+    );
+    expect(trdVers.items.find((v) => v.version === expectedHistR2TradeVer)?.content_hash).toBe(
+      trdHistR2.statistic.content_hash,
+    );
 
     const trdMissRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2024-12.deadbeef");
     expect(trdMissRes.status).toBe(404);
+    const trdBadRevRes = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(`${expectedLegacyLatestTradeVer}.r1`)}`,
+    );
+    expect(trdBadRevRes.status).toBe(404);
+    const trdUnknownRevRes = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(`${expectedLegacyLatestTradeVer}.r99`)}`,
+    );
+    expect(trdUnknownRevRes.status).toBe(404);
+  }, 45_000);
+
+  it("P1-1 新旧 D1 数据库在升级前后保持历史快照逐字不可变，并同步发布新版快照与新 ETag", async () => {
+    const legacyHarness = await startHarness();
+    try {
+      const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+      // 模拟旧库（main@41c327e）：先向空库灌入旧版本 2026.10.1 / 2026.09.1 与未变更统计
+      const oldSnapshotIds = new Set([
+        "STAT-TRD-MRI-HS8",
+        "STAT-REG-PROVINCE-STOCK",
+        "STAT-MKT-MRI-PROCUREMENT",
+        "STAT-TRD-PARTNER-CR3",
+        "STAT-GROWTH-MEDTECH-YOY",
+      ]);
+      const legacyLatestStats: Statistic[] = V2_SEED_STATISTICS.map((cur) => {
+        if (!oldSnapshotIds.has(cur.statistic_id)) return cur;
+        const oldVer = V2_HISTORICAL_STATISTIC_VERSIONS.find(
+          (hStat) => hStat.statistic_id === cur.statistic_id && hStat.version !== cur.version,
+        );
+        expect(oldVer, `测试前置条件：应存在 ${cur.statistic_id} 历史归档快照`).toBeDefined();
+        return oldVer!;
+      });
+
+      const legacyInsertSql: string[] = [];
+      for (const s of legacyLatestStats) {
+        legacyInsertSql.push(
+          `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${sqlLit(s.statistic_id)}, ${sqlLit(s.slug)}, ${sqlLit(s.title)}, ${sqlLit(s.subtitle)}, ${sqlLit(s.insight)}, ${sqlLit(s.template_type)}, ${sqlLit(JSON.stringify(s.topic_tags))}, ${sqlLit(JSON.stringify(s.indicator_refs.v3_seqs))}, ${sqlLit(JSON.stringify(s.entity_refs))}, ${sqlLit(JSON.stringify(s.summary_kpi))}, ${sqlLit(s.sources.map((x) => x.organization).join("、"))}, 0, 0, ${sqlLit(s.version)}, ${sqlLit(s.content_hash)}, ${sqlLit(s.published_at)}, ${sqlLit(s.published_at)})`,
+        );
+        legacyInsertSql.push(
+          `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (${sqlLit(s.statistic_id)}, ${sqlLit(s.version)}, ${sqlLit(s.content_hash)}, ${sqlLit(s.published_at)}, ${sqlLit(JSON.stringify(s))})`,
+        );
+      }
+      await legacyHarness.sql(legacyInsertSql);
+
+      // 冷启动首次访问旧库：ensureV2SeededOnce 检测到新种子版本缺失后自动增量补种，且绝不覆写旧 (id, version) 行
+      const upgradedLatestRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
+      expect(upgradedLatestRes.status).toBe(200);
+      const upgradedLatest = (await upgradedLatestRes.json()) as StatisticDetailResponse;
+      expect(upgradedLatest.statistic.version).toBe("2026.10.2");
+      expect(upgradedLatest.latest_version).toBe("2026.10.2");
+      expect(upgradedLatest.is_historical_version).toBe(false);
+      expect(upgradedLatest.statistic.sources[0]?.document_title).toBe(
+        "中国海关统计数据在线查询平台（2024 年度对账参照）",
+      );
+
+      // 持有旧版强 ETag 访问最新版 URL 必须返回 200 而非陈旧 304
+      const staleEtagRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8", {
+        headers: { "If-None-Match": '"sha256-trd-mri-hs8-2026101"' },
+      });
+      expect(staleEtagRes.status).toBe(200);
+
+      // 历史版本 ?v=2026.10.1 在升级后的旧库与全新库中返回逐字节一致的原始快照与旧 ETag
+      const [upgradedHistRes, freshHistRes, upgradedRawRes, freshRawRes] = await Promise.all([
+        legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1"),
+        h.request("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1"),
+        legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1&raw=1"),
+        h.request("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1&raw=1"),
+      ]);
+      expect(upgradedHistRes.status).toBe(200);
+      expect(freshHistRes.status).toBe(200);
+      expect(upgradedHistRes.headers.get("etag")).toBe('"sha256-trd-mri-hs8-2026101"');
+      expect(freshHistRes.headers.get("etag")).toBe('"sha256-trd-mri-hs8-2026101"');
+      expect(upgradedHistRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      expect(await upgradedRawRes.text()).toBe(await freshRawRes.text());
+      const parsedHist = (await upgradedHistRes.json()) as StatisticDetailResponse;
+      const freshParsedHist = (await freshHistRes.json()) as StatisticDetailResponse;
+      expect(parsedHist.statistic).toEqual(freshParsedHist.statistic);
+      expect(parsedHist.is_historical_version).toBe(true);
+      expect(parsedHist.latest_version).toBe("2026.10.2");
+      expect(parsedHist.statistic.sources[0]?.document_title).toBe(
+        "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
+      );
+
+      // 核验全部 5 条修订统计在旧库升级后均保持最新修订版 + 历史原版双版本共存且与全新库快照逐字节一致
+      for (const [sid, oldVer, newVer] of [
+        ["STAT-TRD-MRI-HS8", "2026.10.1", "2026.10.2"],
+        ["STAT-REG-PROVINCE-STOCK", "2026.09.1", "2026.09.2"],
+        ["STAT-MKT-MRI-PROCUREMENT", "2026.10.1", "2026.10.2"],
+        ["STAT-TRD-PARTNER-CR3", "2026.10.1", "2026.10.2"],
+        ["STAT-GROWTH-MEDTECH-YOY", "2026.09.1", "2026.09.2"],
+      ] as const) {
+        const [legLatest, legHistRaw, frHistRaw] = await Promise.all([
+          legacyHarness.request(`/api/statistics/${sid}`),
+          legacyHarness.request(`/api/statistics/${sid}?v=${oldVer}&raw=1`),
+          h.request(`/api/statistics/${sid}?v=${oldVer}&raw=1`),
+        ]);
+        expect(legLatest.status).toBe(200);
+        expect(((await legLatest.json()) as StatisticDetailResponse).statistic.version).toBe(newVer);
+        expect(legHistRaw.status).toBe(200);
+        expect(await legHistRaw.text()).toBe(await frHistRaw.text());
+      }
+
+      // 版本列表包含新旧两版
+      const verRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8/versions");
+      const verBody = (await verRes.json()) as StatisticVersionsResponse;
+      expect(verBody.items.map((v) => v.version)).toEqual(["2026.10.2", "2026.10.1"]);
+
+      // 管理员通过 /api/statistics/publish 发布更高版本后，重复执行离线 seedV2Statements() 绝不回退最新版本
+      const futureStat: Statistic = {
+        ...upgradedLatest.statistic,
+        version: "2026.12.1",
+        content_hash: "",
+        published_at: "2026-12-15T08:00:00Z",
+      };
+      const pubRes = await legacyHarness.post("/api/statistics/publish", futureStat);
+      expect(pubRes.status).toBe(200);
+
+      await legacyHarness.sql(seedV2Statements());
+      const afterReseedRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
+      const afterReseed = (await afterReseedRes.json()) as StatisticDetailResponse;
+      expect(afterReseed.statistic.version).toBe("2026.12.1");
+      expect(afterReseed.latest_version).toBe("2026.12.1");
+    } finally {
+      await legacyHarness.dispose();
+    }
   }, 45_000);
 
   it("GET /api/search 经 search_fts 精确召回 uMR Jupiter、湖北省医疗器械质量监督检验研究院与旧标准别名 v2_hits", async () => {

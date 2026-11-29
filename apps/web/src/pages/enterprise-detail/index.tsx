@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import { IconExternalLink } from "@tabler/icons-react";
 import {
   V2_SEED_CATALOG_RECORDS,
@@ -31,6 +31,55 @@ type EvidenceDocSpec = {
 
 type EnterpriseChartTab = "rd" | "segments";
 
+type EnterpriseHashTarget = {
+  elementId: string;
+  chartTab?: EnterpriseChartTab;
+};
+
+/**
+ * 兼容旧版 8 模块（#mod-*）与旧图卡（#fig-ent-*）书签锚点：
+ * - 将旧模块锚点映射至合并后的 4 个区块内对应位置
+ * - 指向业务结构（#mod-segments / #fig-ent-uih-segments）时自动切换至「主营业务结构」图表标签
+ */
+export function resolveEnterpriseHashTarget(hash: string): EnterpriseHashTarget | null {
+  const normalized = hash.startsWith("#") ? hash.slice(1) : hash;
+  switch (normalized) {
+    case "mod-profile":
+    case "mod-profile-heading":
+      return { elementId: "mod-profile" };
+    case "mod-operations":
+    case "mod-operations-heading":
+      return { elementId: "mod-operations" };
+    case "mod-products":
+    case "mod-products-heading":
+      return { elementId: "mod-products" };
+    case "mod-innovation":
+    case "mod-innovation-heading":
+      return { elementId: "mod-innovation" };
+    case "mod-segments":
+    case "mod-segments-heading":
+      return { elementId: "mod-segments", chartTab: "segments" };
+    case "fig-ent-uih-segments":
+      return { elementId: "fig-ent-uih-segments", chartTab: "segments" };
+    case "mod-rd":
+    case "mod-rd-heading":
+    case "fig-enterprise-rd":
+      return { elementId: "mod-rd", chartTab: "rd" };
+    case "fig-ent-uih-rd-ratio":
+      return { elementId: "fig-ent-uih-rd-ratio", chartTab: "rd" };
+    case "fig-ent-peer-benchmark":
+      return { elementId: "fig-ent-peer-benchmark" };
+    case "mod-global":
+    case "mod-global-heading":
+      return { elementId: "mod-global" };
+    case "mod-evidence":
+    case "mod-evidence-heading":
+      return { elementId: "mod-evidence" };
+    default:
+      return null;
+  }
+}
+
 function findSeedStat(id: string) {
   return V2_SEED_STATISTICS.find((s) => s.statistic_id === id)!;
 }
@@ -41,7 +90,30 @@ function findSeedStat(id: string) {
  */
 export default function EnterpriseDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [chartTab, setChartTab] = useState<EnterpriseChartTab>("rd");
+  const { hash } = useLocation();
+  const [chartTab, setChartTab] = useState<EnterpriseChartTab>(
+    () => resolveEnterpriseHashTarget(hash)?.chartTab ?? "rd",
+  );
+
+  useEffect(() => {
+    const target = resolveEnterpriseHashTarget(hash);
+    if (!target) return;
+    if (target.chartTab) {
+      setChartTab(target.chartTab);
+    }
+    if (typeof document === "undefined") return;
+    const scrollToTarget = () => {
+      const el = document.getElementById(target.elementId);
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "start" });
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      const rafId = window.requestAnimationFrame(scrollToTarget);
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    scrollToTarget();
+  }, [hash, slug]);
 
   const detailQuery = useCatalogDetail("enterprise", slug);
   const modelsQuery = useCatalogList({ kind: "model" });
@@ -135,12 +207,15 @@ export default function EnterpriseDetailPage() {
       </header>
 
       {/* 区块 1：基本信息与核心财务 */}
-      <section aria-labelledby="ent-basics-heading" className="grid gap-5">
+      <section id="mod-profile" aria-labelledby="ent-basics-heading" className="grid scroll-mt-20 gap-5">
         <SectionTitle level={2} as="h2">
           <span id="ent-basics-heading">基本信息与核心财务</span>
         </SectionTitle>
 
-        <div className="grid grid-cols-2 border-t-2 border-t-brand-navy border-b border-border bg-surface md:grid-cols-4 md:divide-x md:divide-border">
+        <div
+          id="mod-operations"
+          className="grid scroll-mt-20 grid-cols-2 border-t-2 border-t-brand-navy border-b border-border bg-surface md:grid-cols-4 md:divide-x md:divide-border"
+        >
           <div className="grid gap-1 border-r border-b border-border px-4 py-4 md:border-r-0 md:border-b-0">
             <span className="label text-ink-muted">2025 年营业收入</span>
             <p className="numeral tabular-nums text-brand-navy">
@@ -192,7 +267,7 @@ export default function EnterpriseDetailPage() {
       </section>
 
       {/* 区块 2：代表产品线与创新准入 */}
-      <section aria-labelledby="ent-products-heading" className="grid gap-5 border-t border-border pt-8">
+      <section id="mod-products" aria-labelledby="ent-products-heading" className="grid scroll-mt-20 gap-5 border-t border-border pt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <SectionTitle level={2} as="h2">
             <span id="ent-products-heading">代表产品线与创新准入</span>
@@ -243,72 +318,75 @@ export default function EnterpriseDetailPage() {
           </p>
         )}
 
-        <Descriptions
-          columns={2}
-          items={[
-            {
-              term: "代表创新注册证",
-              value:
-                record.slug === "united-imaging" ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <TextLink to="/regulation/registrations?q=国械注准20223061141" className="code font-semibold">
-                      国械注准20223061141
+        <div id="mod-innovation" className="scroll-mt-20">
+          <Descriptions
+            columns={2}
+            items={[
+              {
+                term: "代表创新注册证",
+                value:
+                  record.slug === "united-imaging" ? (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <TextLink to="/regulation/registrations?q=国械注准20223061141" className="code font-semibold">
+                        国械注准20223061141
+                      </TextLink>
+                      <span className="caption text-ink-muted">· 器审受理号 CQZ2200057</span>
+                    </div>
+                  ) : record.slug === "microport" ? (
+                    <TextLink to="/regulation/registrations?q=国械注准20223010108" className="code font-semibold">
+                      国械注准20223010108（图迈腹腔内窥镜手术系统）
                     </TextLink>
-                    <span className="caption text-ink-muted">· 器审受理号 CQZ2200057</span>
+                  ) : (
+                    <TextLink to={`/regulation/registrations?q=${encodeURIComponent(record.title)}`}>
+                      查询注册证记录
+                    </TextLink>
+                  ),
+              },
+              {
+                term: "关联技术路线",
+                value:
+                  record.slug === "united-imaging" ? (
+                    <TextLink to="/technologies/ultra-high-field-5t-mri" className="font-semibold">
+                      5 T 全身超导磁共振与 8 通道并行射频发射技术
+                    </TextLink>
+                  ) : (
+                    <TextLink to="/technologies">查看医疗装备技术路线</TextLink>
+                  ),
+              },
+              {
+                term: "执行专用安全标准",
+                value:
+                  record.slug === "united-imaging" ? (
+                    <TextLink to="/standards?q=YY+9706.233-2021" className="code font-semibold">
+                      YY 9706.233-2021
+                    </TextLink>
+                  ) : (
+                    <TextLink to="/standards?q=GB+9706.1-2020" className="code font-semibold">
+                      GB 9706.1-2020
+                    </TextLink>
+                  ),
+              },
+              {
+                term: "海关贸易对照",
+                value: (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <TextLink to="/trade" className="font-semibold">
+                      进出口贸易
+                    </TextLink>
+                    {record.category === "mri" && (
+                      <TextLink to="/trade?q=90181310">8 位海关税号 90181310</TextLink>
+                    )}
                   </div>
-                ) : record.slug === "microport" ? (
-                  <TextLink to="/regulation/registrations?q=国械注准20223010108" className="code font-semibold">
-                    国械注准20223010108（图迈腹腔内窥镜手术系统）
-                  </TextLink>
-                ) : (
-                  <TextLink to={`/regulation/registrations?q=${encodeURIComponent(record.title)}`}>
-                    查询注册证记录
-                  </TextLink>
                 ),
-            },
-            {
-              term: "关联技术路线",
-              value:
-                record.slug === "united-imaging" ? (
-                  <TextLink to="/technologies/ultra-high-field-5t-mri" className="font-semibold">
-                    5 T 全身超导磁共振与 8 通道并行射频发射技术
-                  </TextLink>
-                ) : (
-                  <TextLink to="/technologies">查看医疗装备技术路线</TextLink>
-                ),
-            },
-            {
-              term: "执行专用安全标准",
-              value:
-                record.slug === "united-imaging" ? (
-                  <TextLink to="/standards?q=YY+9706.233-2021" className="code font-semibold">
-                    YY 9706.233-2021
-                  </TextLink>
-                ) : (
-                  <TextLink to="/standards?q=GB+9706.1-2020" className="code font-semibold">
-                    GB 9706.1-2020
-                  </TextLink>
-                ),
-            },
-            {
-              term: "海关贸易对照",
-              value: (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <TextLink to="/trade" className="font-semibold">
-                    进出口贸易
-                  </TextLink>
-                  {record.category === "mri" && (
-                    <TextLink to="/trade?q=90181310">8 位海关税号 90181310</TextLink>
-                  )}
-                </div>
-              ),
-            },
-          ]}
-        />
+              },
+            ]}
+          />
+        </div>
       </section>
 
       {/* 区块 3：经营与研发（单张嵌入统计图，通过标签在研发投入占比与主营业务结构间切换） */}
-      <section aria-labelledby="ent-finance-heading" className="grid gap-4 border-t border-border pt-8">
+      <section id="mod-rd" aria-labelledby="ent-finance-heading" className="relative grid scroll-mt-20 gap-4 border-t border-border pt-8">
+        <span id="mod-segments" aria-hidden="true" className="pointer-events-none absolute top-0 left-0 scroll-mt-20" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SectionTitle level={2} as="h2">
             <span id="ent-finance-heading">经营与研发</span>
@@ -379,7 +457,7 @@ export default function EnterpriseDetailPage() {
       </section>
 
       {/* 区块 4：财报原文与口径说明 */}
-      <section aria-labelledby="ent-evidence-heading" className="grid gap-4 border-t border-border pt-8">
+      <section id="mod-evidence" aria-labelledby="ent-evidence-heading" className="grid scroll-mt-20 gap-4 border-t border-border pt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <SectionTitle level={2} as="h2">
             <span id="ent-evidence-heading">财报原文与口径说明</span>
@@ -440,7 +518,7 @@ export default function EnterpriseDetailPage() {
           )}
         </ul>
 
-        <p className="caption text-ink-muted">
+        <p id="mod-global" className="scroll-mt-20 caption text-ink-muted">
           口径说明：企业年报中的境外营业收入按客户归属地合并核算，包含境外子公司本地销售与服务收入，与海关进出口报关出口金额口径不同，不可直接混用。
         </p>
       </section>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
 import { AppFooter, AppHeader, TabBar } from "@/components/itei";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,17 +25,39 @@ export function AppShell() {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchLoaded, setSearchLoaded] = useState(false);
+  const searchOpenRef = useRef(false);
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  const openSearch = useCallback(() => {
+  const openSearch = useCallback((preferredTrigger?: HTMLElement | null) => {
+    if (searchOpenRef.current) return;
+    if (typeof document !== "undefined") {
+      const active = document.activeElement;
+      const activeEl =
+        active instanceof HTMLElement && active !== document.body && active !== document.documentElement
+          ? active
+          : null;
+      returnFocusRef.current = preferredTrigger ?? activeEl ?? searchTriggerRef.current;
+    }
+    searchOpenRef.current = true;
     setSearchLoaded(true);
     setSearchOpen(true);
   }, []);
+
+  const handleSearchOpenChange = useCallback((nextOpen: boolean) => {
+    searchOpenRef.current = nextOpen;
+    setSearchOpen(nextOpen);
+  }, []);
+
+  const handleHeaderSearchClick = useCallback(() => {
+    openSearch(searchTriggerRef.current);
+  }, [openSearch]);
 
   // 全局 "/" 快捷键打开按需搜索弹层（/search 页由页顶常驻搜索栏自行接管）
   useEffect(() => {
     function onGlobalKeyDown(e: KeyboardEvent) {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (pathname === "/search") return;
+      if (pathname === "/search" || searchOpenRef.current) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
@@ -79,7 +101,8 @@ export function AppShell() {
         title={PRODUCT_NAME}
         nav={nav}
         referenceNav={referenceNav}
-        onSearchOpen={openSearch}
+        onSearchOpen={handleHeaderSearchClick}
+        searchTriggerRef={searchTriggerRef}
         actions={<ThemeMenu />}
       />
       {import.meta.env.MODE === "demo" && (
@@ -114,7 +137,12 @@ export function AppShell() {
       <TabBar nav={mobileNav} drawerGroups={drawerGroups} />
       {searchLoaded && (
         <Suspense fallback={null}>
-          <HeaderSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+          <HeaderSearchDialog
+            open={searchOpen}
+            onOpenChange={handleSearchOpenChange}
+            returnFocusRef={returnFocusRef}
+            fallbackFocusRef={searchTriggerRef}
+          />
         </Suspense>
       )}
       <ScrollRestoration />

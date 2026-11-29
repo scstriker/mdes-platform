@@ -395,6 +395,103 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     });
   });
 
+  it("P2-3：EnterpriseDetailPage 支持全部旧 #mod-* 锚点，且 #mod-segments 自动激活「主营业务结构」图表标签", async () => {
+    const qc = createTestQueryClient();
+    const legacyModIds = [
+      "mod-profile",
+      "mod-operations",
+      "mod-segments",
+      "mod-rd",
+      "mod-products",
+      "mod-innovation",
+      "mod-global",
+      "mod-evidence",
+    ] as const;
+
+    // 1. 直接打开 /enterprises/united-imaging#mod-segments：自动激活「主营业务结构」标签并渲染 STAT-ENT-UIH-SEGMENTS
+    const segmentsHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/enterprises/united-imaging#mod-segments"]}>
+          <Routes>
+            <Route path="/enterprises/:slug" element={<EnterpriseDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(segmentsHtml).toMatch(/id="tab-ent-segments"[^>]*aria-selected="true"/);
+    expect(segmentsHtml).toMatch(/id="tab-ent-rd"[^>]*aria-selected="false"/);
+    expect(segmentsHtml).toContain('aria-labelledby="tab-ent-segments"');
+    expect(segmentsHtml).toContain('data-statistic-id="STAT-ENT-UIH-SEGMENTS"');
+    expect(segmentsHtml).toContain('id="fig-ent-uih-segments"');
+
+    // 全部 8 个旧 #mod-* 锚点在合并后的 4 个区块内均有唯一 DOM 目标
+    for (const anchorId of legacyModIds) {
+      const matches = segmentsHtml.match(new RegExp(`id="${anchorId}"`, "g")) ?? [];
+      expect(matches, `旧锚点 #${anchorId} 应存在且唯一`).toHaveLength(1);
+    }
+
+    // 2. #fig-ent-uih-segments 同样激活「主营业务结构」；#mod-rd 激活「研发投入占比」
+    const figSegHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/enterprises/united-imaging#fig-ent-uih-segments"]}>
+          <Routes>
+            <Route path="/enterprises/:slug" element={<EnterpriseDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(figSegHtml).toMatch(/id="tab-ent-segments"[^>]*aria-selected="true"/);
+    expect(figSegHtml).toContain('data-statistic-id="STAT-ENT-UIH-SEGMENTS"');
+
+    const rdHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/enterprises/united-imaging#mod-rd"]}>
+          <Routes>
+            <Route path="/enterprises/:slug" element={<EnterpriseDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(rdHtml).toMatch(/id="tab-ent-rd"[^>]*aria-selected="true"/);
+    expect(rdHtml).toContain('data-statistic-id="STAT-ENT-UIH-RD-RATIO"');
+
+    // 3. 交互挂载验证：带 #mod-segments 挂载后自动触发目标元素 scrollIntoView
+    const { container } = installInteractiveDomStub();
+    const scrolledIds: string[] = [];
+    const doc = globalThis.document as unknown as Record<string, unknown>;
+    doc.getElementById = (id: string) => {
+      const hit = container.findAll((n) => n.getAttribute("id") === id)[0] ?? null;
+      if (hit) {
+        (hit as unknown as { scrollIntoView?: () => void }).scrollIntoView = () => {
+          scrolledIds.push(id);
+        };
+      }
+      return hit;
+    };
+
+    const root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/enterprises/united-imaging#mod-segments"]}>
+            <Routes>
+              <Route path="/enterprises/:slug" element={<EnterpriseDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+
+    const segTab = container.findAll((n) => n.getAttribute("id") === "tab-ent-segments")[0];
+    expect(segTab?.getAttribute("aria-selected")).toBe("true");
+    expect(scrolledIds).toContain("mod-segments");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
   it("TechnologiesPage 渲染临床场景图、路线对比表、默认折叠审评标准依据，移除 01–03 编号/红边框与重复型号卡", () => {
     const qc = createTestQueryClient();
     const html = renderToStaticMarkup(

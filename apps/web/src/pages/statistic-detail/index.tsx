@@ -5,10 +5,13 @@ import {
   buildCopyForAiMarkdown,
   describeMethodologyComparability,
   formatStatisticCitation,
+  formatStatNumber,
   projectStatisticView,
   type ChartTypeId,
   type CitationStyle,
   type MetricModeKey,
+  type ProjectedStatisticView,
+  type Statistic,
   type StatisticViewState,
 } from "@mdes/shared";
 import {
@@ -73,9 +76,88 @@ const VALID_METRIC_MODES = new Set<MetricModeKey>(["absolute", "yoy_growth", "sh
 const VALID_SORTS = new Set<"none" | "desc" | "asc">(["none", "desc", "asc"]);
 
 function formatHeadlineKpi(headlineValue: string, unit: string): string {
-  if (headlineValue.endsWith("%")) return headlineValue;
+  if (!unit || headlineValue.endsWith("%")) return headlineValue;
   if (unit === "%") return `${headlineValue}%`;
   return `${headlineValue} ${unit}`;
+}
+
+export function resolveStatisticHeadline(
+  stat: Statistic,
+  projected: ProjectedStatisticView,
+): { valueText: string; metaText: string } {
+  const rawHeadline = formatHeadlineKpi(stat.summary_kpi.headline_value, stat.summary_kpi.unit);
+  if (projected.metricMode === "absolute") {
+    return {
+      valueText: rawHeadline,
+      metaText: `${stat.summary_kpi.period}${stat.summary_kpi.delta_label ? ` · ${stat.summary_kpi.delta_label}` : ""}`,
+    };
+  }
+
+  const modeSpec = stat.visualization.metric_modes?.find((m) => m.key === projected.metricMode);
+  const modeLabel = modeSpec?.label ?? (projected.metricMode === "yoy_growth" ? "年度同比" : "构成占比");
+  const pool = projected.plottedSeries.length > 0 ? projected.plottedSeries : projected.allSeries;
+
+  const findLatestPeriodIndex = (actualOnly: boolean): number => {
+    for (let i = projected.periods.length - 1; i >= 0; i -= 1) {
+      const hasValid = pool.some((series) => {
+        const pt = series.points[i];
+        return (
+          pt !== undefined &&
+          pt.value !== null &&
+          Number.isFinite(pt.value) &&
+          (!actualOnly || pt.status === "A")
+        );
+      });
+      if (hasValid) return i;
+    }
+    return -1;
+  };
+
+  let targetIdx = findLatestPeriodIndex(true);
+  if (targetIdx < 0) {
+    targetIdx = findLatestPeriodIndex(false);
+  }
+
+  if (targetIdx < 0) {
+    return {
+      valueText: "—",
+      metaText: `当前区间无可计算${modeLabel}（发布基准：${rawHeadline}）`,
+    };
+  }
+
+  const validEntries = pool
+    .map((series) => ({ series, point: series.points[targetIdx] }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        series: (typeof pool)[number];
+        point: NonNullable<(typeof pool)[number]["points"][number]> & { value: number };
+      } => entry.point !== undefined && entry.point.value !== null && Number.isFinite(entry.point.value),
+    );
+
+  const featured =
+    projected.metricMode === "share_pct"
+      ? validEntries.reduce((best, cur) => (cur.point.value > best.point.value ? cur : best), validEntries[0]!)
+      : validEntries[0]!;
+
+  const activeUnit = featured.series.unit || projected.unit;
+  const formattedNumber = formatStatNumber(featured.point.value, activeUnit);
+  const signedNumber =
+    projected.metricMode === "yoy_growth" && featured.point.value > 0
+      ? `+${formattedNumber}`
+      : formattedNumber;
+  const valueText = formatHeadlineKpi(signedNumber, activeUnit);
+
+  const metaParts = [featured.point.period, featured.series.label, modeLabel];
+  if (featured.point.status !== "A") {
+    metaParts.push(featured.point.status_label);
+  }
+
+  return {
+    valueText,
+    metaText: metaParts.filter(Boolean).join(" · "),
+  };
 }
 
 async function copyText(text: string): Promise<void> {
@@ -278,7 +360,7 @@ export default function StatisticDetailPage() {
     viewParam || chartParam || modeParam || sortParam || fromParam || toParam || labelsParam || seriesParam || hiddenParam,
   );
 
-  const kpiHeadline = formatHeadlineKpi(stat.summary_kpi.headline_value, stat.summary_kpi.unit);
+  const headline = resolveStatisticHeadline(stat, projected);
 
   const showLabels = viewState.showLabels ?? stat.visualization.default_show_labels;
   const hiddenCoords = viewState.hiddenLabelCoords ?? [];
@@ -433,11 +515,8 @@ export default function StatisticDetailPage() {
         <p className="body-sm text-ink-muted">{projected.subtitle}</p>
 
         <div data-testid="stat-headline" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-          <span className="numeral tabular-nums text-brand-navy">{kpiHeadline}</span>
-          <span className="body-sm text-ink-muted">
-            {stat.summary_kpi.period}
-            {stat.summary_kpi.delta_label ? ` · ${stat.summary_kpi.delta_label}` : ""}
-          </span>
+          <span className="numeral tabular-nums text-brand-navy">{headline.valueText}</span>
+          <span className="body-sm text-ink-muted">{headline.metaText}</span>
         </div>
 
         <p className="body text-ink">{stat.insight}</p>

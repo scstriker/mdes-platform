@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router";
 import { IconChevronDown, IconSearch } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ type AppHeaderProps = {
   referenceNav?: NavItem[];
   /** 可选：点击页眉搜索图标时打开按需全站搜索弹层 */
   onSearchOpen?: () => void;
+  /** 可选：页眉搜索触发按钮引用（供弹层取消时恢复键盘焦点） */
+  searchTriggerRef?: RefObject<HTMLButtonElement | null>;
   /** 右侧操作区（主题切换等），窄屏仍显示 */
   actions?: ReactNode;
   /** 吸顶。/__design 里展示静态样例时关掉 */
@@ -39,6 +41,7 @@ export function AppHeader({
   nav,
   referenceNav,
   onSearchOpen,
+  searchTriggerRef,
   actions,
   sticky = true,
   className,
@@ -115,6 +118,7 @@ export function AppHeader({
           <div className="flex shrink-0 items-center gap-1">
             {onSearchOpen && (
               <Button
+                ref={searchTriggerRef}
                 variant="ghost"
                 size="icon"
                 onClick={onSearchOpen}

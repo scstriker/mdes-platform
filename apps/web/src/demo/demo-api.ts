@@ -7,14 +7,19 @@ import {
   adaptTradeSnapshotToStatistics,
   buildCatalogRecordHref,
   canonicalizeDimsJson,
+  computeStatisticContentHash,
   detectCatalogAliasCorrection,
   errorBody,
+  formatTradeStatisticVersion,
+  LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+  LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
   matchesQuery,
   normalizeAliasKey,
   normalizeTradeOverviewSnapshot,
   observationMatchesQuery,
   parseObservationCsv,
   parseTradePeriod,
+  parseTradeStatisticVersion,
   tokenizeQuery,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
@@ -333,34 +338,26 @@ function loadDemoHistoricalAdaptedTradeStatistics(
   requestedVersion: string,
   dictVersion = DEMO_DICT_VERSION,
 ): Statistic[] {
-  const trimmed = requestedVersion.trim();
-  if (!trimmed || dictVersion !== DEMO_DICT_VERSION) return [];
-
-  let targetPeriod: string | null = null;
-  let releaseToken = trimmed;
-  const dotIdx = trimmed.lastIndexOf(".");
-  if (dotIdx > 0) {
-    const candidatePeriod = trimmed.slice(0, dotIdx);
-    const candidateRelease = trimmed.slice(dotIdx + 1);
-    if (parseTradePeriod(candidatePeriod) && /^[0-9a-zA-Z_-]{8,}$/.test(candidateRelease)) {
-      targetPeriod = candidatePeriod;
-      releaseToken = candidateRelease;
-    }
-  }
+  if (dictVersion !== DEMO_DICT_VERSION) return [];
+  const parsed = parseTradeStatisticVersion(requestedVersion);
+  if (!parsed) return [];
 
   const rel = demoTradeReleases.find(
-    (r) => r.dictVersion === dictVersion && (r.releaseId === releaseToken || r.releaseId.startsWith(releaseToken)),
+    (r) =>
+      r.dictVersion === dictVersion &&
+      (r.releaseId === parsed.releaseToken || r.releaseId.startsWith(parsed.releaseToken)),
   );
   if (!rel) return [];
 
-  if (!targetPeriod) {
-    targetPeriod = [...rel.publishedMonths].sort().at(-1) ?? null;
-  }
+  const targetPeriod = parsed.period ?? [...rel.publishedMonths].sort().at(-1) ?? null;
   if (!targetPeriod) return [];
 
   const snap = demoTradePeriodSnapshots.get(`${dictVersion}|${targetPeriod}|${rel.releaseId}`);
   if (!snap) return [];
-  return adaptTradeSnapshotToStatistics(normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods }));
+  return adaptTradeSnapshotToStatistics(
+    normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods }),
+    parsed.revision,
+  );
 }
 
 function listDemoAdaptedTradeStatisticVersions(
@@ -373,14 +370,49 @@ function listDemoAdaptedTradeStatisticVersions(
     if (rel.dictVersion !== dictVersion) continue;
     const latestMonth = [...rel.publishedMonths].sort().at(-1);
     if (!latestMonth) continue;
-    const version = `${latestMonth}.${rel.releaseId.slice(0, 8)}`;
-    if (seen.has(version)) continue;
-    seen.add(version);
-    entries.push({
-      version,
-      content_hash: version === latestAdapted.version ? latestAdapted.content_hash : `trd-annual-${rel.releaseId}`,
-      published_at: version === latestAdapted.version ? latestAdapted.published_at : rel.createdAt,
-    });
+    const rawSnap = demoTradePeriodSnapshots.get(`${dictVersion}|${latestMonth}|${rel.releaseId}`);
+    const normalizedSnap = rawSnap
+      ? normalizeTradeOverviewSnapshot({ ...rawSnap, availablePeriods: rel.availablePeriods })
+      : null;
+
+    const v2Version = formatTradeStatisticVersion(latestMonth, rel.releaseId, LATEST_TRADE_STATISTIC_ADAPTER_REVISION);
+    if (!seen.has(v2Version)) {
+      if (v2Version === latestAdapted.version) {
+        seen.add(v2Version);
+        entries.push({
+          version: v2Version,
+          content_hash: latestAdapted.content_hash,
+          published_at: latestAdapted.published_at,
+        });
+      } else if (normalizedSnap) {
+        const adaptedV2 = adaptTradeSnapshotToStatistics(normalizedSnap, LATEST_TRADE_STATISTIC_ADAPTER_REVISION).find(
+          (s) => s.statistic_id === latestAdapted.statistic_id,
+        );
+        if (adaptedV2) {
+          seen.add(v2Version);
+          entries.push({
+            version: adaptedV2.version,
+            content_hash: adaptedV2.content_hash,
+            published_at: adaptedV2.published_at,
+          });
+        }
+      }
+    }
+
+    const v1Version = formatTradeStatisticVersion(latestMonth, rel.releaseId, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION);
+    if (!seen.has(v1Version)) {
+      const adaptedV1 = normalizedSnap
+        ? adaptTradeSnapshotToStatistics(normalizedSnap, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).find(
+            (s) => s.statistic_id === latestAdapted.statistic_id,
+          )
+        : undefined;
+      seen.add(v1Version);
+      entries.push({
+        version: v1Version,
+        content_hash: adaptedV1?.content_hash ?? `trd-annual-${rel.releaseId}`,
+        published_at: adaptedV1?.published_at ?? rel.createdAt,
+      });
+    }
   }
   if (!seen.has(latestAdapted.version)) {
     entries.unshift({
@@ -390,6 +422,14 @@ function listDemoAdaptedTradeStatisticVersions(
     });
   }
   return entries;
+}
+
+function matchesIfNoneMatch(headerVal: string | null, etag: string): boolean {
+  if (!headerVal) return false;
+  return headerVal
+    .split(",")
+    .map((s) => s.trim())
+    .some((candidate) => candidate === "*" || candidate === etag || candidate === `W/${etag}`);
 }
 
 function resolveDemoStatId(idOrSlug: string): string | null {
@@ -691,10 +731,11 @@ async function handle(
     if (!stat.statistic_id || !stat.slug || !stat.version || !stat.title || !stat.dataset) {
       return fail(400, "REQUIRED_FIELD_MISSING", { field: "statistic_id" });
     }
+    const publishedAt = stat.published_at || new Date().toISOString();
     const normalized: Statistic = {
       ...stat,
-      published_at: stat.published_at || new Date().toISOString(),
-      content_hash: stat.content_hash || `sha256-demo-${stat.statistic_id}-${stat.version}`,
+      published_at: publishedAt,
+      content_hash: stat.content_hash?.trim() || computeStatisticContentHash({ ...stat, published_at: publishedAt }),
     };
     let vMap = statVersionsById.get(normalized.statistic_id);
     if (!vMap) {
@@ -837,8 +878,7 @@ async function handle(
       const latestVer = latestAdapted?.version ?? targetAdapted.version;
       const etag = `"${targetAdapted.content_hash}"`;
       const cacheControl = requestedVersion ? "public, max-age=31536000, immutable" : "public, max-age=60";
-      const inm = reqHeaders.get("if-none-match");
-      if (inm && inm.split(",").map((s) => s.trim()).includes(etag)) {
+      if (matchesIfNoneMatch(reqHeaders.get("if-none-match"), etag)) {
         return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": cacheControl } });
       }
       if (q.get("raw") === "1" || q.get("raw") === "true") {
@@ -867,8 +907,7 @@ async function handle(
 
     const etag = `"${found.content_hash}"`;
     const cacheControl = requestedVersion ? "public, max-age=31536000, immutable" : "public, max-age=60";
-    const inm = reqHeaders.get("if-none-match");
-    if (inm && inm.split(",").map((s) => s.trim()).includes(etag)) {
+    if (matchesIfNoneMatch(reqHeaders.get("if-none-match"), etag)) {
       return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": cacheControl } });
     }
 

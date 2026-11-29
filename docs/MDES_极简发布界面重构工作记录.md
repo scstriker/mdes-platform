@@ -2,9 +2,9 @@
 
 - 启动与收口日期：`2026-11-29`
 - 基线分支与起点提交：`main` @ `41c327e`（干净工作区）
-- 实施分支：`refactor/minimalist-publication-ui`（共 5 个本地提交，未推送远端）
-- 架构决策记录：`mdes-platform/docs/decisions/ADR-006-minimalist-publication-ui.md`
-- 权威规格与计划：`docs/PRD_V2_STATISTICS.md`、`docs/MDES_极简发布界面重构方案与实施计划.md`
+- 实施分支：`refactor/minimalist-publication-ui`（已提交 PR #6）
+- 架构决策记录：[ADR-006 极简发布界面、按需搜索弹层与单栏统计简报](./decisions/ADR-006-minimalist-publication-ui.md)
+- 权威规格与计划：[PRD_V2_STATISTICS.md](./PRD_V2_STATISTICS.md)、[MDES_极简发布界面重构方案与实施计划.md](./MDES_极简发布界面重构方案与实施计划.md)
 
 ## 一、重构目标与保留底座
 
@@ -55,11 +55,11 @@
 
 | 批次 | 提交范围与核心交付 | 验证状态 | Commit SHA |
 | --- | --- | --- | --- |
-| Batch 1 | `docs(v2,shared): 收敛极简发布规范、新增 ADR-006 并清洗底层文案`：合并收敛 `docs/PRD_V2_STATISTICS.md`，在 `docs/MDES全站页面改造设计记录.md` 顶部补充合并说明，新增 `ADR-006` 与本工作记录；新增 `packages/shared/tests/copy-cleanliness.test.ts` 并清洗 `v2-seed.ts`、`statistics.ts`、`trade-report.ts`、`issue.ts` 和 `system-v3.ts` | 已通过并提交 | `6e09f02` |
+| Batch 1 | `docs(v2,shared): 收敛极简发布规范、新增 ADR-006 并清洗底层文案`：合并收敛 [PRD_V2_STATISTICS.md](./PRD_V2_STATISTICS.md)，在历史前置设计稿《MDES全站页面改造设计记录》顶部补充合并说明，新增 [ADR-006](./decisions/ADR-006-minimalist-publication-ui.md) 与本工作记录；新增 `packages/shared/tests/copy-cleanliness.test.ts` 并清洗 `v2-seed.ts`、`statistics.ts`、`trade-report.ts`、`issue.ts` 和 `system-v3.ts` | 已通过并提交 | `6e09f02` |
 | Batch 2 | `feat(web): 瘦身公共外框、改为按需搜索弹层并重构单栏统计简报`：删除 3 个死组件和 4 张未用图片；新增懒加载 `HeaderSearchDialog` 与统一 `PageHead`；重构 `AppShell`、`AppHeader`、`StatisticFigure`（`embedded`/`bare`）和单栏 `/statistics/:id` | 已通过并提交 | `4e8933d` |
 | Batch 3 | `feat(web): 精简首页、实体详情页、研究报告与进出口贸易页`：置入 `scene-mri-clinical.webp`；重构两屏 `/` 首页、精简 `/products/:slug`、4 区块 `/enterprises/:slug`、配场景图的 `/technologies`、精简 `/reports` 与 `/reports/:slug`、去横幅的 `/trade`；同步删除 `page-visual-banner.tsx`、`banner-trade.webp` 和 `banner-reports.webp` | 已通过并提交 | `978df98` |
 | Batch 4 | `feat(web): 统一市场页与全部资料查询页极简骨架并清理冗余标签`：用 `PageHead` 与单行筛选统一 `/markets`、`/products`、`/enterprises`、`/statistics`、5 个资料查询页、`/search`、`/system`、`/system/:seq` 和 `/__design` | 已通过并提交 | `b5c580f` |
-| Batch 5 | `test(e2e,docs): 完成极简重构全量端到端与无障碍验收并收口工作记录`：同步更新 5 份 E2E 规格（`02`、`05`、`06`、`07`、`08`），清理 `reports/data.ts` 5 处残留词，修复 `enterprises/index.tsx` 与 `products/index.tsx` 复选框筛选状态滞后问题，修复 32 图验收发现的 4 项界面与 `390 px` 溢出缺陷，完成 5 步串行门禁并收口本工作记录 | 全量门禁通过（本批次收口提交） | 本次提交 |
+| Batch 5 | `test(e2e,docs): 完成极简重构全量端到端与无障碍验收并收口工作记录`：同步更新 5 份 E2E 规格（`02`、`05`、`06`、`07`、`08`），清理 `reports/data.ts` 5 处残留词，修复 `enterprises/index.tsx` 与 `products/index.tsx` 复选框筛选状态滞后问题，修复 32 图验收发现的 4 项界面与 `390 px` 溢出缺陷，完成 5 步串行门禁并收口本工作记录 | 已通过并提交 | `2b90680` |
 
 ## 四、最终 5 步串行门禁实测结果
 
@@ -114,3 +114,30 @@
 | `/technologies` | `sw = 1440` · 2 图正常 · 通过 | `sw = 1440` · 2 图正常 · 通过 | `sw = 390` · 2 图正常 · 通过 | `sw = 390` · 2 图正常 · 通过 |
 | `/trade` | `sw = 1440` · 1 图正常 · 通过 | `sw = 1440` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 | `sw = 390` · 1 图正常 · 通过 |
 | `/reports` | `sw = 1440` · 3 图正常 · 通过 | `sw = 1440` · 3 图正常 · 通过 | `sw = 390` · 3 图正常 · 通过 | `sw = 390` · 3 图正常 · 通过 |
+
+
+## 六、PR #6 审查修复补记
+
+PR #6 提交审查后，共修复 2 项 P1 问题和 5 项 P2 问题，并重跑全部 5 步串行门禁。
+
+### 审查问题修复清单
+
+| 编号 | 问题与根因 | 修复内容与核验结果 |
+| --- | --- | --- |
+| P1-1 | 已发布统计快照原地修改文案却沿用旧版本号与哈希，导致新旧 D1 库同一版本展示不一致 | 在 `packages/shared/src/v2-seed.ts` 完整保留 `main` @ `41c327e` 全部 12 条历史快照（含 5 条文案修订统计原版）；修订版以新版本号与 FIPS 180-4 SHA-256 摘要发布（`STAT-TRD-MRI-HS8` `2026.10.2`、`STAT-REG-PROVINCE-STOCK` `2026.09.2`、`STAT-MKT-MRI-PROCUREMENT` `2026.10.2`、`STAT-TRD-PARTNER-CR3` `2026.10.2`、`STAT-GROWTH-MEDTECH-YOY` `2026.09.2`）；`apps/api/src/v2-store.ts` 支持旧库增量补种且不覆写历史行，离线 `demo-api.ts` 保持一致 |
+| P1-2 | 动态海关统计 `STAT-TRD-OVERALL-ANNUAL` 修订文案后沿用旧版本号与旧强 `ETag`，存在陈旧 `304` 风险 | 在 `packages/shared/src/statistics.ts`、`apps/api/src/routes/statistics.ts` 和 `apps/web/src/demo/demo-api.ts` 引入修订号（`r1` / `r2`）；历史 `?v=<period>.<rel8>` 保持原正文与原强 `ETag`（`"trd-annual-<releaseId>"`），最新修订 `<period>.<rel8>.r2` 使用内容派生强 `ETag`（`"sha256-<24hex>"`），携带旧 `ETag` 请求最新版返回 `200` |
+| P2-1 | `/statistics/STAT-REG-CLASS3-TREND` 切换至“年度同比”后，`stat-headline` 仍显示 `2,386 件` | 在 `apps/web/src/pages/statistic-detail/index.tsx` 新增 `resolveStatisticHeadline`，默认视图保留 `2,386 件`，切换至 `yoy_growth` 或 `share_pct` 时按当前视图投影实时计算 `%` 读数（同比显示 `+12.87%`），空区间显式标注发布基准 |
+| P2-2 | 首页旧书签 `/#fig-enterprises-provinces` 与 `/#fig-enterprises-density` 未触发跳转 | 在 `apps/web/src/app/router.tsx` 扩展 `resolveLegacyHashRedirect`，两条首页旧锚点分别重定向至 `/statistics/STAT-REG-PROVINCE-STOCK` 和 `/statistics/STAT-REG-DENSITY-PER100`，并保留查询参数 |
+| P2-3 | `/enterprises/united-imaging#mod-segments` 未切换至“主营业务结构”图卡，旧 `#mod-*` 锚点缺失 | 在 `apps/web/src/pages/enterprise-detail/index.tsx` 补齐 `41c327e` 全部 8 个唯一 `#mod-*` 锚点（带 `scroll-mt-20`），监听 `location.hash`，命中 `#mod-segments` 或 `#fig-ent-uih-segments` 时自动激活“主营业务结构”标签并滚动定位 |
+| P2-4 | 通过页眉按钮或 `/` 打开搜索弹层后按 `Escape` 关闭，键盘焦点丢失 | 在 `apps/web/src/app/app-shell.tsx`、`app-header.tsx` 和 `header-search-dialog.tsx` 打开前同步记录原焦点，取消关闭时经 `onCloseAutoFocus` 恢复至触发按钮或正文原元素，提交检索跳转时不回抢焦点 |
+| P2-5 | 本记录引用的规格与计划文档位于仓库外部，在 PR #6 页面产生 404 | 将 [PRD_V2_STATISTICS.md](./PRD_V2_STATISTICS.md) 和 [MDES_极简发布界面重构方案与实施计划.md](./MDES_极简发布界面重构方案与实施计划.md) 合入 `mdes-platform/docs/`，更新本记录与 [ADR-006](./decisions/ADR-006-minimalist-publication-ui.md) 的相对链接；仓库内 4 份文档全部相对链接解析有效，无断链 |
+
+### 修复后 5 步串行门禁复验结果
+
+在 `mdes-platform/` 重新串行执行 5 项验收命令，全部通过：
+
+1. `npm run tokens:check -w @mdes/web`：通过（`token 产物与 tokens.json 一致`）。
+2. `npm test`：通过，32 套件 / 219 用例（0 失败，0 跳过；`@mdes/shared` 6 套件 57 用例、`@mdes/api` 11 套件 75 用例、`@mdes/web` 15 套件 87 用例，含 `style-rules.test.ts` 13/13）。
+3. `npm run build`：通过（shared、web、api 全量编译通过，`tsc --noEmit` 0 错误；入口 JS `index-CrWcR_fh.js` `657.98 kB` / gzip `206.83 kB`，入口 CSS `index-DZx9Tna1.css` `56.77 kB` / gzip `10.85 kB`；懒加载分包 `statista-figure` `35.03 kB` / gzip `9.91 kB`、`header-search-dialog` `9.89 kB` / gzip `3.54 kB`、`echarts` `679.56 kB` / gzip `233.28 kB`）。
+4. `npm run build:demo -w @mdes/web`：通过，产出 `dist-demo/mdes-demo.html`（`2.90 MB`，`3,039,915 B`；CSS `56.77 kB` / gzip `10.85 kB`，JS `2,982.29 kB` / gzip `928.65 kB`）。
+5. `npm run e2e`：通过，8 规格 / 179 用例（耗时 `14.7 min`，0 失败，0 跳过；`01` 6/6、`02` 10/10、`03` 4/4、`04-a11y` 140/140 零 WCAG 2.1 AA 违规、`05` 4/4、`06` 7/7、`07` 3/3、`08` 5/5）。

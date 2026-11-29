@@ -79,9 +79,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-TRD-MRI-HS8",
     slug: "china-mri-system-and-parts-imports",
-    version: "2026.10.1",
-    content_hash: "sha256-trd-mri-hs8-2026101",
-    published_at: "2026-11-26T10:00:00Z",
+    version: "2026.10.2",
+    content_hash: "sha256-3f59dbab0da32be1509074c5",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-004"] },
     entity_refs: { product_categories: ["mri"], hs_codes: ["90181310", "90181390"], regions: ["CN"] },
     topic_tags: ["trade", "markets", "products"],
@@ -280,9 +280,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-REG-PROVINCE-STOCK",
     slug: "provincial-class3-valid-certificates-stock",
-    version: "2026.09.1",
-    content_hash: "sha256-prov-stock-2026091",
-    published_at: "2026-10-15T08:00:00Z",
+    version: "2026.09.2",
+    content_hash: "sha256-16b6fd12aaabb4dc9417ad41",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["01", "09"], v12_codes: ["REG-002"] },
     entity_refs: { regions: ["广东", "江苏", "北京", "上海", "浙江", "山东", "湖北", "四川"] },
     topic_tags: ["overview", "regulation"],
@@ -421,9 +421,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-MKT-MRI-PROCUREMENT",
     slug: "china-mri-public-procurement-and-forecast",
-    version: "2026.10.1",
-    content_hash: "sha256-mkt-mri-proc-2026101",
-    published_at: "2026-11-20T08:00:00Z",
+    version: "2026.10.2",
+    content_hash: "sha256-e08e792e9b5426e969fa71f3",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["07", "08"], v12_codes: ["MKT-001"] },
     entity_refs: { product_categories: ["mri"], product_models: ["umr-jupiter", "umr-880"] },
     topic_tags: ["markets", "products"],
@@ -646,9 +646,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-TRD-PARTNER-CR3",
     slug: "medtech-key-categories-import-partner-cr3",
-    version: "2026.10.1",
-    content_hash: "sha256-trd-cr3-2026101",
-    published_at: "2026-11-26T10:00:00Z",
+    version: "2026.10.2",
+    content_hash: "sha256-7aa013481cb1948d80d6ba5b",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["trade", "overview"],
@@ -715,9 +715,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-GROWTH-MEDTECH-YOY",
     slug: "china-medtech-export-and-domestic-reg-growth-rate",
-    version: "2026.09.1",
-    content_hash: "sha256-growth-medtech-2026091",
-    published_at: "2026-10-20T08:00:00Z",
+    version: "2026.09.2",
+    content_hash: "sha256-4bf6fefb411f4e3af76ec2d3",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["01", "38"], v12_codes: ["TRD-002", "REG-001"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
@@ -844,8 +844,22 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
 ];
 
 /**
- * 历史归档版本快照：用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”（Acceptance Task 4）
+ * 历史归档版本快照：
+ * 1) STAT-ENT-UIH-RD-RATIO@2025.06.1 用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”（Acceptance Task 4）；
+ * 2) 其余 5 条快照逐字保留 main@41c327e 已发布版本与原始 content_hash，确保已发布版本在新旧数据库与离线演示中绝对不可变。
  */
+const findSeedStat = (id: string): Statistic => {
+  const found = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
+  if (!found) throw new Error(`Missing seed statistic: ${id}`);
+  return found;
+};
+
+const SEED_MRI_HS8 = findSeedStat("STAT-TRD-MRI-HS8");
+const SEED_PROVINCE_STOCK = findSeedStat("STAT-REG-PROVINCE-STOCK");
+const SEED_MKT_MRI = findSeedStat("STAT-MKT-MRI-PROCUREMENT");
+const SEED_PARTNER_CR3 = findSeedStat("STAT-TRD-PARTNER-CR3");
+const SEED_GROWTH_YOY = findSeedStat("STAT-GROWTH-MEDTECH-YOY");
+
 export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
   {
     ...V2_SEED_STATISTICS[0]!,
@@ -880,6 +894,78 @@ export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
       time_span: "2021 – 2024",
       geographic_scope: "集团全球合并范围（总部：上海）",
       sample_scope: "上海联影医疗科技股份有限公司 2024 年年度报告归档快照",
+    },
+  },
+  {
+    ...SEED_MRI_HS8,
+    version: "2026.10.1",
+    content_hash: "sha256-trd-mri-hs8-2026101",
+    published_at: "2026-11-26T10:00:00Z",
+    subtitle: "HS 90181310（成套装置）与 90181390（零件） · 2022–2026 年 1–10 月 · 单位：百万美元",
+    visualization: {
+      ...SEED_MRI_HS8.visualization,
+      metric_modes: [
+        {
+          ...SEED_MRI_HS8.visualization.metric_modes![0]!,
+          subtitle_override: "HS 90181310 与 90181390 海关美元原值折算 · 单位：百万美元",
+        },
+        SEED_MRI_HS8.visualization.metric_modes![1]!,
+      ],
+    },
+    sources: [
+      {
+        ...SEED_MRI_HS8.sources[0]!,
+        document_title: "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
+      },
+    ],
+  },
+  {
+    ...SEED_PROVINCE_STOCK,
+    version: "2026.09.1",
+    content_hash: "sha256-prov-stock-2026091",
+    published_at: "2026-10-15T08:00:00Z",
+    subtitle: "截至 2026 年 9 月末时点存量 · Top 8 省市 · 单位：件",
+  },
+  {
+    ...SEED_MKT_MRI,
+    version: "2026.10.1",
+    content_hash: "sha256-mkt-mri-proc-2026101",
+    published_at: "2026-11-20T08:00:00Z",
+    coverage: {
+      ...SEED_MKT_MRI.coverage,
+      limitations: "单笔公开成交核查请直接查阅 /markets 招采明细表（如西安交大二附院 WXZB(2024)-016 项目）。",
+    },
+  },
+  {
+    ...SEED_PARTNER_CR3,
+    version: "2026.10.1",
+    content_hash: "sha256-trd-cr3-2026101",
+    published_at: "2026-11-26T10:00:00Z",
+    sources: [
+      {
+        ...SEED_PARTNER_CR3.sources[0]!,
+        page_or_section: "2026-YTD-10 集中度矩阵",
+      },
+    ],
+    coverage: {
+      ...SEED_PARTNER_CR3.coverage,
+      sample_scope: "164 项 8 位 HS 医疗器械税号",
+    },
+  },
+  {
+    ...SEED_GROWTH_YOY,
+    version: "2026.09.1",
+    content_hash: "sha256-growth-medtech-2026091",
+    published_at: "2026-10-20T08:00:00Z",
+    sources: [
+      {
+        ...SEED_GROWTH_YOY.sources[0]!,
+        document_title: "MDES 2022–2026 五年实采全量台账（release 20bd2985）",
+      },
+    ],
+    coverage: {
+      ...SEED_GROWTH_YOY.coverage,
+      sample_scope: "164 项 8 位 HS 税号实采汇总",
     },
   },
 ];

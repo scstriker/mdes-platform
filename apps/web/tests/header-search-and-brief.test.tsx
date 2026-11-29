@@ -5,6 +5,19 @@ import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useLoc
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// 在导入 router.tsx 之前预先以 document 存在态加载 @radix-ui/react-use-layout-effect，
+// 使 Radix Dialog Portal 绑定真实 React.useLayoutEffect，随后立即清理占位 document 以免影响 SSR 与 router 懒初始化。
+await vi.hoisted(async () => {
+  if (typeof globalThis.document === "undefined") {
+    (globalThis as Record<string, unknown>).document = {};
+    try {
+      await import("radix-ui");
+    } finally {
+      delete (globalThis as Record<string, unknown>).document;
+    }
+  }
+});
 import {
   describeMethodologyComparability,
   toStatisticListItem,
@@ -26,6 +39,8 @@ import StatisticDetailPage from "../src/pages/statistic-detail";
 
 const UIH_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
 const MRI_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+const CLASS3_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
+const UIH_SEGMENTS_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -80,9 +95,10 @@ function renderStatisticDetail(opts: {
   );
 }
 
-/** 极简事件 DOM 桩：用于验证 AppHeader 搜索按钮点击与 HeaderSearchPanel 真实导航交互 */
+/** 极简事件 DOM 桩：用于验证 AppHeader 搜索按钮点击、Radix Dialog 焦点恢复与 HeaderSearchPanel 真实导航交互 */
 function installInteractiveDomStub() {
   const windowListeners = new Map<string, Set<(e: unknown) => void>>();
+  const docListeners = new Map<string, Set<(e: unknown) => void>>();
 
   class StubNode {
     nodeType = 1;
@@ -98,10 +114,38 @@ function installInteractiveDomStub() {
     textContent = "";
     selected = false;
     defaultSelected = false;
+    disabled = false;
+    tabIndex = 0;
+    clientWidth = 1440;
+    clientHeight = 900;
+    type = "";
+    name = "";
 
     constructor(tagName: string, ownerDoc: unknown) {
       this.tagName = tagName.toUpperCase();
       this.ownerDocument = ownerDoc;
+    }
+
+    get nodeName() {
+      return this.tagName;
+    }
+
+    get parentElement() {
+      return this.parentNode;
+    }
+
+    get childNodes() {
+      return this.children;
+    }
+
+    get isConnected(): boolean {
+      const root = (this.ownerDocument as { documentElement?: StubNode } | null)?.documentElement;
+      let cur: StubNode | null = this;
+      while (cur) {
+        if (cur === root) return true;
+        cur = cur.parentNode;
+      }
+      return false;
     }
 
     get options() {
@@ -111,14 +155,48 @@ function installInteractiveDomStub() {
     get firstChild() {
       return this.children[0] ?? null;
     }
+    get firstElementChild(): StubNode | null {
+      return this.children.find((c) => c instanceof StubNode) ?? null;
+    }
+    get lastElementChild(): StubNode | null {
+      for (let i = this.children.length - 1; i >= 0; i -= 1) {
+        if (this.children[i] instanceof StubNode) return this.children[i]!;
+      }
+      return null;
+    }
+    insertAdjacentElement(position: string, el: StubNode) {
+      if (position === "afterbegin") {
+        this.insertBefore(el, this.firstChild);
+      } else {
+        this.appendChild(el);
+      }
+      return el;
+    }
+    remove() {
+      this.parentNode?.removeChild(this);
+    }
     setAttribute(k: string, v: string) {
       this.attributes.set(k, String(v));
+      if (k === "name") this.name = String(v);
+      if (k === "type") this.type = String(v);
     }
     removeAttribute(k: string) {
       this.attributes.delete(k);
     }
     getAttribute(k: string) {
       return this.attributes.get(k) ?? null;
+    }
+    hasAttribute(k: string) {
+      return this.attributes.has(k);
+    }
+    matches() {
+      return false;
+    }
+    querySelectorAll() {
+      return [];
+    }
+    getBoundingClientRect() {
+      return { top: 0, left: 0, right: 100, bottom: 32, width: 100, height: 32 };
     }
     appendChild<T extends StubNode>(child: T): T {
       child.parentNode = this;
@@ -128,6 +206,10 @@ function installInteractiveDomStub() {
     removeChild<T extends StubNode>(child: T): T {
       const idx = this.children.indexOf(child);
       if (idx >= 0) this.children.splice(idx, 1);
+      const owner = this.ownerDocument as { activeElement?: StubNode; body?: StubNode } | null;
+      if (owner?.activeElement && child.contains(owner.activeElement)) {
+        owner.activeElement = owner.body;
+      }
       child.parentNode = null;
       return child;
     }
@@ -149,25 +231,65 @@ function installInteractiveDomStub() {
     removeEventListener(type: string, cb: (e: unknown) => void) {
       this.listeners.get(type)?.delete(cb);
     }
-    dispatchEvent(event: { type: string; target?: unknown; currentTarget?: unknown; bubbles?: boolean; preventDefault?: () => void }) {
+    dispatchEvent(
+      event:
+        | Event
+        | {
+            type: string;
+            target?: unknown;
+            currentTarget?: unknown;
+            bubbles?: boolean;
+            defaultPrevented?: boolean;
+            preventDefault?: () => void;
+          },
+    ) {
+      if (typeof Event !== "undefined" && event instanceof Event) {
+        let node: StubNode | null = this;
+        while (node) {
+          for (const cb of [...(node.listeners.get(event.type) ?? [])]) {
+            cb(event);
+          }
+          if (!event.bubbles) break;
+          node = node.parentNode;
+        }
+        return !event.defaultPrevented;
+      }
+      let prevented = Boolean(event.defaultPrevented);
       const evt = {
         ...event,
         target: event.target ?? this,
         currentTarget: this,
-        preventDefault: event.preventDefault ?? (() => {}),
+        get defaultPrevented() {
+          return prevented;
+        },
+        preventDefault: () => {
+          prevented = true;
+          event.preventDefault?.();
+        },
         stopPropagation: () => {},
       };
       let node: StubNode | null = this;
       while (node) {
-        for (const cb of node.listeners.get(event.type) ?? []) {
+        for (const cb of [...(node.listeners.get(event.type) ?? [])]) {
           cb(evt);
         }
         if (event.bubbles === false) break;
         node = node.parentNode;
       }
-      return true;
+      return !prevented;
     }
-    focus() {}
+    focus() {
+      const owner = this.ownerDocument as { activeElement: unknown } | null;
+      if (owner) {
+        owner.activeElement = this;
+      }
+    }
+    blur() {
+      const owner = this.ownerDocument as { activeElement: unknown; body: unknown } | null;
+      if (owner && owner.activeElement === this) {
+        owner.activeElement = owner.body;
+      }
+    }
     contains(other: StubNode | null): boolean {
       if (!other) return false;
       if (other === this) return true;
@@ -200,6 +322,7 @@ function installInteractiveDomStub() {
   const doc: Record<string, unknown> = {
     nodeType: 9,
     documentElement: null as unknown,
+    head: null as unknown,
     body: null as unknown,
     activeElement: null as unknown,
     defaultView: null as unknown,
@@ -216,15 +339,74 @@ function installInteractiveDomStub() {
     createComment(text: string) {
       return { nodeType: 8, nodeValue: text, ownerDocument: doc };
     },
-    addEventListener() {},
-    removeEventListener() {},
+    getElementsByTagName(tag: string) {
+      const upper = tag.toUpperCase();
+      return (doc.documentElement as StubNode).findAll((n) => n.tagName === upper);
+    },
+    getElementById(id: string) {
+      return (doc.documentElement as StubNode).findAll((n) => n.getAttribute("id") === id)[0] ?? null;
+    },
+    createTreeWalker(root: StubNode) {
+      const flat = root.findAll(() => true).slice(1);
+      let idx = -1;
+      return {
+        currentNode: root as StubNode | null,
+        nextNode() {
+          idx += 1;
+          const next = flat[idx] ?? null;
+          this.currentNode = next;
+          return next;
+        },
+      };
+    },
+    addEventListener(type: string, cb: (e: unknown) => void) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type)!.add(cb);
+    },
+    removeEventListener(type: string, cb: (e: unknown) => void) {
+      docListeners.get(type)?.delete(cb);
+    },
+    dispatchEvent(event: Event | { type: string; defaultPrevented?: boolean }) {
+      for (const cb of [...(docListeners.get(event.type) ?? [])]) {
+        cb(event);
+      }
+      return !event.defaultPrevented;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    dispatchDocumentKey(key: string) {
+      let prevented = false;
+      const evt = {
+        type: "keydown",
+        key,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        target: doc.activeElement ?? doc.body,
+        get defaultPrevented() {
+          return prevented;
+        },
+        preventDefault: () => {
+          prevented = true;
+        },
+        stopPropagation: () => {},
+      };
+      for (const cb of [...(docListeners.get("keydown") ?? [])]) {
+        cb(evt);
+      }
+      return prevented;
+    },
   };
 
   const docEl = new StubNode("html", doc);
+  const headEl = new StubNode("head", doc);
   const bodyEl = new StubNode("body", doc);
   doc.documentElement = docEl;
+  doc.head = headEl;
   doc.body = bodyEl;
   doc.activeElement = bodyEl;
+  docEl.appendChild(headEl);
   docEl.appendChild(bodyEl);
 
   const win = {
@@ -233,12 +415,26 @@ function installInteractiveDomStub() {
     Element: StubNode,
     HTMLElement: StubNode,
     HTMLIFrameElement: StubIFrame,
+    CustomEvent: globalThis.CustomEvent,
+    Event: globalThis.Event,
+    innerWidth: 1440,
+    innerHeight: 900,
     history: { scrollRestoration: "auto" },
     scrollTo: () => {},
     scrollY: 0,
     sessionStorage: { getItem: () => null, setItem: () => {} },
     localStorage: { getItem: () => null, setItem: () => {} },
-    getComputedStyle: () => ({ animationName: "none", getPropertyValue: () => "" }),
+    getComputedStyle: () => ({
+      visibility: "visible",
+      animationName: "none",
+      paddingRight: "0px",
+      marginRight: "0px",
+      paddingLeft: "0px",
+      marginLeft: "0px",
+      paddingTop: "0px",
+      marginTop: "0px",
+      getPropertyValue: () => "",
+    }),
     addEventListener(type: string, cb: (e: unknown) => void) {
       if (!windowListeners.has(type)) windowListeners.set(type, new Set());
       windowListeners.get(type)!.add(cb);
@@ -246,19 +442,19 @@ function installInteractiveDomStub() {
     removeEventListener(type: string, cb: (e: unknown) => void) {
       windowListeners.get(type)?.delete(cb);
     },
-    dispatchWindowKey(key: string, opts: { tagName?: string; metaKey?: boolean; ctrlKey?: boolean } = {}) {
+    dispatchWindowKey(key: string, opts: { tagName?: string; metaKey?: boolean; ctrlKey?: boolean; target?: unknown } = {}) {
       let prevented = false;
       const evt = {
         key,
         metaKey: Boolean(opts.metaKey),
         ctrlKey: Boolean(opts.ctrlKey),
         altKey: false,
-        target: { tagName: opts.tagName ?? "BODY", isContentEditable: false },
+        target: opts.target ?? { tagName: opts.tagName ?? "BODY", isContentEditable: false },
         preventDefault: () => {
           prevented = true;
         },
       };
-      for (const cb of windowListeners.get("keydown") ?? []) {
+      for (const cb of [...(windowListeners.get("keydown") ?? [])]) {
         cb(evt);
       }
       return prevented;
@@ -275,6 +471,8 @@ function installInteractiveDomStub() {
       return 1;
     },
     cancelAnimationFrame: () => {},
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
   };
   doc.defaultView = win;
 
@@ -295,7 +493,7 @@ function installInteractiveDomStub() {
 
   const container = new StubNode("div", doc);
   bodyEl.appendChild(container);
-  return { container, bodyEl, win };
+  return { container, bodyEl, doc, win };
 }
 
 describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外框、旧锚点重定向与单栏统计简报", () => {
@@ -567,10 +765,16 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(resolveLegacyHashRedirect("/", "#fig-overview-provinces")).toBe(
       "/statistics/STAT-REG-PROVINCE-STOCK",
     );
+    expect(resolveLegacyHashRedirect("/", "#fig-enterprises-provinces")).toBe(
+      "/statistics/STAT-REG-PROVINCE-STOCK",
+    );
     expect(resolveLegacyHashRedirect("/enterprises", "#fig-enterprises-provinces")).toBe(
       "/statistics/STAT-REG-PROVINCE-STOCK",
     );
     expect(resolveLegacyHashRedirect("/", "#fig-overview-density")).toBe(
+      "/statistics/STAT-REG-DENSITY-PER100",
+    );
+    expect(resolveLegacyHashRedirect("/", "#fig-enterprises-density")).toBe(
       "/statistics/STAT-REG-DENSITY-PER100",
     );
     expect(resolveLegacyHashRedirect("/enterprises", "#fig-enterprises-density")).toBe(
@@ -583,6 +787,167 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       "/institutions",
     );
     expect(resolveLegacyHashRedirect("/", "")).toBeNull();
+  });
+
+  it("P2-1：StatisticDetailPage 切换年度同比与构成占比时 stat-headline 同步反映派生读数与单位", () => {
+    // 默认原始件数模式仍保持 2,386 件
+    const rawHtml = renderStatisticDetail({ statisticId: CLASS3_STAT.statistic_id });
+    const rawHeadline = rawHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
+    expect(rawHeadline).not.toBeNull();
+    expect(rawHeadline![1]).toContain("2,386 件");
+
+    // 切换至「年度同比」(mode=yoy_growth)：stat-headline 反映真实同比 % 读数（+12.87%），不再显示 2,386 件
+    const yoyHtml = renderStatisticDetail({
+      statisticId: CLASS3_STAT.statistic_id,
+      searchParams: "mode=yoy_growth",
+    });
+    const yoyHeadline = yoyHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
+    expect(yoyHeadline).not.toBeNull();
+    expect(yoyHeadline![1]).toContain("+12.87%");
+    expect(yoyHeadline![1]).toContain("年度同比");
+    expect(yoyHeadline![1]).not.toContain("2,386 件");
+    expect(yoyHeadline![1]).not.toContain("% ");
+
+    // 当筛选区间所有派生同比为空值（仅 2021 首年）时，不将 2,386 件直接冒充 % 读数
+    const emptyYoyHtml = renderStatisticDetail({
+      statisticId: CLASS3_STAT.statistic_id,
+      searchParams: "mode=yoy_growth&from=2021&to=2021",
+    });
+    const emptyYoyHeadline = emptyYoyHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
+    expect(emptyYoyHeadline).not.toBeNull();
+    expect(emptyYoyHeadline![1]).toContain("—");
+    expect(emptyYoyHeadline![1]).toContain("发布基准：2,386 件");
+
+    // 构成占比模式 (mode=share_pct) 同样同步为 % 读数而非原始亿元读数
+    const shareHtml = renderStatisticDetail({
+      statisticId: UIH_SEGMENTS_STAT.statistic_id,
+      searchParams: "mode=share_pct",
+    });
+    const shareHeadline = shareHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
+    expect(shareHeadline).not.toBeNull();
+    expect(shareHeadline![1]).toContain("31.58%");
+    expect(shareHeadline![1]).toContain("构成占比");
+    expect(shareHeadline![1]).not.toContain("36.85 亿元");
+  });
+
+  it("P2-4：按页眉按钮或全局 / 打开搜索弹层后按 Escape 取消时焦点精准恢复，且提交检索不回抢焦点", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container, bodyEl, doc, win } = installInteractiveDomStub();
+    const appRouter = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <AppShell />,
+          children: [
+            {
+              path: "markets",
+              element: (
+                <section>
+                  <h1>品类市场</h1>
+                  <a href="/products" id="body-focus-link">
+                    查看产品目录
+                  </a>
+                </section>
+              ),
+            },
+            { path: "search", element: <section><h1>全站检索</h1></section> },
+          ],
+        },
+      ],
+      { initialEntries: ["/markets"] },
+    );
+
+    const root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={appRouter} />
+        </QueryClientProvider>,
+      );
+    });
+
+    const triggerBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "全站搜索",
+    )[0];
+    expect(triggerBtn).toBeDefined();
+
+    // (a) 聚焦页眉搜索按钮 -> 打开弹层 -> Escape 取消 -> 焦点回到页眉搜索按钮
+    await act(async () => {
+      triggerBtn!.focus();
+      triggerBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    const describeNode = (n: unknown) => {
+      if (!n || typeof n !== "object") return String(n);
+      const node = n as { tagName?: string; getAttribute?: (k: string) => string | null };
+      return `<${node.tagName ?? "UNKNOWN"} id="${node.getAttribute?.("id") ?? ""}" aria-label="${node.getAttribute?.("aria-label") ?? ""}">`;
+    };
+
+    const searchInputAfterClick = bodyEl.findAll(
+      (n) => n.tagName === "INPUT" && (n.name === "q" || n.getAttribute("name") === "q"),
+    )[0];
+    expect(searchInputAfterClick).toBeDefined();
+    expect(doc.activeElement === searchInputAfterClick, `actual: ${describeNode(doc.activeElement)}`).toBe(true);
+
+    await act(async () => {
+      (doc.dispatchDocumentKey as (key: string) => boolean)("Escape");
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(doc.activeElement === triggerBtn, `expected triggerBtn, got ${describeNode(doc.activeElement)}`).toBe(true);
+
+    // (b) 聚焦正文链接 -> 按 / 打开弹层 -> Escape 取消 -> 焦点精准回到该正文链接
+    const bodyLink = container.findAll((n) => n.tagName === "A" && n.getAttribute("id") === "body-focus-link")[0];
+    expect(bodyLink).toBeDefined();
+    await act(async () => {
+      bodyLink!.focus();
+      win.dispatchWindowKey("/", { target: bodyLink });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const searchInputAfterSlash = bodyEl.findAll(
+      (n) => n.tagName === "INPUT" && (n.name === "q" || n.getAttribute("name") === "q"),
+    )[0];
+    expect(searchInputAfterSlash).toBeDefined();
+    expect(doc.activeElement === searchInputAfterSlash, `actual: ${describeNode(doc.activeElement)}`).toBe(true);
+
+    await act(async () => {
+      (doc.dispatchDocumentKey as (key: string) => boolean)("Escape");
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(doc.activeElement === bodyLink, `expected bodyLink, got ${describeNode(doc.activeElement)}`).toBe(true);
+
+    // (c) 提交/点击常用检索导航离开时，不回抢焦点到旧正文链接或页眉搜索按钮
+    await act(async () => {
+      bodyLink!.focus();
+      win.dispatchWindowKey("/", { target: bodyLink });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const hotBtn = bodyEl
+      .findAll((n) => n.tagName === "BUTTON")
+      .find((b) => b.getAllText().includes("uMR Jupiter"));
+    expect(hotBtn).toBeDefined();
+    await act(async () => {
+      hotBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(appRouter.state.location.pathname).toBe("/search");
+    expect(doc.activeElement === bodyLink).toBe(false);
+    expect(doc.activeElement === triggerBtn).toBe(false);
+
+    await act(async () => {
+      root.unmount();
+    });
   });
 
   it("单栏居中 StatisticDetailPage 仅渲染一次标题、保留 stat-headline 与工具条、折叠口径来源且清除摘要卡/哈希/红线编号", () => {

@@ -2,6 +2,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -430,21 +431,61 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
 export type HeaderSearchDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** 打开弹层前聚焦的原始元素，取消关闭时恢复焦点 */
+  returnFocusRef?: RefObject<HTMLElement | null>;
+  /** 原始元素已卸载或不可聚焦时的兜底恢复目标（页眉搜索按钮） */
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
 };
+
+function canReceiveFocus(el: HTMLElement | null | undefined): el is HTMLElement {
+  if (!el || typeof el.focus !== "function") return false;
+  if (el.isConnected === false) return false;
+  if ("disabled" in el && Boolean((el as HTMLButtonElement).disabled)) return false;
+  return true;
+}
 
 /**
  * 按需懒加载的页眉全站搜索弹层（点击页眉搜索图标或按 / 键时才加载）。
  */
-export function HeaderSearchDialog({ open, onOpenChange }: HeaderSearchDialogProps) {
+export function HeaderSearchDialog({
+  open,
+  onOpenChange,
+  returnFocusRef,
+  fallbackFocusRef,
+}: HeaderSearchDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const closingForNavigationRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
+    closingForNavigationRef.current = false;
     const id = window.requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(id);
   }, [open]);
+
+  const handleNavigateDone = useCallback(() => {
+    closingForNavigationRef.current = true;
+    onOpenChange(false);
+  }, [onOpenChange]);
+
+  const handleCloseAutoFocus = useCallback(
+    (event: Event) => {
+      event.preventDefault();
+      if (closingForNavigationRef.current) {
+        closingForNavigationRef.current = false;
+        return;
+      }
+      const target = canReceiveFocus(returnFocusRef?.current)
+        ? returnFocusRef.current
+        : canReceiveFocus(fallbackFocusRef?.current)
+          ? fallbackFocusRef.current
+          : null;
+      target?.focus();
+    },
+    [returnFocusRef, fallbackFocusRef],
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -454,6 +495,7 @@ export function HeaderSearchDialog({ open, onOpenChange }: HeaderSearchDialogPro
           e.preventDefault();
           inputRef.current?.focus();
         }}
+        onCloseAutoFocus={handleCloseAutoFocus}
       >
         <DialogHeader>
           <DialogTitle>全站搜索</DialogTitle>
@@ -461,7 +503,7 @@ export function HeaderSearchDialog({ open, onOpenChange }: HeaderSearchDialogPro
             按领域检索统计成果、产品型号、注册证号、企业与机构、海关税号及技术标准
           </DialogDescription>
         </DialogHeader>
-        {open && <HeaderSearchPanel inputRef={inputRef} onDone={() => onOpenChange(false)} />}
+        {open && <HeaderSearchPanel inputRef={inputRef} onDone={handleNavigateDone} />}
       </DialogContent>
     </Dialog>
   );

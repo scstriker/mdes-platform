@@ -30,21 +30,26 @@ function PreserveParamRedirect({ prefix, param }: { prefix: string; param: strin
 
 /**
  * 历史锚点书签统一映射至独立统计详情页或对应资料页：
- * - /#fig-overview-provinces、/enterprises#fig-enterprises-provinces -> /statistics/STAT-REG-PROVINCE-STOCK
- * - /#fig-overview-density、/enterprises#fig-enterprises-density -> /statistics/STAT-REG-DENSITY-PER100
+ * - /#fig-overview-provinces、/#fig-enterprises-provinces、/enterprises#fig-enterprises-provinces -> /statistics/STAT-REG-PROVINCE-STOCK
+ * - /#fig-overview-density、/#fig-enterprises-density、/enterprises#fig-enterprises-density -> /statistics/STAT-REG-DENSITY-PER100
  * - /products#fig-products-trend -> /statistics/STAT-REG-CLASS3-TREND
  * - /enterprises#institutions-directory -> /institutions
  */
 export function resolveLegacyHashRedirect(pathname: string, hash: string): string | null {
   if (!hash) return null;
-  if (pathname === "/") {
-    if (hash === "#fig-overview-provinces") return "/statistics/STAT-REG-PROVINCE-STOCK";
-    if (hash === "#fig-overview-density") return "/statistics/STAT-REG-DENSITY-PER100";
+  const normalizedPath = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalizedPath === "/") {
+    if (hash === "#fig-overview-provinces" || hash === "#fig-enterprises-provinces") {
+      return "/statistics/STAT-REG-PROVINCE-STOCK";
+    }
+    if (hash === "#fig-overview-density" || hash === "#fig-enterprises-density") {
+      return "/statistics/STAT-REG-DENSITY-PER100";
+    }
   }
-  if (pathname === "/products" && hash === "#fig-products-trend") {
+  if (normalizedPath === "/products" && hash === "#fig-products-trend") {
     return "/statistics/STAT-REG-CLASS3-TREND";
   }
-  if (pathname === "/enterprises") {
+  if (normalizedPath === "/enterprises") {
     if (hash === "#institutions-directory") return "/institutions";
     if (hash === "#fig-enterprises-provinces") return "/statistics/STAT-REG-PROVINCE-STOCK";
     if (hash === "#fig-enterprises-density") return "/statistics/STAT-REG-DENSITY-PER100";
@@ -53,10 +58,10 @@ export function resolveLegacyHashRedirect(pathname: string, hash: string): strin
 }
 
 function PublicShellWithRedirects() {
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const target = resolveLegacyHashRedirect(pathname, hash);
   if (target) {
-    return <Navigate to={target} replace />;
+    return <Navigate to={search ? `${target}${search}` : target} replace />;
   }
   return <AppShell />;
 }

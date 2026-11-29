@@ -1,3 +1,4 @@
+import { parseTradePeriod } from "./trade";
 import type { TradeOverviewPublished } from "./types";
 
 /**
@@ -631,27 +632,206 @@ export function buildCopyForAiMarkdown(
   return lines.join("\n");
 }
 
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function rotr32(x: number, n: number): number {
+  return (x >>> n) | (x << (32 - n));
+}
+
 /**
- * 将已发布海关贸易快照零拷贝适配为标准单项统计对象，供 /statistics、品类页与报告直接引用
+ * 零依赖同步 FIPS 180-4 SHA-256（兼容浏览器、Cloudflare Workers 与 Node），用于为不可变统计快照与强 ETag 生成确定性摘要。
  */
-export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): Statistic[] {
-  const pubVersion = `${snap.period}.${snap.releaseId.slice(0, 8)}`;
+export function sha256HexSync(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const buf = new Uint8Array(paddedLen);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const view = new DataView(buf.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr32(w[i - 15]!, 7) ^ rotr32(w[i - 15]!, 18) ^ (w[i - 15]! >>> 3);
+      const s1 = rotr32(w[i - 2]!, 17) ^ rotr32(w[i - 2]!, 19) ^ (w[i - 2]! >>> 10);
+      w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i]! + w[i]!) | 0;
+      const S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) | 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) | 0;
+    }
+
+    h0 = (h0 + a) | 0;
+    h1 = (h1 + b) | 0;
+    h2 = (h2 + c) | 0;
+    h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0;
+    h5 = (h5 + f) | 0;
+    h6 = (h6 + g) | 0;
+    h7 = (h7 + h) | 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7]
+    .map((v) => (v >>> 0).toString(16).padStart(8, "0"))
+    .join("");
+}
+
+/**
+ * 基于统计快照规范内容（剔除 content_hash 本身）计算确定性 SHA-256 摘要（sha256-<24位十六进制>）。
+ */
+export function computeStatisticContentHash(
+  stat: Omit<Statistic, "content_hash"> & { content_hash?: string },
+): string {
+  const { content_hash: _omit, ...canonical } = stat;
+  void _omit;
+  return `sha256-${sha256HexSync(JSON.stringify(canonical)).slice(0, 24)}`;
+}
+
+export type TradeStatisticAdapterRevision = "r1" | "r2";
+
+export const LEGACY_TRADE_STATISTIC_ADAPTER_REVISION: TradeStatisticAdapterRevision = "r1";
+export const LATEST_TRADE_STATISTIC_ADAPTER_REVISION: TradeStatisticAdapterRevision = "r2";
+
+export type ParsedTradeStatisticVersion = {
+  period: string | null;
+  releaseToken: string;
+  revision: TradeStatisticAdapterRevision;
+};
+
+/**
+ * 格式化海关适配统计版本号：
+ * - r1（历史不可变版，与 main@41c327e 完全一致）：`<period>.<releaseId前8位>`
+ * - r2（修订中文正文版）：`<period>.<releaseId前8位>.r2`
+ */
+export function formatTradeStatisticVersion(
+  period: string,
+  releaseId: string,
+  revision: TradeStatisticAdapterRevision = LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+): string {
+  const base = `${period}.${releaseId.slice(0, 8)}`;
+  return revision === LEGACY_TRADE_STATISTIC_ADAPTER_REVISION ? base : `${base}.${revision}`;
+}
+
+/**
+ * 解析海关适配统计版本参数（支持 r1 历史版 `<period>.<releaseToken>` 与 r2 修订版 `<period>.<releaseToken>.r2`）。
+ * 拒绝 `.r1` 等非规范别名及未知修订号，返回 null 供接口返回 404。
+ */
+export function parseTradeStatisticVersion(rawVersion: string): ParsedTradeStatisticVersion | null {
+  const trimmed = rawVersion.trim();
+  if (!trimmed) return null;
+
+  const parts = trimmed.split(".");
+  if (parts.length === 3) {
+    const [candidatePeriod, candidateRelease, candidateRev] = parts;
+    if (
+      candidatePeriod &&
+      candidateRelease &&
+      candidateRev === "r2" &&
+      parseTradePeriod(candidatePeriod) &&
+      /^[0-9a-zA-Z_-]{8,}$/.test(candidateRelease)
+    ) {
+      return { period: candidatePeriod, releaseToken: candidateRelease, revision: "r2" };
+    }
+    return null;
+  }
+
+  if (parts.length === 2) {
+    const [candidatePeriod, candidateRelease] = parts;
+    if (
+      candidatePeriod &&
+      candidateRelease &&
+      parseTradePeriod(candidatePeriod) &&
+      /^[0-9a-zA-Z_-]{8,}$/.test(candidateRelease)
+    ) {
+      return { period: candidatePeriod, releaseToken: candidateRelease, revision: "r1" };
+    }
+    return null;
+  }
+
+  if (parts.length === 1 && /^[0-9a-zA-Z_-]{8,}$/.test(trimmed)) {
+    return { period: null, releaseToken: trimmed, revision: "r1" };
+  }
+
+  return null;
+}
+
+/**
+ * 将已发布海关贸易快照零拷贝适配为标准单项统计对象，供 /statistics、品类页与报告直接引用。
+ * - 默认输出最新修订版（r2）：使用修订后的中文副标题/来源/样本范围、新版本号（.r2）及内容派生的真实 SHA-256 哈希；
+ * - 显式指定 revision="r1" 时严格复现 main@41c327e 原始正文、原版本号与原强 ETag（trd-annual-<releaseId>）。
+ */
+export function adaptTradeSnapshotToStatistics(
+  snap: TradeOverviewPublished,
+  revision: TradeStatisticAdapterRevision = LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+): Statistic[] {
+  const isLegacyR1 = revision === LEGACY_TRADE_STATISTIC_ADAPTER_REVISION;
+  const pubVersion = formatTradeStatisticVersion(snap.period, snap.releaseId, revision);
   const results: Statistic[] = [];
 
   if (snap.annualTrend.length > 0) {
     const periods = snap.annualTrend.map((p) => p.period);
     const statuses: ObsStatus[] = snap.annualTrend.map((p) => (p.isPartial ? "P" : "A"));
-    results.push({
+    const draft: Omit<Statistic, "content_hash"> = {
       statistic_id: "STAT-TRD-OVERALL-ANNUAL",
       slug: "china-medtech-customs-annual-scale",
       version: pubVersion,
-      content_hash: `trd-annual-${snap.releaseId}`,
-      published_at: `${snap.period.slice(0, 4)}-11-27T00:00:00Z`,
+      published_at: isLegacyR1
+        ? `${snap.period.slice(0, 4)}-11-27T00:00:00Z`
+        : `${snap.period.slice(0, 4)}-11-29T00:00:00Z`,
       indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
       entity_refs: { regions: ["CN"] },
       topic_tags: ["overview", "trade"],
       title: "中国医疗器械海关进出口年度总额与顺逆差走势",
-      subtitle: `中国海关 ${snap.dictVersion} 字典 164 项 8 位海关税号汇总 · 单位：亿美元`,
+      subtitle: isLegacyR1
+        ? `中国海关 ${snap.dictVersion} 字典 164 项 HS8 汇总 · 单位：亿美元`
+        : `中国海关 ${snap.dictVersion} 字典 164 项 8 位海关税号汇总 · 单位：亿美元`,
       insight: snap.narrativeSummary.multiYearParagraph || snap.narrativeSummary.headline,
       summary_kpi: {
         headline_value: (snap.totals.totalUsd / 1e8).toFixed(2),
@@ -725,7 +905,9 @@ export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): St
       sources: [
         {
           organization: "中华人民共和国海关总署",
-          document_title: `海关统计数据在线查询平台（发布版本 ${snap.releaseId.slice(0, 8)}）`,
+          document_title: isLegacyR1
+            ? `海关统计数据在线查询平台（MDES 发布批次 ${snap.releaseId.slice(0, 8)}）`
+            : `海关统计数据在线查询平台（发布版本 ${snap.releaseId.slice(0, 8)}）`,
           page_or_section: `覆盖期间 ${snap.period}`,
           source_url: "http://stats.customs.gov.cn/",
         },
@@ -733,9 +915,38 @@ export function adaptTradeSnapshotToStatistics(snap: TradeOverviewPublished): St
       coverage: {
         time_span: `${periods[0]} – ${periods[periods.length - 1]}`,
         geographic_scope: "中国大陆关境",
-        sample_scope: `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位海关税号`,
+        sample_scope: isLegacyR1
+          ? `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位 HS 税号`
+          : `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位海关税号`,
       },
       related_statistic_ids: ["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"],
+    };
+
+    const content_hash = isLegacyR1
+      ? `trd-annual-${snap.releaseId}`
+      : computeStatisticContentHash(draft);
+
+    results.push({
+      statistic_id: draft.statistic_id,
+      slug: draft.slug,
+      version: draft.version,
+      content_hash,
+      published_at: draft.published_at,
+      indicator_refs: draft.indicator_refs,
+      entity_refs: draft.entity_refs,
+      topic_tags: draft.topic_tags,
+      title: draft.title,
+      subtitle: draft.subtitle,
+      insight: draft.insight,
+      summary_kpi: draft.summary_kpi,
+      template_type: draft.template_type,
+      dimensions: draft.dimensions,
+      dataset: draft.dataset,
+      visualization: draft.visualization,
+      methodology: draft.methodology,
+      sources: draft.sources,
+      coverage: draft.coverage,
+      related_statistic_ids: draft.related_statistic_ids,
     });
   }
 

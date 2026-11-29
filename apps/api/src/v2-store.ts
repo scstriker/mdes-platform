@@ -1,5 +1,6 @@
 import {
   buildCatalogRecordHref,
+  computeStatisticContentHash,
   normalizeAliasKey,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
@@ -207,7 +208,7 @@ export function seedV2Statements(): string[] {
           sqlLit(stat.published_at),
           sqlLit(stat.published_at),
         ].join(", ") +
-        `) ON CONFLICT(statistic_id) DO UPDATE SET slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, insight = excluded.insight, template_type = excluded.template_type, topic_tags_json = excluded.topic_tags_json, v3_seqs_json = excluded.v3_seqs_json, entity_refs_json = excluded.entity_refs_json, summary_kpi_json = excluded.summary_kpi_json, source_org = excluded.source_org, has_forecast = excluded.has_forecast, has_methodology_break = excluded.has_methodology_break, latest_version = excluded.latest_version, latest_hash = excluded.latest_hash, published_at = excluded.published_at, updated_at = excluded.updated_at`,
+        `) ON CONFLICT(statistic_id) DO UPDATE SET slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, insight = excluded.insight, template_type = excluded.template_type, topic_tags_json = excluded.topic_tags_json, v3_seqs_json = excluded.v3_seqs_json, entity_refs_json = excluded.entity_refs_json, summary_kpi_json = excluded.summary_kpi_json, source_org = excluded.source_org, has_forecast = excluded.has_forecast, has_methodology_break = excluded.has_methodology_break, latest_version = excluded.latest_version, latest_hash = excluded.latest_hash, published_at = excluded.published_at, updated_at = excluded.updated_at WHERE excluded.published_at > statistic_def.published_at OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)`,
     );
     out.push(
       `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (` +
@@ -398,7 +399,9 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
            latest_version = excluded.latest_version,
            latest_hash = excluded.latest_hash,
            published_at = excluded.published_at,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at
+         WHERE excluded.published_at > statistic_def.published_at
+            OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)`,
       )
       .bind(JSON.stringify(statDefPayload)),
     db
@@ -506,7 +509,7 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
 const seededDbs = new WeakMap<object, Promise<void>>();
 
 /**
- * 轻量级懒初始化守卫：按 D1 实例缓存，若 statistic_def 为空则自动灌入 V2 种子数据。
+ * 轻量级懒初始化守卫：按 D1 实例缓存，若存在缺失的种子统计版本（包含全新部署或旧库升级新增的不可变修订版），则自动幂等补种且绝不覆写已有历史快照。
  */
 export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
   if (!db || typeof db !== "object") {
@@ -516,8 +519,22 @@ export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
   let pending = seededDbs.get(key);
   if (!pending) {
     pending = (async () => {
-      const row = await db.prepare("SELECT 1 AS ok FROM statistic_def LIMIT 1").first<{ ok: number }>();
-      if (!row) {
+      const expectedVersions = [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS].map((s) => ({
+        statistic_id: s.statistic_id,
+        version: s.version,
+      }));
+      const missing = await db
+        .prepare(
+          `SELECT COUNT(*) AS cnt
+           FROM json_each(?1) j
+           LEFT JOIN statistic_version v
+             ON v.statistic_id = json_extract(j.value, '$.statistic_id')
+            AND v.version = json_extract(j.value, '$.version')
+           WHERE v.version IS NULL`,
+        )
+        .bind(JSON.stringify(expectedVersions))
+        .first<{ cnt: number }>();
+      if (!missing || missing.cnt > 0) {
         await seedV2PortalData(db);
       }
     })().catch((err) => {
@@ -527,14 +544,6 @@ export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
     seededDbs.set(key, pending);
   }
   await pending;
-}
-
-async function sha256TextHex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 }
 
 /**
@@ -557,8 +566,8 @@ export async function publishStatisticVersion(
 
   const now = new Date().toISOString();
   const publishedAt = input.published_at?.trim() || now;
-  const prelimPayload = JSON.stringify({ ...input, published_at: publishedAt });
-  const contentHash = input.content_hash?.trim() || `sha256-${(await sha256TextHex(prelimPayload)).slice(0, 24)}`;
+  const contentHash =
+    input.content_hash?.trim() || computeStatisticContentHash({ ...input, published_at: publishedAt });
   const stat: Statistic = {
     ...input,
     published_at: publishedAt,
