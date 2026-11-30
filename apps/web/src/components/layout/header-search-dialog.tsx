@@ -24,6 +24,7 @@ import {
   buildPublicSearchUrl,
   PUBLIC_SCOPES,
   resolveDefaultPublicScope,
+  VISIBLE_PUBLIC_SCOPES,
   type PublicSearchScope,
   type SearchSuggestionItem,
 } from "@/lib/search/search-scopes";
@@ -100,6 +101,9 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
   const liveTrade = useTradeOverview(undefined, undefined, trimmed.length > 0);
 
   const activeMeta = PUBLIC_SCOPES.find((s) => s.scope === scope) ?? PUBLIC_SCOPES[0];
+  const selectValue: PublicSearchScope = VISIBLE_PUBLIC_SCOPES.some((s) => s.scope === scope)
+    ? scope
+    : "/search";
   const isDomainFiltered = scope !== "/search";
 
   const suggestions = useMemo(() => {
@@ -221,11 +225,11 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
           <select
             id={scopeSelectId}
             aria-label="检索范围"
-            value={scope}
+            value={selectValue}
             onChange={(e) => setScope(e.target.value as PublicSearchScope)}
             className="h-10 w-full cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-sunken pr-8 pl-3 body-sm font-semibold text-brand-navy focus-ring"
           >
-            {PUBLIC_SCOPES.map((s) => (
+            {VISIBLE_PUBLIC_SCOPES.map((s) => (
               <option key={s.scope} value={s.scope}>
                 {s.label}
               </option>

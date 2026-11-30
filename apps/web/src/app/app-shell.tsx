@@ -3,7 +3,7 @@ import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-
 import { AppFooter, AppHeader, TabBar } from "@/components/itei";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentTitle } from "@/lib/theme";
-import { MOBILE_NAV, PRODUCT_NAME, PUBLIC_NAV, REFERENCE_NAV, isCurrent } from "./nav";
+import { MOBILE_NAV, PRODUCT_NAME, PUBLIC_NAV, isCurrent } from "./nav";
 import { ThemeMenu } from "./theme-menu";
 
 const HeaderSearchDialog = lazy(() => import("@/components/layout/header-search-dialog"));
@@ -71,23 +71,11 @@ export function AppShell() {
   }, [pathname, openSearch]);
 
   const nav = PUBLIC_NAV.map((item) => ({ ...item, current: isCurrent(item.href, pathname) }));
-  const referenceNav = REFERENCE_NAV.map((item) => ({ ...item, current: isCurrent(item.href, pathname) }));
-  const directMobileMatched = MOBILE_NAV.some(
-    (item) => !item.href.startsWith("#") && isCurrent(item.href, pathname),
-  );
-  const anySecondaryMatched =
-    !directMobileMatched &&
-    (nav.some((item) => item.current) || referenceNav.some((item) => item.current));
-
+  // 资料查询下拉暂先隐藏（恢复时改回 REFERENCE_NAV 映射并传入 AppHeader）
   const mobileNav = MOBILE_NAV.map((item) => ({
     ...item,
-    current: item.href === "#all" ? anySecondaryMatched : isCurrent(item.href, pathname),
+    current: isCurrent(item.href, pathname),
   }));
-
-  const drawerGroups = [
-    { title: "产业研究栏目", items: nav },
-    { title: "资料查询与口径", items: referenceNav },
-  ];
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface pb-tabbar text-ink md:pb-0">
@@ -100,7 +88,7 @@ export function AppShell() {
       <AppHeader
         title={PRODUCT_NAME}
         nav={nav}
-        referenceNav={referenceNav}
+        referenceNav={[]}
         onSearchOpen={handleHeaderSearchClick}
         searchTriggerRef={searchTriggerRef}
         actions={<ThemeMenu />}
@@ -134,7 +122,7 @@ export function AppShell() {
           </>
         }
       />
-      <TabBar nav={mobileNav} drawerGroups={drawerGroups} />
+      <TabBar nav={mobileNav} />
       {searchLoaded && (
         <Suspense fallback={null}>
           <HeaderSearchDialog

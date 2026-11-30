@@ -19,8 +19,8 @@ import type { NavItem } from "@/components/itei";
 
 export const PRODUCT_NAME = "医疗器械产业数据平台";
 
-/** 前台桌面主研究导航（7 项）：与产业总览、市场、技术、产品、企业、贸易及研究出版物一一对应 */
-export const PUBLIC_NAV: Omit<NavItem, "current">[] = [
+/** 完整前台桌面主研究导航定义（7 项）：保留全量配置，便于后续按需恢复隐藏栏目 */
+export const ALL_PUBLIC_NAV: Omit<NavItem, "current">[] = [
   { href: "/", label: "产业总览", icon: IconHome },
   { href: "/markets", label: "市场", icon: IconChartBar },
   { href: "/technologies", label: "技术", icon: IconCpu },
@@ -30,7 +30,14 @@ export const PUBLIC_NAV: Omit<NavItem, "current">[] = [
   { href: "/reports", label: "研究报告", icon: IconFileDescription },
 ];
 
-/** 页眉「资料查询」下拉菜单（7 项）：承载标准统计成果库与六大权威名录/规范查询页 */
+const VISIBLE_PUBLIC_NAV_HREFS = new Set<string>(["/", "/trade"]);
+
+/** 当前前台桌面页眉展示的主导航（仅保留「产业总览」「进出口贸易」，其余暂先隐藏） */
+export const PUBLIC_NAV: Omit<NavItem, "current">[] = ALL_PUBLIC_NAV.filter((item) =>
+  VISIBLE_PUBLIC_NAV_HREFS.has(item.href),
+);
+
+/** 页眉「资料查询」下拉菜单完整定义（7 项）：保留全量配置，当前暂不在页眉展示 */
 export const REFERENCE_NAV: Omit<NavItem, "current">[] = [
   { href: "/statistics", label: "统计成果库", icon: IconChartLine },
   { href: "/regulation/registrations", label: "注册与准入", icon: IconShieldCheck },
@@ -41,14 +48,21 @@ export const REFERENCE_NAV: Omit<NavItem, "current">[] = [
   { href: "/system", label: "指标与口径", icon: IconListDetails },
 ];
 
-/** 窄屏底部 TabBar（5 项）：4 项高频直达 + 第 5 项「全部」打开全量研究与资料查询抽屉 */
-export const MOBILE_NAV: Omit<NavItem, "current">[] = [
+/** 完整窄屏底部 TabBar 定义（5 项）：保留全量配置，便于后续恢复 */
+export const ALL_MOBILE_NAV: Omit<NavItem, "current">[] = [
   { href: "/", label: "总览", icon: IconHome },
   { href: "/markets", label: "市场", icon: IconChartBar },
   { href: "/products", label: "产品", icon: IconCertificate },
   { href: "/trade", label: "贸易", icon: IconWorld },
   { href: "#all", label: "全部", icon: IconCategory2 },
 ];
+
+const VISIBLE_MOBILE_NAV_HREFS = new Set<string>(["/", "/trade"]);
+
+/** 当前窄屏底部 TabBar（与桌面页眉保持一致，仅保留「总览」「贸易」，其余暂先隐藏） */
+export const MOBILE_NAV: Omit<NavItem, "current">[] = ALL_MOBILE_NAV.filter((item) =>
+  VISIBLE_MOBILE_NAV_HREFS.has(item.href),
+);
 
 /** @deprecated 使用 PUBLIC_NAV；保留别名以免旧引用报错 */
 export const NAV = PUBLIC_NAV;

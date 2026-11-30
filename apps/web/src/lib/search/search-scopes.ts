@@ -59,8 +59,8 @@ export type SearchSuggestionItem = {
 export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
   {
     scope: "/search",
-    label: "全站跨库检索",
-    shortLabel: "全站跨库",
+    label: "全站搜索",
+    shortLabel: "全站搜索",
     placeholder: "检索统计、产品型号（uMR Jupiter）、注册证号、企业与机构、海关税号或技术标准…",
     hotQueries: [
       { label: "uMR Jupiter", query: "uMR Jupiter" },
@@ -159,6 +159,12 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     ],
   },
 ];
+
+/** 当前前台下拉菜单显式开放的检索范围（其余 6 个领域暂先隐藏；恢复时向此列表补回对应 scope 即可） */
+export const VISIBLE_PUBLIC_SCOPE_KEYS: readonly PublicSearchScope[] = ["/search", "/trade"];
+
+export const VISIBLE_PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] =
+  VISIBLE_PUBLIC_SCOPE_KEYS.map((key) => PUBLIC_SCOPES.find((s) => s.scope === key)!);
 
 export const ADMIN_SCOPES: readonly ScopeMeta<AdminSearchScope>[] = [
   {

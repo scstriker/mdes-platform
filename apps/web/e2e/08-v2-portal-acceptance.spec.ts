@@ -13,6 +13,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
     const searchDialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(searchDialog).toBeVisible();
+    await expect(searchDialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
     const searchInput = searchDialog.getByLabel("检索关键词");
     await searchInput.fill("uMR Jupiter");
     await searchInput.press("Enter");
@@ -261,9 +262,11 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     page,
     context,
   }) => {
-    // A. 从桌面一级导航「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
+    // A. 校验桌面一级导航仅保留「产业总览」「进出口贸易」，并从「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
     await page.goto("/");
-    await page.locator("header nav").getByRole("link", { name: "进出口贸易" }).click();
+    const headerNav = page.locator("header nav");
+    await expect(headerNav.locator("a, button")).toHaveText(["产业总览", "进出口贸易"]);
+    await headerNav.getByRole("link", { name: "进出口贸易" }).click();
     await expect(page).toHaveURL(/\/trade$/);
 
     await page.getByRole("tab", { name: /税号/ }).click();

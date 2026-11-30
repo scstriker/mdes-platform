@@ -26,6 +26,7 @@ import {
   type StatisticVersionsResponse,
 } from "@mdes/shared";
 import { AppShell } from "../src/app/app-shell";
+import { ALL_MOBILE_NAV, ALL_PUBLIC_NAV, MOBILE_NAV, PUBLIC_NAV, REFERENCE_NAV } from "../src/app/nav";
 import { resolveLegacyHashRedirect } from "../src/app/router";
 import { AppHeader } from "../src/components/itei/app-header";
 import HeaderSearchDialog, {
@@ -33,7 +34,9 @@ import HeaderSearchDialog, {
   submitHeaderSearch,
 } from "../src/components/layout/header-search-dialog";
 import { PageHead } from "../src/components/layout/page-head";
+import { ScopedSearchBar } from "../src/components/layout/scoped-search-bar";
 import { queryKeys } from "../src/lib/api/queries";
+import { ADMIN_SCOPES } from "../src/lib/search/search-scopes";
 import GlobalSearchPage from "../src/pages/search";
 import StatisticDetailPage from "../src/pages/statistic-detail";
 
@@ -1009,5 +1012,171 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     });
     expect(tableViewHtml).toContain("<table");
     expect(tableViewHtml).toContain("恢复默认视角");
+  });
+
+  it("表头主导航仅保留「产业总览」和「进出口贸易」，隐藏其余 5 项及「资料查询」；窄屏 TabBar 同步仅保留「总览」和「贸易」", () => {
+    // 完整导航定义保留在 nav.ts，便于后续恢复
+    expect(ALL_PUBLIC_NAV).toHaveLength(7);
+    expect(REFERENCE_NAV).toHaveLength(7);
+    expect(ALL_MOBILE_NAV).toHaveLength(5);
+    expect(PUBLIC_NAV.map((i) => [i.href, i.label])).toEqual([
+      ["/", "产业总览"],
+      ["/trade", "进出口贸易"],
+    ]);
+    expect(MOBILE_NAV.map((i) => [i.href, i.label])).toEqual([
+      ["/", "总览"],
+      ["/trade", "贸易"],
+    ]);
+
+    const extractLinks = (fragment: string) =>
+      [...fragment.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
+        href: m[1],
+        text: m[2].replace(/<[^>]+>/g, "").trim(),
+        current: /aria-current="page"/.test(m[0]),
+      }));
+
+    const renderShellAt = (initialEntry: string) => {
+      const router = createMemoryRouter(
+        [
+          {
+            path: "/",
+            element: <AppShell />,
+            children: [
+              { index: true, element: <section><h1>产业总览</h1></section> },
+              { path: "trade", element: <section><h1>进出口贸易</h1></section> },
+            ],
+          },
+        ],
+        { initialEntries: [initialEntry] },
+      );
+      return renderToStaticMarkup(<RouterProvider router={router} />);
+    };
+
+    const homeHtml = renderShellAt("/");
+    const headerMatch = homeHtml.match(/<header\b[\s\S]*?<\/header>/);
+    expect(headerMatch).not.toBeNull();
+    const headerNavMatch = headerMatch![0].match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/);
+    expect(headerNavMatch).not.toBeNull();
+
+    expect(extractLinks(headerNavMatch![0])).toEqual([
+      { href: "/", text: "产业总览", current: true },
+      { href: "/trade", text: "进出口贸易", current: false },
+    ]);
+    for (const hiddenLabel of ["市场", "技术", "产品", "企业", "研究报告", "资料查询"]) {
+      expect(headerNavMatch![0]).not.toContain(hiddenLabel);
+    }
+    // 保留右侧搜索图标与主题菜单
+    expect(headerMatch![0]).toContain('aria-label="全站搜索"');
+    expect(headerMatch![0]).toContain("主题");
+
+    // 窄屏 TabBar 位于 <header> 之外，同样标注 aria-label="主导航"，且仅渲染「总览」「贸易」
+    const outsideHeaderHtml = homeHtml.replace(headerMatch![0], "");
+    const tabBarMatch = outsideHeaderHtml.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/);
+    expect(tabBarMatch).not.toBeNull();
+    expect(extractLinks(tabBarMatch![0])).toEqual([
+      { href: "/", text: "总览", current: true },
+      { href: "/trade", text: "贸易", current: false },
+    ]);
+    for (const hiddenMobile of ["市场", "产品", "全部", "全站导航目录"]) {
+      expect(tabBarMatch![0]).not.toContain(hiddenMobile);
+    }
+
+    // 切换至 /trade 时桌面页眉与窄屏 TabBar 正确标出当前页
+    const tradeHtml = renderShellAt("/trade");
+    const tradeHeader = tradeHtml.match(/<header\b[\s\S]*?<\/header>/)![0];
+    const tradeHeaderNav = tradeHeader.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
+    expect(extractLinks(tradeHeaderNav)).toEqual([
+      { href: "/", text: "产业总览", current: false },
+      { href: "/trade", text: "进出口贸易", current: true },
+    ]);
+    const tradeTabBar = tradeHtml
+      .replace(tradeHeader, "")
+      .match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
+    expect(extractLinks(tradeTabBar)).toEqual([
+      { href: "/", text: "总览", current: false },
+      { href: "/trade", text: "贸易", current: true },
+    ]);
+  });
+
+  it("前台搜索下拉框仅保留「全站搜索」与「进出口贸易」，隐藏范围深链回退 /search 且保留 activeMeta，后台保留全部 5 项", () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const extractScopeOptions = (html: string) => {
+      const selectMatch = html.match(/<select\b[^>]*aria-label="检索范围"[\s\S]*?<\/select>/);
+      expect(selectMatch).not.toBeNull();
+      return [...selectMatch![0].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)].map((m) => ({
+        value: /value="([^"]*)"/.exec(m[1])?.[1] ?? "",
+        selected: /\bselected(?:=""|="selected")?(?=[\s>]|$)/.test(m[1]),
+        label: m[2].trim(),
+      }));
+    };
+
+    // 1. HeaderSearchPanel 默认仅含 2 项：全站搜索(/search)、进出口贸易(/trade)
+    const panelHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/"]}>
+          <HeaderSearchPanel onDone={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(extractScopeOptions(panelHtml)).toEqual([
+      { value: "/search", selected: true, label: "全站搜索" },
+      { value: "/trade", selected: false, label: "进出口贸易" },
+    ]);
+
+    // 2. HeaderSearchPanel 直接打开 /search?scope=products：下拉安全回退至 /search，但 activeMeta 仍解析为注册与产品热词
+    const panelHiddenScopeHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/search?scope=products"]}>
+          <HeaderSearchPanel onDone={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(extractScopeOptions(panelHiddenScopeHtml)).toEqual([
+      { value: "/search", selected: true, label: "全站搜索" },
+      { value: "/trade", selected: false, label: "进出口贸易" },
+    ]);
+    expect(panelHiddenScopeHtml).toContain("图迈 MT-1000");
+
+    // 3. ScopedSearchBar(mode="public") 仅含 2 项，且 /search?scope=trade 正确选中 /trade
+    const publicSearchHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/search?scope=trade"]}>
+          <ScopedSearchBar mode="public" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(extractScopeOptions(publicSearchHtml)).toEqual([
+      { value: "/search", selected: false, label: "全站搜索" },
+      { value: "/trade", selected: true, label: "进出口贸易" },
+    ]);
+    expect(publicSearchHtml).toContain("领域：进出口贸易");
+
+    // 4. ScopedSearchBar(mode="public") 直接打开 /search?scope=products：下拉回退 /search，领域徽标仍准确展示「注册与产品」
+    const publicHiddenScopeHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/search?scope=products"]}>
+          <ScopedSearchBar mode="public" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(extractScopeOptions(publicHiddenScopeHtml)).toEqual([
+      { value: "/search", selected: true, label: "全站搜索" },
+      { value: "/trade", selected: false, label: "进出口贸易" },
+    ]);
+    expect(publicHiddenScopeHtml).toContain("领域：注册与产品");
+
+    // 5. ScopedSearchBar(mode="admin") 不受影响，保留全部 5 项后台范围
+    const adminSearchHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/admin"]}>
+          <ScopedSearchBar mode="admin" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(extractScopeOptions(adminSearchHtml).map((o) => [o.value, o.label])).toEqual(
+      ADMIN_SCOPES.map((s) => [s.scope, s.label]),
+    );
+    expect(extractScopeOptions(adminSearchHtml)).toHaveLength(5);
   });
 });
