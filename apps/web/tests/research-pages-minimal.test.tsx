@@ -169,6 +169,8 @@ function installInteractiveDomStub() {
       addEventListener() {},
       removeEventListener() {},
     }),
+    setInterval: globalThis.setInterval.bind(globalThis),
+    clearInterval: globalThis.clearInterval.bind(globalThis),
     requestAnimationFrame: (cb: FrameRequestCallback) => {
       cb(16);
       return 1;
@@ -190,7 +192,7 @@ function installInteractiveDomStub() {
 }
 
 describe("Batch 3：研究与实体详情页极简重构契约", () => {
-  it("OverviewPage 呈现两屏智库封面：首屏 1 张嵌入图卡 + 2 按钮，二屏 6 行直达目录，移除省域大图/最新发布/红边分母框", () => {
+  it("OverviewPage 呈现三段式首页：左卡片右内容可点击切换轮播 + 4 项核心监测指标 + ITEI 研判与权威发布双栏", async () => {
     const qc = createTestQueryClient();
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -201,48 +203,123 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     );
     const text = stripTags(html);
 
-    // 两屏结构（共 2 个 section）
+    // 三段式结构（首屏轮播 + 核心监测指标 + 研判观点与权威发布）
     const sections = html.match(/<section\b/g) ?? [];
-    expect(sections).toHaveLength(2);
+    expect(sections).toHaveLength(3);
 
-    // 首屏：纯文字期次日期、主标题、两个主次按钮、1 张嵌入统计图卡
-    expect(text).toContain("2026 年第 3 期 · 2026-11-15");
-    expect(html).toContain("<h1");
-    expect(text).toContain("医疗器械产业运行监测报告");
-    expect(html).toContain('href="/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1"');
-    expect(text).toContain("查看依据");
-    expect(text).toContain("阅读本期报告");
-    expect(html).toContain('id="fig-overview-class3-trend"');
-    expect(html.match(/data-statistic-id="/g) ?? []).toHaveLength(1);
+    // 第 1 段：HeroCarousel（左视觉舞台 + 左右箭头 + 4 枚缩略图 | 右标题 h1 + 摘要 + CTA + 4 枚分页点 + 暂停键）
+    expect(html).toContain('aria-label="本期焦点发布"');
+    expect(html).toContain('aria-label="上一帧"');
+    expect(html).toContain('aria-label="下一帧"');
+    expect(html).toContain('aria-label="焦点缩略图切换"');
+    expect(html).toContain('aria-label="轮播分页指示"');
+    expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
+    expect(text).toContain("《2026 年前三季度医疗器械产业运行监测报告》发布");
+    expect(text).toContain("查看报告详情");
+    expect(html).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
 
-    // 二屏：无编号「本期重点专题与报告」+ 6 行紧凑目录 + 全部统计成果链接
-    expect(text).toContain("本期重点专题与报告");
-    expect(html).toContain('href="/statistics"');
-    expect(text).toContain("全部统计成果");
-    const dirSectionMatch = html.match(/<section[^>]*aria-labelledby="overview-directory-heading"[\s\S]*?<\/section>/);
-    expect(dirSectionMatch).not.toBeNull();
-    const dirRows = dirSectionMatch![0].match(/<li\b/g) ?? [];
-    expect(dirRows).toHaveLength(6);
+    // 第 2 段：4 列核心监测指标通栏（numeral-lg + Sparkline）
+    expect(html).toContain('aria-label="核心监测指标"');
+    expect(text).toContain("三类首次注册");
+    expect(text).toContain("2,814");
+    expect(text).toContain("获批创新器械");
+    expect(text).toContain("49");
+    expect(text).toContain("器械出口额");
+    expect(text).toContain("312.6");
+    expect(text).toContain("器械进口额");
+    expect(text).toContain("268.4");
+    expect(html).toContain('href="/statistics/STAT-REG-CLASS3-TREND"');
+    expect(html).toContain('href="/regulation/registrations?channel=innov"');
+    expect(html).toContain('href="/trade"');
 
-    // 覆盖全部直达目的地
-    expect(dirSectionMatch![0]).toContain('href="/markets"');
-    expect(dirSectionMatch![0]).toContain('href="/technologies"');
-    expect(dirSectionMatch![0]).toContain('href="/products"');
-    expect(dirSectionMatch![0]).toContain('href="/enterprises"');
-    expect(dirSectionMatch![0]).toContain('href="/trade"');
-    expect(dirSectionMatch![0]).toContain('href="/statistics/STAT-REG-PROVINCE-STOCK"');
-    expect(dirSectionMatch![0]).toContain('href="/statistics/STAT-REG-DENSITY-PER100"');
-    expect(dirSectionMatch![0]).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
+    // 第 3 段：7:5 双栏（ITEI 研判 5 条 + 权威发布 2 份报告）
+    expect(html).toContain('aria-label="研判观点与权威发布"');
+    expect(text).toContain("ITEI 研判");
+    expect(text).toContain("权威发布");
+    expect(html).toContain('href="/trade#fig-trade-concentration"');
+    expect(html).toContain('href="/statistics/STAT-REG-PROVINCE-STOCK"');
+    expect(html).toContain('href="/enterprises/united-imaging"');
+    expect(html).toContain('href="/reports/mdes-2026q2-customs-supply-chain-briefing"');
 
-    // 已移除区块、装饰编号与内部编码
-    expect(html).not.toContain('id="fig-overview-provinces"');
-    expect(html).not.toContain('id="fig-overview-density"');
-    expect(text).not.toContain("最新发布统计");
-    expect(text).not.toContain("分母口径核对");
-    expect(html).not.toContain("border-brand-red");
-    expect(text).not.toContain("2026Q3");
+    // 禁用语与内部编码核查
+    expect(text).not.toContain("赛道");
+    expect(text).not.toContain("穿透");
+    expect(text).not.toContain("跃迁");
+    expect(text).not.toContain("R&D");
     expect(text).not.toContain("STAT-");
-    expect(html).not.toMatch(/<b[^>]*>(?:一|二|三)<\/b>/);
+    expect(html).not.toContain("ScopedSearchBar");
+
+    // 交互验证：点击缩略图、右箭头与分页指示按钮可即时切换右侧标题、摘要与链接
+    const { container } = installInteractiveDomStub();
+    const root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/"]}>
+            <OverviewPage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+
+    const getHeading = () => container.findAll((n) => n.tagName === "H1")[0]?.getAllText() ?? "";
+    expect(getHeading()).toContain("《2026 年前三季度医疗器械产业运行监测报告》发布");
+
+    // 1. 点击第 2 枚缩略图切换至创新器械专题
+    const thumb2 = container.findAll(
+      (n) => n.tagName === "BUTTON" && (n.getAttribute("aria-label") ?? "").includes("第 2 帧：创新器械专题"),
+    )[0];
+    expect(thumb2).toBeDefined();
+    await act(async () => {
+      thumb2!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(getHeading()).toContain("创新医疗器械审评提速");
+    expect(thumb2!.getAttribute("aria-pressed")).toBe("true");
+
+    // 2. 点击右侧「下一帧」箭头切换至第 3 帧（三类注册趋势）
+    const nextBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "下一帧",
+    )[0];
+    expect(nextBtn).toBeDefined();
+    await act(async () => {
+      nextBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(getHeading()).toContain("第三类医疗器械首次注册国产占比连续五年攀升至七成");
+
+    // 3. 点击左侧「上一帧」箭头回到第 2 帧
+    const prevBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "上一帧",
+    )[0];
+    expect(prevBtn).toBeDefined();
+    await act(async () => {
+      prevBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(getHeading()).toContain("创新医疗器械审评提速");
+
+    // 4. 点击第 4 枚分页指示按钮切换至海关进出口走势
+    const dot4 = container.findAll(
+      (n) => n.tagName === "BUTTON" && (n.getAttribute("aria-label") ?? "").includes("切换到第 4 帧"),
+    )[0];
+    expect(dot4).toBeDefined();
+    await act(async () => {
+      dot4!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(getHeading()).toContain("医疗器械贸易顺差稳步扩大");
+    expect(dot4!.getAttribute("aria-pressed")).toBe("true");
+
+    // 5. 切换暂停/恢复自动轮播按钮
+    const pauseBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "暂停自动轮播",
+    )[0];
+    expect(pauseBtn).toBeDefined();
+    await act(async () => {
+      pauseBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(pauseBtn!.getAttribute("aria-label")).toBe("恢复自动轮播");
+
+    await act(async () => {
+      root.unmount();
+    });
   });
 
   it("ProductDetailPage（umr-jupiter）保留语义锚点、首屏直列 5 T 与审评第 4 页、默认折叠 UDI-DI 且严格分列采购与启用", () => {
