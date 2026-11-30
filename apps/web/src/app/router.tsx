@@ -29,39 +29,55 @@ function PreserveParamRedirect({ prefix, param }: { prefix: string; param: strin
 }
 
 /**
- * 历史锚点书签统一映射至独立统计详情页或对应资料页：
+ * 历史锚点书签统一映射至独立统计详情页或对应资料页（保留原始 query 参数）：
  * - /#fig-overview-provinces、/#fig-enterprises-provinces、/enterprises#fig-enterprises-provinces -> /statistics/STAT-REG-PROVINCE-STOCK
  * - /#fig-overview-density、/#fig-enterprises-density、/enterprises#fig-enterprises-density -> /statistics/STAT-REG-DENSITY-PER100
- * - /products#fig-products-trend -> /statistics/STAT-REG-CLASS3-TREND
+ * - /#fig-overview-class3-trend、/products#fig-products-trend -> /statistics/STAT-REG-CLASS3-TREND
+ * - /markets#fig-markets-mri-procurement -> /statistics/STAT-MKT-MRI-PROCUREMENT
+ * - /markets#fig-markets-mri-hs8 -> /statistics/STAT-TRD-MRI-HS8
  * - /enterprises#institutions-directory -> /institutions
  */
-export function resolveLegacyHashRedirect(pathname: string, hash: string): string | null {
+export function resolveLegacyHashRedirect(pathname: string, hash: string, search = ""): string | null {
   if (!hash) return null;
   const normalizedPath = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  let target: string | null = null;
+
   if (normalizedPath === "/") {
     if (hash === "#fig-overview-provinces" || hash === "#fig-enterprises-provinces") {
-      return "/statistics/STAT-REG-PROVINCE-STOCK";
+      target = "/statistics/STAT-REG-PROVINCE-STOCK";
+    } else if (hash === "#fig-overview-density" || hash === "#fig-enterprises-density") {
+      target = "/statistics/STAT-REG-DENSITY-PER100";
+    } else if (hash === "#fig-overview-class3-trend") {
+      target = "/statistics/STAT-REG-CLASS3-TREND";
     }
-    if (hash === "#fig-overview-density" || hash === "#fig-enterprises-density") {
-      return "/statistics/STAT-REG-DENSITY-PER100";
+  } else if (normalizedPath === "/markets") {
+    if (hash === "#fig-markets-mri-procurement") {
+      target = "/statistics/STAT-MKT-MRI-PROCUREMENT";
+    } else if (hash === "#fig-markets-mri-hs8") {
+      target = "/statistics/STAT-TRD-MRI-HS8";
+    }
+  } else if (normalizedPath === "/products" && hash === "#fig-products-trend") {
+    target = "/statistics/STAT-REG-CLASS3-TREND";
+  } else if (normalizedPath === "/enterprises") {
+    if (hash === "#institutions-directory") {
+      target = "/institutions";
+    } else if (hash === "#fig-enterprises-provinces") {
+      target = "/statistics/STAT-REG-PROVINCE-STOCK";
+    } else if (hash === "#fig-enterprises-density") {
+      target = "/statistics/STAT-REG-DENSITY-PER100";
     }
   }
-  if (normalizedPath === "/products" && hash === "#fig-products-trend") {
-    return "/statistics/STAT-REG-CLASS3-TREND";
-  }
-  if (normalizedPath === "/enterprises") {
-    if (hash === "#institutions-directory") return "/institutions";
-    if (hash === "#fig-enterprises-provinces") return "/statistics/STAT-REG-PROVINCE-STOCK";
-    if (hash === "#fig-enterprises-density") return "/statistics/STAT-REG-DENSITY-PER100";
-  }
-  return null;
+
+  if (!target) return null;
+  const normalizedSearch = search && search !== "?" ? (search.startsWith("?") ? search : `?${search}`) : "";
+  return normalizedSearch ? `${target}${normalizedSearch}` : target;
 }
 
-function PublicShellWithRedirects() {
+export function PublicShellWithRedirects() {
   const { pathname, search, hash } = useLocation();
-  const target = resolveLegacyHashRedirect(pathname, hash);
+  const target = resolveLegacyHashRedirect(pathname, hash, search);
   if (target) {
-    return <Navigate to={search ? `${target}${search}` : target} replace />;
+    return <Navigate to={target} replace />;
   }
   return <AppShell />;
 }

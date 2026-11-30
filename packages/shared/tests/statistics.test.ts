@@ -288,6 +288,109 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r99")).toBeNull();
   });
 
+  it("P2-5 海关 r2 修订版使用真实发布时间戳（含跨年补录），且 r1 历史快照与强 ETag 保持 41c327e 逐字节不变", () => {
+    const backfill2024Snap: TradeOverviewPublished = {
+      status: "published",
+      period: "2024",
+      source: "china_customs",
+      dictVersion: "202601",
+      releaseId: "33333333-4444-5555-6666-777777777777",
+      units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+      availablePeriods: ["2024", "2024-12"],
+      coverage: {
+        months: ["2024-12"],
+        expectedMonths: 1,
+        coveredMonths: 1,
+        applicableHs8Count: 164,
+        coveredHs8Count: 164,
+        notApplicableHs8Count: 0,
+      },
+      sourceBatches: [],
+      totals: {
+        importUsd: 49_820_000_000,
+        exportUsd: 70_850_000_000,
+        totalUsd: 120_670_000_000,
+        balanceUsd: 21_030_000_000,
+        importYoyPct: -5.03,
+        exportYoyPct: 2.77,
+        totalYoyPct: -0.6,
+      },
+      groupingTotals: {
+        product: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000 },
+        partner: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 180 },
+        regime: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 16 },
+        region: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 31 },
+      },
+      concentration: {
+        import: { cr1: 28.4, cr3: 63.2, cr5: 76.5, hhi: 1780, partnerCount: 142 },
+        export: { cr1: 24.1, cr3: 42.8, cr5: 53.6, hhi: 980, partnerCount: 196 },
+      },
+      trend: [],
+      annualTrend: [
+        {
+          period: "2024",
+          year: 2024,
+          coveredMonths: 12,
+          importUsd: 49_820_000_000,
+          exportUsd: 70_850_000_000,
+          totalUsd: 120_670_000_000,
+          balanceUsd: 21_030_000_000,
+          importYoyPct: -5.03,
+          exportYoyPct: 2.77,
+          totalYoyPct: -0.6,
+          isPartial: false,
+        },
+      ],
+      narrativeSummary: {
+        headline: "2024 补录测试摘要",
+        scaleParagraph: "2024 补录测试规模",
+        multiYearParagraph: "2024 补录测试多年度走势",
+        structureParagraph: "2024 补录测试结构",
+        concentrationAlert: "2024 补录测试集中度",
+      },
+      categories: [],
+      partners: [],
+      regimes: [],
+      regions: [],
+      hsItems: [],
+    };
+
+    const realReleaseTimestamp = "2026-12-05T08:00:00Z";
+    const adaptedR2A = adaptTradeSnapshotToStatistics(backfill2024Snap, "r2", {
+      publishedAt: realReleaseTimestamp,
+    })[0]!;
+    const adaptedR2B = adaptTradeSnapshotToStatistics(backfill2024Snap, "r2", {
+      publishedAt: realReleaseTimestamp,
+    })[0]!;
+
+    // 1. r2 必须输出真实发布时间，绝不伪造 2024-11-29 或 2026-11-29
+    expect(adaptedR2A.published_at).toBe(realReleaseTimestamp);
+    expect(adaptedR2A.published_at).not.toContain("11-29");
+    expect(adaptedR2A.content_hash).toBe(adaptedR2B.content_hash);
+    expect(adaptedR2A.content_hash).toBe(computeStatisticContentHash(adaptedR2A));
+
+    // GB/T 7714 引文同样采用真实发布日期 2026-12-05
+    const gbt = formatStatisticCitation(adaptedR2A, "gbt7714", "https://mdes.example.org", "2026-12-06");
+    expect(gbt).toContain("2026-12-05 [2026-12-06]");
+    expect(gbt).not.toContain("2024-11-29");
+    expect(gbt).not.toContain("2026-11-29");
+
+    // 不同发布时间戳产生不同确定性 content_hash
+    const adaptedR2OtherTs = adaptTradeSnapshotToStatistics(backfill2024Snap, "r2", {
+      publishedAt: "2026-12-06T08:00:00Z",
+    })[0]!;
+    expect(adaptedR2OtherTs.content_hash).not.toBe(adaptedR2A.content_hash);
+
+    // 2. r1 历史快照即使传入 publishedAt 也必须与 41c327e 逐字节一致
+    const legacyR1WithoutOpt = adaptTradeSnapshotToStatistics(backfill2024Snap, "r1")[0]!;
+    const legacyR1WithOpt = adaptTradeSnapshotToStatistics(backfill2024Snap, "r1", {
+      publishedAt: realReleaseTimestamp,
+    })[0]!;
+    expect(legacyR1WithOpt.published_at).toBe("2024-11-27T00:00:00Z");
+    expect(legacyR1WithOpt.content_hash).toBe(`trd-annual-${backfill2024Snap.releaseId}`);
+    expect(JSON.stringify(legacyR1WithOpt)).toBe(JSON.stringify(legacyR1WithoutOpt));
+  });
+
   it("大小写与空格无关识别旧版标准别名（GB 9706.233-2020 -> YY 9706.233-2021）", () => {
     const corr1 = detectCatalogAliasCorrection("GB 9706.233-2020", V2_SEED_CATALOG_RECORDS);
     expect(corr1).not.toBeNull();

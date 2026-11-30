@@ -27,7 +27,7 @@ import {
 } from "@mdes/shared";
 import { AppShell } from "../src/app/app-shell";
 import { ALL_MOBILE_NAV, ALL_PUBLIC_NAV, MOBILE_NAV, PUBLIC_NAV, REFERENCE_NAV } from "../src/app/nav";
-import { resolveLegacyHashRedirect } from "../src/app/router";
+import { PublicShellWithRedirects, resolveLegacyHashRedirect } from "../src/app/router";
 import { AppHeader } from "../src/components/itei/app-header";
 import HeaderSearchDialog, {
   HeaderSearchPanel,
@@ -764,7 +764,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(doneSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("历史省域与趋势锚点统一重定向至对应独立统计详情页", () => {
+  it("历史省域与趋势锚点统一重定向至对应独立统计详情页，并保留 query 参数", async () => {
     expect(resolveLegacyHashRedirect("/", "#fig-overview-provinces")).toBe(
       "/statistics/STAT-REG-PROVINCE-STOCK",
     );
@@ -789,7 +789,75 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(resolveLegacyHashRedirect("/enterprises", "#institutions-directory")).toBe(
       "/institutions",
     );
+    // Round-2 P2-3：补齐首页趋势图与市场双图历史锚点映射并保留 search 参数
+    expect(resolveLegacyHashRedirect("/", "#fig-overview-class3-trend")).toBe(
+      "/statistics/STAT-REG-CLASS3-TREND",
+    );
+    expect(resolveLegacyHashRedirect("/", "#fig-overview-class3-trend", "?v=2026.09.1&view=table")).toBe(
+      "/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1&view=table",
+    );
+    expect(resolveLegacyHashRedirect("/markets", "#fig-markets-mri-procurement")).toBe(
+      "/statistics/STAT-MKT-MRI-PROCUREMENT",
+    );
+    expect(resolveLegacyHashRedirect("/markets", "#fig-markets-mri-procurement", "?view=table")).toBe(
+      "/statistics/STAT-MKT-MRI-PROCUREMENT?view=table",
+    );
+    expect(resolveLegacyHashRedirect("/markets", "#fig-markets-mri-hs8")).toBe(
+      "/statistics/STAT-TRD-MRI-HS8",
+    );
+    expect(resolveLegacyHashRedirect("/markets/", "#fig-markets-mri-hs8", "?mode=share_pct")).toBe(
+      "/statistics/STAT-TRD-MRI-HS8?mode=share_pct",
+    );
     expect(resolveLegacyHashRedirect("/", "")).toBeNull();
+
+    // 真实路由层 PublicShellWithRedirects 重定向并保留 query 参数
+    const { container } = installInteractiveDomStub();
+    const redirectCases = [
+      {
+        from: "/?v=2026.09.1&view=table#fig-overview-class3-trend",
+        expected: "/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1&view=table",
+      },
+      {
+        from: "/markets?view=table#fig-markets-mri-procurement",
+        expected: "/statistics/STAT-MKT-MRI-PROCUREMENT?view=table",
+      },
+      {
+        from: "/markets?mode=share_pct#fig-markets-mri-hs8",
+        expected: "/statistics/STAT-TRD-MRI-HS8?mode=share_pct",
+      },
+    ] as const;
+
+    for (const tc of redirectCases) {
+      let landed = "";
+      function LandedProbe() {
+        const loc = useLocation();
+        landed = `${loc.pathname}${loc.search}${loc.hash}`;
+        return <section><h1>redirected</h1></section>;
+      }
+      const redirectRouter = createMemoryRouter(
+        [
+          {
+            path: "/",
+            element: <PublicShellWithRedirects />,
+            children: [
+              { index: true, element: <section><h1>home</h1></section> },
+              { path: "markets", element: <section><h1>markets</h1></section> },
+              { path: "statistics/:id", element: <LandedProbe /> },
+            ],
+          },
+        ],
+        { initialEntries: [tc.from] },
+      );
+      const root = createRoot(container as unknown as HTMLElement);
+      await act(async () => {
+        root.render(<RouterProvider router={redirectRouter} />);
+      });
+      expect(container.getAllText()).toContain("redirected");
+      expect(landed).toBe(tc.expected);
+      await act(async () => {
+        root.unmount();
+      });
+    }
   });
 
   it("P2-1：StatisticDetailPage 切换年度同比与构成占比时 stat-headline 同步反映派生读数与单位", () => {

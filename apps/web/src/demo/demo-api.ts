@@ -331,7 +331,14 @@ const demoTradePeriodSnapshots = new Map<string, TradeOverviewPublished>([
 
 function loadDemoAdaptedTradeStatistics(dictVersion = DEMO_DICT_VERSION): Statistic[] {
   if (dictVersion !== DEMO_DICT_VERSION) return [];
-  return adaptTradeSnapshotToStatistics(normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest }));
+  const latestRel = demoTradeReleases.find(
+    (r) => r.dictVersion === dictVersion && r.releaseId === demoTradeSnapshotLatest.releaseId,
+  );
+  return adaptTradeSnapshotToStatistics(
+    normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest }),
+    LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+    { publishedAt: latestRel?.createdAt },
+  );
 }
 
 function loadDemoHistoricalAdaptedTradeStatistics(
@@ -357,6 +364,7 @@ function loadDemoHistoricalAdaptedTradeStatistics(
   return adaptTradeSnapshotToStatistics(
     normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods }),
     parsed.revision,
+    { publishedAt: rel.createdAt },
   );
 }
 
@@ -385,9 +393,11 @@ function listDemoAdaptedTradeStatisticVersions(
           published_at: latestAdapted.published_at,
         });
       } else if (normalizedSnap) {
-        const adaptedV2 = adaptTradeSnapshotToStatistics(normalizedSnap, LATEST_TRADE_STATISTIC_ADAPTER_REVISION).find(
-          (s) => s.statistic_id === latestAdapted.statistic_id,
-        );
+        const adaptedV2 = adaptTradeSnapshotToStatistics(
+          normalizedSnap,
+          LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+          { publishedAt: rel.createdAt },
+        ).find((s) => s.statistic_id === latestAdapted.statistic_id);
         if (adaptedV2) {
           seen.add(v2Version);
           entries.push({

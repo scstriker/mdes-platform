@@ -322,7 +322,7 @@ function buildHeroRegOption(t: ChartTheme): ChartOption {
         label: {
           show: true,
           position: "top",
-          formatter: (p) => `${shares[p.dataIndex]}%`,
+          formatter: (p) => `${(shares[p.dataIndex] ?? 0).toFixed(1)}%`,
           color: t.muted,
           fontSize: 12,
         },

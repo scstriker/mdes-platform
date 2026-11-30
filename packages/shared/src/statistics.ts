@@ -802,14 +802,45 @@ export function parseTradeStatisticVersion(rawVersion: string): ParsedTradeStati
   return null;
 }
 
+export type AdaptTradeSnapshotOptions = {
+  /** 实际发布时间戳（ISO 8601，来自 trade_release.created_at / trade_period_snapshot.created_at）；仅作用于 r2，不影响 r1 历史快照不可变性 */
+  publishedAt?: string | null;
+};
+
+function resolveTradeR2PublishedAt(
+  snap: TradeOverviewPublished,
+  options?: AdaptTradeSnapshotOptions,
+): string {
+  const fromOption = typeof options?.publishedAt === "string" ? options.publishedAt.trim() : "";
+  if (fromOption) return fromOption;
+
+  const snapWithMeta = snap as TradeOverviewPublished & {
+    publishedAt?: unknown;
+    generatedAt?: unknown;
+  };
+  const fromSnapPublished = typeof snapWithMeta.publishedAt === "string" ? snapWithMeta.publishedAt.trim() : "";
+  if (fromSnapPublished) return fromSnapPublished;
+  const fromSnapGenerated = typeof snapWithMeta.generatedAt === "string" ? snapWithMeta.generatedAt.trim() : "";
+  if (fromSnapGenerated) return fromSnapGenerated;
+
+  const parsed = parseTradePeriod(snap.period);
+  if (parsed && parsed.months.length > 0) {
+    return `${parsed.months[parsed.months.length - 1]}-01T00:00:00Z`;
+  }
+  const yearMatch = /^(\d{4})/.exec(snap.period.trim());
+  const year = yearMatch ? yearMatch[1] : "1970";
+  return `${year}-01-01T00:00:00Z`;
+}
+
 /**
  * 将已发布海关贸易快照零拷贝适配为标准单项统计对象，供 /statistics、品类页与报告直接引用。
- * - 默认输出最新修订版（r2）：使用修订后的中文副标题/来源/样本范围、新版本号（.r2）及内容派生的真实 SHA-256 哈希；
- * - 显式指定 revision="r1" 时严格复现 main@41c327e 原始正文、原版本号与原强 ETag（trd-annual-<releaseId>）。
+ * - 默认输出最新修订版（r2）：使用真实发布时间戳、修订后的中文副标题/来源/样本范围、新版本号（.r2）及内容派生的真实 SHA-256 哈希；
+ * - 显式指定 revision="r1" 时严格复现 main@41c327e 原始正文、原发布时间、原版本号与原强 ETag（trd-annual-<releaseId>）。
  */
 export function adaptTradeSnapshotToStatistics(
   snap: TradeOverviewPublished,
   revision: TradeStatisticAdapterRevision = LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+  options?: AdaptTradeSnapshotOptions,
 ): Statistic[] {
   const isLegacyR1 = revision === LEGACY_TRADE_STATISTIC_ADAPTER_REVISION;
   const pubVersion = formatTradeStatisticVersion(snap.period, snap.releaseId, revision);
@@ -824,7 +855,7 @@ export function adaptTradeSnapshotToStatistics(
       version: pubVersion,
       published_at: isLegacyR1
         ? `${snap.period.slice(0, 4)}-11-27T00:00:00Z`
-        : `${snap.period.slice(0, 4)}-11-29T00:00:00Z`,
+        : resolveTradeR2PublishedAt(snap, options),
       indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
       entity_refs: { regions: ["CN"] },
       topic_tags: ["overview", "trade"],

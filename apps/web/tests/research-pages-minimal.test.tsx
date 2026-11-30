@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { V2_SEED_CATALOG_RECORDS, V2_SEED_STATISTICS } from "@mdes/shared";
+import { ISSUE } from "../src/content/issue";
 import EnterpriseDetailPage from "../src/pages/enterprise-detail";
 import OverviewPage from "../src/pages/overview";
 import ProductDetailPage from "../src/pages/product-detail";
@@ -214,21 +216,23 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('aria-label="焦点缩略图切换"');
     expect(html).toContain('aria-label="轮播分页指示"');
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
-    expect(text).toContain("《2026 年前三季度医疗器械产业运行监测报告》发布");
+    expect(text).toContain("中国高端医学影像装备运行监测与磁共振产业链专题报告（2026 年第 3 期）");
+    expect(text).toContain("2026-11-15");
     expect(text).toContain("查看报告详情");
     expect(html).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
 
-    // 第 2 段：4 列核心监测指标通栏（numeral-lg + Sparkline）
+    // 第 2 段：4 列核心监测指标通栏（numeral-lg + Sparkline，严格对齐 STAT-REG-CLASS3-TREND@2026.09.1 与贸易季度表）
     expect(html).toContain('aria-label="核心监测指标"');
     expect(text).toContain("三类首次注册");
-    expect(text).toContain("2,814");
+    expect(text).toContain("2,402");
+    expect(text).toContain("78.7%");
     expect(text).toContain("获批创新器械");
-    expect(text).toContain("49");
+    expect(text).toContain("56");
     expect(text).toContain("器械出口额");
     expect(text).toContain("312.6");
     expect(text).toContain("器械进口额");
     expect(text).toContain("268.4");
-    expect(html).toContain('href="/statistics/STAT-REG-CLASS3-TREND"');
+    expect(html).toContain('href="/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1"');
     expect(html).toContain('href="/regulation/registrations?channel=innov"');
     expect(html).toContain('href="/trade"');
 
@@ -236,12 +240,19 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('aria-label="研判观点与权威发布"');
     expect(text).toContain("ITEI 研判");
     expect(text).toContain("权威发布");
+    expect(text).toContain("苏粤京沪");
+    expect(text).toContain("62.4%");
+    expect(text).not.toContain("五省市");
+    expect(text).not.toContain("首次注册新增量");
     expect(html).toContain('href="/trade#fig-trade-concentration"');
     expect(html).toContain('href="/statistics/STAT-REG-PROVINCE-STOCK"');
     expect(html).toContain('href="/enterprises/united-imaging"');
     expect(html).toContain('href="/reports/mdes-2026q2-customs-supply-chain-briefing"');
 
-    // 禁用语与内部编码核查
+    // 禁用语、内部编码与旧错数核查
+    expect(text).not.toContain("2,814");
+    expect(text).not.toContain("71.2%");
+    expect(text).not.toContain("2026 年 10 月，");
     expect(text).not.toContain("赛道");
     expect(text).not.toContain("穿透");
     expect(text).not.toContain("跃迁");
@@ -263,7 +274,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     });
 
     const getHeading = () => container.findAll((n) => n.tagName === "H1")[0]?.getAllText() ?? "";
-    expect(getHeading()).toContain("《2026 年前三季度医疗器械产业运行监测报告》发布");
+    expect(getHeading()).toContain("中国高端医学影像装备运行监测与磁共振产业链专题报告（2026 年第 3 期）");
 
     // 1. 点击第 2 枚缩略图切换至创新器械专题
     const thumb2 = container.findAll(
@@ -284,7 +295,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       nextBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("第三类医疗器械首次注册国产占比连续五年攀升至七成");
+    expect(getHeading()).toContain("第三类医疗器械首次注册国产占比连续五年攀升至 78.7%");
 
     // 3. 点击左侧「上一帧」箭头回到第 2 帧
     const prevBtn = container.findAll(
@@ -320,6 +331,138 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  it("Round-2 P1 / P2-1 / P2-2：首页 ISSUE 严格派生自 STAT-REG-CLASS3-TREND@2026.09.1、STAT-REG-PROVINCE-STOCK 与 V2 种子报告", () => {
+    const regStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
+    const provStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-PROVINCE-STOCK")!;
+    const q3Report = V2_SEED_CATALOG_RECORDS.find(
+      (r) => r.kind === "report" && r.slug === "mdes-2026q3-high-end-imaging-report",
+    )!;
+    const q2Report = V2_SEED_CATALOG_RECORDS.find(
+      (r) => r.kind === "report" && r.slug === "mdes-2026q2-customs-supply-chain-briefing",
+    )!;
+
+    // 1. P1：regTrendSeries 与 STAT-REG-CLASS3-TREND@2026.09.1 逐期完全一致
+    const domSeries = regStat.dataset.series.find((s) => s.key === "domestic_class3")!;
+    const impSeries = regStat.dataset.series.find((s) => s.key === "import_class3")!;
+    const innovSeries = regStat.dataset.series.find((s) => s.key === "innov_approved")!;
+    expect(regStat.version).toBe("2026.09.1");
+    expect(ISSUE.regTrendSeries).toHaveLength(regStat.dataset.periods.length);
+
+    regStat.dataset.periods.forEach((period, idx) => {
+      const row = ISSUE.regTrendSeries[idx]!;
+      const dom = Number(domSeries.values[idx]);
+      const imp = Number(impSeries.values[idx]);
+      const expectedShare = Number(((dom / (dom + imp)) * 100).toFixed(1));
+      expect(row.period).toBe(period);
+      expect(row.domesticCount).toBe(dom);
+      expect(row.importCount).toBe(imp);
+      expect(row.domesticShare).toBe(expectedShare);
+    });
+
+    const latestReg = ISSUE.regTrendSeries[ISSUE.regTrendSeries.length - 1]!;
+    expect(latestReg).toMatchObject({
+      period: "2026Q1-Q3",
+      domesticCount: 1890,
+      importCount: 512,
+      domesticShare: 78.7,
+    });
+    expect(latestReg.domesticCount + latestReg.importCount).toBe(2402);
+
+    // 2. P1：首页轮播第 2、3 帧与 4 项 KPI 条全部对齐 STAT-REG-CLASS3-TREND@2026.09.1（2,402 / 1,890 / 512 / 78.7% / 56）
+    const slide2 = ISSUE.heroSlides[1]!;
+    const slide3 = ISSUE.heroSlides[2]!;
+    expect(slide2.synopsis).toContain("56 件");
+    expect(slide2.posterFoot).toContain("56 件");
+    expect(slide2.synopsis).not.toContain("49 件");
+    expect(slide3.href).toBe("/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
+    expect(slide3.title).toContain("78.7%");
+    expect(slide3.synopsis).toContain("60.8%");
+    expect(slide3.synopsis).toContain("78.7%");
+    expect(slide3.synopsis).toContain("2,402 件");
+    expect(slide3.synopsis).toContain("1,890 件");
+    expect(slide3.synopsis).toContain("512 件");
+    expect(slide3.synopsis).not.toContain("五省市");
+    expect(slide3.synopsis).not.toContain("71.2%");
+
+    const statReg = ISSUE.homepageStats.find((s) => s.id === "stat-reg")!;
+    const statInnov = ISSUE.homepageStats.find((s) => s.id === "stat-innov")!;
+    const statExp = ISSUE.homepageStats.find((s) => s.id === "stat-exp")!;
+    const statImp = ISSUE.homepageStats.find((s) => s.id === "stat-imp")!;
+    expect(statReg.value).toBe(2402);
+    expect(statReg.delta).toContain("78.7%");
+    expect(statReg.delta).toContain("1,890");
+    expect(statReg.href).toBe("/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
+    expect(statReg.trend).toEqual([1948, 2500, 2654, 2812, 3074, 2402]);
+    expect(statInnov.value).toBe(56);
+    expect(statInnov.trend).toEqual(innovSeries.values);
+
+    // 贸易 KPI 与季度序列严格自洽（2026Q1-Q3 出口 312.6 / 进口 268.4）
+    const expQ1Q3 = Number(
+      ISSUE.tradeTrendSeries
+        .filter((r) => r.period.startsWith("2026Q"))
+        .reduce((acc, r) => acc + r.exportUsd, 0)
+        .toFixed(1),
+    );
+    const impQ1Q3 = Number(
+      ISSUE.tradeTrendSeries
+        .filter((r) => r.period.startsWith("2026Q"))
+        .reduce((acc, r) => acc + r.importUsd, 0)
+        .toFixed(1),
+    );
+    expect(statExp.value).toBe(expQ1Q3);
+    expect(statImp.value).toBe(impQ1Q3);
+    expect(statExp.trend).toEqual(ISSUE.tradeTrendSeries.map((r) => r.exportUsd));
+    expect(statImp.trend).toEqual(ISSUE.tradeTrendSeries.map((r) => r.importUsd));
+
+    // 3. P2-1：第 1 帧与「权威发布」2 份卡片与 V2 种子报告标题、期次、日期完全一致
+    const slide1 = ISSUE.heroSlides[0]!;
+    expect(slide1.title).toBe(q3Report.title);
+    expect(slide1.href).toBe(`/reports/${q3Report.slug}`);
+    expect(slide1.posterKicker).toContain(String(q3Report.detail.issue_label));
+    expect(slide1.posterKicker).toContain(String(q3Report.detail.published_date));
+    expect(slide1.synopsis).toContain(`发布于 ${String(q3Report.detail.published_date)}`);
+    expect(slide1.synopsis).not.toContain("2026 年 10 月，");
+    expect(slide1.title).not.toContain("医疗器械产业运行监测报告");
+
+    expect(ISSUE.homepageBriefings).toHaveLength(2);
+    expect(ISSUE.homepageBriefings[0]!.title).toBe(q3Report.title);
+    expect(ISSUE.homepageBriefings[0]!.date).toBe(String(q3Report.detail.published_date));
+    expect(ISSUE.homepageBriefings[0]!.issueTag).toContain(String(q3Report.detail.issue_label));
+    expect(ISSUE.homepageBriefings[0]!.href).toBe(`/reports/${q3Report.slug}`);
+    expect(ISSUE.homepageBriefings[1]!.title).toBe(q2Report.title);
+    expect(ISSUE.homepageBriefings[1]!.date).toBe(String(q2Report.detail.published_date));
+    expect(ISSUE.homepageBriefings[1]!.issueTag).toContain(String(q2Report.detail.issue_label));
+    expect(ISSUE.homepageBriefings[1]!.href).toBe(`/reports/${q2Report.slug}`);
+
+    // 4. P2-2：区域集聚观点与 STAT-REG-PROVINCE-STOCK 一致（苏粤京沪四地、有效注册证存量 62.4%），其余 4 条亦与目标页一致
+    const provInsight = ISSUE.homepageInsights.find((i) => i.href === "/statistics/STAT-REG-PROVINCE-STOCK")!;
+    expect(provInsight).toBeDefined();
+    expect(provStat.dataset.periods.slice(0, 4)).toEqual(["江苏", "广东", "北京", "上海"]);
+    expect(provInsight.title).toContain("苏粤京沪");
+    expect(provInsight.title).toContain("有效注册证存量");
+    expect(provInsight.title).toContain("62.4%");
+    expect(provInsight.title).not.toContain("五省市");
+    expect(provInsight.title).not.toContain("首次注册新增量");
+
+    const modelInsight = ISSUE.homepageInsights.find((i) => i.href === "/products/umr-jupiter")!;
+    expect(modelInsight).toBeDefined();
+    expect(modelInsight.title).toContain("uMR Jupiter");
+    expect(modelInsight.title).toContain("磁共振");
+
+    const regInsight = ISSUE.homepageInsights.find((i) => i.href.startsWith("/statistics/STAT-REG-CLASS3-TREND"))!;
+    expect(regInsight).toBeDefined();
+    expect(regInsight.href).toBe("/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
+    expect(regInsight.title).toContain("78.7%");
+
+    // 5. 全对象文案核查：不含旧错数及百分号前多余空格
+    const serializedIssue = JSON.stringify(ISSUE);
+    expect(serializedIssue).not.toContain("2,814");
+    expect(serializedIssue).not.toContain("71.2%");
+    expect(serializedIssue).not.toContain("五省市");
+    expect(serializedIssue).not.toContain("首次注册新增量");
+    expect(serializedIssue).not.toMatch(/\d\s+%/);
   });
 
   it("ProductDetailPage（umr-jupiter）保留语义锚点、首屏直列 5 T 与审评第 4 页、默认折叠 UDI-DI 且严格分列采购与启用", () => {

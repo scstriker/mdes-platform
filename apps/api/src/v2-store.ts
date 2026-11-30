@@ -177,45 +177,103 @@ const INSERT_SEARCH_FTS_SQL = `
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 `;
 
+function statisticDefRowToFtsEntry(row: {
+  statistic_id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  insight: string;
+  topic_tags_json: string;
+  v3_seqs_json: string;
+  entity_refs_json: string;
+  summary_kpi_json: string;
+  source_org: string;
+  payload_json?: string | null;
+}): FtsEntryInput {
+  const payload = row.payload_json ? parseJson<Partial<Statistic> | null>(row.payload_json, null) : null;
+  const topicTags = parseJson<string[]>(row.topic_tags_json, []);
+  const v3Seqs = parseJson<string[]>(row.v3_seqs_json, []);
+  const entityRefs = parseJson<Statistic["entity_refs"]>(row.entity_refs_json, {});
+  const summaryKpi = parseJson<Statistic["summary_kpi"]>(row.summary_kpi_json, {
+    headline_value: "",
+    unit: "",
+    period: "",
+  });
+  const v12Codes = payload?.indicator_refs?.v12_codes ?? [];
+  const regionText = entityRefs.regions?.join(" ") ?? payload?.coverage?.geographic_scope ?? "";
+  const entityTokens = Object.values(entityRefs)
+    .flatMap((arr) => arr ?? [])
+    .join(" ");
+  const tagsText = [...topicTags, row.source_org, ...v3Seqs, ...v12Codes].filter(Boolean).join(" ");
+  return {
+    entry_id: row.statistic_id,
+    entry_group: "statistics",
+    href: `/statistics/${encodeURIComponent(row.statistic_id)}`,
+    title: row.title,
+    subtitle: row.subtitle,
+    code: row.statistic_id,
+    tags: tagsText,
+    region: regionText,
+    period: summaryKpi.period,
+    aliases: buildFtsAliasesText(
+      [row.slug, entityTokens],
+      [row.title, row.subtitle, row.insight, row.source_org, regionText],
+    ),
+  };
+}
+
 /**
  * 生成幂等 SQL 语句数组（供 wrangler d1 execute 离线脚本与测试 harness 共用）。
+ * - 先确保缺失的 statistic_def 父行存在（INSERT OR IGNORE），再以 ON CONFLICT DO NOTHING 插入 statistic_version；
+ * - 随后仅在种子版本不早于现有 statistic_def 且目标 (statistic_id, latest_version) 在 statistic_version 中的 content_hash 与种子一致时，才更新 statistic_def；
+ * - 仅对由当前种子胜出的统计项刷新 search_fts，绝不覆写管理端已发布或同版本冲突统计的检索词条。
  */
 export function seedV2Statements(): string[] {
   const out: string[] = [];
-  const ftsEntries: FtsEntryInput[] = [];
+  const catalogFtsEntries: FtsEntryInput[] = [];
+  const statFtsEntries: Array<{ stat: Statistic; fts: FtsEntryInput }> = [];
 
   for (const stat of V2_SEED_STATISTICS) {
     const item = toStatisticListItem(stat, stat.version);
     const payloadStr = JSON.stringify(stat);
+    const statDefValues = [
+      sqlLit(stat.statistic_id),
+      sqlLit(stat.slug),
+      sqlLit(stat.title),
+      sqlLit(stat.subtitle),
+      sqlLit(stat.insight),
+      sqlLit(stat.template_type),
+      sqlLit(JSON.stringify(stat.topic_tags)),
+      sqlLit(JSON.stringify(stat.indicator_refs.v3_seqs)),
+      sqlLit(JSON.stringify(stat.entity_refs)),
+      sqlLit(JSON.stringify(stat.summary_kpi)),
+      sqlLit(item.source_org),
+      item.has_forecast ? "1" : "0",
+      item.has_methodology_break ? "1" : "0",
+      sqlLit(stat.version),
+      sqlLit(stat.content_hash),
+      sqlLit(stat.published_at),
+      sqlLit(stat.published_at),
+    ].join(", ");
+
+    // 1. 若为全新统计项先插入父行满足外键约束，已有记录原样保留
     out.push(
-      `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (` +
-        [
-          sqlLit(stat.statistic_id),
-          sqlLit(stat.slug),
-          sqlLit(stat.title),
-          sqlLit(stat.subtitle),
-          sqlLit(stat.insight),
-          sqlLit(stat.template_type),
-          sqlLit(JSON.stringify(stat.topic_tags)),
-          sqlLit(JSON.stringify(stat.indicator_refs.v3_seqs)),
-          sqlLit(JSON.stringify(stat.entity_refs)),
-          sqlLit(JSON.stringify(stat.summary_kpi)),
-          sqlLit(item.source_org),
-          item.has_forecast ? "1" : "0",
-          item.has_methodology_break ? "1" : "0",
-          sqlLit(stat.version),
-          sqlLit(stat.content_hash),
-          sqlLit(stat.published_at),
-          sqlLit(stat.published_at),
-        ].join(", ") +
-        `) ON CONFLICT(statistic_id) DO UPDATE SET slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, insight = excluded.insight, template_type = excluded.template_type, topic_tags_json = excluded.topic_tags_json, v3_seqs_json = excluded.v3_seqs_json, entity_refs_json = excluded.entity_refs_json, summary_kpi_json = excluded.summary_kpi_json, source_org = excluded.source_org, has_forecast = excluded.has_forecast, has_methodology_break = excluded.has_methodology_break, latest_version = excluded.latest_version, latest_hash = excluded.latest_hash, published_at = excluded.published_at, updated_at = excluded.updated_at WHERE excluded.published_at > statistic_def.published_at OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)`,
+      `INSERT OR IGNORE INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${statDefValues})`,
     );
+    // 2. 先落盘不可变版本快照（同版本已存在则保留原快照）
     out.push(
       `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (` +
         [sqlLit(stat.statistic_id), sqlLit(stat.version), sqlLit(stat.content_hash), sqlLit(stat.published_at), sqlLit(payloadStr)].join(", ") +
         `) ON CONFLICT(statistic_id, version) DO NOTHING`,
     );
-    ftsEntries.push(statisticToFtsEntry(stat));
+    // 3. 仅当不回退发布时间/版本，且 statistic_version 中目标版本确为当前种子哈希时，才更新 statistic_def
+    out.push(
+      `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${statDefValues}) ` +
+        `ON CONFLICT(statistic_id) DO UPDATE SET slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, insight = excluded.insight, template_type = excluded.template_type, topic_tags_json = excluded.topic_tags_json, v3_seqs_json = excluded.v3_seqs_json, entity_refs_json = excluded.entity_refs_json, summary_kpi_json = excluded.summary_kpi_json, source_org = excluded.source_org, has_forecast = excluded.has_forecast, has_methodology_break = excluded.has_methodology_break, latest_version = excluded.latest_version, latest_hash = excluded.latest_hash, published_at = excluded.published_at, updated_at = excluded.updated_at ` +
+        `WHERE (excluded.published_at > statistic_def.published_at OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)) ` +
+        `AND EXISTS (SELECT 1 FROM statistic_version sv WHERE sv.statistic_id = excluded.statistic_id AND sv.version = excluded.latest_version AND sv.content_hash = excluded.latest_hash)`,
+    );
+    statFtsEntries.push({ stat, fts: statisticToFtsEntry(stat) });
   }
 
   for (const hist of V2_HISTORICAL_STATISTIC_VERSIONS) {
@@ -251,7 +309,7 @@ export function seedV2Statements(): string[] {
         ].join(", ") +
         `) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, code = excluded.code, region = excluded.region, period = excluded.period, category = excluded.category, subkind = excluded.subkind, tags_json = excluded.tags_json, legacy_aliases_json = excluded.legacy_aliases_json, summary_fields_json = excluded.summary_fields_json, detail_json = excluded.detail_json, source_title = excluded.source_title, source_page = excluded.source_page, source_url = excluded.source_url, updated_at = excluded.updated_at`,
     );
-    ftsEntries.push(catalogToFtsEntry(rec));
+    catalogFtsEntries.push(catalogToFtsEntry(rec));
   }
 
   for (const rel of V2_SEED_ENTITY_RELATIONS) {
@@ -260,24 +318,50 @@ export function seedV2Statements(): string[] {
     );
   }
 
-  const allEntryIds = ftsEntries.map((e) => sqlLit(e.entry_id)).join(", ");
-  out.push(`DELETE FROM search_fts WHERE entry_id IN (${allEntryIds})`);
-  for (const e of ftsEntries) {
+  if (catalogFtsEntries.length > 0) {
+    const catalogEntryIds = catalogFtsEntries.map((e) => sqlLit(e.entry_id)).join(", ");
+    out.push(`DELETE FROM search_fts WHERE entry_group != 'statistics' AND entry_id IN (${catalogEntryIds})`);
+    for (const e of catalogFtsEntries) {
+      out.push(
+        `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) VALUES (` +
+          [
+            sqlLit(e.entry_id),
+            sqlLit(e.entry_group),
+            sqlLit(e.href),
+            sqlLit(e.title),
+            sqlLit(e.subtitle),
+            sqlLit(e.code),
+            sqlLit(e.tags),
+            sqlLit(e.region),
+            sqlLit(e.period),
+            sqlLit(e.aliases),
+          ].join(", ") +
+          `)`,
+      );
+    }
+  }
+
+  for (const { stat, fts } of statFtsEntries) {
+    const winningSeedPredicate =
+      `EXISTS (SELECT 1 FROM statistic_def sd WHERE sd.statistic_id = ${sqlLit(stat.statistic_id)} AND sd.latest_version = ${sqlLit(stat.version)} AND sd.latest_hash = ${sqlLit(stat.content_hash)})`;
     out.push(
-      `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) VALUES (` +
+      `DELETE FROM search_fts WHERE entry_group = 'statistics' AND entry_id = ${sqlLit(stat.statistic_id)} AND ${winningSeedPredicate}`,
+    );
+    out.push(
+      `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) SELECT ` +
         [
-          sqlLit(e.entry_id),
-          sqlLit(e.entry_group),
-          sqlLit(e.href),
-          sqlLit(e.title),
-          sqlLit(e.subtitle),
-          sqlLit(e.code),
-          sqlLit(e.tags),
-          sqlLit(e.region),
-          sqlLit(e.period),
-          sqlLit(e.aliases),
+          sqlLit(fts.entry_id),
+          sqlLit(fts.entry_group),
+          sqlLit(fts.href),
+          sqlLit(fts.title),
+          sqlLit(fts.subtitle),
+          sqlLit(fts.code),
+          sqlLit(fts.tags),
+          sqlLit(fts.region),
+          sqlLit(fts.period),
+          sqlLit(fts.aliases),
         ].join(", ") +
-        `)`,
+        ` WHERE ${winningSeedPredicate}`,
     );
   }
 
@@ -286,14 +370,22 @@ export function seedV2Statements(): string[] {
 
 /**
  * 幂等灌入 V2 统计定义、不可变历史快照、目录实体、关系边及 FTS5 全文索引。
- * 采用 json_each 批量表值展开：每条语句仅绑定 1 个 JSON 参数（远低于 D1 单语句 100 参数上限），单次 db.batch 原子落盘。
+ * 采用 json_each 批量表值展开：每条语句仅绑定 1 个 JSON 参数（远低于 D1 单语句 100 参数上限），单次 db.batch 原子落盘，
+ * 并严格保障：
+ * 1) 同版本碰撞时不破坏 statistic_def 与 statistic_version 的一致性；
+ * 2) 增量补种时绝不覆盖 search_fts 中管理端已发布统计的标题与检索词。
  */
 export async function seedV2PortalData(db: D1Database): Promise<void> {
-  const ftsEntries: FtsEntryInput[] = [];
+  const catalogFtsEntries: FtsEntryInput[] = [];
+  const statFtsPayload: Array<FtsEntryInput & { version: string; content_hash: string }> = [];
 
   const statDefPayload = V2_SEED_STATISTICS.map((stat) => {
     const item = toStatisticListItem(stat, stat.version);
-    ftsEntries.push(statisticToFtsEntry(stat));
+    statFtsPayload.push({
+      ...statisticToFtsEntry(stat),
+      version: stat.version,
+      content_hash: stat.content_hash,
+    });
     return {
       statistic_id: stat.statistic_id,
       slug: stat.slug,
@@ -324,7 +416,7 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
   }));
 
   const catalogPayload = V2_SEED_CATALOG_RECORDS.map((rec) => {
-    ftsEntries.push(catalogToFtsEntry(rec));
+    catalogFtsEntries.push(catalogToFtsEntry(rec));
     return {
       id: rec.id,
       kind: rec.kind,
@@ -354,7 +446,56 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
     note: rel.note ?? null,
   }));
 
+  const statDefJson = JSON.stringify(statDefPayload);
+  const statFtsJson = JSON.stringify(statFtsPayload);
+
   const statements: D1PreparedStatement[] = [
+    // 1. 若为全新统计项先补齐 statistic_def 父行满足外键，已有记录保持不动
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO statistic_def (
+           statistic_id, slug, title, subtitle, insight, template_type,
+           topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json,
+           source_org, has_forecast, has_methodology_break,
+           latest_version, latest_hash, published_at, updated_at
+         )
+         SELECT
+           json_extract(value, '$.statistic_id'),
+           json_extract(value, '$.slug'),
+           json_extract(value, '$.title'),
+           json_extract(value, '$.subtitle'),
+           json_extract(value, '$.insight'),
+           json_extract(value, '$.template_type'),
+           json_extract(value, '$.topic_tags_json'),
+           json_extract(value, '$.v3_seqs_json'),
+           json_extract(value, '$.entity_refs_json'),
+           json_extract(value, '$.summary_kpi_json'),
+           json_extract(value, '$.source_org'),
+           CAST(json_extract(value, '$.has_forecast') AS INTEGER),
+           CAST(json_extract(value, '$.has_methodology_break') AS INTEGER),
+           json_extract(value, '$.latest_version'),
+           json_extract(value, '$.latest_hash'),
+           json_extract(value, '$.published_at'),
+           json_extract(value, '$.updated_at')
+         FROM json_each(?1)`,
+      )
+      .bind(statDefJson),
+    // 2. 先写入不可变版本快照（同 (statistic_id, version) 已存在时保留库内原快照）
+    db
+      .prepare(
+        `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json)
+         SELECT
+           json_extract(value, '$.statistic_id'),
+           json_extract(value, '$.version'),
+           json_extract(value, '$.content_hash'),
+           json_extract(value, '$.published_at'),
+           json_extract(value, '$.payload_json')
+         FROM json_each(?1)
+         WHERE 1 = 1
+         ON CONFLICT(statistic_id, version) DO NOTHING`,
+      )
+      .bind(JSON.stringify(statVersionsPayload)),
+    // 3. 仅当满足防回退守卫且 statistic_version 中目标版本哈希确与种子一致时，才更新 statistic_def
     db
       .prepare(
         `INSERT INTO statistic_def (
@@ -400,24 +541,19 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
            latest_hash = excluded.latest_hash,
            published_at = excluded.published_at,
            updated_at = excluded.updated_at
-         WHERE excluded.published_at > statistic_def.published_at
-            OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)`,
+         WHERE (
+           excluded.published_at > statistic_def.published_at
+           OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)
+         )
+         AND EXISTS (
+           SELECT 1
+           FROM statistic_version sv
+           WHERE sv.statistic_id = excluded.statistic_id
+             AND sv.version = excluded.latest_version
+             AND sv.content_hash = excluded.latest_hash
+         )`,
       )
-      .bind(JSON.stringify(statDefPayload)),
-    db
-      .prepare(
-        `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json)
-         SELECT
-           json_extract(value, '$.statistic_id'),
-           json_extract(value, '$.version'),
-           json_extract(value, '$.content_hash'),
-           json_extract(value, '$.published_at'),
-           json_extract(value, '$.payload_json')
-         FROM json_each(?1)
-         WHERE 1 = 1
-         ON CONFLICT(statistic_id, version) DO NOTHING`,
-      )
-      .bind(JSON.stringify(statVersionsPayload)),
+      .bind(statDefJson),
     db
       .prepare(
         `INSERT INTO catalog_record (
@@ -479,9 +615,12 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
          ON CONFLICT(from_id, to_id, rel_type) DO UPDATE SET note = excluded.note`,
       )
       .bind(JSON.stringify(relationsPayload)),
+    // 4. 目录实体的 search_fts 刷新（与 statistics 隔离）
     db
-      .prepare("DELETE FROM search_fts WHERE entry_id IN (SELECT value FROM json_each(?1))")
-      .bind(JSON.stringify(ftsEntries.map((e) => e.entry_id))),
+      .prepare(
+        "DELETE FROM search_fts WHERE entry_group != 'statistics' AND entry_id IN (SELECT value FROM json_each(?1))",
+      )
+      .bind(JSON.stringify(catalogFtsEntries.map((e) => e.entry_id))),
     db
       .prepare(
         `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases)
@@ -498,11 +637,97 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
            json_extract(value, '$.aliases')
          FROM json_each(?1)`,
       )
-      .bind(JSON.stringify(ftsEntries)),
+      .bind(JSON.stringify(catalogFtsEntries)),
+    // 5. 统计项的 search_fts 仅针对实际由当前种子胜出的 statistic_def 行刷新，绝不覆盖管理端已发布统计
+    db
+      .prepare(
+        `DELETE FROM search_fts
+         WHERE entry_group = 'statistics'
+           AND entry_id IN (
+             SELECT json_extract(j.value, '$.entry_id')
+             FROM json_each(?1) j
+             JOIN statistic_def sd
+               ON sd.statistic_id = json_extract(j.value, '$.entry_id')
+              AND sd.latest_version = json_extract(j.value, '$.version')
+              AND sd.latest_hash = json_extract(j.value, '$.content_hash')
+           )`,
+      )
+      .bind(statFtsJson),
+    db
+      .prepare(
+        `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases)
+         SELECT
+           json_extract(j.value, '$.entry_id'),
+           json_extract(j.value, '$.entry_group'),
+           json_extract(j.value, '$.href'),
+           json_extract(j.value, '$.title'),
+           json_extract(j.value, '$.subtitle'),
+           json_extract(j.value, '$.code'),
+           json_extract(j.value, '$.tags'),
+           json_extract(j.value, '$.region'),
+           json_extract(j.value, '$.period'),
+           json_extract(j.value, '$.aliases')
+         FROM json_each(?1) j
+         JOIN statistic_def sd
+           ON sd.statistic_id = json_extract(j.value, '$.entry_id')
+          AND sd.latest_version = json_extract(j.value, '$.version')
+          AND sd.latest_hash = json_extract(j.value, '$.content_hash')`,
+      )
+      .bind(statFtsJson),
   ];
 
   for (let i = 0; i < statements.length; i += BATCH_STMT_CHUNK) {
     await db.batch(statements.slice(i, i + BATCH_STMT_CHUNK));
+  }
+
+  // 6. 若库中存在由管理端发布或手工灌入但尚未入库的 statistic_def 行，严格按库内实际胜出行补建 search_fts
+  const missingStatFts = await db
+    .prepare(
+      `SELECT sd.statistic_id, sd.slug, sd.title, sd.subtitle, sd.insight,
+              sd.topic_tags_json, sd.v3_seqs_json, sd.entity_refs_json,
+              sd.summary_kpi_json, sd.source_org, sv.payload_json
+       FROM statistic_def sd
+       LEFT JOIN statistic_version sv
+         ON sv.statistic_id = sd.statistic_id AND sv.version = sd.latest_version
+       WHERE NOT EXISTS (
+         SELECT 1 FROM search_fts f
+         WHERE f.entry_group = 'statistics' AND f.entry_id = sd.statistic_id
+       )`,
+    )
+    .all<{
+      statistic_id: string;
+      slug: string;
+      title: string;
+      subtitle: string;
+      insight: string;
+      topic_tags_json: string;
+      v3_seqs_json: string;
+      entity_refs_json: string;
+      summary_kpi_json: string;
+      source_org: string;
+      payload_json: string | null;
+    }>();
+
+  if (missingStatFts.results.length > 0) {
+    const backfillEntries = missingStatFts.results.map(statisticDefRowToFtsEntry);
+    await db
+      .prepare(
+        `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases)
+         SELECT
+           json_extract(value, '$.entry_id'),
+           json_extract(value, '$.entry_group'),
+           json_extract(value, '$.href'),
+           json_extract(value, '$.title'),
+           json_extract(value, '$.subtitle'),
+           json_extract(value, '$.code'),
+           json_extract(value, '$.tags'),
+           json_extract(value, '$.region'),
+           json_extract(value, '$.period'),
+           json_extract(value, '$.aliases')
+         FROM json_each(?1)`,
+      )
+      .bind(JSON.stringify(backfillEntries))
+      .run();
   }
 }
 
@@ -622,7 +847,7 @@ export async function publishStatisticVersion(
     db
       .prepare(INSERT_STATISTIC_VERSION_SQL)
       .bind(stat.statistic_id, stat.version, stat.content_hash, stat.published_at, payloadJson),
-    db.prepare("DELETE FROM search_fts WHERE entry_id = ?1").bind(stat.statistic_id),
+    db.prepare("DELETE FROM search_fts WHERE entry_group = 'statistics' AND entry_id = ?1").bind(stat.statistic_id),
     db
       .prepare(INSERT_SEARCH_FTS_SQL)
       .bind(

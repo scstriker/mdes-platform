@@ -54,6 +54,9 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r2");
     expect(latestDetail.is_historical_version).toBe(false);
     expect(latestDetail.statistic.subtitle).toContain("8 位海关税号");
+    // P2-5 demo parity: r2 使用真实发布时间戳（2026-11-26T12:00:00Z），不伪造 11-29
+    expect(latestDetail.statistic.published_at).toBe("2026-11-26T12:00:00Z");
+    expect(trdItem?.published_at).toBe("2026-11-26T12:00:00Z");
 
     // 持有旧版强 ETag 访问最新 URL 返回 200（非陈旧 304），持有新 ETag 返回 304
     const staleRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
@@ -96,6 +99,18 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
       "2025-12.11111111.r2",
       "2025-12.11111111",
     ]);
+    // P2-5 demo parity: 2025-12 批次于 2026-02-15 发布，r2 详情与 /versions 均输出 2026-02-15T08:00:00Z；r1 保持 2025-11-27
+    expect(verBody.items.find((v) => v.version === "2026-10.20bd2985.r2")?.published_at).toBe("2026-11-26T12:00:00Z");
+    expect(verBody.items.find((v) => v.version === "2025-12.11111111.r2")?.published_at).toBe("2026-02-15T08:00:00Z");
+    expect(verBody.items.find((v) => v.version === "2025-12.11111111")?.published_at).toBe("2025-11-27T00:00:00Z");
+    const histR2Res = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2025-12.11111111.r2");
+    expect(histR2Res.status).toBe(200);
+    const histR2Detail = (await histR2Res.json()) as StatisticDetailResponse;
+    expect(histR2Detail.statistic.published_at).toBe("2026-02-15T08:00:00Z");
+    expect(histR2Detail.statistic.content_hash).toBe(
+      verBody.items.find((v) => v.version === "2025-12.11111111.r2")?.content_hash,
+    );
+    expect(histDetail.statistic.published_at).toBe("2025-11-27T00:00:00Z");
 
     const missRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2025-12.deadbeef");
     expect(missRes.status).toBe(404);

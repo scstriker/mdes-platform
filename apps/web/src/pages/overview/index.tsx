@@ -39,7 +39,7 @@ export default function OverviewPage() {
                     <span className="body-sm font-semibold text-ink-muted transition-colors group-hover:text-brand-navy">
                       {stat.label}
                     </span>
-                    <span className="caption text-ink-muted">2026 年前三季度</span>
+                    <span className="caption text-ink-muted">{stat.period}</span>
                   </div>
 
                   <div className="flex items-end justify-between gap-3">
@@ -54,7 +54,7 @@ export default function OverviewPage() {
                       </span>
                     </div>
                     <div className="w-20 shrink-0 pb-1">
-                      <Sparkline values={[...stat.trend]} label={`${stat.label}近六年同期走势`} />
+                      <Sparkline values={[...stat.trend]} label={stat.trendLabel} />
                     </div>
                   </div>
                 </Link>

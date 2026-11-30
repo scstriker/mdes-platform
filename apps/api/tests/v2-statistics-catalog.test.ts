@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  formatStatisticCitation,
   V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_SEED_STATISTICS,
   type ApiErrorBody,
@@ -13,7 +14,7 @@ import {
   type TradeImportResponse,
   type TradeOverviewPublished,
 } from "@mdes/shared";
-import { seedV2Statements } from "../src/v2-store";
+import { buildFtsAliasesText, seedV2Statements } from "../src/v2-store";
 import { startHarness, type Harness } from "./helpers/harness";
 
 const DICT_VERSION = "202601";
@@ -584,4 +585,419 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(bodyAlias.v2_hits?.[0]?.code).toBe("YY 9706.233-2021");
     expect(bodyAlias.v2_hits?.[0]?.alias_note).toContain("YY 9706.233-2021");
   });
+
+  it("P2-4 超过 20 个贸易发布批次时 /api/statistics/STAT-TRD-OVERALL-ANNUAL/versions 完整分页返回全部 25 批次版本（无 LIMIT 20 截断）", async () => {
+    const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+    const makeTradeSnap = (period: string, releaseId: string, totalUsd: number): TradeOverviewPublished => ({
+      status: "published",
+      period,
+      source: "china_customs",
+      dictVersion: DICT_VERSION,
+      releaseId,
+      units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+      availablePeriods: ["2024", period],
+      coverage: {
+        months: [period],
+        expectedMonths: 1,
+        coveredMonths: 1,
+        applicableHs8Count: 164,
+        coveredHs8Count: 164,
+        notApplicableHs8Count: 0,
+      },
+      sourceBatches: [],
+      totals: {
+        importUsd: totalUsd * 0.4,
+        exportUsd: totalUsd * 0.6,
+        totalUsd,
+        balanceUsd: totalUsd * 0.2,
+        importYoyPct: 1.5,
+        exportYoyPct: 3.2,
+        totalYoyPct: 2.5,
+      },
+      groupingTotals: {
+        product: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6 },
+        partner: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6, count: 10 },
+        regime: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6, count: 4 },
+        region: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6, count: 5 },
+      },
+      concentration: {
+        import: { cr1: 25, cr3: 60, cr5: 75, hhi: 1500, partnerCount: 10 },
+        export: { cr1: 20, cr3: 45, cr5: 55, hhi: 900, partnerCount: 10 },
+      },
+      trend: [],
+      annualTrend: [
+        {
+          period: "2024",
+          year: 2024,
+          coveredMonths: 12,
+          importUsd: totalUsd * 0.4,
+          exportUsd: totalUsd * 0.6,
+          totalUsd,
+          balanceUsd: totalUsd * 0.2,
+          importYoyPct: 1.5,
+          exportYoyPct: 3.2,
+          totalYoyPct: 2.5,
+          isPartial: false,
+        },
+      ],
+      narrativeSummary: {
+        headline: `批次 ${releaseId.slice(0, 8)} 摘要`,
+        scaleParagraph: "测试规模",
+        multiYearParagraph: `批次 ${releaseId.slice(0, 8)} 多年度走势`,
+        structureParagraph: "测试结构",
+        concentrationAlert: "测试集中度",
+      },
+      categories: [],
+      partners: [],
+      regimes: [],
+      regions: [],
+      hsItems: [],
+    });
+
+    const totalReleases = 25;
+    const expectedR2VersionsNewestFirst: string[] = [];
+    const expectedR1VersionsNewestFirst: string[] = [];
+    const inserts: string[] = [];
+    let prevId: string | null = null;
+
+    for (let seq = 1; seq <= totalReleases; seq++) {
+      const hexSeq = String(seq).padStart(4, "0");
+      const releaseId = `rel${hexSeq}0-1111-2222-3333-444444444444`;
+      const monthIdx = ((seq - 1) % 12) + 1;
+      const year = 2024 + Math.floor((seq - 1) / 12);
+      const period = `${year}-${String(monthIdx).padStart(2, "0")}`;
+      const createdAt = `2026-01-${String(seq).padStart(2, "0")}T08:00:00Z`;
+      const publishedMonthsJson = JSON.stringify([period]);
+      const availablePeriodsJson = JSON.stringify(["2024", period]);
+      const snap = makeTradeSnap(period, releaseId, 100_000_000_000 + seq * 1_000_000_000);
+      const payloadJson = JSON.stringify(snap);
+
+      inserts.push(
+        `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLit(releaseId)}, ${sqlLit(DICT_VERSION)}, ${prevId ? sqlLit(prevId) : "NULL"}, ${seq}, ${sqlLit(publishedMonthsJson)}, ${sqlLit(availablePeriodsJson)}, ${sqlLit(createdAt)})`,
+      );
+      inserts.push(
+        `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES (${sqlLit(`snap-${seq}`)}, ${sqlLit(DICT_VERSION)}, ${sqlLit(period)}, ${sqlLit(releaseId)}, '[]', ${sqlLit(payloadJson)}, ${sqlLit(createdAt)})`,
+      );
+      if (seq === totalReleases) {
+        inserts.push(
+          `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (${sqlLit(DICT_VERSION)}, ${sqlLit(period)}, 1, ${sqlLit(releaseId)}, ${sqlLit(availablePeriodsJson)}, ${sqlLit(payloadJson)}, ${sqlLit(createdAt)})`,
+        );
+      }
+
+      expectedR2VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}.r2`);
+      expectedR1VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}`);
+      prevId = releaseId;
+    }
+
+    await h.sql(inserts);
+
+    const res = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as StatisticVersionsResponse;
+    expect(body.items).toHaveLength(totalReleases * 2);
+
+    const returnedVersions = body.items.map((v) => v.version);
+    for (const v of expectedR2VersionsNewestFirst) {
+      expect(returnedVersions).toContain(v);
+    }
+    for (const v of expectedR1VersionsNewestFirst) {
+      expect(returnedVersions).toContain(v);
+    }
+    // 首尾顺序确定：第 25 批位于最前，第 1 批（最早期发布）完整保留在末尾
+    expect(returnedVersions[0]).toBe(expectedR2VersionsNewestFirst[0]);
+    expect(returnedVersions[returnedVersions.length - 1]).toBe(
+      expectedR1VersionsNewestFirst[expectedR1VersionsNewestFirst.length - 1],
+    );
+  });
+
+  it("P2-5 2024 补录批次于 2026-12-05 发布时，API r2 列表/详情/版本与 GB/T 7714 引文均使用真实发布时间，且 r1 保持 41c327e 不变", async () => {
+    const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+    const releaseId = "bf202401-aaaa-bbbb-cccc-dddddddddddd";
+    const realPublishedAt = "2026-12-05T08:00:00Z";
+    const backfillSnap: TradeOverviewPublished = {
+      status: "published",
+      period: "2024-12",
+      source: "china_customs",
+      dictVersion: DICT_VERSION,
+      releaseId,
+      units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+      availablePeriods: ["2024", "2024-12"],
+      coverage: {
+        months: ["2024-12"],
+        expectedMonths: 1,
+        coveredMonths: 1,
+        applicableHs8Count: 164,
+        coveredHs8Count: 164,
+        notApplicableHs8Count: 0,
+      },
+      sourceBatches: [],
+      totals: {
+        importUsd: 49_820_000_000,
+        exportUsd: 70_850_000_000,
+        totalUsd: 120_670_000_000,
+        balanceUsd: 21_030_000_000,
+        importYoyPct: -5.03,
+        exportYoyPct: 2.77,
+        totalYoyPct: -0.6,
+      },
+      groupingTotals: {
+        product: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000 },
+        partner: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 10 },
+        regime: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 4 },
+        region: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 5 },
+      },
+      concentration: {
+        import: { cr1: 28.4, cr3: 63.2, cr5: 76.5, hhi: 1780, partnerCount: 142 },
+        export: { cr1: 24.1, cr3: 42.8, cr5: 53.6, hhi: 980, partnerCount: 196 },
+      },
+      trend: [],
+      annualTrend: [
+        {
+          period: "2024",
+          year: 2024,
+          coveredMonths: 12,
+          importUsd: 49_820_000_000,
+          exportUsd: 70_850_000_000,
+          totalUsd: 120_670_000_000,
+          balanceUsd: 21_030_000_000,
+          importYoyPct: -5.03,
+          exportYoyPct: 2.77,
+          totalYoyPct: -0.6,
+          isPartial: false,
+        },
+      ],
+      narrativeSummary: {
+        headline: "2024 补录年度总额 1206.70 亿美元",
+        scaleParagraph: "2024 补录规模说明",
+        multiYearParagraph: "2024 补录多年度走势说明",
+        structureParagraph: "2024 补录结构说明",
+        concentrationAlert: "2024 补录集中度提示",
+      },
+      categories: [],
+      partners: [],
+      regimes: [],
+      regions: [],
+      hsItems: [],
+    };
+    const payloadJson = JSON.stringify(backfillSnap);
+
+    await h.sql([
+      `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLit(releaseId)}, ${sqlLit(DICT_VERSION)}, NULL, 1, '["2024-12"]', '["2024","2024-12"]', ${sqlLit(realPublishedAt)})`,
+      `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('snap-bf-2024-12', ${sqlLit(DICT_VERSION)}, '2024-12', ${sqlLit(releaseId)}, '[]', ${sqlLit(payloadJson)}, ${sqlLit(realPublishedAt)})`,
+      `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (${sqlLit(DICT_VERSION)}, '2024-12', 1, ${sqlLit(releaseId)}, '["2024","2024-12"]', ${sqlLit(payloadJson)}, ${sqlLit(realPublishedAt)})`,
+    ]);
+
+    const r2Version = `2024-12.${releaseId.slice(0, 8)}.r2`;
+    const r1Version = `2024-12.${releaseId.slice(0, 8)}`;
+
+    // 1. 列表接口返回真实 published_at
+    const listRes = await h.request("/api/statistics?topic=trade");
+    expect(listRes.status).toBe(200);
+    const listItem = ((await listRes.json()) as StatisticListPage).items.find(
+      (i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL",
+    )!;
+    expect(listItem.published_at).toBe(realPublishedAt);
+
+    // 2. 最新详情与显式 ?v=<r2> 详情均返回真实 published_at、一致 content_hash/ETag 与准确 GB/T 7714 引文
+    const latestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
+    const pinnedR2Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r2Version)}`);
+    expect(latestRes.status).toBe(200);
+    expect(pinnedR2Res.status).toBe(200);
+    expect(pinnedR2Res.headers.get("etag")).toBe(latestRes.headers.get("etag"));
+
+    const latestDetail = (await latestRes.json()) as StatisticDetailResponse;
+    const pinnedR2Detail = (await pinnedR2Res.json()) as StatisticDetailResponse;
+    expect(latestDetail.statistic.published_at).toBe(realPublishedAt);
+    expect(pinnedR2Detail.statistic.published_at).toBe(realPublishedAt);
+    expect(latestDetail.statistic.content_hash).toBe(pinnedR2Detail.statistic.content_hash);
+    expect(listItem.content_hash).toBe(latestDetail.statistic.content_hash);
+
+    const gbtCitation = formatStatisticCitation(
+      latestDetail.statistic,
+      "gbt7714",
+      "https://mdes.example.org",
+      "2026-12-06",
+    );
+    expect(gbtCitation).toContain("2026-12-05 [2026-12-06]");
+    expect(gbtCitation).not.toContain("2024-11-29");
+    expect(gbtCitation).not.toContain("2026-11-29");
+
+    // 3. /versions 列表中 r2 条目的 published_at 与 content_hash 完全一致
+    const versRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
+    const vers = (await versRes.json()) as StatisticVersionsResponse;
+    const v2Entry = vers.items.find((v) => v.version === r2Version)!;
+    const v1Entry = vers.items.find((v) => v.version === r1Version)!;
+    expect(v2Entry.published_at).toBe(realPublishedAt);
+    expect(v2Entry.content_hash).toBe(latestDetail.statistic.content_hash);
+    expect(v1Entry.published_at).toBe("2024-11-27T00:00:00Z");
+    expect(v1Entry.content_hash).toBe(`trd-annual-${releaseId}`);
+
+    // 4. 显式 ?v=<r1> 保持 41c327e 原始 published_at 与强 ETag 逐字节不变
+    const pinnedR1Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r1Version)}`);
+    expect(pinnedR1Res.status).toBe(200);
+    expect(pinnedR1Res.headers.get("etag")).toBe(`"trd-annual-${releaseId}"`);
+    const pinnedR1Detail = (await pinnedR1Res.json()) as StatisticDetailResponse;
+    expect(pinnedR1Detail.statistic.published_at).toBe("2024-11-27T00:00:00Z");
+    expect(pinnedR1Detail.statistic.content_hash).toBe(`trd-annual-${releaseId}`);
+  });
+
+  it("P2-6 增量补种确保绝不覆写 search_fts 中管理端已发布统计的新标题与检索词", async () => {
+    const legacyHarness = await startHarness();
+    try {
+      const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+      const statASeed = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
+      const statBOld = V2_HISTORICAL_STATISTIC_VERSIONS.find(
+        (s) => s.statistic_id === "STAT-TRD-MRI-HS8" && s.version === "2026.10.1",
+      )!;
+
+      // 管理端为 Statistic A 发布了更新版本 2026.09.1，替换了标题并加入专属检索词「量子光谱特别修订」
+      const adminStatA: Statistic = {
+        ...statASeed,
+        version: "2026.09.1",
+        content_hash: "sha256-admin-uih-quantum-2026091",
+        published_at: "2026-09-30T08:00:00Z",
+        title: "联影医疗研发强度（量子光谱特别修订版）",
+        subtitle: "2021–2026Q3 管理端最新审定口径 · 单位：%",
+        insight: "2026Q3 联影医疗量子光谱特别修订研发强度达 19.88%。",
+      };
+
+      const seedSql: string[] = [];
+      for (const cur of V2_SEED_STATISTICS) {
+        if (cur.statistic_id === "STAT-ENT-UIH-RD-RATIO") {
+          seedSql.push(
+            `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${sqlLit(adminStatA.statistic_id)}, ${sqlLit(adminStatA.slug)}, ${sqlLit(adminStatA.title)}, ${sqlLit(adminStatA.subtitle)}, ${sqlLit(adminStatA.insight)}, ${sqlLit(adminStatA.template_type)}, ${sqlLit(JSON.stringify(adminStatA.topic_tags))}, ${sqlLit(JSON.stringify(adminStatA.indicator_refs.v3_seqs))}, ${sqlLit(JSON.stringify(adminStatA.entity_refs))}, ${sqlLit(JSON.stringify(adminStatA.summary_kpi))}, ${sqlLit(adminStatA.sources.map((x) => x.organization).join("、"))}, 0, 0, ${sqlLit(adminStatA.version)}, ${sqlLit(adminStatA.content_hash)}, ${sqlLit(adminStatA.published_at)}, ${sqlLit(adminStatA.published_at)})`,
+          );
+          seedSql.push(
+            `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (${sqlLit(statASeed.statistic_id)}, ${sqlLit(statASeed.version)}, ${sqlLit(statASeed.content_hash)}, ${sqlLit(statASeed.published_at)}, ${sqlLit(JSON.stringify(statASeed))})`,
+          );
+          seedSql.push(
+            `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (${sqlLit(adminStatA.statistic_id)}, ${sqlLit(adminStatA.version)}, ${sqlLit(adminStatA.content_hash)}, ${sqlLit(adminStatA.published_at)}, ${sqlLit(JSON.stringify(adminStatA))})`,
+          );
+          const adminAliases = buildFtsAliasesText(
+            [adminStatA.slug],
+            [adminStatA.title, adminStatA.subtitle, adminStatA.insight, "上海"],
+          );
+          seedSql.push(
+            `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) VALUES (${sqlLit(adminStatA.statistic_id)}, 'statistics', ${sqlLit(`/statistics/${adminStatA.statistic_id}`)}, ${sqlLit(adminStatA.title)}, ${sqlLit(adminStatA.subtitle)}, ${sqlLit(adminStatA.statistic_id)}, ${sqlLit(adminStatA.topic_tags.join(" "))}, '上海', '2025', ${sqlLit(adminAliases)})`,
+          );
+          continue;
+        }
+        // Statistic B 停留在旧版 2026.10.1（缺失新种子 2026.10.2），用于触发 ensureV2SeededOnce 增量补种
+        const s = cur.statistic_id === "STAT-TRD-MRI-HS8" ? statBOld : cur;
+        seedSql.push(
+          `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${sqlLit(s.statistic_id)}, ${sqlLit(s.slug)}, ${sqlLit(s.title)}, ${sqlLit(s.subtitle)}, ${sqlLit(s.insight)}, ${sqlLit(s.template_type)}, ${sqlLit(JSON.stringify(s.topic_tags))}, ${sqlLit(JSON.stringify(s.indicator_refs.v3_seqs))}, ${sqlLit(JSON.stringify(s.entity_refs))}, ${sqlLit(JSON.stringify(s.summary_kpi))}, ${sqlLit(s.sources.map((x) => x.organization).join("、"))}, 0, 0, ${sqlLit(s.version)}, ${sqlLit(s.content_hash)}, ${sqlLit(s.published_at)}, ${sqlLit(s.published_at)})`,
+        );
+        seedSql.push(
+          `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (${sqlLit(s.statistic_id)}, ${sqlLit(s.version)}, ${sqlLit(s.content_hash)}, ${sqlLit(s.published_at)}, ${sqlLit(JSON.stringify(s))})`,
+        );
+      }
+      await legacyHarness.sql(seedSql);
+
+      // 触发 ensureV2SeededOnce 增量补种（检测到 STAT-TRD-MRI-HS8 缺 2026.10.2）
+      const statBRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
+      expect(statBRes.status).toBe(200);
+      expect(((await statBRes.json()) as StatisticDetailResponse).statistic.version).toBe("2026.10.2");
+
+      // 搜索管理端新关键词必须仍命中 Statistic A 且返回管理端新标题
+      const searchNewRes = await legacyHarness.request(
+        `/api/search?q=${encodeURIComponent("量子光谱特别修订")}`,
+      );
+      expect(searchNewRes.status).toBe(200);
+      const searchNew = (await searchNewRes.json()) as GlobalSearchResult;
+      const hitA = searchNew.v2_hits?.find((hit) => hit.id === "STAT-ENT-UIH-RD-RATIO");
+      expect(hitA).toBeDefined();
+      expect(hitA?.title).toBe(adminStatA.title);
+
+      // 搜索已被管理端替换掉的旧种子标题词组，绝不可从 search_fts 返回陈旧种子标题
+      const searchStaleRes = await legacyHarness.request(
+        `/api/search?q=${encodeURIComponent("研发投入总额占营业收入比例变化")}`,
+      );
+      expect(searchStaleRes.status).toBe(200);
+      const searchStale = (await searchStaleRes.json()) as GlobalSearchResult;
+      const staleHitA = searchStale.v2_hits?.find((hit) => hit.id === "STAT-ENT-UIH-RD-RATIO");
+      expect(staleHitA).toBeUndefined();
+
+      // 离线 seedV2Statements() 重复执行后同样不得覆写管理端 FTS 词条
+      await legacyHarness.sql(seedV2Statements());
+      const searchAfterOfflineRes = await legacyHarness.request(
+        `/api/search?q=${encodeURIComponent("量子光谱特别修订")}`,
+      );
+      expect(searchAfterOfflineRes.status).toBe(200);
+      const searchAfterOffline = (await searchAfterOfflineRes.json()) as GlobalSearchResult;
+      expect(searchAfterOffline.v2_hits?.find((hit) => hit.id === "STAT-ENT-UIH-RD-RATIO")?.title).toBe(
+        adminStatA.title,
+      );
+    } finally {
+      await legacyHarness.dispose();
+    }
+  }, 45_000);
+
+  it("P2-7 管理端已预发布同版本 2026.10.2 时，seedV2PortalData 与离线 seedV2Statements 均保持 statistic_def / statistic_version / search_fts 完全一致", async () => {
+    const collisionHarness = await startHarness();
+    try {
+      const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+      const mriSeed = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-TRD-MRI-HS8")!;
+      expect(mriSeed.version).toBe("2026.10.2");
+
+      // 管理端早于种子日期预发布了同版本号 2026.10.2，带自定义标题与自定义哈希
+      const adminSameVerStat: Statistic = {
+        ...mriSeed,
+        version: "2026.10.2",
+        content_hash: "sha256-admin-mri-collision-2026102",
+        published_at: "2026-11-10T08:00:00Z", // 故意早于种子 2026-11-29T08:00:00Z，验证不能仅靠时间戳守卫！
+        title: "管理端预发布磁共振整机与零件定制口径",
+        subtitle: "管理端自定义同版本 2026.10.2 快照 · 单位：百万美元",
+      };
+      const adminAliases = buildFtsAliasesText(
+        [adminSameVerStat.slug],
+        [adminSameVerStat.title, adminSameVerStat.subtitle, adminSameVerStat.insight],
+      );
+
+      // 只预写 STAT-TRD-MRI-HS8 的同版本 2026.10.2（其余种子缺失，迫使 ensureV2SeededOnce 运行完整 seedV2PortalData）
+      await collisionHarness.sql([
+        `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${sqlLit(adminSameVerStat.statistic_id)}, ${sqlLit(adminSameVerStat.slug)}, ${sqlLit(adminSameVerStat.title)}, ${sqlLit(adminSameVerStat.subtitle)}, ${sqlLit(adminSameVerStat.insight)}, ${sqlLit(adminSameVerStat.template_type)}, ${sqlLit(JSON.stringify(adminSameVerStat.topic_tags))}, ${sqlLit(JSON.stringify(adminSameVerStat.indicator_refs.v3_seqs))}, ${sqlLit(JSON.stringify(adminSameVerStat.entity_refs))}, ${sqlLit(JSON.stringify(adminSameVerStat.summary_kpi))}, ${sqlLit(adminSameVerStat.sources.map((x) => x.organization).join("、"))}, 0, 0, ${sqlLit(adminSameVerStat.version)}, ${sqlLit(adminSameVerStat.content_hash)}, ${sqlLit(adminSameVerStat.published_at)}, ${sqlLit(adminSameVerStat.published_at)})`,
+        `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (${sqlLit(adminSameVerStat.statistic_id)}, ${sqlLit(adminSameVerStat.version)}, ${sqlLit(adminSameVerStat.content_hash)}, ${sqlLit(adminSameVerStat.published_at)}, ${sqlLit(JSON.stringify(adminSameVerStat))})`,
+        `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) VALUES (${sqlLit(adminSameVerStat.statistic_id)}, 'statistics', ${sqlLit(`/statistics/${adminSameVerStat.statistic_id}`)}, ${sqlLit(adminSameVerStat.title)}, ${sqlLit(adminSameVerStat.subtitle)}, ${sqlLit(adminSameVerStat.statistic_id)}, ${sqlLit(adminSameVerStat.topic_tags.join(" "))}, 'CN', '2024 全年合计', ${sqlLit(adminAliases)})`,
+      ]);
+
+      const verifyConsistency = async (stage: string) => {
+        const listRes = await collisionHarness.request("/api/statistics?topic=trade");
+        expect(listRes.status, `${stage}: list`).toBe(200);
+        const listItem = ((await listRes.json()) as StatisticListPage).items.find(
+          (i) => i.statistic_id === "STAT-TRD-MRI-HS8",
+        )!;
+        expect(listItem, `${stage}: list item`).toBeDefined();
+        expect(listItem.version, `${stage}: list version`).toBe("2026.10.2");
+        expect(listItem.title, `${stage}: list title`).toBe(adminSameVerStat.title);
+        expect(listItem.content_hash, `${stage}: list hash`).toBe(adminSameVerStat.content_hash);
+
+        const detailRes = await collisionHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
+        expect(detailRes.status, `${stage}: detail`).toBe(200);
+        expect(detailRes.headers.get("etag"), `${stage}: etag`).toBe(`"${adminSameVerStat.content_hash}"`);
+        const detail = (await detailRes.json()) as StatisticDetailResponse;
+        expect(detail.statistic.title, `${stage}: detail title`).toBe(adminSameVerStat.title);
+        expect(detail.statistic.content_hash, `${stage}: detail hash`).toBe(adminSameVerStat.content_hash);
+        // 目录头（statistic_def）与详情快照（statistic_version）必须严格一致
+        expect(listItem.title, `${stage}: def vs version title`).toBe(detail.statistic.title);
+        expect(listItem.content_hash, `${stage}: def vs version hash`).toBe(detail.statistic.content_hash);
+
+        const searchRes = await collisionHarness.request(
+          `/api/search?q=${encodeURIComponent("管理端预发布磁共振整机")}`,
+        );
+        expect(searchRes.status, `${stage}: search`).toBe(200);
+        const searchBody = (await searchRes.json()) as GlobalSearchResult;
+        const hit = searchBody.v2_hits?.find((h) => h.id === "STAT-TRD-MRI-HS8");
+        expect(hit?.title, `${stage}: search_fts title`).toBe(adminSameVerStat.title);
+      };
+
+      // 阶段 1：在线 ensureV2SeededOnce -> seedV2PortalData 补种
+      await verifyConsistency("after seedV2PortalData");
+
+      // 阶段 2：离线 seedV2Statements() 再次执行
+      await collisionHarness.sql(seedV2Statements());
+      await verifyConsistency("after offline seedV2Statements");
+    } finally {
+      await collisionHarness.dispose();
+    }
+  }, 45_000);
 });
