@@ -1,21 +1,10 @@
 import { useMemo } from "react";
 import { useQueryState } from "nuqs";
 import type { CatalogRecord } from "@mdes/shared";
-import {
-  IconExternalLink,
-  IconFilterOff,
-  IconSearch,
-} from "@tabler/icons-react";
-import {
-  Breadcrumbs,
-  EmptyState,
-  Field,
-  formatNumber,
-  Tag,
-  TextLink,
-  type TagTone,
-} from "@/components/itei";
+import { IconExternalLink, IconFilterOff, IconSearch } from "@tabler/icons-react";
+import { EmptyState, Field, formatNumber, TextLink } from "@/components/itei";
 import { FilterSelect, type FilterOption } from "@/components/layout/filter-select";
+import { PageHead } from "@/components/layout/page-head";
 import { QueryError } from "@/components/layout/query-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +13,7 @@ import { useCatalogList } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const SERVICE_TYPES = [
-  { key: "", label: "全部服务类型" },
+  { key: "", label: "全部" },
   { key: "检验检测", label: "检验检测" },
   { key: "临床试验", label: "临床试验" },
   { key: "研发与临床研究", label: "研发与临床研究" },
@@ -37,13 +26,12 @@ const REGION_OPTIONS: FilterOption[] = [
   { value: "广东", label: "广东" },
 ];
 
-const SPECIALTY_PRESETS = ["医用超声设备", "磁共振", "手术机器人", "医学影像"] as const;
-
-const SERVICE_TONE: Record<string, TagTone> = {
-  检验检测: "info",
-  临床试验: "success",
-  研发与临床研究: "neutral",
-};
+const SPECIALTY_OPTIONS: FilterOption[] = [
+  { value: "医用超声设备", label: "医用超声设备" },
+  { value: "磁共振", label: "磁共振" },
+  { value: "手术机器人", label: "手术机器人" },
+  { value: "医学影像", label: "医学影像" },
+];
 
 export default function InstitutionsQueryPage() {
   const [subkind, setSubkind] = useQueryState("subkind", { defaultValue: "", shallow: false });
@@ -60,6 +48,8 @@ export default function InstitutionsQueryPage() {
 
   const items = useMemo(() => catalogQuery.data?.items ?? [], [catalogQuery.data]);
   const hasFilters = Boolean(subkind || region || q.trim());
+  const activeSubkind = SERVICE_TYPES.some((st) => st.key === subkind) ? subkind : "";
+  const selectedSpecialty = SPECIALTY_OPTIONS.some((opt) => opt.value === q) ? q : "";
 
   function resetFilters() {
     void setSubkind(null);
@@ -69,30 +59,10 @@ export default function InstitutionsQueryPage() {
 
   return (
     <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-6 md:px-8 md:py-8">
-      <div className="grid gap-3">
-        <Breadcrumbs
-          items={[
-            { label: "产业总览", href: "/" },
-            { label: "资料查询", href: "/institutions" },
-            { label: "机构名录" },
-          ]}
-        />
-
-        <header className="grid gap-2 border-b-2 border-brand-navy pb-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div className="grid gap-1">
-              <p className="label text-brand-navy">资料查询 · V3 指标 19 / 20 / 21 / 22</p>
-              <h1 className="title-page text-brand-navy">医疗器械检验检测、临床试验与研发机构名录</h1>
-            </div>
-            <TextLink to="/enterprises" className="body-sm">
-              前往医疗器械生产与上市企业库 →
-            </TextLink>
-          </div>
-          <p className="max-w-4xl body text-ink-muted">
-            按技术服务职能独立归集医疗器械法定检验检测院所（21 号）、GCP 临床试验备案医院（22 号）及国家级制造业创新中心与临床医学研究平台（19/20 号），与生产经营企业名录严格分库。
-          </p>
-        </header>
-      </div>
+      <PageHead
+        title="机构名录"
+        link={{ label: "企业研究库 →", to: "/enterprises" }}
+      />
 
       {/* 服务类型页签 */}
       <div
@@ -101,13 +71,16 @@ export default function InstitutionsQueryPage() {
         className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border"
       >
         {SERVICE_TYPES.map((st) => {
-          const selected = subkind === st.key;
+          const selected = activeSubkind === st.key;
+          const tabId = `inst-tab-${st.key || "all"}`;
           return (
             <button
               key={st.label}
+              id={tabId}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls="inst-results-panel"
               onClick={() => void setSubkind(st.key || null)}
               className={cn(
                 "-mb-px cursor-pointer border-b-2 py-2.5 body-sm transition-colors focus-ring",
@@ -122,8 +95,14 @@ export default function InstitutionsQueryPage() {
         })}
       </div>
 
-      {/* 地区 + 专业领域检索栏 */}
-      <section aria-label="机构名录筛选条件" className="grid gap-4 border border-border bg-surface-sunken p-4">
+      <div
+        id="inst-results-panel"
+        role="tabpanel"
+        aria-labelledby={`inst-tab-${activeSubkind || "all"}`}
+        className="grid gap-6"
+      >
+        {/* 单行地区 + 专业 + 关键词筛选栏 */}
+      <section aria-label="机构名录筛选条件" className="grid gap-3 border-b border-border pb-4">
         <div className="grid gap-4 md:grid-cols-12">
           <FilterSelect
             label="所在省市（地区）"
@@ -131,10 +110,19 @@ export default function InstitutionsQueryPage() {
             onChange={(val) => void setRegion(val || null)}
             options={REGION_OPTIONS}
             allLabel="全部地区"
-            className="md:col-span-4"
+            className="md:col-span-3"
           />
 
-          <Field label="专业方向 / 机构名称关键词" className="md:col-span-8">
+          <FilterSelect
+            label="专业方向"
+            value={selectedSpecialty}
+            onChange={(val) => void setQ(val || null)}
+            options={SPECIALTY_OPTIONS}
+            allLabel="全部专业"
+            className="md:col-span-3"
+          />
+
+          <Field label="专业方向 / 机构名称关键词" className="md:col-span-6">
             <div className="relative flex items-center">
               <IconSearch size={16} aria-hidden="true" className="pointer-events-none absolute left-3 text-ink-muted" />
               <Input
@@ -148,37 +136,16 @@ export default function InstitutionsQueryPage() {
           </Field>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 caption text-ink-muted">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>常用专业快速筛选：</span>
-            {SPECIALTY_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => void setQ(q === preset ? null : preset)}
-                className={cn(
-                  "cursor-pointer border px-2.5 py-0.5 caption font-semibold transition-colors focus-ring",
-                  q === preset
-                    ? "border-brand-navy bg-brand-navy text-on-brand"
-                    : "border-border bg-surface text-brand-navy hover:border-brand-navy hover:bg-info-bg",
-                )}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span>
-              共匹配 <strong className="font-semibold tabular-nums text-ink">{formatNumber(items.length)}</strong> 家机构
-            </span>
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <IconFilterOff size={15} aria-hidden="true" />
-                重置筛选
-              </Button>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 caption text-ink-muted">
+          <span>
+            匹配 <strong className="font-semibold tabular-nums text-ink">{formatNumber(items.length)}</strong> 家机构
+          </span>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              <IconFilterOff size={15} aria-hidden="true" />
+              重置筛选
+            </Button>
+          )}
         </div>
       </section>
 
@@ -186,13 +153,13 @@ export default function InstitutionsQueryPage() {
         <QueryError error={catalogQuery.error} onRetry={() => void catalogQuery.refetch()} />
       ) : catalogQuery.isPending && items.length === 0 ? (
         <div className="grid gap-3" aria-busy="true">
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
         </div>
       ) : items.length === 0 ? (
         <EmptyState
-          title="当前筛选组合下暂无匹配的医疗器械技术服务机构"
-          description="请尝试放宽地区、服务类型或专业关键词。"
+          title="当前筛选条件下暂无匹配的机构记录"
+          description="请尝试调整地区、服务类型或专业关键词。"
           action={
             hasFilters ? (
               <Button variant="secondary" size="sm" onClick={resetFilters}>
@@ -202,19 +169,20 @@ export default function InstitutionsQueryPage() {
           }
         />
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-border border-b border-border">
           {items.map((inst) => (
             <InstitutionRow key={inst.id} record={inst} />
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }
 
 function InstitutionRow({ record }: { record: CatalogRecord }) {
   const detail = record.detail ?? {};
-  const city = typeof detail.city === "string" ? detail.city : record.region ?? "—";
+  const city = typeof detail.city === "string" ? detail.city : null;
   const hostOrg = typeof detail.host_organization === "string" ? detail.host_organization : null;
   const specialties = Array.isArray(detail.specialties) ? (detail.specialties as string[]) : [];
   const capabilityNote = typeof detail.capability_note === "string" ? detail.capability_note : null;
@@ -223,21 +191,21 @@ function InstitutionRow({ record }: { record: CatalogRecord }) {
       ? detail.official_url
       : record.source_url ?? null;
 
+  const locationText =
+    record.region && city && city !== record.region
+      ? `${record.region} ${city}`
+      : (record.region ?? city ?? null);
+  const metaParts = [record.subkind, locationText].filter(Boolean);
+
   return (
     <li data-testid={`inst-row-${record.id}`} className="grid gap-3 py-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {record.subkind && (
-              <Tag size="sm" tone={SERVICE_TONE[record.subkind] ?? "neutral"}>
-                {record.subkind}
-              </Tag>
-            )}
-            <Tag size="sm" tone="neutral">
-              {record.region} · {city}
-            </Tag>
-            {record.code && <span className="code text-ink-muted">{record.code}</span>}
-          </div>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 caption text-ink-muted">
+            {metaParts.length > 0 && <span>{metaParts.join(" · ")}</span>}
+            {metaParts.length > 0 && record.code && <span aria-hidden="true">·</span>}
+            {record.code && <span className="code">{record.code}</span>}
+          </p>
           <h2 className="title-sub text-brand-navy">{record.title}</h2>
           <p className="body-sm text-ink-muted">{record.subtitle}</p>
         </div>
@@ -247,23 +215,19 @@ function InstitutionRow({ record }: { record: CatalogRecord }) {
             href={officialUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 border border-border bg-surface px-3 py-1.5 caption font-semibold text-link hover:border-brand-navy hover:bg-info-bg focus-ring"
+            className="inline-flex shrink-0 items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
           >
-            主管部门公开资料核验
+            主管部门公开资料
             <IconExternalLink size={14} aria-hidden="true" />
           </a>
         )}
       </div>
 
       {specialties.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="caption font-semibold text-ink-muted">覆盖专业方向：</span>
-          {specialties.map((sp) => (
-            <Tag key={sp} size="sm" tone="info">
-              {sp}
-            </Tag>
-          ))}
-        </div>
+        <p className="body-sm text-ink">
+          <span className="text-ink-muted">覆盖专业：</span>
+          {specialties.join("、")}
+        </p>
       )}
 
       <dl className="grid gap-x-6 gap-y-2 border-t border-border pt-3 sm:grid-cols-2">
@@ -302,10 +266,10 @@ function InstitutionRow({ record }: { record: CatalogRecord }) {
       </dl>
 
       {capabilityNote && (
-        <div role="note" className="border-l-2 border-brand-navy bg-surface-sunken px-3.5 py-2.5 body-sm text-ink">
-          <strong className="font-semibold text-brand-navy">职责与检验能力核验说明：</strong>
+        <p className="border-l-2 border-border-strong pl-3 body-sm text-ink-muted">
+          <span className="font-semibold text-ink">职责与能力说明：</span>
           {capabilityNote}
-        </div>
+        </p>
       )}
     </li>
   );

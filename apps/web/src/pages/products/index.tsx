@@ -1,6 +1,6 @@
-import { useMemo } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router";
-import { IconArrowsLeftRight, IconExternalLink, IconRotate, IconX } from "@tabler/icons-react";
+import { useCallback, useMemo } from "react";
+import { Navigate, useLocation, useSearchParams } from "react-router";
+import { IconExternalLink, IconRotate, IconX } from "@tabler/icons-react";
 import {
   matchesQuery,
   V2_SEED_CATALOG_RECORDS,
@@ -9,14 +9,12 @@ import {
   type UdiPackageSpec,
 } from "@mdes/shared";
 import {
-  Breadcrumbs,
   DataTable,
   Notice,
-  SectionTitle,
-  Tag,
   TextLink,
   type DataTableColumn,
 } from "@/components/itei";
+import { PageHead } from "@/components/layout/page-head";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { controlClass } from "@/components/ui/input";
@@ -26,8 +24,8 @@ import { cn } from "@/lib/utils";
 
 const CATEGORY_FILTER_OPTIONS = [
   { value: "", label: "全部品类" },
-  { value: "mri", label: "磁共振成像 (mri)" },
-  { value: "surgical-robot", label: "手术机器人 (surgical-robot)" },
+  { value: "mri", label: "磁共振成像" },
+  { value: "surgical-robot", label: "手术机器人" },
 ] as const;
 
 const ENTERPRISE_FILTER_OPTIONS = [
@@ -92,8 +90,7 @@ function renderParamSource(param: ModelParameterItem | undefined) {
 /**
  * 产品型号目录与同品类双型号对比页（/products）：
  * - 旧准入通道书签（?channel=reg|innov|priority）平滑导向 /regulation/registrations；?channel=udi 留在本页展开包装标识；
- * - 严格按「一行一个产品型号」建档（如筛选国械注准20223061141 精确返回 uMR Jupiter 与 uMR 880 共 2 个型号，UDI 包装层级内折）；
- * - 支持勾选同品类任意 2 个型号或通过 ?compare=umr-jupiter,umr-880 打开逐参数及出处并排比较（桌面分列、手机按参数纵排成对展示）。
+ * - 一行一个产品型号，支持勾选同品类任意 2 个型号或通过 ?compare= 打开并排参数对照。
  */
 export default function ProductsPage() {
   const location = useLocation();
@@ -198,27 +195,52 @@ export default function ProductsPage() {
     });
   }, [comparedModels]);
 
-  function updateParams(updates: Record<string, string | null>) {
-    const next = new URLSearchParams(searchParams);
-    for (const [k, v] of Object.entries(updates)) {
-      if (!v) next.delete(k);
-      else next.set(k, v);
-    }
-    setSearchParams(next, { replace: true });
-  }
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(updates)) {
+            if (!v) next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
-  function toggleCompareSlug(slug: string, itemCategory: string | undefined) {
-    const exists = selectedCompareSlugs.includes(slug);
-    let nextSlugs: string[];
-    if (exists) {
-      nextSlugs = selectedCompareSlugs.filter((s) => s !== slug);
-    } else {
-      if (selectedCompareSlugs.length >= 2) return;
-      if (lockedCompareCategory && itemCategory && lockedCompareCategory !== itemCategory) return;
-      nextSlugs = [...selectedCompareSlugs, slug];
-    }
-    updateParams({ compare: nextSlugs.length > 0 ? nextSlugs.join(",") : null });
-  }
+  const toggleCompareSlug = useCallback(
+    (slug: string, itemCategory: string | undefined) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const current = (next.get("compare") ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 2);
+          const exists = current.includes(slug);
+          let nextSlugs: string[];
+          if (exists) {
+            nextSlugs = current.filter((s) => s !== slug);
+          } else {
+            if (current.length >= 2) return prev;
+            const firstCategory = allModels.find((m) => m.slug === current[0])?.category ?? "";
+            if (firstCategory && itemCategory && firstCategory !== itemCategory) return prev;
+            nextSlugs = [...current, slug];
+          }
+          if (nextSlugs.length > 0) next.set("compare", nextSlugs.join(","));
+          else next.delete("compare");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [allModels, setSearchParams],
+  );
 
   function resetAllFilters() {
     setSearchParams(new URLSearchParams(), { replace: true });
@@ -257,27 +279,22 @@ export default function ProductsPage() {
           const udiList = getModelUdiPackages(row);
           const params = getModelParameters(row);
           const firstParam = params[0];
+          const metaLine = [
+            row.subkind,
+            firstParam ? `${firstParam.value}（${firstParam.source_label}）` : row.subtitle,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+
           return (
             <div className="grid min-w-0 gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <TextLink to={`/products/${encodeURIComponent(row.slug)}`} className="font-semibold text-brand-navy">
-                  {row.title}
-                </TextLink>
-                {row.subkind && (
-                  <Tag size="sm" tone="info">
-                    {row.subkind}
-                  </Tag>
-                )}
-              </div>
-              <p className="truncate caption text-ink-muted">{row.subtitle}</p>
-              {firstParam && (
-                <p className="caption text-ink">
-                  核心特征：{firstParam.value}（{firstParam.source_label}）
-                </p>
-              )}
+              <TextLink to={`/products/${encodeURIComponent(row.slug)}`} className="font-semibold text-brand-navy">
+                {row.title}
+              </TextLink>
+              {metaLine && <p className="truncate caption text-ink-muted">{metaLine}</p>}
               {udiViewActive && udiList.length > 0 && (
                 <div className="mt-1 grid gap-1 border-l-2 border-brand-sky bg-surface-sunken px-3 py-1.5 caption text-ink">
-                  <span className="font-semibold text-brand-navy">UDI-DI 包装层级（共 {udiList.length} 条）：</span>
+                  <span className="font-semibold text-brand-navy">UDI-DI 包装层级（{udiList.length} 条）</span>
                   {udiList.map((u) => (
                     <span key={u.udi_di} className="code">
                       {u.udi_di} · {u.package_level}（{u.spec_note}）
@@ -292,13 +309,13 @@ export default function ProductsPage() {
       {
         key: "category",
         title: "所属品类",
-        colClassName: "w-40",
+        colClassName: "w-44",
         cell: (row) => (
           <div className="grid gap-0.5">
             <span className="body-sm text-ink">{CATEGORY_LABEL[row.category ?? ""] ?? (row.category ?? "—")}</span>
             {row.category && (
               <TextLink to={`/markets?category=${encodeURIComponent(row.category)}`} className="caption">
-                查看市场样本 →
+                品类市场
               </TextLink>
             )}
           </div>
@@ -322,7 +339,7 @@ export default function ProductsPage() {
       },
       {
         key: "cert_no",
-        title: "关联注册证与包装数",
+        title: "关联注册证",
         colClassName: "w-52",
         cell: (row) => {
           const certNo = typeof row.detail?.cert_no === "string" ? row.detail.cert_no : "";
@@ -339,143 +356,95 @@ export default function ProductsPage() {
               ) : (
                 <span>—</span>
               )}
-              <span className="caption text-ink-muted">内折 {udiCount} 条 UDI-DI 包装标识</span>
+              <span className="caption text-ink-muted">{udiCount} 条 UDI-DI 包装标识</span>
             </div>
           );
         },
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedCompareSlugs, lockedCompareCategory, udiViewActive],
+    [selectedCompareSlugs, lockedCompareCategory, udiViewActive, toggleCompareSlug],
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      {/* 页头与准入库分流指引 */}
-      <header className="grid gap-5 border-b border-border pb-6">
-        <Breadcrumbs items={[{ label: "产业总览", href: "/" }, { label: "产品型号库" }]} />
+    <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
+      <PageHead
+        title="产品型号"
+        titleId="products-page-title"
+        link={{ label: "注册与准入查询", to: "/regulation/registrations" }}
+      />
 
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="grid gap-1.5">
-            <p className="label text-brand-navy">一等公民实体目录 · 按规格型号去重建档</p>
-            <h1 id="products-page-title" className="title-page text-ink">
-              医疗器械产品型号与技术参数库
-            </h1>
-            <p className="body text-ink-muted">
-              目录严格按「一行一个产品型号」组织，将 UDI-DI 最小销售与储运包装标识内折至型号规格区；支持同品类勾选两个型号并排比较参数及审评依据。
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {comparedModels.length < 2 && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => updateParams({ compare: "umr-jupiter,umr-880" })}
-              >
-                <IconArrowsLeftRight size={15} aria-hidden="true" />
-                与 uMR 880 并排比较样板
-              </Button>
-            )}
-            {hasActiveFilter && (
-              <Button variant="ghost" size="sm" onClick={resetAllFilters}>
-                <IconRotate size={14} aria-hidden="true" />
-                重置筛选
-              </Button>
-            )}
-          </div>
+      {/* 单行筛选栏 */}
+      <div
+        role="region"
+        aria-label="产品型号筛选"
+        className="grid grid-cols-1 gap-3 border border-border bg-surface-sunken p-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div className="grid gap-1">
+          <label htmlFor="product-category-select" className="caption font-semibold text-ink-muted">
+            产品品类
+          </label>
+          <select
+            id="product-category-select"
+            value={category}
+            onChange={(e) => updateParams({ category: e.target.value || null })}
+            className={cn(controlClass, "h-9 body-sm")}
+          >
+            {CATEGORY_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-2.5 body-sm">
-          <span className="text-ink-muted">
-            需检索注册证原文、创新特别审查、优先审批决定或审查指导原则？
-          </span>
-          <div className="flex flex-wrap items-center gap-4">
-            <TextLink to="/regulation/registrations" className="font-semibold">
-              前往注册与准入查询 →
-            </TextLink>
-            <button
-              type="button"
-              onClick={() => updateParams({ channel: udiViewActive ? null : "udi" })}
-              className="cursor-pointer font-semibold text-link hover:underline focus-ring"
-            >
-              {udiViewActive ? "收起列表内 UDI 包装预览" : "在列表内展开 UDI-DI 包装标识"}
-            </button>
-          </div>
+        <div className="grid gap-1">
+          <label htmlFor="product-enterprise-select" className="caption font-semibold text-ink-muted">
+            生产企业
+          </label>
+          <select
+            id="product-enterprise-select"
+            value={enterprise}
+            onChange={(e) => updateParams({ enterprise: e.target.value || null })}
+            className={cn(controlClass, "h-9 body-sm")}
+          >
+            {ENTERPRISE_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* 筛选控件条 */}
-        <div
-          role="region"
-          aria-label="产品型号筛选条"
-          className="grid grid-cols-1 gap-3 border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <div className="grid gap-1">
-            <label htmlFor="product-category-select" className="label text-ink-muted">
-              产品品类
-            </label>
-            <select
-              id="product-category-select"
-              value={category}
-              onChange={(e) => updateParams({ category: e.target.value || null })}
-              className={cn(controlClass, "h-10")}
-            >
-              {CATEGORY_FILTER_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid gap-1">
-            <label htmlFor="product-enterprise-select" className="label text-ink-muted">
-              生产企业
-            </label>
-            <select
-              id="product-enterprise-select"
-              value={enterprise}
-              onChange={(e) => updateParams({ enterprise: e.target.value || null })}
-              className={cn(controlClass, "h-10")}
-            >
-              {ENTERPRISE_FILTER_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid gap-1">
-            <label htmlFor="product-cert-input" className="label text-ink-muted">
-              按关联注册证号筛选
-            </label>
-            <input
-              id="product-cert-input"
-              type="search"
-              value={cert}
-              onChange={(e) => updateParams({ cert: e.target.value || null })}
-              placeholder="如 国械注准20223061141"
-              className={cn(controlClass, "h-10")}
-            />
-          </div>
-
-          <div className="grid gap-1">
-            <label htmlFor="product-local-filter" className="label text-ink-muted">
-              型号或技术特征检索
-            </label>
-            <input
-              id="product-local-filter"
-              type="search"
-              value={rawQ}
-              onChange={(e) => updateParams({ q: e.target.value || null })}
-              placeholder="如 uMR Jupiter、5.0T、MT-1000…"
-              className={cn(controlClass, "h-10")}
-            />
-          </div>
+        <div className="grid gap-1">
+          <label htmlFor="product-cert-input" className="caption font-semibold text-ink-muted">
+            关联注册证号
+          </label>
+          <input
+            id="product-cert-input"
+            type="search"
+            value={cert}
+            onChange={(e) => updateParams({ cert: e.target.value || null })}
+            placeholder="如 国械注准20223061141"
+            className={cn(controlClass, "h-9 body-sm")}
+          />
         </div>
-      </header>
 
-      {/* 单选 1 个型号时的待对比提示条 */}
+        <div className="grid gap-1">
+          <label htmlFor="product-local-filter" className="caption font-semibold text-ink-muted">
+            型号或技术特征
+          </label>
+          <input
+            id="product-local-filter"
+            type="search"
+            value={rawQ}
+            onChange={(e) => updateParams({ q: e.target.value || null })}
+            placeholder="如 uMR Jupiter、5.0T、MT-1000"
+            className={cn(controlClass, "h-9 body-sm")}
+          />
+        </div>
+      </div>
+
+      {/* 单选 1 个型号时的待对比提示 */}
       {comparedModels.length === 1 && comparedModels[0] && (
         <Notice
           tone="info"
@@ -486,7 +455,7 @@ export default function ProductsPage() {
             </Button>
           }
         >
-          请在下方目录中再勾选 1 个同属「{CATEGORY_LABEL[comparedModels[0].category ?? ""] ?? comparedModels[0].category}」品类的型号启动逐项参数并排比较。
+          再勾选 1 个同属「{CATEGORY_LABEL[comparedModels[0].category ?? ""] ?? comparedModels[0].category}」品类的型号即可并排比较参数。
         </Notice>
       )}
 
@@ -497,17 +466,11 @@ export default function ProductsPage() {
           aria-labelledby="product-comparison-heading"
           className="grid gap-4 border border-border border-t-2 border-t-brand-navy bg-surface p-5"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-            <div className="grid gap-1">
-              <p className="label text-brand-navy">同品类双型号参数与证据对照</p>
-              <h2 id="product-comparison-heading" className="title-sub text-ink">
-                {comparedModels[0]!.code ?? comparedModels[0]!.title} 与{" "}
-                {comparedModels[1]!.code ?? comparedModels[1]!.title} 技术规格对比
-              </h2>
-              <p className="body-sm text-ink-muted">
-                每项技术参数均附独立核验来源（技术审评报告页码、官方产品技术说明或强制性行业标准）。
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+            <h2 id="product-comparison-heading" className="title-sub text-ink">
+              {comparedModels[0]!.code ?? comparedModels[0]!.title} 与{" "}
+              {comparedModels[1]!.code ?? comparedModels[1]!.title} 规格对比
+            </h2>
             <Button variant="secondary" size="sm" onClick={() => updateParams({ compare: null })}>
               <IconX size={14} aria-hidden="true" />
               关闭型号对比
@@ -520,7 +483,7 @@ export default function ProductsPage() {
               <TableCaption className="sr-only">双型号技术参数并排对比表</TableCaption>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-44">参数与核验项</TableHead>
+                  <TableHead className="w-44">参数与依据</TableHead>
                   {comparedModels.map((m) => (
                     <TableHead key={m.slug}>
                       <div className="grid gap-0.5">
@@ -591,14 +554,14 @@ export default function ProductsPage() {
                 </TableRow>
 
                 <TableRow>
-                  <TableCell className="font-semibold text-ink">UDI-DI 包装标识层级</TableCell>
+                  <TableCell className="font-semibold text-ink">UDI-DI 包装层级</TableCell>
                   {comparedModels.map((m) => {
                     const udis = getModelUdiPackages(m);
                     return (
                       <TableCell key={m.slug}>
                         <span className="body-sm text-ink">
-                          共 {udis.length} 条包装标识（
-                          <TextLink to={`/products/${encodeURIComponent(m.slug)}`}>进入详情规格区查看</TextLink>）
+                          共 {udis.length} 条（
+                          <TextLink to={`/products/${encodeURIComponent(m.slug)}`}>查看型号详情</TextLink>）
                         </span>
                       </TableCell>
                     );
@@ -608,7 +571,7 @@ export default function ProductsPage() {
             </Table>
           </div>
 
-          {/* 手机端：按参数纵排成对展示（每项参数紧邻展示两个型号的值与来源） */}
+          {/* 手机端：按参数纵排成对展示 */}
           <div className="grid gap-4 md:hidden">
             {comparisonParameterRows.map((row) => (
               <div key={row.key} className="grid gap-2 border-b border-border pb-3 last:border-b-0">
@@ -636,25 +599,36 @@ export default function ProductsPage() {
       )}
 
       {/* 产品型号主目录表 */}
-      <section id="product-explorer-heading" aria-labelledby="product-directory-title" className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid gap-1">
-            <SectionTitle level={2} as="h2">
-              <span id="product-directory-title">产品型号名录</span>
-            </SectionTitle>
-            <p className="body-sm text-ink-muted">
-              当前匹配 <strong className="font-semibold tabular-nums text-brand-navy">{filteredModels.length}</strong>{" "}
-              个产品型号
-              {cert ? `（按注册证 ${cert} 聚合去重，UDI-DI 包装条目已归折于各型号规格内）` : ""}。
-            </p>
+      <section id="product-explorer-heading" aria-label="医疗器械产品型号名录" className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 caption text-ink-muted">
+            <span className="tabular-nums">共 {filteredModels.length} 个型号</span>
+            {cert && (
+              <>
+                <span aria-hidden="true">·</span>
+                <TextLink to={`/regulation/registrations?q=${encodeURIComponent(cert)}`} className="caption font-semibold">
+                  查看注册证 {cert}
+                </TextLink>
+              </>
+            )}
           </div>
-          {cert && (
-            <Button asChild variant="secondary" size="sm">
-              <Link to={`/regulation/registrations?q=${encodeURIComponent(cert)}`}>
-                查看注册证 {cert} 详情 →
-              </Link>
-            </Button>
-          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 caption text-ink-muted">
+              <Checkbox
+                checked={udiViewActive}
+                onCheckedChange={(checked) => updateParams({ channel: checked === true ? "udi" : null })}
+              />
+              <span>展开 UDI-DI 包装标识</span>
+            </label>
+
+            {hasActiveFilter && (
+              <Button variant="ghost" size="sm" onClick={resetAllFilters}>
+                <IconRotate size={14} aria-hidden="true" />
+                重置筛选
+              </Button>
+            )}
+          </div>
         </div>
 
         <DataTable
@@ -663,7 +637,7 @@ export default function ProductsPage() {
           data={filteredModels}
           getRowId={(r) => r.id}
           loading={listQuery.isLoading && !listQuery.data && filteredModels.length === 0}
-          empty="未找到符合当前品类、生产企业、注册证号或关键词的产品型号记录。"
+          empty="未找到符合当前筛选条件的产品型号记录。"
         />
       </section>
     </div>

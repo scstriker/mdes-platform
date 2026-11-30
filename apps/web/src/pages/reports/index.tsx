@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { IconArrowRight, IconExternalLink, IconRotate } from "@tabler/icons-react";
+import { IconArrowRight, IconRotate } from "@tabler/icons-react";
 import {
   detectCatalogAliasCorrection,
   matchesQuery,
@@ -9,15 +9,14 @@ import {
   type ReportChapterSpec,
 } from "@mdes/shared";
 import {
-  Breadcrumbs,
   DataTable,
-  Descriptions,
   Notice,
   SectionTitle,
   Tag,
   TextLink,
   type DataTableColumn,
 } from "@/components/itei";
+import { PageHead } from "@/components/layout/page-head";
 import { ReportCoverThumb } from "@/components/layout/report-cover-thumb";
 import { Button } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/input";
@@ -185,7 +184,7 @@ export default function ReportsPage() {
         key: "subkind",
         title: "标准性质",
         colClassName: "w-40",
-        cell: (row) => <Tag size="sm" tone="warning">{row.subkind ?? "技术标准"}</Tag>,
+        cell: (row) => <span className="text-ink-muted">{row.subkind ?? "技术标准"}</span>,
       },
     ],
     [],
@@ -195,74 +194,63 @@ export default function ReportsPage() {
   if (isLegacyStandardsBookmark) {
     return (
       <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-        <header className="grid gap-4 border-b border-border pb-6">
-          <Breadcrumbs
-            items={[
-              { label: "产业总览", href: "/" },
-              { label: "研究报告", href: "/reports" },
-              { label: "官方年报与技术标准入口" },
-            ]}
-          />
+        <PageHead
+          title="官方年报与技术标准资料查询入口"
+          breadcrumbs={[
+            { label: "产业总览", href: "/" },
+            { label: "研究报告", href: "/reports" },
+            { label: "官方年报与技术标准入口" },
+          ]}
+          link={{ label: "← 返回研究报告目录", to: "/reports" }}
+        />
 
-          <h1 className="title-page text-ink">官方年报与技术标准资料查询入口</h1>
-
-          <Notice tone="info" title="原「监管年报与技术标准」合表已拆分为两个独立资料查询入口">
-            为保障正式统计公报与强制性/推荐性技术标准各自按规范字段检索，请根据核查对象进入下方专用入口；您也可以在本页直接筛选并打开目标记录。
-          </Notice>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-between gap-3 border border-border border-t-2 border-t-brand-navy bg-surface p-5">
-              <div className="grid gap-1">
-                <p className="label text-brand-navy">独立资料入口一</p>
-                <h2 className="title-sub text-ink">官方年报</h2>
-                <p className="body-sm text-ink-muted">
-                  收录国家药监局《医疗器械注册工作报告》、工信部运行公报及上市公司经审计年度报告原文定位。
-                </p>
-              </div>
-              <Button asChild variant="primary" className="w-fit">
-                <Link to={`/sources${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`}>
-                  进入官方年报库（/sources）
-                  <IconArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid content-between gap-3 border border-border border-t-2 border-t-brand-navy bg-surface p-5">
+            <div className="grid gap-1">
+              <h2 className="title-sub text-ink">官方年报</h2>
+              <p className="body-sm text-ink-muted">
+                收录国家药监局《医疗器械注册工作报告》、工信部运行公报及上市公司年度报告原文。
+              </p>
             </div>
-
-            <div className="grid content-between gap-3 border border-border border-t-2 border-t-brand-navy bg-surface p-5">
-              <div className="grid gap-1">
-                <p className="label text-brand-navy">独立资料入口二</p>
-                <h2 className="title-sub text-ink">技术标准</h2>
-                <p className="body-sm text-ink-muted">
-                  按标准编号核查现行有效强制性国标/行标（如 YY 9706.233-2021）、实施日期、替代关系及全国标准平台登记页。
-                </p>
-              </div>
-              <Button asChild variant="primary" className="w-fit">
-                <Link to={`/standards${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`}>
-                  进入技术标准库（/standards）
-                  <IconArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-            </div>
+            <Button asChild variant="primary" className="w-fit">
+              <Link to={`/sources${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`}>
+                进入官方年报库
+                <IconArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-3 pt-2">
-            <div className="grid w-72 gap-1">
-              <label htmlFor="reports-local-filter" className="label text-ink-muted">
-                筛选年报或标准编号
-              </label>
-              <input
-                id="reports-local-filter"
-                type="search"
-                value={rawQuery}
-                onChange={(e) => updateParams({ q: e.target.value || null })}
-                placeholder="如 YY 9706.233-2021、注册工作报告…"
-                className={cn(controlClass, "h-10")}
-              />
+          <div className="grid content-between gap-3 border border-border border-t-2 border-t-brand-navy bg-surface p-5">
+            <div className="grid gap-1">
+              <h2 className="title-sub text-ink">技术标准</h2>
+              <p className="body-sm text-ink-muted">
+                按标准编号核查现行有效强制性国标与行标、实施日期、替代关系及全国标准平台登记页。
+              </p>
             </div>
-            <TextLink to="/reports" className="body-sm font-semibold">
-              ← 返回 MDES 研究报告出版物目录
-            </TextLink>
+            <Button asChild variant="primary" className="w-fit">
+              <Link to={`/standards${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`}>
+                进入技术标准库
+                <IconArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
-        </header>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid w-72 gap-1">
+            <label htmlFor="reports-local-filter" className="label text-ink-muted">
+              筛选年报或标准编号
+            </label>
+            <input
+              id="reports-local-filter"
+              type="search"
+              value={rawQuery}
+              onChange={(e) => updateParams({ q: e.target.value || null })}
+              placeholder="如 YY 9706.233-2021、注册工作报告…"
+              className={cn(controlClass, "h-10")}
+            />
+          </div>
+        </div>
 
         {stdAliasCorrection && (
           <Notice tone="warning" title={`标准编号纠偏提示：现行有效版次为 ${stdAliasCorrection.canonical_code}`}>
@@ -311,45 +299,21 @@ export default function ReportsPage() {
     typeof latestIssue?.detail?.coverage_period === "string" ? latestIssue.detail.coverage_period : "2022–2026 年 10 月";
   const latestConclusion =
     typeof latestIssue?.detail?.core_conclusion === "string" ? latestIssue.detail.core_conclusion : "";
+  const latestMetaText = [
+    latestIssueLabel,
+    latestPublishedDate,
+    latestCoveragePeriod ? `覆盖 ${latestCoveragePeriod}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const hasFilters = Boolean(trimmedQ || periodFilter || categoryFilter);
 
   return (
     <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      {/* 顶部标题与原始资料库导航条 */}
-      <header className="grid gap-4 border-b border-border pb-6">
-        <Breadcrumbs items={[{ label: "产业总览", href: "/" }, { label: "研究报告" }]} />
+      <PageHead title="研究报告" link={{ label: "官方年报与来源", to: "/sources" }} />
 
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="grid gap-1.5">
-            <p className="label text-brand-navy">MDES 按期出版物 · 章节引用永久锁定单项统计版本快照</p>
-            <h1 className="title-page text-ink">医疗器械产业研究报告与专题出版物</h1>
-            <p className="body text-ink-muted">
-              每期报告固定发布日期、统计覆盖期与引用快照版本；后续统计修订在新版本独立发布，确保已出版报告的引文与图表读数长期稳定可复核。
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-2.5 body-sm">
-          <span className="text-ink-muted">查阅未加工的政策文件、审查指导原则、技术标准或官方年报原文？</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <TextLink to="/policies" className="font-semibold">
-              产业政策 (/policies)
-            </TextLink>
-            <TextLink to="/regulation/registrations?subkind=guideline" className="font-semibold">
-              审查指导原则
-            </TextLink>
-            <TextLink to="/standards" className="font-semibold">
-              技术标准 (/standards)
-            </TextLink>
-            <TextLink to="/sources" className="font-semibold">
-              官方年报 (/sources)
-            </TextLink>
-          </div>
-        </div>
-      </header>
-
-      {/* 首屏焦点：最新一期核心结论（左） + 章节目录与锁定版本（右） */}
+      {/* 首屏焦点：最新一期核心结论（左） + 章节目录（右） */}
       {latestIssue && !trimmedQ && (
         <section
           aria-labelledby="latest-issue-heading"
@@ -357,9 +321,11 @@ export default function ReportsPage() {
         >
           <div className="grid content-between gap-5 lg:col-span-7">
             <div className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Tag tone="info">最新出版 · {latestIssueLabel}</Tag>
-                <span className="code text-ink-muted">{latestIssue.code}</span>
+              <div className="flex flex-wrap items-center gap-2 caption text-ink-muted">
+                <Tag size="sm" tone="info">
+                  最新一期
+                </Tag>
+                <span>{latestMetaText}</span>
               </div>
 
               <h2 id="latest-issue-heading" className="title-section text-ink">
@@ -371,24 +337,15 @@ export default function ReportsPage() {
                 </Link>
               </h2>
 
-              <Descriptions
-                columns={2}
-                items={[
-                  { term: "发布日期", value: latestPublishedDate },
-                  { term: "统计覆盖期", value: latestCoveragePeriod },
-                ]}
-              />
-
-              <div className="border-l-4 border-brand-red bg-surface-sunken px-4 py-3">
-                <p className="label text-brand-navy">本期核心结论</p>
-                <p className="mt-1 body text-ink">{latestConclusion}</p>
-              </div>
+              {latestConclusion && (
+                <p className="border-l-2 border-brand-navy pl-4 body text-ink">{latestConclusion}</p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild variant="primary">
                 <Link to={`/reports/${encodeURIComponent(latestIssue.slug)}`}>
-                  阅读完整章节与统计图卡
+                  阅读完整报告
                   <IconArrowRight aria-hidden="true" />
                 </Link>
               </Button>
@@ -396,30 +353,17 @@ export default function ReportsPage() {
           </div>
 
           <div className="grid content-start gap-3 border-t border-border pt-5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-            <p className="label text-brand-navy">本期章节目录与锁定统计版本</p>
+            <p className="label text-ink-muted">本期章节</p>
             <ol className="divide-y divide-border border-y border-border">
               {latestChapters.map((ch, idx) => (
-                <li key={ch.chapter_no} className="grid gap-1.5 py-3.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <TextLink
-                      to={`/reports/${encodeURIComponent(latestIssue.slug)}#ch-${idx + 1}`}
-                      className="body font-semibold text-brand-navy"
-                    >
-                      {ch.chapter_no} · {ch.title}
-                    </TextLink>
-                  </div>
+                <li key={ch.chapter_no} className="grid gap-1 py-3">
+                  <TextLink
+                    to={`/reports/${encodeURIComponent(latestIssue.slug)}#ch-${idx + 1}`}
+                    className="body font-semibold text-brand-navy"
+                  >
+                    {ch.chapter_no} · {ch.title}
+                  </TextLink>
                   <p className="line-clamp-2 caption text-ink-muted">{ch.judgment}</p>
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    {ch.pinned_statistics.map((ps) => (
-                      <TextLink
-                        key={`${ps.statistic_id}-${ps.version}`}
-                        to={`/statistics/${encodeURIComponent(ps.statistic_id)}?v=${encodeURIComponent(ps.version)}`}
-                        className="code caption font-semibold"
-                      >
-                        {ps.statistic_id}@{ps.version}
-                      </TextLink>
-                    ))}
-                  </div>
                 </li>
               ))}
             </ol>
@@ -430,14 +374,11 @@ export default function ReportsPage() {
       {/* 往期与全部报告归档列表 */}
       <section id="fig-reports-briefings" aria-labelledby="reports-archive-heading" className="grid gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-          <div className="grid gap-1">
+          <div className="flex flex-wrap items-baseline gap-3">
             <SectionTitle level={2} as="h2">
-              <span id="reports-archive-heading">出版物期次归档</span>
+              <span id="reports-archive-heading">往期与全部报告</span>
             </SectionTitle>
-            <p className="body-sm text-ink-muted">
-              共 <strong className="font-semibold tabular-nums text-brand-navy">{archiveReports.length}</strong>{" "}
-              期正式发布报告 · 按专题领域、出版期次或关键词检索。
-            </p>
+            <span className="caption text-ink-muted tabular-nums">共 {archiveReports.length} 期</span>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
@@ -452,8 +393,8 @@ export default function ReportsPage() {
                 className={cn(controlClass, "h-9 body-sm")}
               >
                 <option value="">全部期次</option>
-                <option value="2026Q3">2026Q3（第 3 期）</option>
-                <option value="2026Q2">2026Q2（第 2 期）</option>
+                <option value="2026Q3">2026 年第 3 期</option>
+                <option value="2026Q2">2026 年第 2 期</option>
               </select>
             </div>
 
@@ -517,6 +458,9 @@ export default function ReportsPage() {
               const cov = typeof rd.coverage_period === "string" ? rd.coverage_period : "";
               const conclusion = typeof rd.core_conclusion === "string" ? rd.core_conclusion : rep.subtitle;
               const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
+              const metaLine = [issueLabel, pubDate, rep.category, cov ? `覆盖 ${cov}` : ""]
+                .filter(Boolean)
+                .join(" · ");
 
               return (
                 <li key={rep.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
@@ -525,15 +469,8 @@ export default function ReportsPage() {
                     label={issueLabel || "研究专报"}
                     className="shrink-0"
                   />
-                  <div className="grid min-w-0 flex-1 gap-2">
-                    <div className="flex flex-wrap items-center gap-2 caption text-ink-muted">
-                      <Tag size="sm" tone="info">
-                        {issueLabel}
-                      </Tag>
-                      {rep.category && <Tag size="sm">{rep.category}</Tag>}
-                      {pubDate && <span className="code">发布于 {pubDate}</span>}
-                      {cov && <span>· 覆盖期 {cov}</span>}
-                    </div>
+                  <div className="grid min-w-0 flex-1 gap-1.5">
+                    {metaLine && <p className="caption text-ink-muted">{metaLine}</p>}
 
                     <h3 className="title-sub text-brand-navy">
                       <Link
@@ -546,28 +483,10 @@ export default function ReportsPage() {
 
                     <p className="body-sm text-ink">{conclusion}</p>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1 body-sm">
-                      <div className="flex flex-wrap items-center gap-2 caption text-ink-muted">
-                        <span>共 {chapters.length} 章 · 锁定统计：</span>
-                        {chapters
-                          .flatMap((c) => c.pinned_statistics)
-                          .map((ps) => (
-                            <TextLink
-                              key={`${rep.id}-${ps.statistic_id}-${ps.version}`}
-                              to={`/statistics/${encodeURIComponent(ps.statistic_id)}?v=${encodeURIComponent(ps.version)}`}
-                              className="code font-semibold"
-                            >
-                              {ps.statistic_id}@{ps.version}
-                            </TextLink>
-                          ))}
-                      </div>
-
-                      <TextLink
-                        to={`/reports/${encodeURIComponent(rep.slug)}`}
-                        className="inline-flex items-center gap-1 font-semibold"
-                      >
-                        <span>打开完整报告</span>
-                        <IconExternalLink size={14} aria-hidden="true" />
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <span className="caption text-ink-muted">共 {chapters.length} 章</span>
+                      <TextLink to={`/reports/${encodeURIComponent(rep.slug)}`} className="body-sm font-semibold">
+                        阅读完整报告 →
                       </TextLink>
                     </div>
                   </div>

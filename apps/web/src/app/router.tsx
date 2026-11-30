@@ -28,6 +28,60 @@ function PreserveParamRedirect({ prefix, param }: { prefix: string; param: strin
   return <Navigate to={`${prefix}/${encodeURIComponent(val)}${search}${hash}`} replace />;
 }
 
+/**
+ * 历史锚点书签统一映射至独立统计详情页或对应资料页（保留原始 query 参数）：
+ * - /#fig-overview-provinces、/#fig-enterprises-provinces、/enterprises#fig-enterprises-provinces -> /statistics/STAT-REG-PROVINCE-STOCK
+ * - /#fig-overview-density、/#fig-enterprises-density、/enterprises#fig-enterprises-density -> /statistics/STAT-REG-DENSITY-PER100
+ * - /#fig-overview-class3-trend、/products#fig-products-trend -> /statistics/STAT-REG-CLASS3-TREND
+ * - /markets#fig-markets-mri-procurement -> /statistics/STAT-MKT-MRI-PROCUREMENT
+ * - /markets#fig-markets-mri-hs8 -> /statistics/STAT-TRD-MRI-HS8
+ * - /enterprises#institutions-directory -> /institutions
+ */
+export function resolveLegacyHashRedirect(pathname: string, hash: string, search = ""): string | null {
+  if (!hash) return null;
+  const normalizedPath = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  let target: string | null = null;
+
+  if (normalizedPath === "/") {
+    if (hash === "#fig-overview-provinces" || hash === "#fig-enterprises-provinces") {
+      target = "/statistics/STAT-REG-PROVINCE-STOCK";
+    } else if (hash === "#fig-overview-density" || hash === "#fig-enterprises-density") {
+      target = "/statistics/STAT-REG-DENSITY-PER100";
+    } else if (hash === "#fig-overview-class3-trend") {
+      target = "/statistics/STAT-REG-CLASS3-TREND";
+    }
+  } else if (normalizedPath === "/markets") {
+    if (hash === "#fig-markets-mri-procurement") {
+      target = "/statistics/STAT-MKT-MRI-PROCUREMENT";
+    } else if (hash === "#fig-markets-mri-hs8") {
+      target = "/statistics/STAT-TRD-MRI-HS8";
+    }
+  } else if (normalizedPath === "/products" && hash === "#fig-products-trend") {
+    target = "/statistics/STAT-REG-CLASS3-TREND";
+  } else if (normalizedPath === "/enterprises") {
+    if (hash === "#institutions-directory") {
+      target = "/institutions";
+    } else if (hash === "#fig-enterprises-provinces") {
+      target = "/statistics/STAT-REG-PROVINCE-STOCK";
+    } else if (hash === "#fig-enterprises-density") {
+      target = "/statistics/STAT-REG-DENSITY-PER100";
+    }
+  }
+
+  if (!target) return null;
+  const normalizedSearch = search && search !== "?" ? (search.startsWith("?") ? search : `?${search}`) : "";
+  return normalizedSearch ? `${target}${normalizedSearch}` : target;
+}
+
+export function PublicShellWithRedirects() {
+  const { pathname, search, hash } = useLocation();
+  const target = resolveLegacyHashRedirect(pathname, hash, search);
+  if (target) {
+    return <Navigate to={target} replace />;
+  }
+  return <AppShell />;
+}
+
 function productsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const channel = url.searchParams.get("channel");
@@ -62,7 +116,7 @@ function reportsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
 const routes: RouteObject[] = [
   {
     path: "/",
-    element: <AppShell />,
+    element: <PublicShellWithRedirects />,
     hydrateFallbackElement: <div className="min-h-dvh bg-surface" aria-busy="true" />,
     children: [
       {
@@ -159,4 +213,9 @@ const routes: RouteObject[] = [
   },
 ];
 
-export const router = import.meta.env.MODE === "demo" ? createHashRouter(routes) : createBrowserRouter(routes);
+export const router =
+  typeof document !== "undefined"
+    ? import.meta.env.MODE === "demo"
+      ? createHashRouter(routes)
+      : createBrowserRouter(routes)
+    : (null as unknown as ReturnType<typeof createBrowserRouter>);

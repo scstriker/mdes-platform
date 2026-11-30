@@ -11,6 +11,7 @@ import {
   PUBLIC_SCOPES,
   resolveDefaultAdminScope,
   resolveDefaultPublicScope,
+  VISIBLE_PUBLIC_SCOPES,
   type AdminSearchScope,
   type PublicSearchScope,
   type SearchSuggestionItem,
@@ -129,8 +130,15 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
   }, []);
 
-  const scopes = mode === "admin" ? ADMIN_SCOPES : PUBLIC_SCOPES;
-  const activeMeta = scopes.find((s) => s.scope === scope) ?? scopes[0];
+  const allScopes = mode === "admin" ? ADMIN_SCOPES : PUBLIC_SCOPES;
+  const dropdownScopes = mode === "admin" ? ADMIN_SCOPES : VISIBLE_PUBLIC_SCOPES;
+  const activeMeta = allScopes.find((s) => s.scope === scope) ?? allScopes[0];
+  const selectValue =
+    mode === "admin"
+      ? scope
+      : VISIBLE_PUBLIC_SCOPES.some((s) => s.scope === scope)
+        ? scope
+        : "/search";
   const isDomainFiltered = mode === "public" && scope !== "/search";
 
   const suggestions = useMemo(() => {
@@ -435,7 +443,7 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
             <select
               id={scopeSelectId}
               aria-label="检索范围"
-              value={scope}
+              value={selectValue}
               onChange={(e) => {
                 const nextScope = e.target.value;
                 setScope(nextScope);
@@ -454,7 +462,7 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
               }}
               className="h-10 w-full cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-sunken pr-8 pl-3 body-sm font-semibold text-brand-navy focus-ring"
             >
-              {scopes.map((s) => (
+              {dropdownScopes.map((s) => (
                 <option key={s.scope} value={s.scope}>
                   {s.label}
                 </option>

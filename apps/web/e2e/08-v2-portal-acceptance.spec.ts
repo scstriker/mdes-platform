@@ -10,7 +10,11 @@ import { API_BASE, choose } from "./support";
 test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁移与统计工作台闭环", () => {
   test("Task 1 — 按型号查采购、临床启用分列与同品类双型号逐项对比", async ({ page }) => {
     await page.goto("/");
-    const searchInput = page.locator("#system-indicator-search");
+    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
+    const searchDialog = page.getByRole("dialog", { name: "全站搜索" });
+    await expect(searchDialog).toBeVisible();
+    await expect(searchDialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
+    const searchInput = searchDialog.getByLabel("检索关键词");
     await searchInput.fill("uMR Jupiter");
     await searchInput.press("Enter");
 
@@ -42,8 +46,9 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(comparePanel).toContainText("3.0 T（超导磁体）");
     await expect(comparePanel).toContainText("CQZ2200057 第 4 页");
 
-    // 从磁共振品类市场筛选陕西与 2024 年，核验共享同一笔 WXZB(2024)-016 公开采购记录
+    // 从磁共振品类市场筛选陕西与 2024 年，核验无冗余内嵌大图且共享同一笔 WXZB(2024)-016 公开采购记录
     await page.goto("/markets?category=mri&region=陕西&period=2024");
+    await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
     const marketTable = page.getByRole("table", { name: "公开采购记录" });
     await expect(marketTable.locator("tbody tr")).toHaveCount(1);
     await expect(marketTable).toContainText("西安交通大学第二附属医院");
@@ -75,6 +80,9 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     ).toBeVisible();
 
     const udiDetails = page.locator('section[aria-labelledby="model-specs-heading"] details');
+    // UDI-DI 包装层级默认折叠，展开后核验 2 条赋码记录并验证可再次收起与展开
+    await expect(udiDetails).not.toHaveAttribute("open", "");
+    await udiDetails.locator("summary").click();
     await expect(udiDetails).toHaveAttribute("open", "");
     const udiRows = udiDetails.locator("tbody tr");
     await expect(udiRows).toHaveCount(2);
@@ -104,7 +112,8 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await page.goto("/institutions");
     await page.getByRole("tab", { name: "检验检测" }).click();
     await choose(page, "所在省市（地区）", "湖北");
-    await page.getByRole("button", { name: "医用超声设备", exact: true }).click();
+    await choose(page, "专业方向", "医用超声设备");
+    await expect(page.getByLabel("专业方向 / 机构名称关键词")).toHaveValue("医用超声设备");
 
     await expect(page).toHaveURL(/subkind=%E6%A3%80%E9%AA%8C%E6%A3%80%E6%B5%8B/);
     await expect(page).toHaveURL(/region=%E6%B9%96%E5%8C%97/);
@@ -133,12 +142,15 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     );
     const ch1Article = page.locator("#ch-1");
     await expect(ch1Article).toContainText("18.99%");
-    await expect(ch1Article).toContainText("版本永久锁定：v2026.06.1");
+    await expect(ch1Article).toContainText("锁定版本 v2026.06.1");
 
-    // 进入第一章锁定的单项统计工作台 v2026.06.1，切换图表/数据表并核验 2025 年报正文第 87 页链接
-    await ch1Article.getByRole("link", { name: /打开当期锁定统计工作台（v2026\.06\.1）/ }).click();
+    // 进入第一章锁定的单项统计详情页 v2026.06.1，切换图表/数据表并展开「口径、限制与来源」核验 2025 年报正文第 87 页链接
+    await ch1Article
+      .locator("#fig-report-stat-ent-uih-rd-ratio")
+      .getByRole("link", { name: "详情", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/statistics\/STAT-ENT-UIH-RD-RATIO\?v=2026\.06\.1$/);
-    await expect(page.getByLabel("核心统计摘要")).toContainText(/18\.99\s*%/);
+    await expect(page.getByTestId("stat-headline")).toContainText("18.99%");
 
     const figGroup = page.getByRole("group", { name: "图表与数据表视图切换" });
     await figGroup.getByRole("button", { name: "数据表" }).click();
@@ -147,6 +159,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await figGroup.getByRole("button", { name: "图表" }).click();
     await expect(page.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
 
+    await page.locator("details summary", { hasText: "口径、限制与来源" }).click();
     const sourcesSection = page.locator('section[aria-labelledby="sec-sources"]');
     await expect(sourcesSection).toContainText("正文第 87 页");
     await expect(sourcesSection.locator('a[href*="2025-annual-report.pdf#page=87"]')).toBeVisible();
@@ -191,23 +204,27 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
 
     // 1) 不带版本参数打开 /statistics/STAT-ENT-UIH-RD-RATIO：展示最新发布版 2026.09.1（19.50%）
     await freshPage.goto("/statistics/STAT-ENT-UIH-RD-RATIO");
+    await expect(freshPage.getByTestId("stat-headline")).toContainText("19.50%");
+    await freshPage.locator("details summary", { hasText: "口径、限制与来源" }).click();
     await expect(freshPage.locator("main")).toContainText("版本 v2026.09.1");
-    await expect(freshPage.getByLabel("核心统计摘要")).toContainText(/19\.50\s*%/);
 
-    // 2) 重新打开已出版报告：第一章依然严格锁定 v2026.06.1 与 18.99%，绝不被新版本篡改
+    // 2) 重新打开已出版报告：第一章依然严格锁定 v2026.06.1 与 18.99%，底注提供「对照最新版」轻链接，绝不被新版本篡改
     await freshPage.goto("/reports/mdes-2026q3-high-end-imaging-report");
     await expect(freshPage.locator("#ch-1")).toContainText("18.99%");
-    await expect(freshPage.locator("#ch-1")).toContainText("版本永久锁定：v2026.06.1");
-    await expect(freshPage.locator("#ch-1")).toContainText("该统计后续已发布独立修订版 v2026.09.1");
+    await expect(freshPage.locator("#ch-1")).toContainText("锁定版本 v2026.06.1（已有新版 v2026.09.1）");
+    await expect(freshPage.locator("#ch-1").getByRole("link", { name: "对照最新版" })).toHaveAttribute(
+      "href",
+      "/statistics/STAT-ENT-UIH-RD-RATIO",
+    );
 
     // 3) 重新打开固定版本链接 ?v=2026.06.1：依然展示 18.99%，并弹出历史归档版本提示横幅
     await freshPage.goto("/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
-    await expect(freshPage.getByLabel("核心统计摘要")).toContainText(/18\.99\s*%/);
+    await expect(freshPage.getByTestId("stat-headline")).toContainText("18.99%");
     await expect(
       freshPage.getByText("您正在查看历史归档版本 2026.06.1，最新已发布版本为 2026.09.1"),
     ).toBeVisible();
 
-    // 3b) 锁版故障防护：当报告锁定的统计快照接口返回 500/404 时，严禁回退至本地未锁版 seed 数据或伪报「版本永久锁定」
+    // 3b) 锁版故障防护：当报告锁定的统计快照接口返回 500/404 时，严禁回退至本地未锁版 seed 数据或伪报锁定版本
     const faultPage = await freshContext.newPage();
     await faultPage.route("**/api/statistics/STAT-ENT-UIH-RD-RATIO*", (route) =>
       route.fulfill({
@@ -220,13 +237,21 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(
       faultPage.locator("#ch-1").getByText("缺少或无法核验锁定的统计版本快照 STAT-ENT-UIH-RD-RATIO@v2026.06.1"),
     ).toBeVisible();
-    await expect(faultPage.locator("#ch-1").getByText("版本永久锁定：v2026.06.1")).toHaveCount(0);
+    await expect(faultPage.locator("#ch-1").getByText(/锁定版本 v2026\.06\.1/)).toHaveCount(0);
     await expect(faultPage.locator("#ch-1 #fig-report-stat-ent-uih-rd-ratio")).toHaveCount(0);
     await faultPage.close();
     await freshContext.close();
 
-    // 4) 标准纠偏案例：检索历史误写号 GB 9706.233-2020，提示现行规范编号为强制性行业标准 YY 9706.233-2021
+    // 4) 标准纠偏案例：URL 与手动输入检索历史误写号 GB 9706.233-2020 均自动提示现行规范编号 YY 9706.233-2021（无演示按钮）
     await page.goto("/standards?q=GB+9706.233-2020");
+    await expect(page.getByRole("button", { name: /误写纠偏测试/ })).toHaveCount(0);
+    await expect(
+      page.getByText(/标准编号纠偏提示：您输入的「GB 9706\.233-2020」现行规范编号为 YY 9706\.233-2021/),
+    ).toBeVisible();
+    await expect(page.getByTestId("std-row-std-yy-9706-233-2021")).toContainText("YY 9706.233-2021");
+
+    await page.goto("/standards");
+    await page.getByLabel("标准编号或器械关键词").fill("GB 9706.233-2020");
     await expect(
       page.getByText(/标准编号纠偏提示：您输入的「GB 9706\.233-2020」现行规范编号为 YY 9706\.233-2021/),
     ).toBeVisible();
@@ -237,9 +262,11 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     page,
     context,
   }) => {
-    // A. 从桌面一级导航「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
+    // A. 校验桌面一级导航仅保留「产业总览」「进出口贸易」，并从「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
     await page.goto("/");
-    await page.locator("header nav").getByRole("link", { name: "进出口贸易" }).click();
+    const headerNav = page.locator("header nav");
+    await expect(headerNav.locator("a, button")).toHaveText(["产业总览", "进出口贸易"]);
+    await headerNav.getByRole("link", { name: "进出口贸易" }).click();
     await expect(page).toHaveURL(/\/trade$/);
 
     await page.getByRole("tab", { name: /税号/ }).click();
@@ -300,7 +327,20 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await benchPanel.getByRole("button", { name: "清除企业对标" }).click();
     await expect(benchPanel).toHaveCount(0);
     await page.getByRole("button", { name: "重置筛选" }).click();
-    await page.getByRole("button", { name: /加载 5 家影像龙头对标样本/ }).click();
+    await expect(page.getByRole("button", { name: /加载 5 家影像龙头对标样本/ })).toHaveCount(0);
+    await expect(entTable.locator("tbody tr")).toHaveCount(6);
+
+    // 真实勾选 5 家企业（达到 5 家上限，第 6 家复选框自动禁用），并校验 ?compare= URL 复现
+    const allEntCheckboxes = entTable.getByRole("checkbox");
+    for (let i = 0; i < 5; i += 1) {
+      await allEntCheckboxes.nth(i).click();
+    }
+    await expect(benchPanel).toContainText("多企业横向对标（已选 5/5 家）");
+    await expect(benchPanel.locator("tbody tr")).toHaveCount(5);
+    await expect(allEntCheckboxes.nth(5)).toBeDisabled();
+    const compareUrl = page.url();
+    expect(compareUrl).toMatch(/[?&]compare=/);
+    await page.goto(compareUrl);
     await expect(benchPanel).toContainText("多企业横向对标（已选 5/5 家）");
     await expect(benchPanel.locator("tbody tr")).toHaveCount(5);
 
@@ -333,14 +373,17 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     const peerPage = await context.newPage();
     await peerPage.goto(perspectiveUrl);
     await expect(peerPage).toHaveURL(/chart=line/);
-    await expect(peerPage.getByRole("button", { name: /恢复默认发布视角/ })).toBeVisible();
+    await expect(peerPage.getByRole("button", { name: "恢复默认视角" })).toBeVisible();
     await peerPage.getByRole("button", { name: "图表设置" }).click();
     await expect(peerPage.getByRole("button", { name: "折线图", exact: true })).toHaveClass(/bg-brand-navy/);
     await peerPage.close();
 
+    // 单行工具条「下载」下拉菜单触发 .xlsx 与 .pptx 出版级文件下载
+    const downloadBtn = page.getByRole("button", { name: "下载", exact: true });
+    await downloadBtn.click();
     const [xlsxDownload] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: /导出 4-Sheet 标准统计底稿 \(\.xlsx\)/ }).click(),
+      page.getByRole("menuitem", { name: "Excel 多表底稿（.xlsx）" }).click(),
     ]);
     expect(xlsxDownload.suggestedFilename()).toMatch(/\.xlsx$/);
     const xlsxBuffer = fs.readFileSync((await xlsxDownload.path())!);
@@ -349,9 +392,11 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     expect(xlsxBuffer[0]).toBe(0x50);
     expect(xlsxBuffer[1]).toBe(0x4b);
 
+    await expect(downloadBtn).toBeEnabled();
+    await downloadBtn.click();
     const [pptxDownload] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: /导出 16:9 原生可编辑图表幻灯片 \(\.pptx\)/ }).click(),
+      page.getByRole("menuitem", { name: "可编辑幻灯片（PPT）" }).click(),
     ]);
     expect(pptxDownload.suggestedFilename()).toMatch(/\.pptx$/);
     const pptxBuffer = fs.readFileSync((await pptxDownload.path())!);

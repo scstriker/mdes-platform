@@ -424,19 +424,53 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
     expect(chartXml).toContain("90181310");
   }, 15_000);
 
-  it("StatisticFigure 2.0 渲染完整页眉链接、图表设置、全屏查看、Copy for AI 与出处版本栏且零卡片阴影", () => {
-    const html = renderToStaticMarkup(
+  it("StatisticFigure 嵌入模式仅渲染精简出版契约且零卡片阴影，bare 模式仅渲染画布不重复标题页脚", () => {
+    const embeddedHtml = renderToStaticMarkup(
       <MemoryRouter>
         <StatisticFigure statistic={MRI_FORECAST_STAT} />
       </MemoryRouter>,
     );
 
-    expect(html).toContain("/statistics/STAT-MKT-MRI-PROCUREMENT");
-    expect(html).toContain("Copy for AI");
-    expect(html).toContain("复制引用");
-    expect(html).toContain("图表设置");
-    expect(html).toContain("第三章·磁共振设备市场（表 3-4）");
-    expect(html).toContain("版本 v2026.10.1");
-    expect(html).not.toContain('data-slot="card"');
+    // 正面断言：可点击结论标题链接、图/表切换、单行来源、下载下拉与详情链接
+    expect(embeddedHtml).toContain("/statistics/STAT-MKT-MRI-PROCUREMENT");
+    expect(embeddedHtml).toContain("图表与数据表视图切换");
+    expect(embeddedHtml).toContain("图表");
+    expect(embeddedHtml).toContain("数据表");
+    expect(embeddedHtml).toContain("数据来源：");
+    expect(embeddedHtml).toContain("第三章·磁共振设备市场（表 3-4）");
+    expect(embeddedHtml).toContain("下载");
+    expect(embeddedHtml).toContain("详情");
+    expect(embeddedHtml).not.toContain('data-slot="card"');
+
+    // 反向断言：已剥离的多余控件、眉标与工程编码不再渲染
+    expect(embeddedHtml).not.toContain("Copy for AI");
+    expect(embeddedHtml).not.toContain("图表设置");
+    expect(embeddedHtml).not.toContain("全屏查看统计图表");
+    expect(embeddedHtml).not.toContain("V3 指标");
+    expect(embeddedHtml).not.toContain("复制引用");
+    expect(embeddedHtml).not.toContain("版本 v2026.10.1");
+
+    // 表格视图：数据性质改用平实文字，无彩色徽章 Tag
+    const tableHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <StatisticFigure statistic={MRI_FORECAST_STAT} viewMode="table" />
+      </MemoryRouter>,
+    );
+    expect(tableHtml).toContain("<table");
+    expect(tableHtml).toContain("实际值");
+    expect(tableHtml).not.toContain("bg-success-bg");
+    expect(tableHtml).not.toContain("rounded-pill");
+
+    // bare 模式：仅渲染画布容器，不重复标题、范围行与来源页脚
+    const bareHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <StatisticFigure variant="bare" statistic={MRI_FORECAST_STAT} />
+      </MemoryRouter>,
+    );
+    expect(bareHtml).toContain('data-slot="figure-canvas"');
+    expect(bareHtml).not.toContain("<figure");
+    expect(bareHtml).not.toContain(MRI_FORECAST_STAT.title);
+    expect(bareHtml).not.toContain("数据来源：");
+    expect(bareHtml).not.toContain("下载");
   });
 });

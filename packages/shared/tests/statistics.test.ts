@@ -1,12 +1,19 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  adaptTradeSnapshotToStatistics,
   buildCopyForAiMarkdown,
+  computeStatisticContentHash,
   detectCatalogAliasCorrection,
   formatStatisticCitation,
+  formatTradeStatisticVersion,
+  parseTradeStatisticVersion,
   projectStatisticView,
+  V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type Statistic,
+  type TradeOverviewPublished,
 } from "../src";
 
 describe("projectStatisticView 单一事实源投影", () => {
@@ -143,7 +150,7 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
 
     expect(md).toContain("# 中国医用磁共振成像设备市场规模与预测（含历史预测对照）");
     expect(md).toContain("## 1. 统计范围与当前筛选");
-    expect(md).toContain("https://mdes.example.org/statistics/STAT-MKT-MRI-PROCUREMENT?v=2026.10.1");
+    expect(md).toContain("https://mdes.example.org/statistics/STAT-MKT-MRI-PROCUREMENT?v=2026.10.2");
     expect(md).toContain("## 2. 规范化统计数据表");
     expect(md).toContain("| 2026 | 国内医用 MRI 市场规模 | 136.00 | 亿元 | 预测值（截至 2025-12 预测） |");
     expect(md).toContain("## 3. 统计口径与计算规则");
@@ -154,6 +161,234 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     for (const rule of mriMkt.methodology.prohibited_inferences) {
       expect(md).toContain(`- **禁止推断**：${rule}`);
     }
+
+    // 历史快照 2026.10.1 依然可生成带原版本锁定的规范引文
+    const mriMktHist = V2_HISTORICAL_STATISTIC_VERSIONS.find(
+      (s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT" && s.version === "2026.10.1",
+    )!;
+    expect(mriMktHist).toBeDefined();
+    expect(formatStatisticCitation(mriMktHist, "gbt7714", "https://mdes.example.org")).toContain(
+      "https://mdes.example.org/statistics/STAT-MKT-MRI-PROCUREMENT?v=2026.10.1",
+    );
+  });
+
+  it("P1-2 动态海关贸易统计修订版本隔离与内容派生的真实 SHA-256 哈希", () => {
+    const sampleSnap: TradeOverviewPublished = {
+      status: "published",
+      period: "2026-10",
+      source: "china_customs",
+      dictVersion: "202601",
+      releaseId: "20bd2985-105c-4927-982a-cbd68a71562b",
+      units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+      availablePeriods: ["2024", "2025", "2026-YTD-10", "2026-10"],
+      coverage: {
+        months: ["2026-10"],
+        expectedMonths: 1,
+        coveredMonths: 1,
+        applicableHs8Count: 164,
+        coveredHs8Count: 164,
+        notApplicableHs8Count: 0,
+      },
+      sourceBatches: [],
+      totals: {
+        importUsd: 41_229_739_608,
+        exportUsd: 48_029_554_383,
+        totalUsd: 89_259_293_991,
+        balanceUsd: 6_799_814_775,
+        importYoyPct: -1.12,
+        exportYoyPct: 5.48,
+        totalYoyPct: 2.34,
+      },
+      groupingTotals: {
+        product: { importUsd: 41_229_739_608, exportUsd: 48_029_554_383 },
+        partner: { importUsd: 41_229_739_608, exportUsd: 48_029_554_383, count: 180 },
+        regime: { importUsd: 41_229_739_608, exportUsd: 48_029_554_383, count: 16 },
+        region: { importUsd: 41_229_739_608, exportUsd: 48_029_554_383, count: 31 },
+      },
+      concentration: {
+        import: { cr1: 28.4, cr3: 63.2, cr5: 76.5, hhi: 1780, partnerCount: 142 },
+        export: { cr1: 24.1, cr3: 42.8, cr5: 53.6, hhi: 980, partnerCount: 196 },
+      },
+      trend: [],
+      annualTrend: [
+        {
+          period: "2025",
+          year: 2025,
+          coveredMonths: 12,
+          importUsd: 48_950_000_000,
+          exportUsd: 73_420_000_000,
+          totalUsd: 122_370_000_000,
+          balanceUsd: 24_470_000_000,
+          importYoyPct: -1.75,
+          exportYoyPct: 3.63,
+          totalYoyPct: 1.41,
+          isPartial: false,
+        },
+      ],
+      narrativeSummary: {
+        headline: "测试摘要",
+        scaleParagraph: "测试规模",
+        multiYearParagraph: "测试多年度走势",
+        structureParagraph: "测试结构",
+        concentrationAlert: "测试集中度",
+      },
+      categories: [],
+      partners: [],
+      regimes: [],
+      regions: [],
+      hsItems: [],
+    };
+
+    // 默认最新版（r2）分配新版本号、修订中文文案与内容派生的真实 SHA-256 哈希
+    const latestStat = adaptTradeSnapshotToStatistics(sampleSnap)[0]!;
+    expect(latestStat.version).toBe("2026-10.20bd2985.r2");
+    expect(latestStat.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
+    expect(latestStat.sources[0]?.document_title).toBe("海关统计数据在线查询平台（发布版本 20bd2985）");
+    expect(latestStat.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
+    expect(latestStat.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
+    expect(latestStat.content_hash).not.toBe(`trd-annual-${sampleSnap.releaseId}`);
+
+    // 验证纯 TS SHA-256 实现与 node:crypto 结果逐位一致
+    const { content_hash: _omit, ...canonicalRest } = latestStat;
+    void _omit;
+    const expectedNodeHash = `sha256-${createHash("sha256").update(JSON.stringify(canonicalRest)).digest("hex").slice(0, 24)}`;
+    expect(computeStatisticContentHash(latestStat)).toBe(expectedNodeHash);
+    expect(latestStat.content_hash).toBe(expectedNodeHash);
+
+    // 任意正文变更必须自动产生不同 content_hash（防止强 ETag 陈旧复用）
+    const mutatedSnap: TradeOverviewPublished = {
+      ...sampleSnap,
+      narrativeSummary: { ...sampleSnap.narrativeSummary, multiYearParagraph: "修订后的多年度走势说明" },
+    };
+    const mutatedStat = adaptTradeSnapshotToStatistics(mutatedSnap)[0]!;
+    expect(mutatedStat.content_hash).not.toBe(latestStat.content_hash);
+
+    // 历史修订 r1 逐字保留 main@41c327e 版本号、原始文案与原强 ETag（trd-annual-<releaseId>）
+    const legacyStat = adaptTradeSnapshotToStatistics(sampleSnap, "r1")[0]!;
+    expect(legacyStat.version).toBe("2026-10.20bd2985");
+    expect(legacyStat.content_hash).toBe(`trd-annual-${sampleSnap.releaseId}`);
+    expect(legacyStat.subtitle).toBe("中国海关 202601 字典 164 项 HS8 汇总 · 单位：亿美元");
+    expect(legacyStat.sources[0]?.document_title).toBe("海关统计数据在线查询平台（MDES 发布批次 20bd2985）");
+    expect(legacyStat.coverage.sample_scope).toBe("164/164 项适用 8 位 HS 税号");
+
+    // 版本格式化与解析契约
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r1")).toBe("2026-10.20bd2985");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r2")).toBe("2026-10.20bd2985.r2");
+    expect(parseTradeStatisticVersion("2026-10.20bd2985")).toEqual({
+      period: "2026-10",
+      releaseToken: "20bd2985",
+      revision: "r1",
+    });
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r2")).toEqual({
+      period: "2026-10",
+      releaseToken: "20bd2985",
+      revision: "r2",
+    });
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r1")).toBeNull();
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r99")).toBeNull();
+  });
+
+  it("P2-5 海关 r2 修订版使用真实发布时间戳（含跨年补录），且 r1 历史快照与强 ETag 保持 41c327e 逐字节不变", () => {
+    const backfill2024Snap: TradeOverviewPublished = {
+      status: "published",
+      period: "2024",
+      source: "china_customs",
+      dictVersion: "202601",
+      releaseId: "33333333-4444-5555-6666-777777777777",
+      units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+      availablePeriods: ["2024", "2024-12"],
+      coverage: {
+        months: ["2024-12"],
+        expectedMonths: 1,
+        coveredMonths: 1,
+        applicableHs8Count: 164,
+        coveredHs8Count: 164,
+        notApplicableHs8Count: 0,
+      },
+      sourceBatches: [],
+      totals: {
+        importUsd: 49_820_000_000,
+        exportUsd: 70_850_000_000,
+        totalUsd: 120_670_000_000,
+        balanceUsd: 21_030_000_000,
+        importYoyPct: -5.03,
+        exportYoyPct: 2.77,
+        totalYoyPct: -0.6,
+      },
+      groupingTotals: {
+        product: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000 },
+        partner: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 180 },
+        regime: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 16 },
+        region: { importUsd: 49_820_000_000, exportUsd: 70_850_000_000, count: 31 },
+      },
+      concentration: {
+        import: { cr1: 28.4, cr3: 63.2, cr5: 76.5, hhi: 1780, partnerCount: 142 },
+        export: { cr1: 24.1, cr3: 42.8, cr5: 53.6, hhi: 980, partnerCount: 196 },
+      },
+      trend: [],
+      annualTrend: [
+        {
+          period: "2024",
+          year: 2024,
+          coveredMonths: 12,
+          importUsd: 49_820_000_000,
+          exportUsd: 70_850_000_000,
+          totalUsd: 120_670_000_000,
+          balanceUsd: 21_030_000_000,
+          importYoyPct: -5.03,
+          exportYoyPct: 2.77,
+          totalYoyPct: -0.6,
+          isPartial: false,
+        },
+      ],
+      narrativeSummary: {
+        headline: "2024 补录测试摘要",
+        scaleParagraph: "2024 补录测试规模",
+        multiYearParagraph: "2024 补录测试多年度走势",
+        structureParagraph: "2024 补录测试结构",
+        concentrationAlert: "2024 补录测试集中度",
+      },
+      categories: [],
+      partners: [],
+      regimes: [],
+      regions: [],
+      hsItems: [],
+    };
+
+    const realReleaseTimestamp = "2026-12-05T08:00:00Z";
+    const adaptedR2A = adaptTradeSnapshotToStatistics(backfill2024Snap, "r2", {
+      publishedAt: realReleaseTimestamp,
+    })[0]!;
+    const adaptedR2B = adaptTradeSnapshotToStatistics(backfill2024Snap, "r2", {
+      publishedAt: realReleaseTimestamp,
+    })[0]!;
+
+    // 1. r2 必须输出真实发布时间，绝不伪造 2024-11-29 或 2026-11-29
+    expect(adaptedR2A.published_at).toBe(realReleaseTimestamp);
+    expect(adaptedR2A.published_at).not.toContain("11-29");
+    expect(adaptedR2A.content_hash).toBe(adaptedR2B.content_hash);
+    expect(adaptedR2A.content_hash).toBe(computeStatisticContentHash(adaptedR2A));
+
+    // GB/T 7714 引文同样采用真实发布日期 2026-12-05
+    const gbt = formatStatisticCitation(adaptedR2A, "gbt7714", "https://mdes.example.org", "2026-12-06");
+    expect(gbt).toContain("2026-12-05 [2026-12-06]");
+    expect(gbt).not.toContain("2024-11-29");
+    expect(gbt).not.toContain("2026-11-29");
+
+    // 不同发布时间戳产生不同确定性 content_hash
+    const adaptedR2OtherTs = adaptTradeSnapshotToStatistics(backfill2024Snap, "r2", {
+      publishedAt: "2026-12-06T08:00:00Z",
+    })[0]!;
+    expect(adaptedR2OtherTs.content_hash).not.toBe(adaptedR2A.content_hash);
+
+    // 2. r1 历史快照即使传入 publishedAt 也必须与 41c327e 逐字节一致
+    const legacyR1WithoutOpt = adaptTradeSnapshotToStatistics(backfill2024Snap, "r1")[0]!;
+    const legacyR1WithOpt = adaptTradeSnapshotToStatistics(backfill2024Snap, "r1", {
+      publishedAt: realReleaseTimestamp,
+    })[0]!;
+    expect(legacyR1WithOpt.published_at).toBe("2024-11-27T00:00:00Z");
+    expect(legacyR1WithOpt.content_hash).toBe(`trd-annual-${backfill2024Snap.releaseId}`);
+    expect(JSON.stringify(legacyR1WithOpt)).toBe(JSON.stringify(legacyR1WithoutOpt));
   });
 
   it("大小写与空格无关识别旧版标准别名（GB 9706.233-2020 -> YY 9706.233-2021）", () => {

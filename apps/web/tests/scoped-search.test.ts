@@ -3,11 +3,13 @@ import type { ImportBatch, IndicatorListItem } from "@mdes/shared";
 import {
   buildPublicSearchUrl,
   mapObservationHitToSuggestion,
+  PUBLIC_SCOPES,
   queryAdminSuggestions,
   queryAllPublicGrouped,
   queryPublicSuggestions,
   resolveDefaultAdminScope,
   resolveDefaultPublicScope,
+  VISIBLE_PUBLIC_SCOPES,
 } from "../src/lib/search/search-index";
 
 describe("全站搜索结果页路由契约与后台范围索引", () => {
@@ -33,6 +35,16 @@ describe("全站搜索结果页路由契约与后台范围索引", () => {
     expect(resolveDefaultAdminScope("/admin/indicators")).toBe("/admin/indicators");
     expect(resolveDefaultAdminScope("/admin/indicators/TRD-001")).toBe("/admin/indicators");
     expect(resolveDefaultAdminScope("/admin/observations")).toBe("/admin/observations");
+  });
+
+  it("VISIBLE_PUBLIC_SCOPES 仅开放「全站搜索」与「进出口贸易」，PUBLIC_SCOPES 保留完整 8 域元数据", () => {
+    expect(PUBLIC_SCOPES).toHaveLength(8);
+    expect(PUBLIC_SCOPES[0]?.scope).toBe("/search");
+    expect(PUBLIC_SCOPES[0]?.label).toBe("全站搜索");
+    expect(VISIBLE_PUBLIC_SCOPES.map((s) => [s.scope, s.label])).toEqual([
+      ["/search", "全站搜索"],
+      ["/trade", "进出口贸易"],
+    ]);
   });
 
   it("企业与机构范围同时覆盖上市/冠军企业与研发检验临床机构", () => {

@@ -18,4 +18,16 @@
     -webkit-appearance: none;
     appearance: none;
   }
+
+  /* 避免各浏览器原生 <select> 三角箭头与自定义 IconChevronDown 叠加显示 */
+  select.appearance-none {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+  }
+
+  select.appearance-none::-ms-expand {
+    display: none;
+  }
 }

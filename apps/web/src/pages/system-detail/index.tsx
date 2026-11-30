@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { toStatisticListItem, V2_SEED_STATISTICS } from "@mdes/shared";
 import { IconArrowRight } from "@tabler/icons-react";
-import { DataTable, formatNumber, Notice, Tag, TextLink, type DataTableColumn } from "@/components/itei";
+import { DataTable, formatNumber, Notice, TextLink, type DataTableColumn } from "@/components/itei";
+import { PageHead } from "@/components/layout/page-head";
 import { StatistaFigure } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DATA_FORM_LABEL,
+  formatIndicatorFrequency,
   LEVEL1_SECTIONS,
   SYSTEM_INDICATORS,
   SYSTEM_NOTE,
@@ -26,20 +28,30 @@ import { POLICY_TOPIC_DISTRIBUTION } from "@/pages/reports/data";
 import { HIGH_CONCENTRATION_HS, TRADE_CATEGORIES } from "@/pages/trade/data";
 
 const CHAPTERS = [
-  { id: "s-definition", number: "01", label: "定义与问题" },
-  { id: "s-published-stats", number: "02", label: "发布统计成果" },
-  { id: "s-preview", number: "03", label: "统计与数据预览" },
-  { id: "s-caliber", number: "04", label: "口径与边界" },
-  { id: "s-related", number: "05", label: "关联指标" },
+  { id: "s-definition", label: "定义与问题" },
+  { id: "s-published-stats", label: "关联统计成果" },
+  { id: "s-preview", label: "数据预览" },
+  { id: "s-caliber", label: "口径与边界" },
+  { id: "s-related", label: "关联指标" },
 ] as const;
 
 const RETIRED_SEQS = new Set(["17", "18", "31", "33", "34"]);
 
-const CHANNEL_DESCRIPTION: Record<SystemIndicator["channel"], string> = {
-  table: "关系型结构化统计与明细表归集",
-  file: "官方发布原件与章节/条款级结构化索引同步归档",
-  mixed: "结构化统计表与权威公报原文成对归集",
+const PHASE_LABEL: Record<IndicatorPhase, string> = {
+  phase1: "已上线",
+  partial: "重点覆盖",
+  later: "规划拓展",
 };
+
+const CHANNEL_DESCRIPTION: Record<SystemIndicator["channel"], string> = {
+  table: "结构化统计与明细表归集",
+  file: "官方发布原件与章节条款索引归档",
+  mixed: "结构化统计表与官方公报原文成对归集",
+};
+
+function stripLevel1Prefix(name: string) {
+  return name.replace(/^[一二三四五六七八九十]+、/, "");
+}
 
 type RegTabKey = "stock" | "initial" | "filing";
 
@@ -53,8 +65,8 @@ const REG_01_VIEWS: readonly {
   {
     key: "stock",
     label: "期末有效存量",
-    barTitle: "期末有效国产第三类注册证存量高度集中于苏粤京沪浙五省市",
-    subtitle: "截至 2026年9月末 · 前八省市国产有效第三类医疗器械注册证存量（单位：件）",
+    barTitle: "期末有效国产第三类注册证存量集中于苏粤京沪浙五省市",
+    subtitle: "截至 2026 年 9 月末 · 前八省市国产有效第三类医疗器械注册证存量（单位：件）",
     provinces: [
       { name: "江苏", value: 4620, share: "18.7%" },
       { name: "广东", value: 4390, share: "17.8%" },
@@ -70,7 +82,7 @@ const REG_01_VIEWS: readonly {
     key: "initial",
     label: "年度首次注册",
     barTitle: "东部五省市合计约占国产第三类年度首次注册新增量的 63%",
-    subtitle: "2025年度 · 前八省市国产第三类医疗器械首次注册批准数量（单位：件）",
+    subtitle: "2025 年度 · 前八省市国产第三类医疗器械首次注册批准数量（单位：件）",
     provinces: [
       { name: "广东", value: 412, share: "14.7%" },
       { name: "江苏", value: 386, share: "13.7%" },
@@ -85,8 +97,8 @@ const REG_01_VIEWS: readonly {
   {
     key: "filing",
     label: "第一类备案",
-    barTitle: "第一类医疗器械备案凭证集中于粤苏浙鲁制造集群（低风险管理口径）",
-    subtitle: "截至 2026年9月末 · 前八省市第一类医疗器械备案凭证累计有效数（单位：件）",
+    barTitle: "第一类医疗器械备案凭证集中于粤苏浙鲁制造集群",
+    subtitle: "截至 2026 年 9 月末 · 前八省市第一类医疗器械备案凭证累计有效数（单位：件）",
     provinces: [
       { name: "广东", value: 28450, share: "21.4%" },
       { name: "江苏", value: 24120, share: "18.1%" },
@@ -146,24 +158,6 @@ const IP_STANDARDS_PREVIEW = [
   { label: "推荐性行业标准（YY/T）", value: 1184, share: "60.1%" },
 ] as const;
 
-function renderStatusTag(phase: IndicatorPhase) {
-  if (phase === "phase1") {
-    return (
-      <Tag size="sm" tone="info">
-        已上线
-      </Tag>
-    );
-  }
-  if (phase === "partial") {
-    return (
-      <Tag size="sm" tone="neutral">
-        重点覆盖
-      </Tag>
-    );
-  }
-  return <span className="caption text-ink-muted">规划拓展</span>;
-}
-
 export default function SystemDetailPage() {
   const { seq = "" } = useParams();
   const normalizedSeq = seq.padStart(2, "0");
@@ -172,9 +166,14 @@ export default function SystemDetailPage() {
   if (!meta) {
     const isRetired = RETIRED_SEQS.has(seq) || RETIRED_SEQS.has(normalizedSeq);
     return (
-      <div className="mx-auto grid w-full max-w-content gap-4 px-4 py-10 md:px-8">
-        <p className="caption text-ink-muted">方法论与数据字典</p>
-        <h1 className="title-page text-brand-navy">未收录指标序号 {seq}</h1>
+      <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-8 md:px-8">
+        <PageHead
+          title={`未收录指标序号 ${seq}`}
+          breadcrumbs={[
+            { label: "指标目录", href: "/system" },
+            { label: seq || "未知序号" },
+          ]}
+        />
         <p className="max-w-2xl body text-ink-muted">
           {isRetired
             ? `序号 ${normalizedSeq} 在《指标体系 V3.0》修订中已精简归并。${SYSTEM_NOTE}`
@@ -218,6 +217,7 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
   }, [meta.seq]);
 
   const level1Section = LEVEL1_SECTIONS.find((s) => s.name === meta.level1);
+  const frequencyText = formatIndicatorFrequency(meta.frequency);
 
   const publishedStatsQuery = useStatisticsList({ v3_seq: meta.seq });
   const publishedStats = useMemo(() => {
@@ -246,7 +246,13 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
         primary: true,
         cell: (r) => <TextLink to={`/system/${r.seq}`}>{r.name}</TextLink>,
       },
-      { key: "level1", title: "所属一级领域", colClassName: "w-48" },
+      {
+        key: "level1",
+        title: "所属一级领域",
+        colClassName: "w-44",
+        value: (r) => stripLevel1Prefix(r.level1),
+        cell: (r) => <span className="body-sm text-ink">{stripLevel1Prefix(r.level1)}</span>,
+      },
       {
         key: "dataForms",
         title: "数据形态",
@@ -257,14 +263,18 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
         key: "phase",
         title: "覆盖状态",
         colClassName: "w-24",
-        cell: (r) => renderStatusTag(r.phase),
+        cell: (r) => (
+          <span className={cn("caption", r.phase === "phase1" ? "font-semibold text-brand-navy" : "text-ink-muted")}>
+            {PHASE_LABEL[r.phase]}
+          </span>
+        ),
       },
     ],
     [],
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-4 py-8 md:flex-row md:gap-10 md:px-8 md:py-10">
+    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-4 py-6 md:flex-row md:gap-10 md:px-8 md:py-8">
       <nav
         aria-label="本页章节"
         className="shrink-0 md:sticky md:top-20 md:w-44 md:self-start md:border-r md:border-border md:pr-5"
@@ -282,13 +292,12 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
                     document.getElementById(ch.id)?.scrollIntoView({ behavior: "smooth" });
                   }}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-2 py-2.5 pr-2 pl-3 text-left body-sm transition-colors focus-ring",
+                    "flex w-full cursor-pointer items-center py-2.5 pr-2 pl-3 text-left body-sm transition-colors focus-ring",
                     isCurrent
                       ? "border-l-2 border-brand-navy bg-info-bg font-semibold text-brand-navy"
                       : "border-l-2 border-transparent text-ink hover:text-brand-navy",
                   )}
                 >
-                  <span className="code shrink-0 font-bold text-brand-navy">{ch.number}</span>
                   <span className="min-w-0 truncate">{ch.label}</span>
                 </button>
               </li>
@@ -298,117 +307,89 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
       </nav>
 
       <div className="grid min-w-0 flex-1 gap-10">
-        <div className="grid gap-4">
-          <nav aria-label="面包屑" className="flex flex-wrap items-center gap-2 caption text-ink-muted">
-            <TextLink to="/system">指标目录</TextLink>
-            <span aria-hidden="true">/</span>
-            {level1Section ? (
-              <Link to={`/system?l1=${level1Section.id}`} className="hover:text-brand-navy focus-ring">
-                {meta.level1}
-              </Link>
-            ) : (
-              <span>{meta.level1}</span>
-            )}
-            <span aria-hidden="true">/</span>
-            <span>{meta.level2}</span>
-            <span aria-hidden="true">/</span>
-            <span className="font-semibold text-ink">
-              {meta.seq} {meta.name}
-            </span>
-          </nav>
+        <div className="grid gap-3">
+          <PageHead
+            title={`${meta.seq} ${meta.name}`}
+            breadcrumbs={[
+              { label: "指标目录", href: "/system" },
+              {
+                label: stripLevel1Prefix(meta.level1),
+                href: level1Section ? `/system?l1=${level1Section.id}` : undefined,
+              },
+              { label: `${meta.seq} ${meta.name}` },
+            ]}
+            link={{ label: `前往${meta.subpageLabel} →`, to: meta.subpageHref }}
+          />
 
-          <header className="grid gap-4 border-b-2 border-brand-navy pb-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="bg-brand-navy px-2.5 py-1 code font-bold text-on-brand">{meta.seq}</span>
-                <h1 className="title-page text-brand-navy">{meta.name}</h1>
-                {renderStatusTag(meta.phase)}
-              </div>
-              <Button asChild variant="secondary" size="sm">
-                <Link to={meta.subpageHref}>前往{meta.subpageLabel} →</Link>
-              </Button>
-            </div>
-
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 caption text-ink-muted">
-              <span>计量单位：{meta.unit}</span>
-              <span aria-hidden="true">·</span>
-              <span>更新频度：{meta.frequency}</span>
-              <span aria-hidden="true">·</span>
-              <span>数据形态：{meta.dataForms.map((f) => DATA_FORM_LABEL[f]).join("·")}</span>
-              <span aria-hidden="true">·</span>
-              <span>权威来源：{meta.source}</span>
-            </p>
-          </header>
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 caption text-ink-muted">
+            <span>计量单位：{meta.unit}</span>
+            <span aria-hidden="true">·</span>
+            <span>更新频度：{frequencyText}</span>
+            <span aria-hidden="true">·</span>
+            <span>数据形态：{meta.dataForms.map((f) => DATA_FORM_LABEL[f]).join("·")}</span>
+            <span aria-hidden="true">·</span>
+            <span>来源：{meta.source}</span>
+            <span aria-hidden="true">·</span>
+            <span>{PHASE_LABEL[meta.phase]}</span>
+          </p>
         </div>
 
-        {/* 01 定义与典型研判问题 */}
+        {/* 定义与问题 */}
         <section id="s-definition" className="grid scroll-mt-24 gap-5">
-          <SectionHead number="01" title="定义与典型研判问题" />
+          <SectionHead title="定义与常见分析问题" />
           <div className="grid gap-6 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-border">
             <div className="grid content-start gap-4 lg:col-span-7 lg:pr-8">
               <div className="grid gap-1.5">
-                <h3 className="label text-ink-muted">业务定义与记录内容</h3>
+                <h3 className="label text-ink-muted">记录内容</h3>
                 <p className="body text-ink">{meta.recordWhat}</p>
               </div>
-              <div className="grid gap-2">
-                <h3 className="label text-ink-muted">标准统计切片维度</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {meta.dimensions.map((dim) => (
-                    <Tag key={dim} size="sm" tone="neutral">
-                      {dim}
-                    </Tag>
-                  ))}
-                </div>
+              <div className="grid gap-1.5">
+                <h3 className="label text-ink-muted">统计维度</h3>
+                <p className="body-sm text-ink-muted">{meta.dimensions.join(" · ")}</p>
               </div>
             </div>
 
             <div className="grid content-start gap-3 border-t border-border pt-5 lg:col-span-5 lg:border-t-0 lg:pt-0 lg:pl-8">
-              <h3 className="label text-ink-muted">典型政策与产业研判问题</h3>
-              <ol className="grid divide-y divide-border">
-                {meta.canAnswer.map((question, idx) => (
-                  <li key={question} className="flex gap-3 py-2.5 first:pt-0 last:pb-0 body-sm text-ink">
-                    <span className="code shrink-0 font-bold text-brand-navy">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <span>{question}</span>
+              <h3 className="label text-ink-muted">常见分析问题</h3>
+              <ul className="grid divide-y divide-border">
+                {meta.canAnswer.map((question) => (
+                  <li key={question} className="py-2.5 first:pt-0 last:pb-0 body-sm text-ink">
+                    {question}
                   </li>
                 ))}
-              </ol>
+              </ul>
             </div>
           </div>
         </section>
 
-        {/* 02 基于本指标发布的统计成果（反向索引） */}
+        {/* 关联统计成果 */}
         <section id="s-published-stats" className="grid scroll-mt-24 gap-4">
-          <SectionHead number="02" title="基于本指标发布的统计成果" />
+          <SectionHead title="关联统计成果" />
           {publishedStats.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-3 body-sm text-ink-muted">
-              <span>本三级指标暂未单独发布成品统计图卡，可前往对应业务库或标准统计成果库查阅关联数据。</span>
-              <TextLink to="/statistics">浏览全部标准统计成果库 →</TextLink>
+              <span>本指标暂未单列已发布统计图卡，可前往对应业务库或统计成果库查阅。</span>
+              <TextLink to="/statistics">全部统计成果 →</TextLink>
             </div>
           ) : (
             <ul className="divide-y divide-border border-y border-border">
               {publishedStats.map((st) => {
                 const kpiText = st.summary_kpi.headline_value.endsWith("%")
                   ? st.summary_kpi.headline_value
-                  : `${st.summary_kpi.headline_value} ${st.summary_kpi.unit}`;
+                  : st.summary_kpi.unit === "%"
+                    ? `${st.summary_kpi.headline_value}%`
+                    : `${st.summary_kpi.headline_value} ${st.summary_kpi.unit}`;
                 return (
                   <li key={st.statistic_id} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
                     <div className="grid min-w-0 flex-1 gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="code font-semibold text-brand-navy">{st.statistic_id}</span>
-                        <Tag size="sm" tone="info">
-                          v{st.version}
-                        </Tag>
-                        <span className="caption text-ink-muted">来源：{st.source_org}</span>
-                      </div>
                       <Link
                         to={`/statistics/${encodeURIComponent(st.statistic_id)}`}
                         className="body font-semibold text-brand-navy hover:underline focus-ring"
                       >
                         {st.title}
                       </Link>
-                      <p className="caption text-ink-muted">{st.subtitle}</p>
+                      <p className="caption text-ink-muted">
+                        {st.source_org} · {st.subtitle}
+                      </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       <div className="text-right">
@@ -424,34 +405,28 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
           )}
         </section>
 
-        {/* 03 统计与数据预览（全量升级为 Statista 级信息图 + 实时库切片自动融合） */}
+        {/* 数据预览 */}
         <section id="s-preview" className="grid scroll-mt-24 gap-6">
-          <SectionHead number="03" title="统计与数据预览" />
+          <SectionHead title="数据预览" />
           {meta.seq === "01" ? <Preview01 /> : <DomainStatistaPreview meta={meta} />}
         </section>
 
-        {/* 04 口径说明与禁止推断（精炼去重，移除数据库外键链噪音） */}
-        <section id="s-caliber" className="grid scroll-mt-24 gap-5">
-          <SectionHead number="04" title="口径说明与禁止推断" />
+        {/* 口径与边界 */}
+        <section id="s-caliber" className="grid scroll-mt-24 gap-4">
+          <SectionHead title="口径与边界" />
           <dl className="divide-y divide-border border-y border-border">
-            <LedgerRow term="唯一记录粒度" value={meta.grain} />
+            <LedgerRow term="记录粒度" value={meta.grain} />
             <LedgerRow
-              term="采集与更新机制"
-              value={`${meta.source} · ${meta.frequency}度更新（${CHANNEL_DESCRIPTION[meta.channel]}）`}
+              term="采集与更新"
+              value={`${meta.source} · ${frequencyText}（${CHANNEL_DESCRIPTION[meta.channel]}）`}
             />
+            <LedgerRow term="口径边界" value={meta.boundary} />
           </dl>
-
-          <div role="note" className="border-l-2 border-brand-red bg-danger-bg/40 py-2.5 pr-4 pl-4">
-            <p className="body text-ink">
-              <strong className="font-semibold text-brand-red">口径边界与禁止推断：</strong>
-              {meta.boundary}
-            </p>
-          </div>
         </section>
 
-        {/* 05 关联指标 */}
+        {/* 关联指标 */}
         <section id="s-related" className="grid scroll-mt-24 gap-4">
-          <SectionHead number="05" title="关联协同研判指标" />
+          <SectionHead title="关联指标" />
           <DataTable
             caption="关联三级指标目录"
             columns={relatedColumns}
@@ -486,20 +461,17 @@ function Preview01() {
   return (
     <div className="grid gap-8">
       <StatistaFigure
-        eyebrow="指标 01 · 分省审评注册格局"
         title={currentView.barTitle}
         subtitle={currentView.subtitle}
-        badge={{ label: "与药监年报核验偏差 <0.5%", tone: "info" }}
         controls={
-          <div role="tablist" aria-label="注册与备案统计口径切换" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="注册与备案统计口径切换" className="flex flex-wrap gap-2">
             {REG_01_VIEWS.map((view) => {
               const selected = view.key === tabKey;
               return (
                 <button
                   key={view.key}
                   type="button"
-                  role="tab"
-                  aria-selected={selected}
+                  aria-pressed={selected}
                   onClick={() => setTabKey(view.key)}
                   className={cn(
                     "cursor-pointer border px-3 py-1 caption font-semibold transition-colors focus-ring",
@@ -534,8 +506,8 @@ function Preview01() {
 
       <div className="grid gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h3 className="title-nav text-brand-navy">结构化字段抽样预览（代表性记录）</h3>
-          <TextLink to="/regulation/registrations">前往注册与准入核验库检索 →</TextLink>
+          <h3 className="title-nav text-brand-navy">字段抽样预览</h3>
+          <TextLink to="/regulation/registrations">前往注册与准入库 →</TextLink>
         </div>
 
         <Table dense>
@@ -562,11 +534,7 @@ function Preview01() {
                 </TableCell>
                 <TableCell>{r.region}</TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">{r.date}</TableCell>
-                <TableCell>
-                  <Tag size="sm" tone="success">
-                    {r.status}
-                  </Tag>
-                </TableCell>
+                <TableCell className="text-ink-muted">{r.status}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -576,11 +544,6 @@ function Preview01() {
   );
 }
 
-/**
- * 其余 32 项指标详情页的权威可视化预览：
- * 1. 若关联底层序列在实时 D1 库已导入观测值，自动渲染真实观测切片趋势图；
- * 2. 否则按所属一级业务领域呈现对应的权威领域结构信息图，彻底淘汰原三段“不涉及……”套话。
- */
 function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedPeriod = searchParams.get("period")?.trim() ?? "";
@@ -596,8 +559,8 @@ function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
     const avail = tradePeriods.data?.availablePeriods ?? [];
     return (
       <div className="grid gap-3" data-testid="system-38-unpublished">
-        <Notice tone="warning" title={`38 号指标统计期间「${requestedPeriod}」尚未齐备发布`}>
-          当前已发布可用期间：{avail.join("、") || "暂无已发布期间"}。
+        <Notice tone="warning" title={`38 号指标统计期间「${requestedPeriod}」尚未发布`}>
+          已发布可用期间：{avail.join("、") || "暂无已发布期间"}。
         </Notice>
         {avail.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -640,7 +603,7 @@ function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
 
   return (
     <div className="grid gap-4" data-testid="system-38-live-snapshot">
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-info-bg px-4 py-3 body-sm text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-3 body-sm text-ink">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>
             统计期间：<strong className="code text-brand-navy">{snap.period}</strong>
@@ -649,7 +612,7 @@ function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
             字典版本：<strong className="code">{snap.dictVersion}</strong>
           </span>
           <span>
-            发布版本 <span className="code text-brand-navy">{snap.releaseId}</span>
+            发布版本：<span className="code text-brand-navy">{snap.releaseId}</span>
           </span>
           <span>
             进口 <strong>{formatUsdToYi(snap.totals.importUsd, 4)}</strong> 亿美元（{snap.totals.importUsd.toLocaleString("zh-CN")} 美元）
@@ -663,18 +626,16 @@ function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <TextLink to={`/trade?period=${encodeURIComponent(snap.period)}`}>贸易专题同版 →</TextLink>
+          <TextLink to={`/trade?period=${encodeURIComponent(snap.period)}`}>进出口贸易同版 →</TextLink>
           <TextLink to={`/admin/observations?indicator_id=TRD-001&period=${encodeURIComponent(snap.period)}`}>
-            后台观测值核查 →
+            观测值核查 →
           </TextLink>
         </div>
       </div>
 
       <StatistaFigure
-        eyebrow={`指标 38 · 已发布海关快照（${snap.period}）`}
         title={`${snap.period} 医疗器械进出口规模与差额（字典 ${snap.dictVersion}）`}
-        subtitle={`发布版本 ${snap.releaseId} · 覆盖 ${snap.coverage.coveredMonths} 个自然月 · 单位：亿美元`}
-        badge={{ label: `release ${snap.releaseId.slice(0, 8)}`, tone: "success" }}
+        subtitle={`覆盖 ${snap.coverage.coveredMonths} 个自然月 · 单位：亿美元`}
         ariaLabel={`指标38 ${snap.period}进出口规模趋势图`}
         height={252}
         option={(t) =>
@@ -705,7 +666,7 @@ function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
           exportRawUsd: p.exportUsd,
         }))}
         exportName={`indicator-38-${snap.period}`}
-        source={`中国海关月度美元统计 · 字典 ${snap.dictVersion} · releaseId ${snap.releaseId}`}
+        source={`中国海关月度美元统计 · 字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId}`}
         note={`覆盖月份：${snap.coverage.months.join(", ")}`}
       />
     </div>
@@ -738,10 +699,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
     const vals = pts.map((p) => p.value);
     return (
       <StatistaFigure
-        eyebrow={`指标 ${meta.seq} · 实时入库序列趋势`}
-        title={`${meta.name}最新入库时间序列走势`}
+        title={`${meta.name}时间序列走势`}
         subtitle={`${periods[0]} — ${periods[periods.length - 1]} · 计量单位：${meta.unit}`}
-        badge={{ label: `已同步 ${liveRows.length} 条观测记录`, tone: "success" }}
         ariaLabel={`${meta.name}趋势折线图`}
         height={252}
         option={(t) =>
@@ -758,12 +717,11 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
         tableRows={pts.map((p) => ({ period: p.period, value: formatNumber(p.value) }))}
         exportName={`indicator-${meta.seq}-live`}
         source={meta.source}
-        note={`更新频度：${meta.frequency}`}
+        note={`更新频度：${formatIndicatorFrequency(meta.frequency)}`}
       />
     );
   }
 
-  // 按所属六大业务领域提供高信噪比基准信息图
   if (meta.level1.includes("进出口")) {
     const items = [
       ...HIGH_CONCENTRATION_HS.map((h) => ({ name: h.itemName.slice(0, 12), val: Number.parseFloat(h.cr3) })),
@@ -771,10 +729,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
     ];
     return (
       <StatistaFigure
-        eyebrow={`指标 ${meta.seq} · 领域基准参考`}
-        title="关键零部件进口来源国高度集中，整机贸易顺差稳步扩大"
-        subtitle="2026年前三季度 · 代表性医疗装备品类与关键税号进口 CR3 集中度（单位：%）"
-        badge={{ label: "海关 HS 8位税号监测", tone: "info" }}
+        title="关键零部件进口来源国高度集中，整机贸易保持顺差"
+        subtitle="2026 年前三季度 · 代表性医疗装备品类与关键税号进口 CR3 集中度（单位：%）"
         ariaLabel="医疗器械品类与关键税号进口集中度横向条形图"
         height={248}
         option={(t) =>
@@ -794,7 +750,7 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
         tableRows={items.map((i) => ({ name: i.name, cr3: `${i.val.toFixed(1)}%` }))}
         exportName={`indicator-${meta.seq}-benchmark`}
         source={meta.source}
-        note={`点击右上角「前往${meta.subpageLabel}」可查阅全量细分品类与伙伴国流向`}
+        note="按中国海关 8 位海关税号口径统计"
       />
     );
   }
@@ -802,10 +758,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
   if (meta.level1.includes("知识产权与标准")) {
     return (
       <StatistaFigure
-        eyebrow={`指标 ${meta.seq} · 技术标准体系基准`}
-        title="行业标准（YY / YY/T）构成我国医疗器械技术标准体系主体（占比逾八成）"
-        subtitle="截至 2026年9月 · 现行有效医疗器械国家标准与行业标准层级构成（单位：项）"
-        badge={{ label: "现行标准 1,970 项", tone: "info" }}
+        title="行业标准（YY / YY/T）构成我国医疗器械技术标准体系主体"
+        subtitle="截至 2026 年 9 月 · 现行有效医疗器械国家标准与行业标准层级构成（单位：项）"
         ariaLabel="现行有效医疗器械国家标准与行业标准数量横向条形图"
         height={232}
         option={(t) =>
@@ -825,7 +779,7 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
         tableRows={IP_STANDARDS_PREVIEW.map((d) => ({ label: d.label, value: formatNumber(d.value), share: d.share }))}
         exportName={`indicator-${meta.seq}-standards`}
         source="国家药监局医疗器械标准管理中心 · 国家标准委"
-        note="强制性标准（GB / YY）合计占比 27.3%，覆盖医用电气安全与高风险植入物底线要求"
+        note="强制性标准（GB / YY）合计占比 27.3%，覆盖医用电气安全与高风险植入物基本要求"
       />
     );
   }
@@ -833,10 +787,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
   if (meta.level1.includes("政策与监管")) {
     return (
       <StatistaFigure
-        eyebrow={`指标 ${meta.seq} · 政策与监管文献基准`}
         title="设备更新改造与创新审评准入占近期产业支持政策近五成"
-        subtitle="截至 2026年9月 · 418 份国家级及重点省市医疗器械政策主题分布（单位：份）"
-        badge={{ label: "收录有效政策 418 份", tone: "info" }}
+        subtitle="截至 2026 年 9 月 · 418 份国家级及重点省市医疗器械政策主题分布（单位：份）"
         ariaLabel="医疗器械政策主题分布横向条形图"
         height={244}
         option={(t) =>
@@ -856,7 +808,7 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
         tableRows={POLICY_TOPIC_DISTRIBUTION.map((d) => ({ topic: d.topic, count: d.count, share: d.share }))}
         exportName={`indicator-${meta.seq}-policy`}
         source={meta.source}
-        note="完整发文字号与审查指导原则请前往「政策与报告」专题库检索"
+        note="完整发文字号与审查指导原则见产业政策库与注册与准入库"
       />
     );
   }
@@ -865,10 +817,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
     const top8 = PROVINCIAL_CONCENTRATION.slice(0, 8);
     return (
       <StatistaFigure
-        eyebrow={`指标 ${meta.seq} · 产业主体区域基准`}
         title="粤苏浙鲁川等制造大省集聚全国主要医疗器械生产法人主体"
-        subtitle="截至 2026年9月末 · 重点省市二三类医疗器械生产企业与上市龙头分布（单位：家）"
-        badge={{ label: "全国生产主体 16,420 家", tone: "info" }}
+        subtitle="截至 2026 年 9 月末 · 重点省市二三类医疗器械生产企业与上市龙头分布（单位：家）"
         ariaLabel="重点省市医疗器械生产企业数量横向条形图"
         height={252}
         option={(t) =>
@@ -899,14 +849,11 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
     );
   }
 
-  // 默认：审评注册与上市准入 / 产品领域基准（六大重点赛道注册结构）
   return (
     <StatistaFigure
-      eyebrow={`指标 ${meta.seq} · 产品与准入赛道基准`}
       title="无源植介入与体外诊断领跑境内有效第三类医疗器械注册规模"
-      subtitle="截至 2026年9月末 · 六大重点赛道有效三类医疗器械注册证存量（单位：件）"
-      badge={{ label: "有效三类证 24,680 件", tone: "info" }}
-      ariaLabel="六大重点赛道有效三类注册证分布横向条形图"
+      subtitle="截至 2026 年 9 月末 · 六大重点领域有效三类医疗器械注册证存量（单位：件）"
+      ariaLabel="六大重点领域有效三类注册证分布横向条形图"
       height={244}
       option={(t) =>
         statistaHorizontalBarOption(t, {
@@ -920,7 +867,7 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
         })
       }
       tableColumns={[
-        { key: "track", title: "重点赛道" },
+        { key: "track", title: "重点领域" },
         { key: "domestic", title: "国产有效证(件)", align: "right" },
         { key: "imported", title: "进口有效证(件)", align: "right" },
         { key: "sharePct", title: "合计占比", align: "right" },
@@ -933,18 +880,13 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
       }))}
       exportName={`indicator-${meta.seq}-tracks`}
       source={meta.source}
-      note="单张注册证与 UDI 最小销售单元规格型号严格分表核算"
+      note="单张注册证与 UDI 最小销售单元规格型号分表核算"
     />
   );
 }
 
-function SectionHead({ number, title }: { number: string; title: string }) {
-  return (
-    <div className="flex items-baseline gap-2.5 border-b border-border-strong pb-2">
-      <span className="code font-bold text-brand-navy">{number}</span>
-      <h2 className="title-sub text-brand-navy">{title}</h2>
-    </div>
-  );
+function SectionHead({ title }: { title: string }) {
+  return <h2 className="title-sub border-b border-border-strong pb-2 text-brand-navy">{title}</h2>;
 }
 
 function LedgerRow({ term, value }: { term: string; value: React.ReactNode }) {

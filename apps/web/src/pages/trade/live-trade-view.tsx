@@ -12,9 +12,8 @@ import {
   type TradeRegimeStat,
   type TradeRegionStat,
 } from "@mdes/shared";
-import bannerTrade from "@/assets/visuals/banner-trade.webp";
 import { DataTable, formatNumber, Tag, TextLink, type DataTableColumn } from "@/components/itei";
-import { PageVisualBanner } from "@/components/layout/page-visual-banner";
+import { PageHead } from "@/components/layout/page-head";
 import { StatistaFigure, type StatistaTableColumn } from "@/components/layout/statista-figure";
 import type { ChartOption } from "@/lib/charts/echarts";
 import type { ChartTheme } from "@/lib/charts/theme";
@@ -142,8 +141,8 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
   }, [normalizedQ, snap.regions]);
 
   const tableTabs: { key: LiveTradeTab; label: string; count: number }[] = [
-    { key: "categories", label: `医疗器械品类结构 (${snap.categories.length}类)`, count: filteredCategories.length },
-    { key: "hs", label: `HS8 税号与双数量 (${snap.hsItems.length}项)`, count: filteredHs.length },
+    { key: "categories", label: "医疗器械品类结构", count: filteredCategories.length },
+    { key: "hs", label: "8 位海关税号与数量", count: filteredHs.length },
     { key: "partners", label: "贸易伙伴流向", count: filteredPartners.length },
     { key: "regimes", label: "贸易方式结构", count: filteredRegimes.length },
     { key: "regions", label: "收发货人注册地", count: filteredRegions.length },
@@ -393,7 +392,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
 
   const hsColumns: DataTableColumn<TradeHsItemStat>[] = useMemo(
     () => [
-      { key: "hs8", title: "8位 HS 税号", type: "code", colClassName: "w-28" },
+      { key: "hs8", title: "8 位海关税号", type: "code", colClassName: "w-32" },
       {
         key: "itemName",
         title: "海关商品名称与计量数量（含数量同比）",
@@ -427,7 +426,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
           <div className="grid gap-0.5 text-right tabular-nums">
             <span className="text-ink">{formatUsdToYi(r.importUsd, 4)}</span>
             <span className="caption text-ink-muted">
-              {r.importUsd.toLocaleString("zh-CN")} USD · {formatYoyPct(r.importYoyPct)}
+              {r.importUsd.toLocaleString("zh-CN")} 美元 · {formatYoyPct(r.importYoyPct)}
             </span>
           </div>
         ),
@@ -443,7 +442,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
           <div className="grid gap-0.5 text-right tabular-nums">
             <span className="text-ink">{formatUsdToYi(r.exportUsd, 4)}</span>
             <span className="caption text-ink-muted">
-              {r.exportUsd.toLocaleString("zh-CN")} USD · {formatYoyPct(r.exportYoyPct)}
+              {r.exportUsd.toLocaleString("zh-CN")} 美元 · {formatYoyPct(r.exportYoyPct)}
             </span>
           </div>
         ),
@@ -456,10 +455,12 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
         cell: (r) => {
           const c = selectedFlow === "export" ? r.exportConcentration : r.importConcentration;
           const v = c.cr3;
-          return (
-            <Tag size="sm" tone={v !== null && v >= 70 ? "warning" : "info"}>
+          return v !== null && v >= 70 ? (
+            <Tag size="sm" tone="warning">
               {formatSharePct(v)}
             </Tag>
+          ) : (
+            <span className="tabular-nums text-ink-muted">{formatSharePct(v)}</span>
           );
         },
       },
@@ -603,7 +604,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
 
   const rankingTitleMap: Record<StructureRankingDimension, string> = {
     partners: `前十大贸易伙伴${flowShort}额与双边比重`,
-    regions: `国内收发货人注册地省市${flowShort} Top 10`,
+    regions: `国内收发货人注册地省市${flowShort}前 10`,
     regimes: `海关贸易方式${flowShort}构成排名`,
   };
 
@@ -611,12 +612,10 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
     <div>
       <section className="bg-surface">
         <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
-          <PageVisualBanner
-            title="医疗器械进出口贸易与供应链集中度"
-            summary={`中国海关月度美元已发布快照 · 期间 ${snap.period} · 字典版本 ${snap.dictVersion}（共覆盖 ${snap.coverage.coveredHs8Count} 项适用 HS8、${snap.coverage.coveredMonths} 个自然月）。`}
-            image={bannerTrade}
-            actions={
-              <div className="flex flex-wrap items-center gap-3">
+          <PageHead
+            title="医疗器械进出口贸易"
+            action={
+              <>
                 <button
                   type="button"
                   data-testid="btn-export-trade-report"
@@ -643,37 +642,42 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                   <IconFileSpreadsheet size={16} aria-hidden="true" />
                   导出年度统计汇总 CSV
                 </button>
-                <TextLink to={`/system/38?period=${encodeURIComponent(snap.period)}`} className="inline-flex items-center gap-1 body">
-                  查看 38 号指标同版详情 →
-                </TextLink>
                 <TextLink
-                  to={`/admin/observations?indicator_id=TRD-001&period=${encodeURIComponent(snap.period)}`}
-                  className="inline-flex items-center gap-1 body"
+                  to={`/system/38?period=${encodeURIComponent(snap.period)}`}
+                  className="body-sm"
                 >
-                  核查同版后台观测值 →
+                  统计口径
                 </TextLink>
-              </div>
+              </>
             }
           />
 
           {/* 发布溯源与期间/流向筛选栏 */}
           <div
             data-testid="trade-release-meta"
-            className="flex flex-wrap items-center justify-between gap-3 border border-border bg-info-bg px-4 py-3 body-sm text-ink"
+            className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-2.5 body-sm text-ink"
           >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>
-                统计期间：<strong className="code text-brand-navy">{snap.period}</strong>
+                统计期间 <strong className="code text-brand-navy">{snap.period}</strong>
+              </span>
+              <span aria-hidden="true" className="text-ink-muted">
+                ·
               </span>
               <span>
-                字典版本：<strong className="code">{snap.dictVersion}</strong>
+                字典 <strong className="code">{snap.dictVersion}</strong>
+              </span>
+              <span aria-hidden="true" className="text-ink-muted">
+                ·
               </span>
               <span>
                 发布版本 <span className="code text-brand-navy">{snap.releaseId}</span>
               </span>
               <span className="caption text-ink-muted">
-                来源批次 {snap.sourceBatches.length} 批 · 覆盖月份 {snap.coverage.months[0]} 至{" "}
-                {snap.coverage.months[snap.coverage.months.length - 1]}
+                · 覆盖 {snap.coverage.coveredHs8Count} 项 8 位海关税号
+                {snap.coverage.months.length > 0
+                  ? `（${snap.coverage.months[0]} 至 ${snap.coverage.months[snap.coverage.months.length - 1]}）`
+                  : ""}
               </span>
             </div>
 
@@ -734,7 +738,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 <p className="label text-ink-muted">{kpi.label}</p>
                 <p className="numeral text-brand-navy tabular-nums">
                   {kpi.value}
-                  {kpi.unit && <span className="ml-1.5 body font-normal text-ink-muted">{kpi.unit}</span>}
+                  {kpi.unit && <span className="ml-1.5 whitespace-nowrap body font-normal text-ink-muted">{kpi.unit}</span>}
                 </p>
                 <p className="caption text-ink-muted">{kpi.subline}</p>
               </div>
@@ -766,14 +770,12 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
             <div className="grid gap-6 lg:grid-cols-2">
               <StatistaFigure
                 id="fig-trade-trend"
-                eyebrow={trendMode === "annual" ? "图 1 · 近3–5年跨年年度规模演变" : "图 1 · 已发布期间月度规模走势"}
                 title={
                   trendMode === "annual"
                     ? `${startYear}—${endYear} 年海关医疗器械进出口与差额年度序列`
                     : `${snap.period} 海关医疗器械进出口与差额月度序列`
                 }
-                subtitle={`字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId.slice(0, 8)} · 单位：亿美元`}
-                badge={{ label: `release ${snap.releaseId.slice(0, 8)}`, tone: "success" }}
+                subtitle={`字典 ${snap.dictVersion} · 单位：亿美元`}
                 controls={
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div role="group" aria-label="切换跨年年度或期内月度走势" className="flex flex-wrap items-center gap-2">
@@ -847,38 +849,33 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 tableColumns={trendColumns}
                 tableRows={activeTrendRows}
                 exportName={`mdes-trade-trend-${snap.period}`}
-                source={`中国海关月度美元统计 · 字典 ${snap.dictVersion} · releaseId ${snap.releaseId}`}
-                note="非完整年度自动以虚线及背景带区分，同比按上年同窗口期可比税号集计算"
+                source={`中国海关月度美元统计 · 字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId}`}
+                note="非完整年度以虚线及浅底区分，同比按上年同期可比税号计算"
               />
 
               <StatistaFigure
                 id="fig-trade-category-donut"
-                eyebrow={`图 2 · 医疗器械一级类别${flowShort}构成`}
-                title={`${snap.period} 医疗器械 ${snap.categories.length} 大类${flowShort}产品结构环形图`}
-                subtitle={`总额 ${formatUsdToYi(selectedFlow === "export" ? snap.totals.exportUsd : snap.totals.importUsd, 4)} 亿美元 · 随右上角「进口侧 / 出口侧」联动`}
-                badge={{ label: `${snap.categories.length} 大类构成`, tone: "info" }}
+                title={`${snap.period} 医疗器械 ${snap.categories.length} 大类${flowShort}构成`}
+                subtitle={`${flowShort}总额 ${formatUsdToYi(selectedFlow === "export" ? snap.totals.exportUsd : snap.totals.importUsd, 4)} 亿美元 · 单位：亿美元`}
                 option={donutOption}
                 ariaLabel={`${snap.period}医疗器械一级类别${flowShort}构成环形饼图`}
                 height={292}
                 tableColumns={categoryDonutColumns}
                 tableRows={categoryDonutRows}
                 exportName={`mdes-trade-categories-${selectedFlow}-${snap.period}`}
-                source={`中国海关 8 位 HS 商品编码统计 · releaseId ${snap.releaseId}`}
-                note="对齐海关统计平台操作说明产品构成饼图与年度分类汇总表"
+                source={`中国海关 8 位海关税号统计 · 发布版本 ${snap.releaseId}`}
               />
 
               <StatistaFigure
                 id="fig-trade-structure-ranking"
-                eyebrow={`图 3 · 多维流向与注册地 Top 10`}
                 title={`${snap.period} ${rankingTitleMap[rankingDim]}`}
-                subtitle={`按当前所选「${flowShort}侧」金额降序排列 · 单位：亿美元（括号内为占全国${flowShort}比重）`}
-                badge={{ label: `${flowShort}侧排名`, tone: "info" }}
+                subtitle={`按${flowShort}金额降序排列 · 单位：亿美元（括号内为占全国${flowShort}比重）`}
                 controls={
                   <div role="group" aria-label="切换贸易结构排名维度" className="flex flex-wrap items-center gap-2">
                     {(
                       [
-                        ["partners", "贸易伙伴 Top 10"],
-                        ["regions", "国内省市 Top 10"],
+                        ["partners", "贸易伙伴前 10"],
+                        ["regions", "国内省市前 10"],
                         ["regimes", "贸易方式结构"],
                       ] as const
                     ).map(([dimKey, label]) => (
@@ -905,24 +902,21 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 tableColumns={rankingColumns}
                 tableRows={rankingRows}
                 exportName={`mdes-trade-${rankingDim}-${selectedFlow}-${snap.period}`}
-                source={`中国海关分组明细对账快照 · releaseId ${snap.releaseId}`}
-                note="支持伙伴国（地区）、国内收发货人注册省市（31省市关区）与贸易方式三维原地切换"
+                source={`中国海关分组明细对账快照 · 发布版本 ${snap.releaseId}`}
               />
 
               <StatistaFigure
                 id="fig-trade-concentration"
-                eyebrow={`图 4 · ${flowLabel}集中度`}
                 title={`${snap.period} 医疗器械一级类别${flowLabel} CR3 集中度`}
-                subtitle={`全篮子 CR3 ${formatSharePct(activeConc.cr3)} · HHI ${activeConc.hhi ?? "暂无数据"}（0–10,000 刻度）`}
-                badge={{ label: `全篮子 CR3 ${formatSharePct(activeConc.cr3)}`, tone: "warning" }}
+                subtitle={`全行业 CR3 ${formatSharePct(activeConc.cr3)} · HHI ${activeConc.hhi ?? "暂无数据"}（0–10,000 刻度）`}
                 option={cr3Option}
                 ariaLabel={`${snap.period}医疗器械${flowLabel}集中度 CR3 横向条形图`}
                 height={316}
                 tableColumns={cr3Columns}
                 tableRows={cr3RankingItems}
                 exportName={`mdes-trade-cr3-${snap.period}`}
-                source={`中国海关 8 位 HS 商品编码统计 · releaseId ${snap.releaseId}`}
-                note="跨月期间先合并同一伙伴美元金额再计算份额、CR1/CR3/CR5 与 HHI"
+                source={`中国海关 8 位海关税号统计 · 发布版本 ${snap.releaseId}`}
+                note="跨月期间先合并同一伙伴美元金额，再计算份额、CR1/CR3/CR5 与 HHI"
               />
             </div>
           </div>
@@ -952,15 +946,12 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 type="search"
                 value={queryText}
                 onChange={(e) => updateParam("q", e.target.value.trim() ? e.target.value : null)}
-                placeholder="筛选品类、HS8税号、伙伴、方式或注册地…"
+                placeholder="筛选品类、8 位海关税号、伙伴、方式或注册地…"
                 className="h-9 w-64 rounded-sm border border-border-strong bg-surface px-3 body-sm text-ink outline-none focus:border-brand-navy"
               />
               <span className="caption text-ink-muted tabular-nums">
                 当前栏目共 {formatNumber(activeTabMeta.count)} 条记录
               </span>
-              <TextLink inline to={`/admin/import?seq=38`} className="caption">
-                38号向导导入 →
-              </TextLink>
             </div>
           </div>
 
@@ -988,9 +979,6 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                   )}
                 >
                   {tab.label}
-                  {normalizedQ && (
-                    <span className="ml-1.5 caption text-ink-muted tabular-nums">({formatNumber(tab.count)})</span>
-                  )}
                 </button>
               );
             })}
@@ -1083,19 +1071,6 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
               />
             </div>
           )}
-
-          <div className="border-t border-border pt-3 caption text-ink-muted">
-            可追溯批次（共 {snap.sourceBatches.length} 批，首尾示例）：
-            {snap.sourceBatches.slice(0, 2).map((b) => (
-              <span key={b.batchId} className="ml-2 code">
-                [{b.month} {b.flow}/{b.grouping} sha256:{b.sourceSha256.slice(0, 12)}…]
-              </span>
-            ))}
-            {" · "}
-            <TextLink inline to="/admin/batches">
-              查看全部导入批次
-            </TextLink>
-          </div>
         </div>
       </section>
     </div>

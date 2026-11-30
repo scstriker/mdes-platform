@@ -1,65 +1,81 @@
-import { Suspense, useEffect } from "react";
-import { Link, Outlet, ScrollRestoration, useLocation, useMatches, useNavigate } from "react-router";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
 import { AppFooter, AppHeader, TabBar } from "@/components/itei";
-import { PublicationFooter } from "@/components/layout/publication-footer";
-import { ScopedSearchBar } from "@/components/layout/scoped-search-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentTitle } from "@/lib/theme";
-import { MOBILE_NAV, PRODUCT_NAME, PUBLIC_NAV, REFERENCE_NAV, isCurrent } from "./nav";
+import { MOBILE_NAV, PRODUCT_NAME, PUBLIC_NAV, isCurrent } from "./nav";
 import { ThemeMenu } from "./theme-menu";
+
+const HeaderSearchDialog = lazy(() => import("@/components/layout/header-search-dialog"));
 
 export type RouteHandle = { title?: string };
 
 /**
- * 前台外框（部委智库门户态）：
- * - 白底页眉（1200px 居中轴线 + 双色底线）+ 紧贴页眉的全站同轴分域检索带 + 内容区 + 编制说明与深蓝页脚 / 窄屏 TabBar。
- * - 「数据管理」从顶栏移除并下沉至页脚右侧工具链接，保持公开智库门户纯净庄重。
+ * 前台公共外框：
+ * - 白底双线页眉（含右侧紧凑全站搜索图标与 / 快捷键，按需懒加载搜索弹层）+ 内容区 + 单行细页脚 AppFooter / 窄屏 TabBar。
+ * - 移除常驻搜索条与底部三栏声明块，首屏让位给页面正文；仅在 /search 结果页直接展平搜索栏。
  */
 export function AppShell() {
-  const { pathname, hash } = useLocation();
-  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const matches = useMatches();
   const title = [...matches].reverse().find((m) => (m.handle as RouteHandle | undefined)?.title)?.handle as
     | RouteHandle
     | undefined;
   useDocumentTitle(title?.title ? `${title.title} · ${PRODUCT_NAME}` : PRODUCT_NAME);
 
-  // 历史旧版锚点书签零闪烁平滑重定向
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchLoaded, setSearchLoaded] = useState(false);
+  const searchOpenRef = useRef(false);
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  const openSearch = useCallback((preferredTrigger?: HTMLElement | null) => {
+    if (searchOpenRef.current) return;
+    if (typeof document !== "undefined") {
+      const active = document.activeElement;
+      const activeEl =
+        active instanceof HTMLElement && active !== document.body && active !== document.documentElement
+          ? active
+          : null;
+      returnFocusRef.current = preferredTrigger ?? activeEl ?? searchTriggerRef.current;
+    }
+    searchOpenRef.current = true;
+    setSearchLoaded(true);
+    setSearchOpen(true);
+  }, []);
+
+  const handleSearchOpenChange = useCallback((nextOpen: boolean) => {
+    searchOpenRef.current = nextOpen;
+    setSearchOpen(nextOpen);
+  }, []);
+
+  const handleHeaderSearchClick = useCallback(() => {
+    openSearch(searchTriggerRef.current);
+  }, [openSearch]);
+
+  // 全局 "/" 快捷键打开按需搜索弹层（/search 页由页顶常驻搜索栏自行接管）
   useEffect(() => {
-    if (!hash) return;
-    if (pathname === "/products" && hash === "#fig-products-trend") {
-      void navigate("/statistics/STAT-REG-CLASS3-TREND", { replace: true });
-      return;
-    }
-    if (pathname === "/enterprises") {
-      if (hash === "#institutions-directory") {
-        void navigate("/institutions", { replace: true });
-      } else if (hash === "#fig-enterprises-provinces") {
-        void navigate("/#fig-overview-provinces", { replace: true });
-      } else if (hash === "#fig-enterprises-density") {
-        void navigate("/#fig-overview-density", { replace: true });
+    function onGlobalKeyDown(e: KeyboardEvent) {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (pathname === "/search" || searchOpenRef.current) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+        return;
       }
+      e.preventDefault();
+      openSearch();
     }
-  }, [pathname, hash, navigate]);
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, [pathname, openSearch]);
 
   const nav = PUBLIC_NAV.map((item) => ({ ...item, current: isCurrent(item.href, pathname) }));
-  const referenceNav = REFERENCE_NAV.map((item) => ({ ...item, current: isCurrent(item.href, pathname) }));
-  const directMobileMatched = MOBILE_NAV.some(
-    (item) => !item.href.startsWith("#") && isCurrent(item.href, pathname),
-  );
-  const anySecondaryMatched =
-    !directMobileMatched &&
-    (nav.some((item) => item.current) || referenceNav.some((item) => item.current));
-
+  // 资料查询下拉暂先隐藏（恢复时改回 REFERENCE_NAV 映射并传入 AppHeader）
   const mobileNav = MOBILE_NAV.map((item) => ({
     ...item,
-    current: item.href === "#all" ? anySecondaryMatched : isCurrent(item.href, pathname),
+    current: isCurrent(item.href, pathname),
   }));
-
-  const drawerGroups = [
-    { title: "产业研究栏目", items: nav },
-    { title: "资料查询与口径", items: referenceNav },
-  ];
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface pb-tabbar text-ink md:pb-0">
@@ -69,19 +85,24 @@ export function AppShell() {
       >
         跳到主要内容
       </a>
-      <AppHeader title={PRODUCT_NAME} nav={nav} referenceNav={referenceNav} actions={<ThemeMenu />} />
+      <AppHeader
+        title={PRODUCT_NAME}
+        nav={nav}
+        referenceNav={[]}
+        onSearchOpen={handleHeaderSearchClick}
+        searchTriggerRef={searchTriggerRef}
+        actions={<ThemeMenu />}
+      />
       {import.meta.env.MODE === "demo" && (
         <p role="note" className="border-b border-border bg-info-bg px-4 py-1.5 text-center caption text-ink md:px-6">
           离线演示版：采用本所标准样例序列运行，数据变更暂存于当前浏览器会话。
         </p>
       )}
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
-        {pathname !== "/__design" && <ScopedSearchBar mode="public" />}
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>
       </main>
-      {pathname !== "/__design" && pathname !== "/" && <PublicationFooter />}
       <AppFooter
         left={PRODUCT_NAME}
         center="机械工业仪器仪表综合技术经济研究所（ITEI）"
@@ -101,7 +122,17 @@ export function AppShell() {
           </>
         }
       />
-      <TabBar nav={mobileNav} drawerGroups={drawerGroups} />
+      <TabBar nav={mobileNav} />
+      {searchLoaded && (
+        <Suspense fallback={null}>
+          <HeaderSearchDialog
+            open={searchOpen}
+            onOpenChange={handleSearchOpenChange}
+            returnFocusRef={returnFocusRef}
+            fallbackFocusRef={searchTriggerRef}
+          />
+        </Suspense>
+      )}
       <ScrollRestoration />
     </div>
   );

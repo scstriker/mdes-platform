@@ -1,7 +1,7 @@
 import type { CatalogRecord, EntityRelation, Statistic } from "./statistics";
 
 /**
- * 经权威公开出处逐条核验的 MDES V2 标准统计成果与一等公民实体种子库。
+ * 经权威公开出处逐条核验的 MDES V2 标准统计成果与核心目录实体种子库。
  * 涵盖《MDES全站页面改造设计记录.md》全部 7 条磁共振/联影/湖北质检院/现行标准真实记录与 5 项验收任务测试数据。
  */
 export const V2_SEED_STATISTICS: readonly Statistic[] = [
@@ -79,14 +79,14 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-TRD-MRI-HS8",
     slug: "china-mri-system-and-parts-imports",
-    version: "2026.10.1",
-    content_hash: "sha256-trd-mri-hs8-2026101",
-    published_at: "2026-11-26T10:00:00Z",
+    version: "2026.10.2",
+    content_hash: "sha256-3f59dbab0da32be1509074c5",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-004"] },
     entity_refs: { product_categories: ["mri"], hs_codes: ["90181310", "90181390"], regions: ["CN"] },
     topic_tags: ["trade", "markets", "products"],
     title: "中国磁共振成像装置整机与零件年度进口金额对比",
-    subtitle: "HS 90181310（成套装置）与 90181390（零件） · 2022–2026 年 1–10 月 · 单位：百万美元",
+    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（零件） · 2022–2026 年 1–10 月 · 单位：百万美元",
     insight: "2024 年中国成套核磁共振成像装置（90181310）进口额为 263.11 百万美元（精确对账值 263,110,996 美元），零件（90181390）进口额为 312.48 百万美元（精确对账值 312,475,459 美元），核心部件进口规模持续高于整机。",
     summary_kpi: {
       headline_value: "575.59",
@@ -131,7 +131,7 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
           key: "absolute",
           label: "进口金额",
           title_override: "中国磁共振成像装置整机与零件年度进口金额对比",
-          subtitle_override: "HS 90181310 与 90181390 海关美元原值折算 · 单位：百万美元",
+          subtitle_override: "8 位海关税号 90181310 与 90181390 海关美元原值折算 · 单位：百万美元",
           unit: "百万美元",
         },
         {
@@ -155,7 +155,7 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
     sources: [
       {
         organization: "中华人民共和国海关总署",
-        document_title: "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
+        document_title: "中国海关统计数据在线查询平台（2024 年度对账参照）",
         page_or_section: "202601 字典第 109、110 行（90181310 / 90181390）",
         source_published_at: "2026-11-26",
         document_id: "src-customs-mri-2026",
@@ -280,14 +280,14 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-REG-PROVINCE-STOCK",
     slug: "provincial-class3-valid-certificates-stock",
-    version: "2026.09.1",
-    content_hash: "sha256-prov-stock-2026091",
-    published_at: "2026-10-15T08:00:00Z",
+    version: "2026.09.2",
+    content_hash: "sha256-16b6fd12aaabb4dc9417ad41",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["01", "09"], v12_codes: ["REG-002"] },
     entity_refs: { regions: ["广东", "江苏", "北京", "上海", "浙江", "山东", "湖北", "四川"] },
     topic_tags: ["overview", "regulation"],
     title: "各省（区、市）境内第三类医疗器械期末有效注册证存量排名",
-    subtitle: "截至 2026 年 9 月末时点存量 · Top 8 省市 · 单位：件",
+    subtitle: "截至 2026 年 9 月末时点存量 · 前 8 省市 · 单位：件",
     insight: "江苏、广东、北京、上海四省市合计持有全国超 62% 的境内第三类有效注册证，长三角与粤港澳大湾区高端器械集聚效应显著。",
     summary_kpi: {
       headline_value: "3,420",
@@ -421,9 +421,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-MKT-MRI-PROCUREMENT",
     slug: "china-mri-public-procurement-and-forecast",
-    version: "2026.10.1",
-    content_hash: "sha256-mkt-mri-proc-2026101",
-    published_at: "2026-11-20T08:00:00Z",
+    version: "2026.10.2",
+    content_hash: "sha256-e08e792e9b5426e969fa71f3",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["07", "08"], v12_codes: ["MKT-001"] },
     entity_refs: { product_categories: ["mri"], product_models: ["umr-jupiter", "umr-880"] },
     topic_tags: ["markets", "products"],
@@ -487,7 +487,7 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
       time_span: "2021–2025 实绩/估算 + 2026–2027 预测",
       geographic_scope: "中国大陆",
       sample_scope: "全国二级及以上公立医院公开中标公告及上市厂商财报核验",
-      limitations: "单笔公开成交核查请直接查阅 /markets 招采明细表（如西安交大二附院 WXZB(2024)-016 项目）。",
+      limitations: "单笔公开成交核查请查阅品类市场页的公开采购记录（如西安交通大学第二附属医院 WXZB(2024)-016 项目）。",
     },
     related_statistic_ids: ["STAT-TRD-MRI-HS8", "STAT-ENT-UIH-RD-RATIO"],
   },
@@ -646,9 +646,9 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-TRD-PARTNER-CR3",
     slug: "medtech-key-categories-import-partner-cr3",
-    version: "2026.10.1",
-    content_hash: "sha256-trd-cr3-2026101",
-    published_at: "2026-11-26T10:00:00Z",
+    version: "2026.10.2",
+    content_hash: "sha256-7aa013481cb1948d80d6ba5b",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["trade", "overview"],
@@ -701,23 +701,23 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
       {
         organization: "中华人民共和国海关总署",
         document_title: "海关统计在线查询平台（MDES 202601 字典 164 码伙伴分组快照）",
-        page_or_section: "2026-YTD-10 集中度矩阵",
+        page_or_section: "2026 年 1–10 月集中度统计表",
         source_published_at: "2026-11-26",
       },
     ],
     coverage: {
       time_span: "2026 年 1–10 月",
       geographic_scope: "中国大陆关境",
-      sample_scope: "164 项 8 位 HS 医疗器械税号",
+      sample_scope: "164 项 8 位海关医疗器械税号",
     },
     related_statistic_ids: ["STAT-TRD-MRI-HS8"],
   },
   {
     statistic_id: "STAT-GROWTH-MEDTECH-YOY",
     slug: "china-medtech-export-and-domestic-reg-growth-rate",
-    version: "2026.09.1",
-    content_hash: "sha256-growth-medtech-2026091",
-    published_at: "2026-10-20T08:00:00Z",
+    version: "2026.09.2",
+    content_hash: "sha256-4bf6fefb411f4e3af76ec2d3",
+    published_at: "2026-11-29T08:00:00Z",
     indicator_refs: { v3_seqs: ["01", "38"], v12_codes: ["TRD-002", "REG-001"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
@@ -761,7 +761,7 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
     sources: [
       {
         organization: "中华人民共和国海关总署",
-        document_title: "MDES 2022–2026 五年实采全量台账（release 20bd2985）",
+        document_title: "中国海关 2022–2026 年医疗器械月度实采归档台账（发布版本 20bd2985）",
         page_or_section: "年度总规模核验表",
         source_published_at: "2026-11-26",
       },
@@ -769,7 +769,7 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
     coverage: {
       time_span: "2023 – 2025（基期含 2022）",
       geographic_scope: "中国大陆关境",
-      sample_scope: "164 项 8 位 HS 税号实采汇总",
+      sample_scope: "164 项 8 位海关税号实采汇总",
     },
     related_statistic_ids: ["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"],
   },
@@ -844,8 +844,22 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
 ];
 
 /**
- * 历史归档版本快照：用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”（Acceptance Task 4）
+ * 历史归档版本快照：
+ * 1) STAT-ENT-UIH-RD-RATIO@2025.06.1 用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”（Acceptance Task 4）；
+ * 2) 其余 5 条快照逐字保留 main@41c327e 已发布版本与原始 content_hash，确保已发布版本在新旧数据库与离线演示中绝对不可变。
  */
+const findSeedStat = (id: string): Statistic => {
+  const found = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
+  if (!found) throw new Error(`Missing seed statistic: ${id}`);
+  return found;
+};
+
+const SEED_MRI_HS8 = findSeedStat("STAT-TRD-MRI-HS8");
+const SEED_PROVINCE_STOCK = findSeedStat("STAT-REG-PROVINCE-STOCK");
+const SEED_MKT_MRI = findSeedStat("STAT-MKT-MRI-PROCUREMENT");
+const SEED_PARTNER_CR3 = findSeedStat("STAT-TRD-PARTNER-CR3");
+const SEED_GROWTH_YOY = findSeedStat("STAT-GROWTH-MEDTECH-YOY");
+
 export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
   {
     ...V2_SEED_STATISTICS[0]!,
@@ -880,6 +894,78 @@ export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
       time_span: "2021 – 2024",
       geographic_scope: "集团全球合并范围（总部：上海）",
       sample_scope: "上海联影医疗科技股份有限公司 2024 年年度报告归档快照",
+    },
+  },
+  {
+    ...SEED_MRI_HS8,
+    version: "2026.10.1",
+    content_hash: "sha256-trd-mri-hs8-2026101",
+    published_at: "2026-11-26T10:00:00Z",
+    subtitle: "HS 90181310（成套装置）与 90181390（零件） · 2022–2026 年 1–10 月 · 单位：百万美元",
+    visualization: {
+      ...SEED_MRI_HS8.visualization,
+      metric_modes: [
+        {
+          ...SEED_MRI_HS8.visualization.metric_modes![0]!,
+          subtitle_override: "HS 90181310 与 90181390 海关美元原值折算 · 单位：百万美元",
+        },
+        SEED_MRI_HS8.visualization.metric_modes![1]!,
+      ],
+    },
+    sources: [
+      {
+        ...SEED_MRI_HS8.sources[0]!,
+        document_title: "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
+      },
+    ],
+  },
+  {
+    ...SEED_PROVINCE_STOCK,
+    version: "2026.09.1",
+    content_hash: "sha256-prov-stock-2026091",
+    published_at: "2026-10-15T08:00:00Z",
+    subtitle: "截至 2026 年 9 月末时点存量 · Top 8 省市 · 单位：件",
+  },
+  {
+    ...SEED_MKT_MRI,
+    version: "2026.10.1",
+    content_hash: "sha256-mkt-mri-proc-2026101",
+    published_at: "2026-11-20T08:00:00Z",
+    coverage: {
+      ...SEED_MKT_MRI.coverage,
+      limitations: "单笔公开成交核查请直接查阅 /markets 招采明细表（如西安交大二附院 WXZB(2024)-016 项目）。",
+    },
+  },
+  {
+    ...SEED_PARTNER_CR3,
+    version: "2026.10.1",
+    content_hash: "sha256-trd-cr3-2026101",
+    published_at: "2026-11-26T10:00:00Z",
+    sources: [
+      {
+        ...SEED_PARTNER_CR3.sources[0]!,
+        page_or_section: "2026-YTD-10 集中度矩阵",
+      },
+    ],
+    coverage: {
+      ...SEED_PARTNER_CR3.coverage,
+      sample_scope: "164 项 8 位 HS 医疗器械税号",
+    },
+  },
+  {
+    ...SEED_GROWTH_YOY,
+    version: "2026.09.1",
+    content_hash: "sha256-growth-medtech-2026091",
+    published_at: "2026-10-20T08:00:00Z",
+    sources: [
+      {
+        ...SEED_GROWTH_YOY.sources[0]!,
+        document_title: "MDES 2022–2026 五年实采全量台账（release 20bd2985）",
+      },
+    ],
+    coverage: {
+      ...SEED_GROWTH_YOY.coverage,
+      sample_scope: "164 项 8 位 HS 税号实采汇总",
     },
   },
 ];
@@ -1000,7 +1086,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     summary_fields: [
       { label: "制造商", value: "上海联影医疗科技股份有限公司", href: "/enterprises/united-imaging" },
       { label: "主磁场强度", value: "3.0 T 超导磁体", href: "https://global.united-imaging.com/zh-cn/product-service/products/mr" },
-      { label: "关联注册证", value: "国械注准20223061141（同证覆盖系列型号核验样本）", href: "/regulation/registrations?q=国械注准20223061141" },
+      { label: "关联注册证", value: "国械注准20223061141（同证覆盖系列型号）", href: "/regulation/registrations?q=国械注准20223061141" },
       { label: "患者孔径", value: "70 cm 大孔径" },
     ],
     detail: {
@@ -1116,7 +1202,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     tags: ["注册证", "创新审查获批", "第三类", "磁共振", "CQZ2200057"],
     summary_fields: [
       { label: "注册证编号", value: "国械注准20223061141" },
-      { label: "器审受理号", value: "CQZ2200057（独立列示）", href: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4" },
+      { label: "器审受理号", value: "CQZ2200057", href: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4" },
       { label: "注册人", value: "上海联影医疗科技股份有限公司", href: "/enterprises/united-imaging" },
       { label: "覆盖型号（2项）", value: "uMR Jupiter、uMR 880", href: "/products/umr-jupiter" },
     ],
@@ -1208,7 +1294,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     period: "2024-05",
     category: "mri",
     subkind: "guideline",
-    tags: ["审查指导原则", "磁共振", "YY 9706.233-2021", "手术机器人关联检索"],
+    tags: ["审查指导原则", "磁共振", "YY 9706.233-2021"],
     summary_fields: [
       { label: "发布机关", value: "国家药监局医疗器械技术审评中心（CMDE）" },
       { label: "引用安全标准", value: "YY 9706.233-2021", href: "/standards?q=YY+9706.233-2021" },
@@ -1289,7 +1375,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     id: "deal-henan-lankao-2023",
     kind: "market_deal",
     slug: "henan-mri-publicity-2043880",
-    title: "河南省政府采购磁共振成像系统合同与注册证核验样本",
+    title: "河南省政府采购磁共振成像系统合同公示",
     subtitle: "河南省政府采购网公示 · 关联国械注准20223061141 与 uMR Jupiter 型号",
     code: "HN-ZFCG-2043880",
     region: "河南",
@@ -1694,7 +1780,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       effective_date: "2023-05-01",
       replaces: "YY 0319-2008",
       correction_notice:
-        "原前端静态示例误写为“GB 9706.233-2020（强制性国标）”；经全国标准信息公共服务平台核实，医疗诊断用磁共振设备安全专用现行标准为强制性行业标准 YY 9706.233-2021。",
+        "旧检索词 GB 9706.233-2020 已按现行强制性行业标准纠偏为 YY 9706.233-2021；经全国标准信息公共服务平台核实，医疗诊断用磁共振设备安全专用现行标准为 YY 9706.233-2021，自 2023 年 5 月 1 日起实施并代替 YY 0319-2008。",
       referenced_by: [
         { label: "uMR Jupiter 型号档案", href: "/products/umr-jupiter" },
         { label: "5T 超导磁共振技术路线", href: "/technologies?q=磁共振" },
@@ -1862,14 +1948,14 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     summary_fields: [
       { label: "出版期次", value: "2026 年第 3 期（总第 3 期）" },
       { label: "发布日期", value: "2026-11-15" },
-      { label: "锁定统计快照", value: "STAT-ENT-UIH-RD-RATIO@2026.06.1、STAT-TRD-MRI-HS8@2026.10.1" },
+      { label: "锁定统计版本", value: "联影医疗研发投入占比（2026.06.1）、磁共振整机与零件进口（2026.10.1）" },
     ],
     detail: {
       issue_label: "2026 年第 3 期",
       published_date: "2026-11-15",
       coverage_period: "2022–2026 年 10 月",
       core_conclusion:
-        "5.0T 超高场全身磁共振已完成从创新审评获批（国械注准20223061141）到西北、华南三甲医院商业化落地的闭环；龙头企业联影医疗 2025 年研发投入强度保持在 18.99% 的高位，而海关端核磁共振零件进口额（3.12 亿美元）仍高于成套整机（2.63 亿美元），超导与射频核心部件自主化仍是下一阶段攻关重心。",
+        "5.0T 超高场全身磁共振已从创新审评获批（国械注准20223061141）进入西北、华南三甲医院公开采购与临床启用阶段；联影医疗 2025 年研发投入占营业收入比例为 18.99%，而海关核磁共振零件进口额（3.12 亿美元）仍高于成套整机（2.63 亿美元），超导与射频核心部件自主化仍是下一阶段重点。",
       chapters: [
         {
           chapter_no: "第一章",
@@ -1903,7 +1989,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
           body: "从注册审评技术参数、政府采购中标单价到卫健部门启用公告，多源公开证据可逐笔交叉核验。",
           pinned_statistics: [{ statistic_id: "STAT-MKT-MRI-PROCUREMENT", version: "2026.10.1" }],
           source_refs: [
-            { label: "uMR Jupiter 型号详情与证据链", href: "/products/umr-jupiter" },
+            { label: "uMR Jupiter 型号详情与公开出处", href: "/products/umr-jupiter" },
             { label: "西安交大二附院 WXZB(2024)-016 采购记录", href: "/markets?category=mri&region=陕西&period=2024" },
           ],
         },
@@ -1928,7 +2014,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     summary_fields: [
       { label: "出版期次", value: "2026 年第 2 期" },
       { label: "发布日期", value: "2026-08-20" },
-      { label: "锁定统计快照", value: "STAT-TRD-PARTNER-CR3@2026.10.1" },
+      { label: "锁定统计版本", value: "医疗器械进口伙伴集中度（2026.10.1）" },
     ],
     detail: {
       issue_label: "2026 年第 2 期",
@@ -1942,7 +2028,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
           judgment: "4 个重点医疗器械大类进口 CR3 高于 70% 参考线。",
           body: "按伙伴国分组计算的 CR3 与 HHI 指标识别出单一来源依赖度较高的细分税号。",
           pinned_statistics: [{ statistic_id: "STAT-TRD-PARTNER-CR3", version: "2026.10.1" }],
-          source_refs: [{ label: "进入进出口贸易全景监测", href: "/trade" }],
+          source_refs: [{ label: "查看进出口贸易数据", href: "/trade" }],
         },
       ],
     },
@@ -1953,7 +2039,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
 
 export const V2_SEED_ENTITY_RELATIONS: readonly EntityRelation[] = [
   { from_id: "reg-cert-20223061141", to_id: "mdl-umr-jupiter", rel_type: "covers_model", note: "注册证覆盖型号" },
-  { from_id: "reg-cert-20223061141", to_id: "mdl-umr-880", rel_type: "covers_model", note: "同证多型号核验样本" },
+  { from_id: "reg-cert-20223061141", to_id: "mdl-umr-880", rel_type: "covers_model", note: "注册证覆盖同系列型号" },
   { from_id: "mdl-umr-jupiter", to_id: "ent-united-imaging", rel_type: "manufactured_by", note: "制造商" },
   { from_id: "mdl-umr-880", to_id: "ent-united-imaging", rel_type: "manufactured_by", note: "制造商" },
   { from_id: "mdl-umr-jupiter", to_id: "deal-xjefy-2024-016", rel_type: "procured_in", note: "西安交大二附院公开采购" },

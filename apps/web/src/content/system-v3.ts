@@ -44,6 +44,16 @@ export const DATA_FORM_LABEL: Record<DataForm, string> = {
   text: "文本",
 };
 
+/** 将更新频度规范化为完整更新说明，避免出现“不定期度更新”等错误拼接 */
+export function formatIndicatorFrequency(frequency: string): string {
+  const trimmed = frequency.trim();
+  if (!trimmed) return "按发布周期更新";
+  if (trimmed === "日" || trimmed === "周" || trimmed === "月" || trimmed === "季" || trimmed === "年") {
+    return `${trimmed}度更新`;
+  }
+  return trimmed.endsWith("更新") ? trimmed : `${trimmed}更新`;
+}
+
 export const SYSTEM_NOTE =
   "序号沿用《指标体系 V2.0》编排（删减 17、18、31、33、34 五项后未重排），故在 01–38 之间保持稳定编码。";
 
@@ -67,7 +77,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/regulation/registrations",
     subpageLabel: "进入注册与准入库",
     summary: "覆盖第一类备案、第二/三类注册证、创新特别审查、优先审批及临床试验登记。",
-    headlineMetric: "三类首次注册 2,814 件（同比 +9.6%）；创新获批 49 件",
+    headlineMetric: "2025 年境内三类首次注册 2,386 件（同比 +12.87%）；创新获批 73 件",
   },
   {
     id: "l1-prd",
@@ -77,7 +87,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/products",
     subpageLabel: "进入产品与型号库",
     summary: "覆盖医疗器械唯一标识（UDI）规格型号、产品技术档案、政府招采成交价与大型医用设备配置装机。",
-    headlineMetric: "UDI 规格型号明细入库 186.4 万条，覆盖注册证 9.7 万张",
+    headlineMetric: "2025 年医用磁共振市场规模 124.6 亿元；收录 3 项代表型号与公开采购记录",
   },
   {
     id: "l1-ent",
@@ -87,7 +97,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/enterprises",
     subpageLabel: "进入企业研究库",
     summary: "覆盖生产经营主体、企业持证产品线、专精特新与制造业单项冠军、上市企业年报及研发检测临床机构。",
-    headlineMetric: "制造业单项冠军 27 家/项；医疗器械上市企业样本池 172 家",
+    headlineMetric: "收录 6 家代表上市企业与 4 家服务机构；联影医疗研发投入占比 18.99%",
   },
   {
     id: "l1-pol",
@@ -97,7 +107,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/policies",
     subpageLabel: "进入产业政策库",
     summary: "覆盖国家及地方产业政策条款、注册审查指导原则、科技专项/首台套/揭榜挂帅及药监工信医保年度统计。",
-    headlineMetric: "现行注册审查指导原则 506 份；国家及地方政策条款 418 份",
+    headlineMetric: "现行注册审查指导原则 682 项；收录国务院设备更新等政策条款与官方年报",
   },
   {
     id: "l1-ip",
@@ -107,7 +117,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/standards",
     subpageLabel: "进入技术标准库",
     summary: "覆盖医疗器械企业发明专利申请与授权、国内外临床科研论文及医疗器械国家标准/行业标准条款。",
-    headlineMetric: "二期规划接入（企业专利清单、科研论文与 GB/YY 现行标准库）",
+    headlineMetric: "已收录 YY 9706.233-2021 等强制性标准；专利与论文目录持续补充",
   },
   {
     id: "l1-trd",
@@ -116,8 +126,8 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     shortName: "海关进出口贸易",
     subpageHref: "/trade",
     subpageLabel: "进入进出口贸易库",
-    summary: "按海关 HS 编码、贸易方向、伙伴国与月度汇总医疗器械进出口规模、品类结构及来源国集中度。",
-    headlineMetric: "前三季度出口 312.6 亿美元（+6.6%），进口 268.4 亿美元（-2.1%）",
+    summary: "按 8 位海关税号、贸易方向、伙伴国与月度汇总医疗器械进出口规模、品类结构及来源国集中度。",
+    headlineMetric: "2025 年医疗器械出口 673.74 亿美元（同比 +2.30%），覆盖 164 项 8 位海关税号",
   },
 ] as const;
 
@@ -227,7 +237,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     dimensions: ["试验登记号", "产品类别", "申办方", "试验医院", "地区与年度"],
     grain: "一个临床试验登记号及修订版本一条记录",
     entityKeys: "试验登记号 → 申办企业信用代码 → 临床试验机构备案号",
-    boundary: "仅凭试验项目名称相近不能直接认定对应某张上市注册证，须有明确批件或申办链路佐证。",
+    boundary: "仅凭试验项目名称相近不能直接认定对应某张上市注册证，须有明确批件或申办证明材料佐证。",
     relatedSeqs: ["02", "20", "22"],
     v12Codes: ["INN-040"],
     subpageHref: "/regulation/registrations",
@@ -275,7 +285,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["detail", "text"],
     recordWhat:
-      "从公开的产品注册技术审评报告、产品说明书等原始文档提取适用范围、结构及组成、工作原理和关键性能参数，整理为可检索的结构化 JSON。",
+      "从公开的产品注册技术审评报告、产品说明书等原始文档提取适用范围、结构及组成、工作原理和关键性能参数，整理为可检索的结构化条目。",
     canAnswer: [
       "哪些国产 CT 或磁共振产品已采用特定探测器或超导磁体构型？",
       "对应型号的公开技术说明与适用范围原文出处在哪一页？",
@@ -493,7 +503,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["stat", "text"],
     recordWhat:
-      "将上市企业年度报告 PDF 中的合并利润表、主营业务分部附注解析为带页码溯源的 JSON，提取总营收、医疗器械业务分部收入、毛利率与归母净利润。",
+      "从上市企业年度报告的合并利润表与主营业务分部附注提取总营收、医疗器械业务分部收入、毛利率与归母净利润，并保留原文页码定位。",
     canAnswer: [
       "近五年医疗器械上市龙头企业营收增速与毛利率中位数如何变化？",
       "剔除药品或医疗服务非器械分部后，企业真实医疗器械业务规模是多少？",
@@ -522,7 +532,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     recordWhat:
       "解析上市企业年报中的研发投入总额、费用化与资本化研发支出、研发投入占营收比例、研发人员数量及占比。",
     canAnswer: [
-      "科创板与主板医疗器械上市企业的平均研发投入强度（R&D/营收）相差多少？",
+      "科创板与主板医疗器械上市企业的平均研发投入占比相差多少？",
       "头部企业研发费用增长是否同步伴随研发人员规模扩张？",
     ],
     dimensions: ["上市企业", "会计年度", "研发支出构成（费用化/资本化）", "研发人员占比"],
@@ -684,7 +694,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["detail", "text"],
     recordWhat:
-      "将国务院、国家药监局、工信部、卫健委、医保局及重点省市发布的医疗器械相关政策原件解析为条款级 JSON，提取发文字号、适用对象、支持举措与有效期限（一期优先纳入国家级政策）。",
+      "从国务院、国家药监局、工信部、卫健委、医保局及重点省市发布的医疗器械相关政策原文中按条款拆解，提取发文字号、适用对象、支持举措与有效期限（首批纳入国家级政策）。",
     canAnswer: [
       "近期国家部委与重点省市针对高端医疗装备创新审批、首台套推广出台了哪些具体扶持条款？",
       "各项政策明确了哪些资助条件、责任部门与有效期？",
@@ -717,7 +727,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
       "相关指导原则在哪一章节对动物试验或临床评价路径作出了具体规定？",
     ],
     dimensions: ["通告文号与版本", "适用器械分类目录", "章节条款", "技术/临床审评要求"],
-    grain: "一份指导原则文件 × 修订版次 × 章节条款（原件与解析 JSON 成对保存）",
+    grain: "一份指导原则文件 × 修订版次 × 章节条款（原文与结构化条款成对保存）",
     entityKeys: "指导原则编号 → 6位医疗器械分类编码 → 关联注册产品（01/02号）",
     boundary: "注册审查指导原则属于技术审评指导性文件，法律约束层级不同于强制性国家/行业标准（37号）。",
     relatedSeqs: ["01", "02", "06", "37"],
@@ -825,7 +835,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
       "本系统明细库汇总值与药监年报官方统计值的口径差异率是否在 ±1% 以内？",
     ],
     dimensions: ["报告年度", "官方统计表号", "管理类别与审批类型", "省份地区"],
-    grain: "一官方报告年度 × 统计表项（原件 PDF 与解析对账 JSON 成对留存）",
+    grain: "一官方报告年度 × 统计表项（原文文件与对账数据成对留存）",
     entityKeys: "年报指标项 → 本库 01/02/03/09 号同口径聚合结果",
     boundary: "官方年报统计数与日常网页公开明细采集数须双列并存展示对账差异，严禁无说明地互相覆盖。",
     relatedSeqs: ["01", "02", "03", "09"],
@@ -852,7 +862,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
       "监管年报重点提示了哪些品类器械的临床使用风险？",
     ],
     dimensions: ["报告年度", "管理类别", "器械品类构成", "报告来源主体"],
-    grain: "一年度公报 × 统计维度（原件与解析 JSON 成对保存）",
+    grain: "一年度公报 × 统计分组（原文与结构化数据成对保存）",
     entityKeys: "公报统计分类 → 医疗器械分类目录大类",
     boundary: "不良事件报告数量受临床监测上报覆盖率提升影响，缺少临床实际使用人次分母时不得直接解释为产品故障率上升。",
     relatedSeqs: ["01", "28"],
@@ -1012,7 +1022,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "汇总按海关 HS 8位/6位商品编码、贸易方向（进口/出口）、贸易伙伴国家/地区及月度组织的医疗器械海关统计表，计算进出口金额、品类结构及来源国/目的国集中度（CR3/CR5）。",
+      "汇总按 8 位与 6 位海关税号、贸易方向（进口/出口）、贸易伙伴国家或地区及月度组织的医疗器械海关统计表，计算进出口金额、品类结构及来源国或目的国集中度（CR3/CR5）。",
     canAnswer: [
       "近五年我国医疗器械进出口总额、贸易顺差及五大品类结构如何演变？",
       "高端医学影像整机与核心零部件进口是否高度集中于少数来源国（CR3）？",

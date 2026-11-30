@@ -1,17 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { IconCheck, IconCopy, IconExternalLink, IconLock, IconRefresh } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconExternalLink, IconRefresh } from "@tabler/icons-react";
 import type {
   CatalogRecord,
   ReportChapterSpec,
 } from "@mdes/shared";
 import {
   Breadcrumbs,
-  Descriptions,
   EmptyState,
   Notice,
   SectionTitle,
-  Tag,
   TextLink,
 } from "@/components/itei";
 import { QueryError } from "@/components/layout/query-error";
@@ -66,54 +64,35 @@ function ReportPinnedStatisticBlock({
               重试读取
             </Button>
             <Button asChild variant="ghost" size="sm">
-              <Link to={pinnedHref}>前往统计工作台核查</Link>
+              <Link to={pinnedHref}>前往统计详情核查</Link>
             </Button>
           </div>
         }
       >
-        为严格兑现出版物锁版抗修订漂移承诺，在锁定快照加载失败或版本缺失时禁用本地未锁版种子回退。原因：{errText}
+        为确保出版物数据不随后续修订漂移，在锁定快照加载失败或版本缺失时禁用本地未锁版种子回退。原因：{errText}
       </Notice>
     );
   }
 
   const isHistorical = detailQuery.data?.is_historical_version ?? false;
   const latestVersion = detailQuery.data?.latest_version ?? statistic.version;
+  const hasNewerRevision = isHistorical || latestVersion !== statistic.version;
+  const footnote = hasNewerRevision
+    ? `锁定版本 v${statistic.version}（已有新版 v${latestVersion}）`
+    : `锁定版本 v${statistic.version}`;
 
   return (
-    <div className="grid gap-2.5">
-      <StatisticFigure
-        id={`fig-report-${statisticId.toLowerCase()}`}
-        eyebrow={`出版物锁定统计快照 · ${statisticId} · 锁定版本 v${pinnedVersion}`}
-        statistic={statistic}
-        titleHref={pinnedHref}
-        height={288}
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-2.5 caption text-ink">
-        <div className="flex flex-wrap items-center gap-2">
-          <IconLock size={14} className="text-brand-navy" aria-hidden="true" />
-          <span className="font-semibold text-brand-navy">
-            版本永久锁定：v{statistic.version}
-          </span>
-          {isHistorical && (
-            <span className="text-ink-muted">
-              （该统计后续已发布独立修订版 v{latestVersion}，本章节严格保持原出版快照数据不变）
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <TextLink to={pinnedHref} className="font-semibold">
-            打开当期锁定统计工作台（v{pinnedVersion}） →
-          </TextLink>
-          {isHistorical && (
-            <TextLink to={`/statistics/${encodeURIComponent(statisticId)}`}>
-              对照最新修订版（v{latestVersion}）
-            </TextLink>
-          )}
-        </div>
-      </div>
-    </div>
+    <StatisticFigure
+      id={`fig-report-${statisticId.toLowerCase()}`}
+      variant="embedded"
+      eyebrow={`研究报告锁定快照 · ${statisticId} · v${pinnedVersion}`}
+      statistic={statistic}
+      titleHref={pinnedHref}
+      footnote={footnote}
+      compareLatestHref={hasNewerRevision ? `/statistics/${encodeURIComponent(statisticId)}` : undefined}
+      compareLatestLabel="对照最新版"
+      height={288}
+    />
   );
 }
 
@@ -193,6 +172,15 @@ export default function ReportDetailPage() {
     );
   }
 
+  const metaLine = [
+    issueLabel,
+    publishedDate ? `发布于 ${publishedDate}` : "",
+    coveragePeriod ? `覆盖 ${coveragePeriod}` : "",
+    record.category ?? "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
       {/* 报告刊头与出版元数据 */}
@@ -207,12 +195,7 @@ export default function ReportDetailPage() {
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Tag tone="info">{issueLabel}</Tag>
-              {record.code && <span className="code text-brand-navy">{record.code}</span>}
-              {record.category && <Tag>{record.category}</Tag>}
-            </div>
-
+            {metaLine && <p className="caption text-ink-muted">{metaLine}</p>}
             <h1 className="title-page text-ink">{record.title}</h1>
             <p className="body text-ink-muted">{record.subtitle}</p>
           </div>
@@ -221,36 +204,23 @@ export default function ReportDetailPage() {
             {copiedReportCitation ? (
               <>
                 <IconCheck size={15} aria-hidden="true" />
-                已复制报告引用
+                已复制引用
               </>
             ) : (
               <>
                 <IconCopy size={15} aria-hidden="true" />
-                复制报告标准引用
+                复制报告引用
               </>
             )}
           </Button>
         </div>
 
-        <Descriptions
-          columns={3}
-          items={[
-            { term: "出版期次", value: issueLabel || "—" },
-            { term: "正式发布日期", value: publishedDate || "—" },
-            { term: "统计数据覆盖期", value: coveragePeriod || "—" },
-          ]}
-        />
-
         {coreConclusion && (
-          <div className="border-l-4 border-brand-red bg-surface-sunken px-5 py-4">
-            <p className="label text-brand-navy">核心研判结论提要</p>
-            <p className="mt-1.5 body-lg text-ink">{coreConclusion}</p>
-          </div>
+          <p className="border-l-2 border-brand-navy pl-4 body text-ink">{coreConclusion}</p>
         )}
 
         {chapters.length > 0 && (
           <nav aria-label="报告章节导航" className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="label text-ink-muted">章节直达：</span>
             {chapters.map((ch, idx) => (
               <a
                 key={ch.chapter_no}

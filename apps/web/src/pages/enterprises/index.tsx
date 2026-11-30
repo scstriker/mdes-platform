@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
-import { IconChartBar, IconRotate, IconX } from "@tabler/icons-react";
+import { IconRotate, IconX } from "@tabler/icons-react";
 import {
   matchesQuery,
   V2_SEED_CATALOG_RECORDS,
@@ -8,14 +8,12 @@ import {
   type CatalogRecord,
 } from "@mdes/shared";
 import {
-  Breadcrumbs,
   DataTable,
   Notice,
-  SectionTitle,
-  Tag,
   TextLink,
   type DataTableColumn,
 } from "@/components/itei";
+import { PageHead } from "@/components/layout/page-head";
 import { StatisticFigure } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,10 +37,9 @@ function findSeedStat(id: string) {
 }
 
 /**
- * 医疗器械企业主体库与多企业横向对标页（/enterprises）：
- * - 仅列示生产与上市企业法人主体；研发创新、检验检测与 GCP 机构迁至独立 /institutions 并保留醒目引导；
- * - 旧省域集聚与研发密度图锚点（#fig-enterprises-provinces / #fig-enterprises-density）平滑导向产业总览对应统计；
- * - 完整保留 ?group=ashare|champion|hk、?province=上海、?q= 书签语义，并支持勾选 2–5 家企业启动多企对标。
+ * 医疗器械企业档案页（/enterprises）：
+ * - 完整保留 ?group=ashare|champion|hk、?province=、?q= 筛选与旧锚点迁移；
+ * - 支持真实勾选 2–5 家企业或通过 ?compare= 启动多企业横向对标。
  */
 export default function EnterprisesPage() {
   const location = useLocation();
@@ -62,10 +59,10 @@ export default function EnterprisesPage() {
     return <Navigate to={`/institutions${qs ? `?${qs}` : ""}`} replace />;
   }
   if (location.hash === "#fig-enterprises-provinces") {
-    return <Navigate to="/#fig-overview-provinces" replace />;
+    return <Navigate to="/statistics/STAT-REG-PROVINCE-STOCK" replace />;
   }
   if (location.hash === "#fig-enterprises-density") {
-    return <Navigate to="/#fig-overview-density" replace />;
+    return <Navigate to="/statistics/STAT-REG-DENSITY-PER100" replace />;
   }
 
   const selectedSlugs = useMemo(
@@ -119,26 +116,50 @@ export default function EnterprisesPage() {
       .filter((e): e is CatalogRecord => Boolean(e));
   }, [selectedSlugs, allEnterprises]);
 
-  function updateParams(updates: Record<string, string | null>) {
-    const next = new URLSearchParams(searchParams);
-    for (const [k, v] of Object.entries(updates)) {
-      if (!v || v === "all") next.delete(k);
-      else next.set(k, v);
-    }
-    setSearchParams(next, { replace: true });
-  }
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(updates)) {
+            if (!v || v === "all") next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
-  function toggleCompareEnterprise(slug: string) {
-    const exists = selectedSlugs.includes(slug);
-    let next: string[];
-    if (exists) {
-      next = selectedSlugs.filter((s) => s !== slug);
-    } else {
-      if (selectedSlugs.length >= 5) return;
-      next = [...selectedSlugs, slug];
-    }
-    updateParams({ compare: next.length > 0 ? next.join(",") : null });
-  }
+  const toggleCompareEnterprise = useCallback(
+    (slug: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const current = (next.get("compare") ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 5);
+          const exists = current.includes(slug);
+          let updated: string[];
+          if (exists) {
+            updated = current.filter((s) => s !== slug);
+          } else {
+            if (current.length >= 5) return prev;
+            updated = [...current, slug];
+          }
+          if (updated.length > 0) next.set("compare", updated.join(","));
+          else next.delete("compare");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   function resetAllFilters() {
     setSearchParams(new URLSearchParams(), { replace: true });
@@ -173,23 +194,19 @@ export default function EnterprisesPage() {
       },
       {
         key: "title",
-        title: "企业全称与主营医疗装备产线",
+        title: "企业全称与主营业务",
         primary: true,
         cell: (row) => {
           const business = row.summary_fields.find((f) => f.label.includes("主营"))?.value ?? row.subtitle;
+          const metaLine = [row.tags.includes("champion") ? "制造业单项冠军" : "", business]
+            .filter(Boolean)
+            .join(" · ");
           return (
-            <div className="grid min-w-0 gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <TextLink to={`/enterprises/${encodeURIComponent(row.slug)}`} className="font-semibold text-brand-navy">
-                  {row.title}
-                </TextLink>
-                {row.tags.includes("champion") && (
-                  <Tag size="sm" tone="info">
-                    单项冠军
-                  </Tag>
-                )}
-              </div>
-              <p className="truncate caption text-ink-muted">{business}</p>
+            <div className="grid min-w-0 gap-0.5">
+              <TextLink to={`/enterprises/${encodeURIComponent(row.slug)}`} className="font-semibold text-brand-navy">
+                {row.title}
+              </TextLink>
+              <p className="truncate caption text-ink-muted">{metaLine}</p>
             </div>
           );
         },
@@ -197,10 +214,10 @@ export default function EnterprisesPage() {
       {
         key: "board",
         title: "上市板块",
-        colClassName: "w-36",
+        colClassName: "w-32",
         cell: (row) => {
           const board = typeof row.detail?.board === "string" ? row.detail.board : (row.subkind ?? "—");
-          return <Tag size="sm">{board}</Tag>;
+          return <span className="body-sm text-ink-muted">{board}</span>;
         },
       },
       {
@@ -210,7 +227,7 @@ export default function EnterprisesPage() {
       },
       {
         key: "metrics",
-        title: "2025 营收与研发强度（年报口径）",
+        title: "2025 营收与研发占比（年报口径）",
         colClassName: "w-64",
         cell: (row) => {
           const rev = typeof row.detail?.revenue_2025_cny_100m === "number" ? row.detail.revenue_2025_cny_100m : null;
@@ -220,7 +237,7 @@ export default function EnterprisesPage() {
             <div className="grid gap-0.5 tabular-nums">
               <span className="body-sm font-semibold text-ink">
                 {rev !== null ? `${rev.toFixed(1)} 亿元` : "—"}
-                {rd !== null ? ` · R&D ${rd.toFixed(2)}%` : ""}
+                {rd !== null ? ` · 研发占比 ${rd.toFixed(2)}%` : ""}
               </span>
               <span className="caption text-ink-muted">
                 {ovs !== null ? `境外收入占比 ${ovs.toFixed(2)}%` : row.period ?? "2025 年报"}
@@ -230,123 +247,90 @@ export default function EnterprisesPage() {
         },
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedSlugs],
+    [selectedSlugs, toggleCompareEnterprise],
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      {/* 页头、机构名录分流提示与筛选区 */}
-      <header className="grid gap-5 border-b border-border pb-6">
-        <Breadcrumbs items={[{ label: "产业总览", href: "/" }, { label: "企业主体库" }]} />
+    <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
+      <PageHead
+        title="企业档案"
+        link={{
+          label: "机构名录",
+          to: `/institutions${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`,
+        }}
+      />
 
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="grid gap-1.5">
-            <p className="label text-brand-navy">法人主体与财报披露口径核验 · 支持 2–5 家企业横向对标</p>
-            <h1 className="title-page text-ink">医疗器械重点生产与上市企业库</h1>
-            <p className="body text-ink-muted">
-              按统一社会信用代码与证券披露主体建档，直连代表产品型号、分产品线营收、研发投入强度及经审计年度报告原文页码。
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {comparedEnterprises.length < 2 && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => updateParams({ compare: "united-imaging,mindray,sonoscape,iray,wandong" })}
+      {/* 单行筛选栏 */}
+      <div
+        role="region"
+        aria-label="企业筛选"
+        className="flex flex-col gap-3 border border-border bg-surface-sunken p-3 lg:flex-row lg:items-center"
+      >
+        <div role="group" aria-label="企业板块与资质筛选" className="flex flex-wrap items-center gap-1.5">
+          {GROUP_TABS.map((t) => {
+            const active = group === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateParams({ group: t.id === "all" ? null : t.id })}
+                className={cn(
+                  "h-9 cursor-pointer border px-3 body-sm font-semibold transition-colors focus-ring",
+                  active
+                    ? "border-brand-navy bg-brand-navy text-on-brand"
+                    : "border-border bg-surface text-ink hover:border-brand-navy hover:text-brand-navy",
+                )}
               >
-                <IconChartBar size={15} aria-hidden="true" />
-                加载 5 家影像龙头对标样本
-              </Button>
-            )}
-            {hasActiveFilter && (
-              <Button variant="ghost" size="sm" onClick={resetAllFilters}>
-                <IconRotate size={14} aria-hidden="true" />
-                重置筛选
-              </Button>
-            )}
-          </div>
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* 服务机构与省域统计分流导引条 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-2.5 body-sm">
-          <span className="text-ink">
-            找检验检测、GCP 临床试验或研发平台？{" "}
-            <TextLink
-              to={`/institutions${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`}
-              className="font-semibold"
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="sm:w-36">
+            <label htmlFor="ent-province-filter" className="sr-only">
+              注册省市
+            </label>
+            <select
+              id="ent-province-filter"
+              value={province}
+              onChange={(e) => updateParams({ province: e.target.value || null })}
+              className={cn(controlClass, "h-9 body-sm")}
             >
-              前往机构名录 →
-            </TextLink>
-          </span>
-          <TextLink to="/#fig-overview-provinces" className="caption font-semibold">
-            查看各省三类有效注册证存量与企业持证密度 →
-          </TextLink>
-        </div>
-
-        {/* 分组切换与省市/关键词筛选 */}
-        <div className="grid gap-4 border border-border bg-surface p-4">
-          <div role="tablist" aria-label="企业板块与资质筛选" className="flex flex-wrap gap-2">
-            {GROUP_TABS.map((t) => {
-              const active = group === t.id;
-              return (
-                <button
-                  key={t.id}
-                  role="tab"
-                  type="button"
-                  aria-selected={active}
-                  onClick={() => updateParams({ group: t.id === "all" ? null : t.id })}
-                  className={cn(
-                    "cursor-pointer border px-3.5 py-1.5 body-sm font-semibold transition-colors focus-ring",
-                    active
-                      ? "border-brand-navy bg-brand-navy text-on-brand"
-                      : "border-border bg-surface text-ink hover:border-brand-navy hover:text-brand-navy",
-                  )}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+              {PROVINCE_FILTER_OPTIONS.map((p) => (
+                <option key={p || "all"} value={p}>
+                  {p ? p : "全部省市"}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="grid gap-1">
-              <label htmlFor="ent-province-filter" className="label text-ink-muted">
-                注册省市
-              </label>
-              <select
-                id="ent-province-filter"
-                value={province}
-                onChange={(e) => updateParams({ province: e.target.value || null })}
-                className={cn(controlClass, "h-10")}
-              >
-                {PROVINCE_FILTER_OPTIONS.map((p) => (
-                  <option key={p || "all"} value={p}>
-                    {p ? p : "全部省市"}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid gap-1 sm:col-span-1 lg:col-span-2">
-              <label htmlFor="ent-local-filter" className="label text-ink-muted">
-                企业名称、证券代码或主营品类检索
-              </label>
-              <input
-                id="ent-local-filter"
-                type="search"
-                value={rawQuery}
-                onChange={(e) => updateParams({ q: e.target.value || null })}
-                placeholder="检索 联影医疗、688271.SH、奕瑞科技、手术机器人…"
-                className={cn(controlClass, "h-10")}
-              />
-            </div>
+          <div className="min-w-0 flex-1">
+            <label htmlFor="ent-local-filter" className="sr-only">
+              企业名称、证券代码或主营品类检索
+            </label>
+            <input
+              id="ent-local-filter"
+              type="search"
+              value={rawQuery}
+              onChange={(e) => updateParams({ q: e.target.value || null })}
+              placeholder="检索企业名称、证券代码或主营品类…"
+              className={cn(controlClass, "h-9 body-sm")}
+            />
           </div>
-        </div>
-      </header>
 
-      {/* 单选 1 家企业时的引导提示 */}
+          {hasActiveFilter && (
+            <Button variant="ghost" size="sm" onClick={resetAllFilters} className="shrink-0">
+              <IconRotate size={14} aria-hidden="true" />
+              重置筛选
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* 单选 1 家企业时的待对标提示 */}
       {comparedEnterprises.length === 1 && comparedEnterprises[0] && (
         <Notice
           tone="info"
@@ -357,7 +341,7 @@ export default function EnterprisesPage() {
             </Button>
           }
         >
-          请在下方企业名录中继续勾选 1–4 家企业（共支持 2–5 家企业）启动研发强度、境外营收与持证规模横向对标。
+          再勾选 1–4 家企业即可对比营收、研发占比与持证规模（最多 5 家）。
         </Notice>
       )}
 
@@ -366,16 +350,15 @@ export default function EnterprisesPage() {
         <section
           id="enterprise-benchmark-panel"
           aria-labelledby="enterprise-benchmark-heading"
-          className="grid gap-6 border border-border border-t-2 border-t-brand-navy bg-surface p-5"
+          className="grid gap-5 border border-border border-t-2 border-t-brand-navy bg-surface p-5"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
             <div className="grid gap-1">
-              <p className="label text-brand-navy">多企业横向对标（已选 {comparedEnterprises.length}/5 家）</p>
               <h2 id="enterprise-benchmark-heading" className="title-sub text-ink">
-                {comparedEnterprises.map((e) => e.title).join(" · ")}
+                多企业横向对标（已选 {comparedEnterprises.length}/5 家）
               </h2>
-              <p className="body-sm text-ink-muted">
-                统一按 2025 年度经审计合并财务报表与国家药监局境内三类有效注册证口径横向对比。
+              <p className="caption text-ink-muted">
+                {comparedEnterprises.map((e) => e.title).join(" · ")}
               </p>
             </div>
             <Button variant="secondary" size="sm" onClick={() => updateParams({ compare: null })}>
@@ -389,7 +372,7 @@ export default function EnterprisesPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>企业主体</TableHead>
-                <TableHead className="w-32">证券代码与板块</TableHead>
+                <TableHead className="w-32">证券代码</TableHead>
                 <TableHead className="w-20">地区</TableHead>
                 <TableHead className="w-32 text-right">2025 营收(亿元)</TableHead>
                 <TableHead className="w-36 text-right">2025 研发占比(%)</TableHead>
@@ -423,7 +406,7 @@ export default function EnterprisesPage() {
 
           <StatisticFigure
             id="fig-enterprises-benchmark"
-            eyebrow="行业龙头对标基准统计 · STAT-ENT-IMAGING-BENCHMARK"
+            variant="embedded"
             statistic={benchmarkStat}
             height={272}
           />
@@ -431,19 +414,16 @@ export default function EnterprisesPage() {
       )}
 
       {/* 企业主体名录表 */}
-      <section id="enterprise-directory-heading" aria-labelledby="enterprise-table-title" className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid gap-1">
-            <SectionTitle level={2} as="h2">
-              <span id="enterprise-table-title">重点医疗器械企业名录</span>
-            </SectionTitle>
-            <p className="body-sm text-ink-muted">
-              当前筛选条件{province ? `（省市：${province}）` : ""}
-              {group !== "all" ? `（分组：${GROUP_TABS.find((g) => g.id === group)?.label ?? group}）` : ""}共匹配{" "}
-              <strong className="font-semibold tabular-nums text-brand-navy">{filteredEnterprises.length}</strong>{" "}
-              家企业主体。勾选 2–5 家可启动多维图表与指标表对标。
-            </p>
-          </div>
+      <section id="enterprise-directory-heading" aria-label="医疗器械重点企业名录" className="grid gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 caption text-ink-muted">
+          <span className="tabular-nums">
+            共 {filteredEnterprises.length} 家企业
+            {province ? ` · ${province}` : ""}
+            {group !== "all" ? ` · ${GROUP_TABS.find((g) => g.id === group)?.label ?? group}` : ""}
+          </span>
+          <TextLink to="/statistics/STAT-REG-PROVINCE-STOCK" className="caption font-semibold">
+            省域有效注册证统计
+          </TextLink>
         </div>
 
         <DataTable
@@ -454,7 +434,7 @@ export default function EnterprisesPage() {
           loading={listQuery.isLoading && !listQuery.data && filteredEnterprises.length === 0}
           empty={
             <span>
-              未找到匹配当前筛选条件的生产或上市企业。若您正在查找检验院、临床试验医院或国家级创新中心，请前往{" "}
+              未找到匹配当前筛选条件的企业。若需查找检验院、临床试验医院或创新平台，请前往{" "}
               <TextLink to={`/institutions${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`} inline>
                 机构名录
               </TextLink>
