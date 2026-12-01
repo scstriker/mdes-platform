@@ -37,8 +37,8 @@
 | 批次 | 提交标题与核心交付范围 | 验证状态 | Commit SHA |
 | --- | --- | --- | --- |
 | Batch 0a | `chore(git): remove legacy 15MB screenshot baselines`：独立清理 `docs/screenshots/{baseline,phase1,target-ui}/` 共 41 个历史截图文件 | 已提交 | `b18b1b8` |
-| Batch 0b | `docs(reg): ignore local reference assets and initialize dev worklog`：更新 `.gitignore` 隔离本地参考目录、按 D1–D10 重写本地 `inbox/` 架构方案文档并初始化本开发工作记录 | 进行中（本批提交） | 待提交后回填 |
-| Batch 1 | `docs(reg): add ADR-007 and update PRD/DATA_MODEL/API/ACCEPTANCE contracts`：新增 `ADR-007`，补齐 `FR-012`–`FR-015`、`NFR-004`、`0011` 数据模型、`/api/registrations/*` 与 `/api/search` 契约及 `AC-022`–`AC-026` | 待开始 | — |
+| Batch 0b | `docs(reg): ignore local reference assets and initialize dev worklog`：更新 `.gitignore` 隔离本地参考目录、按 D1–D10 重写本地 `inbox/` 架构方案文档并初始化本开发工作记录 | 已提交 | `d1de7bf` |
+| Batch 1 | `docs(reg): add ADR-007 and update PRD/DATA_MODEL/API/ACCEPTANCE contracts`：新增 `ADR-007`，补齐 `FR-012`–`FR-015`、`NFR-004`、`0011` 数据模型、`/api/registrations/*` 与 `/api/search` 契约及 `AC-022`–`AC-026`，通过 `validate_docs.py`（退出码 0） | 已验证（本批提交） | 待提交后核验 |
 | Batch 2 | 共享契约、解析校验器、真实 JSON 种子与修正 `v2-seed.ts` 5 条磁共振 UDI（TDD Seam 1） | 待开始 | — |
 | Batch 3 | `0011` D1 迁移、`reg-store.ts`（含 `ensureRegSeededOnce`）与 `scripts/sync-reg-to-d1.mjs`（TDD Seam 3） | 待开始 | — |
 | Batch 4 | `/api/registrations/*` 专属接口、`/api/search` 单次 `db.batch()` 聚合与 `EXPLAIN QUERY PLAN` 门禁（TDD Seam 2） | 待开始 | — |
@@ -52,9 +52,11 @@
 - **Batch 0a 实测**：`git add -- docs/screenshots/baseline docs/screenshots/phase1 docs/screenshots/target-ui` 后提交 `b18b1b8`，确认 41 个文件全部删除。
 - **Batch 0b 实测**：`.gitignore` 新增 5 条本地参考资产忽略项，未影响任何已跟踪文档；`inbox/MDES 注册与准入模块可行性分析与架构设计.md` 已按 D1–D10 完成去冗余重写（本地保留，不纳入版本库）。
 
-### Batch 1：契约文档与可追溯校验（待执行）
+### Batch 1：契约文档与可追溯校验
 
-- `python docs/software-development-docs/scripts/validate_docs.py .`：待运行。
+- **变更范围**：新增 [ADR-007](./decisions/ADR-007-registration-parsing-and-udi.md)，更新 [PRD.md](./PRD.md)（`FR-012`–`FR-015`、`NFR-004`）、[DATA_MODEL.md](./DATA_MODEL.md)（`0011` 三张独立业务表 + `reg_search_fts` + 索引与自举机制）、[API.md](./API.md)（5 个 `/api/registrations/*` 专属接口、`GET /api/search` 单次 `db.batch()` 聚合 `reg_hits` 及 `REG_QUERY_INVALID` / `REG_PAYLOAD_INVALID` 错误码）、[ACCEPTANCE.md](./ACCEPTANCE.md)（`AC-022`–`AC-026`）。
+- **校验实测**：`python docs/software-development-docs/scripts/validate_docs.py .` 退出码 `0`（0 个错误；仅 1 条既有 `SECURITY.md` 启发式提示）。
+- **互链与写作检查**：确认 `ADR-007` 与 4 份契约文档中的 `FR` / `NFR` / `AC` 编号、字段名与错误码相互一致，新写内容无残留空话或禁用词。
 
 ### Batch 2：`@mdes/shared` 与真实数据基线（待执行）
 

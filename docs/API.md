@@ -19,8 +19,10 @@ Base path: `/api`。共享类型见 `packages/shared/src/types.ts`，错误码�
 | `FILE_REQUIRED` | 400 | 导入没有上传文件，或 JSON 体缺少 `csvText` / 不是合法 JSON | — |
 | `EMPTY_CSV` | 400 | CSV 没有内容，或只有表头 | — |
 | `MISSING_HEADER` | 400 | 缺少必需列 | `header` |
-| `ROW_LIMIT_EXCEEDED` | 400 | 数据行数超过上限（默认 5000，`IMPORT_MAX_ROWS`） | `max`、`actual` |
-| `NOT_FOUND` | 404 | 指标不存在；未知路由 | `resource`、`id` |
+| `ROW_LIMIT_EXCEEDED` | 400 | 数据行数超过上限（CSV 默认 5000，`IMPORT_MAX_ROWS`；注册解析批量导入上限 200） | `max`、`actual` |
+| `REG_QUERY_INVALID` | 400 | 注册域查询枚举或年份参数非法（`channel`、`stage`、`apply_year`、`approval_year`） | `param`、`value` |
+| `REG_PAYLOAD_INVALID` | 400 | 注册与 UDI 轻量 JSON 导入负载不合法或包含未通过校验的记录 | `field`、`reason`、`error_count`（可选） |
+| `NOT_FOUND` | 404 | 指标、审评记录或路由不存在 | `resource`、`id` |
 | `INTERNAL_ERROR` | 500 | 意外异常（如数据库不可用）；不暴露内部细节 | — |
 
 CSV 行错误不走上表，而是放在导入结果的 `errors` 里，见「POST /import/csv」。
@@ -81,24 +83,49 @@ Returns：
 
 ## GET /search
 
-全站动态数据库统一检索接口。
+全站动态数据库统一检索接口。后端在调用 `ensureV2SeededOnce(db)` 与 `ensureRegSeededOnce(db)` 后，将观测值、指标、V2 统计与目录实体（`search_fts`）以及注册准入与 UDI（`reg_search_fts` 与精确证号/UDI-DI/受理号匹配）放入**同一次 `db.batch()`** 并发执行，不增加额外数据库往返。
 
 | Query | 说明 |
 |---|---|
 | `q` | 多词项关键词检索（空白分隔，全部命中）；为空时返回空结果集 |
 | `limit` | 每组最多返回条数，默认 12，最大 50 |
 
-Returns：
+Returns（`GlobalSearchResult`）：
 
 ```json
 {
-  "query": "广东 进口",
-  "observations": { "items": [ObservationSearchHit], "total": 3 },
-  "indicators": { "items": [IndicatorListItem], "total": 1 }
+  "query": "uMR Jupiter",
+  "observations": { "items": [ObservationSearchHit], "total": 0 },
+  "indicators": { "items": [IndicatorListItem], "total": 0 },
+  "v2_hits": [UnifiedSearchHit],
+  "reg_hits": [
+    {
+      "id": "innov:2022-CQZ2200057",
+      "kind": "innovation",
+      "title": "磁共振成像系统",
+      "subtitle": "上海联影医疗科技股份有限公司 · 已获批",
+      "code": "国械注准20223061141",
+      "region": "上海",
+      "stage": "approved",
+      "href": "/regulation/registrations?tab=innovation&id=innov%3A2022-CQZ2200057",
+      "source_label": "国家药监局（NMPA）"
+    },
+    {
+      "id": "06971576830336",
+      "kind": "udi",
+      "title": "磁共振成像系统（uMR Jupiter）",
+      "subtitle": "上海联影医疗科技股份有限公司 · 国械注准20223061141",
+      "code": "06971576830336",
+      "href": "/products/umr-jupiter",
+      "source_label": "国家药监局 UDID"
+    }
+  ]
 }
 ```
 
 - `observations.total` 与 `GET /api/observations?q=...` 的 `total` 完全同源一致。
+- `reg_hits` 最多返回 `limit` 条去重结果，精确编号（`reg_no` / `udi_di` / `acceptance_or_batch_no`）优先于 `reg_search_fts` `bm25` 召回；`q` 为空时 `reg_hits` 为 `[]`。
+- `reg_hits[].kind` 取值 `'innovation' | 'priority' | 'udi'`；仅 `innovation` 与 `priority` 返回 `stage`（`'publicized' | 'under_review' | 'approved' | 'withdrawn'`）。`udi` 项存在 `model_slug` 时 `href` 指向 `/products/<model_slug>`，否则指向 `/products?channel=udi&q=<udi_di>`。
 
 ## POST /import/csv
 
@@ -233,3 +260,352 @@ Body：`{ "dictVersion": "202601" }`（可选）。扫描指定字典下全部�
 ```
 
 查询只读取已发布快照。收件样例与归档方式见[海关原件采集规程](海关原件采集规程.md)，发布前后各接口的可见结果见[后端功能设计](贸易后端功能设计.md)。验收使用 AC-013 至 AC-021。
+
+## 注册与准入解析及磁共振 UDI 接口
+
+以下路径已包含 `/api` 前缀，对应 D1 迁移 `0011_reg_special_and_udi.sql`（见 [DATA_MODEL](DATA_MODEL.md) 与 [ADR-007](decisions/ADR-007-registration-parsing-and-udi.md)）。共享类型与校验器由 `packages/shared/src/registration.ts` 导出，线上 Worker 与离线 `demo-api.ts` 共用同一份契约。所有读接口在首读时自动调用 `ensureRegSeededOnce(db)` 幂等自举，不向 `catalog_record` 双写。
+
+通用约定：
+- `limit` / `offset` 延续宽松回落策略：默认 `limit = 50`（最小 `1`，最大 `200`），默认 `offset = 0`。
+- 枚举与年份查询参数严格校验：`channel` 仅接受 `innovation` 或 `priority`；`stage` 仅接受 `publicized`、`under_review`、`approved`、`withdrawn`；`apply_year` 与 `approval_year` 仅接受 4 位整数。非法值返回 HTTP 400 `REG_QUERY_INVALID`（`params: { param, value }`）。
+- `has_review_report` 仅接受 `1` / `true` / `0` / `false`，其余值返回 HTTP 400 `REG_QUERY_INVALID`。
+- 阶段口径强制隔离：`review_stage !== 'approved'` 时，`approval_year` 与 `approval_date` 恒为 `null`，严禁公示数与获批数混算。
+
+### GET /api/registrations/special-reviews
+
+分页筛选查询 `02` 创新审批与 `03` 优先审批结构化记录。
+
+| Query | 类型 | 说明 |
+| --- | --- | --- |
+| `channel` | `'innovation' \| 'priority'` | 可选；筛选通道类型，省略返回两个通道 |
+| `stage` | `'publicized' \| 'under_review' \| 'approved' \| 'withdrawn'` | 可选；筛选审评阶段 |
+| `category` | `string` | 可选；精确匹配 `product_category` |
+| `region` | `string` | 可选；精确匹配 `region`（省份/地区） |
+| `apply_year` | `integer` | 可选；按申请或公示年度精确匹配 |
+| `approval_year` | `integer` | 可选；按获批年度精确匹配（仅命中 `review_stage = 'approved'`） |
+| `enterprise_slug` | `string` | 可选；精确匹配 `enterprise_slug`（供 `/enterprises/:slug` 调用） |
+| `has_review_report` | `'1' \| 'true' \| '0' \| 'false'` | 可选；筛选是否附带《产品技术审评报告》PDF 原件 |
+| `q` | `string` | 可选；关键词检索，走 `reg_search_fts`（`entry_kind IN ('innovation', 'priority')`）+ 精确 `reg_no` / `acceptance_or_batch_no` 命中，禁止 `%LIKE%` 全表扫描 |
+| `limit` | `integer` | 默认 `50`，范围 `1`–`200` |
+| `offset` | `integer` | 默认 `0`，最小 `0` |
+
+排序规则：无 `q` 时按 `apply_or_publicity_date DESC, id ASC`；携带 `q` 时精确编号命中优先，其后按 `reg_search_fts` `bm25` 相关性升序与 `apply_or_publicity_date DESC` 排序。
+
+Returns（`200 OK`，`RegSpecialReviewListResponse`）：
+
+```json
+{
+  "items": [
+    {
+      "id": "innov:2022-CQZ2200057",
+      "channel_type": "innovation",
+      "v3_seq": "02",
+      "indicator_id": "INN-030",
+      "acceptance_or_batch_no": "CQZ2200057",
+      "product_name": "磁共振成像系统",
+      "product_category": "医学影像",
+      "applicant_name": "上海联影医疗科技股份有限公司",
+      "enterprise_slug": "united-imaging",
+      "region": "上海",
+      "apply_year": 2022,
+      "apply_or_publicity_date": "2022-03-15",
+      "review_stage": "approved",
+      "approval_year": 2022,
+      "approval_date": "2022-08-31",
+      "reg_no": "国械注准20223061141",
+      "reason_or_highlight": "全球首款 5.0T 全身临床超高场磁共振成像系统",
+      "primary_doc_id": "doc:nmpa:2022-08-31-umr-jupiter",
+      "review_report_doc_id": "doc:cmde-pdf:CQZ2200057",
+      "batch_id": null,
+      "updated_at": "2026-12-01T00:00:00.000Z",
+      "primary_doc_summary": {
+        "doc_id": "doc:nmpa:2022-08-31-umr-jupiter",
+        "doc_type": "nmpa_approval_notice",
+        "title": "国家药监局批准磁共振成像系统创新产品注册申请",
+        "source_org": "NMPA",
+        "source_url": "https://www.nmpa.gov.cn/...",
+        "published_date": "2022-08-31"
+      },
+      "review_report_summary": {
+        "doc_id": "doc:cmde-pdf:CQZ2200057",
+        "doc_type": "cmde_review_report_pdf",
+        "title": "磁共振成像系统（CQZ2200057）产品技术审评报告",
+        "source_org": "CMDE",
+        "source_url": "https://www.cmde.org.cn/...",
+        "published_date": "2022-09-20",
+        "page_count": 12,
+        "excerpt_page": "第 1 页"
+      }
+    }
+  ],
+  "total": 15,
+  "limit": 50,
+  "offset": 0,
+  "scope_notice": "当前为国家药监局及器审中心精选深度解析样本（创新 15 项、优先 12 项），公示阶段与正式获批分开统计，不代表全国全量注册证总数。"
+}
+```
+
+- `review_report_summary` 在该记录无《产品技术审评报告》PDF 时为 `null`。
+
+### GET /api/registrations/special-reviews/:id
+
+获取单条创新或优先审批记录的完整解析详情、原件全文摘录、审评报告 PDF 溯源及按 `reg_no` 关联的磁共振 UDI-DI 列表。
+
+Returns（`200 OK`，`RegSpecialReviewDetail`）：
+
+```json
+{
+  "item": {
+    "id": "innov:2022-CQZ2200057",
+    "channel_type": "innovation",
+    "v3_seq": "02",
+    "indicator_id": "INN-030",
+    "acceptance_or_batch_no": "CQZ2200057",
+    "product_name": "磁共振成像系统",
+    "product_category": "医学影像",
+    "applicant_name": "上海联影医疗科技股份有限公司",
+    "enterprise_slug": "united-imaging",
+    "region": "上海",
+    "apply_year": 2022,
+    "apply_or_publicity_date": "2022-03-15",
+    "review_stage": "approved",
+    "approval_year": 2022,
+    "approval_date": "2022-08-31",
+    "reg_no": "国械注准20223061141",
+    "reason_or_highlight": "全球首款 5.0T 全身临床超高场磁共振成像系统",
+    "primary_doc_id": "doc:nmpa:2022-08-31-umr-jupiter",
+    "review_report_doc_id": "doc:cmde-pdf:CQZ2200057",
+    "batch_id": null,
+    "updated_at": "2026-12-01T00:00:00.000Z"
+  },
+  "primary_doc": {
+    "doc_id": "doc:nmpa:2022-08-31-umr-jupiter",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准磁共振成像系统创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/...",
+    "source_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "published_date": "2022-08-31",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "...",
+    "parsed_json": {},
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  "review_report_doc": {
+    "doc_id": "doc:cmde-pdf:CQZ2200057",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "磁共振成像系统（CQZ2200057）产品技术审评报告",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/...",
+    "source_sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+    "published_date": "2022-09-20",
+    "page_count": 12,
+    "excerpt_page": "第 1 页",
+    "excerpt_text": "...",
+    "parsed_json": {},
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  "linked_udi": [
+    {
+      "udi_di": "06971576830336",
+      "issuing_agency": "GS1",
+      "reg_no": "国械注准20223061141",
+      "product_name": "磁共振成像系统",
+      "model_spec": "uMR Jupiter",
+      "package_level": "最小销售单元（1 套）",
+      "enterprise_name": "上海联影医疗科技股份有限公司",
+      "enterprise_slug": "united-imaging",
+      "model_slug": "umr-jupiter",
+      "category_code": "06-09-03",
+      "category_label": "磁共振成像系统",
+      "publish_date": "2022-09-20",
+      "source_url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
+      "batch_id": null,
+      "updated_at": "2026-12-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+- `:id` 不存在时返回 HTTP 404 `NOT_FOUND`（`params: { resource: "special_review", id }`）。
+- `review_report_doc` 无审评报告时为 `null`；`linked_udi` 无关联 UDI 时为 `[]`。`parsed_json` 在响应中解析为 JSON 对象。
+
+### GET /api/registrations/summary
+
+返回 `02` 创新审批、`03` 优先审批与 `05` 磁共振 UDI 的实时聚合汇总，供 `/regulation/registrations` 与 `/system/02`、`03`、`05` 渲染图表。
+
+| Query | 类型 | 说明 |
+| --- | --- | --- |
+| `channel` | `'innovation' \| 'priority'` | 可选；省略时返回全部三块汇总，指定时仍返回同一顶层结构并可按需聚焦对应通道 |
+
+Returns（`200 OK`，`RegSummaryResponse`）：
+
+```json
+{
+  "scope_notice": "当前为国家药监局及器审中心精选深度解析样本（创新 15 项、优先 12 项），公示阶段与正式获批分开统计，不代表全国全量注册证总数。",
+  "innovation": {
+    "total": 15,
+    "by_stage": {
+      "publicized": 2,
+      "under_review": 4,
+      "approved": 9,
+      "withdrawn": 0
+    },
+    "with_review_report": 5,
+    "by_apply_year": [{ "year": 2022, "count": 3 }],
+    "by_approval_year": [{ "year": 2022, "count": 3 }],
+    "by_category": [{ "category": "医学影像", "total": 5, "publicized": 0, "under_review": 1, "approved": 4 }],
+    "by_region": [{ "region": "上海", "total": 5, "approved": 4 }]
+  },
+  "priority": {
+    "total": 12,
+    "by_stage": {
+      "publicized": 3,
+      "under_review": 6,
+      "approved": 3,
+      "withdrawn": 0
+    },
+    "with_review_report": 1,
+    "by_apply_year": [{ "year": 2026, "count": 7 }],
+    "by_approval_year": [{ "year": 2025, "count": 2 }],
+    "by_category": [{ "category": "医学影像", "total": 2, "publicized": 0, "under_review": 1, "approved": 1 }],
+    "by_region": [{ "region": "浙江", "total": 2, "approved": 1 }]
+  },
+  "udi": {
+    "total": 5,
+    "distinct_reg_nos": 5,
+    "distinct_enterprises": 4,
+    "by_category": [{ "category_code": "06-09-03", "category_label": "磁共振成像系统", "count": 5 }],
+    "by_enterprise": [{ "enterprise_name": "上海联影医疗科技股份有限公司", "enterprise_slug": "united-imaging", "count": 2 }]
+  },
+  "review_report_pdf_total": 6
+}
+```
+
+- 上述 JSON 仅示意结构与字段类型，具体阶段、年份、类别与地区计数以数据库实时聚合结果为准。
+- `by_approval_year` 严格只统计 `review_stage === 'approved'` 且 `approval_year !== null` 的记录，按年份升序排列；`by_apply_year` 按年份升序排列；`by_category` 与 `by_region` 按 `total DESC` 排序。
+
+### GET /api/registrations/udi
+
+查询 `05` 磁共振真实 UDI-DI 列表，供 `/products`、`/products/:slug`、`/enterprises/:slug` 与 `/system/05` 调用。
+
+| Query | 类型 | 说明 |
+| --- | --- | --- |
+| `reg_no` | `string` | 可选；先经 `normalizeRegNo` 去空格与全角标点规范化后精确匹配 |
+| `enterprise_slug` | `string` | 可选；精确匹配 `enterprise_slug` |
+| `model_slug` | `string` | 可选；精确匹配 `model_slug` |
+| `category_code` | `string` | 可选；精确匹配 `category_code`（如 `06-09-03`） |
+| `q` | `string` | 可选；走 `reg_search_fts`（`entry_kind = 'udi'`）+ 精确 `udi_di` / `reg_no` 命中 |
+| `limit` | `integer` | 默认 `50`，范围 `1`–`200` |
+| `offset` | `integer` | 默认 `0`，最小 `0` |
+
+排序规则：`publish_date DESC, udi_di ASC`。
+
+Returns（`200 OK`，`RegUdiListResponse`）：
+
+```json
+{
+  "items": [
+    {
+      "udi_di": "06971576830336",
+      "issuing_agency": "GS1",
+      "reg_no": "国械注准20223061141",
+      "product_name": "磁共振成像系统",
+      "model_spec": "uMR Jupiter",
+      "package_level": "最小销售单元（1 套）",
+      "enterprise_name": "上海联影医疗科技股份有限公司",
+      "enterprise_slug": "united-imaging",
+      "model_slug": "umr-jupiter",
+      "category_code": "06-09-03",
+      "category_label": "磁共振成像系统",
+      "publish_date": "2022-09-20",
+      "source_url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
+      "batch_id": null,
+      "updated_at": "2026-12-01T00:00:00.000Z"
+    }
+  ],
+  "total": 5,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+### POST /api/registrations/import
+
+供管理端 `/admin/import` 提交 `02`/`03` 结构化解析 JSON 或 `05` 最小字段 UDI JSON，支持预检模式（`dry_run: true`）和原子幂等写入（`dry_run: false`）。单次请求总记录数上限为 `200`（`source_docs.length + special_reviews.length + udi_items.length <= 200`），超限返回 HTTP 400 `ROW_LIMIT_EXCEEDED`。
+
+Request（`application/json`，`RegImportPayload`）：
+
+```json
+{
+  "target": "special_reviews",
+  "filename": "cmde_innov_2026_batch19.json",
+  "dry_run": true,
+  "source_docs": [],
+  "special_reviews": [],
+  "udi_items": []
+}
+```
+
+- `target`：必填，取值 `'special_reviews' | 'udi' | 'bundle'`。
+- `filename`：可选，缺省为 `'registrations_import.json'`。
+- `dry_run`：可选布尔值，缺省 `false`。
+- 校验规则：调用 `@mdes/shared` 的 `validateSpecialReviewPayload` 与 `validateUdiPayload`，并核验 `primary_doc_id` / `review_report_doc_id` 存在于本次 `source_docs` 或既有 D1 `reg_source_document` 中，核验每份 `source_doc` 的 `source_sha256` 为 64 位十六进制字符串且 `source_url` 为 `https://` 有效链接。
+
+响应约定：
+1. **顶层格式错误或目标集合为空**：返回 HTTP 400 `REG_PAYLOAD_INVALID`（`{ error: { code: "REG_PAYLOAD_INVALID", message, params: { field, reason } } }`），不建批次。
+2. **`dry_run: true`（预检模式）**：无论是否存在记录级错误均返回 HTTP 200，不写入 D1、不建批次：
+
+```json
+{
+  "dry_run": true,
+  "batch_id": null,
+  "status": "valid",
+  "counts": {
+    "source_docs": 1,
+    "special_reviews": 2,
+    "udi_items": 0
+  },
+  "errors": []
+}
+```
+
+存在记录级错误时 `status` 为 `"invalid"`，`errors` 列出全部问题项：`[{ "section": "special_reviews", "index": 0, "id": "innov:...", "field": "approval_year", "reason": "non-approved review must have null approval_year" }]`。
+
+3. **`dry_run: false`（原子写入模式）**：
+   - 若存在任意记录级校验错误，原子拒绝本次写入，返回 HTTP 400：
+
+```json
+{
+  "error": {
+    "code": "REG_PAYLOAD_INVALID",
+    "message": "registration import payload failed validation (1 error)",
+    "params": { "field": "special_reviews[0].approval_year", "reason": "non-approved review must have null approval_year", "error_count": 1 }
+  },
+  "errors": [
+    { "section": "special_reviews", "index": 0, "id": "innov:...", "field": "approval_year", "reason": "non-approved review must have null approval_year" }
+  ]
+}
+```
+
+   - 全部记录通过校验后，在**同一次 `db.batch()` 事务**内写入 `import_batch`（`status = 'completed'`）、按主键幂等 `ON CONFLICT DO UPDATE` 写入目标领域表并刷新对应 `reg_search_fts` 条目；返回 HTTP 200：
+
+```json
+{
+  "dry_run": false,
+  "batch_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "status": "completed",
+  "counts": {
+    "source_docs": 1,
+    "special_reviews": 2,
+    "udi_items": 0
+  },
+  "errors": []
+}
+```
+
+验收使用 AC-022 至 AC-026。
+

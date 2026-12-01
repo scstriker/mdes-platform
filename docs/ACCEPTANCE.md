@@ -175,3 +175,46 @@ AC-013 至 AC-017 均为**待开发验收**。金额对账使用中国海关原�
 `/trade` 渲染 5 栏核心 KPI（含进出口总额）、研判摘要卡片、2×2 四维 ECharts 6 SVG 图表矩阵（跨年/月度走势及年份筛选、11 大类构成环形饼图、伙伴/国内省市/贸易方式 Top 10 横向条形图、一级类别 CR3 警戒条形图）、HS8 数量同比展示，支持一键下载内嵌矢量图的 A4 分析报告 HTML 与对齐样表的双表统计汇总 CSV，并通过 `style-rules.test.ts` 及浅色/深色双主题 WCAG 2.1 AA 无障碍检查。
 
 **验证方式** `apps/web/tests/trade-g9-visualizations-report.test.tsx` 与 `apps/web/e2e/07-trade-backend.spec.ts` 端到端测试。
+
+## 注册与准入解析与磁共振 UDI
+
+### AC-022 — 共享解析校验器与真实数据基线完备性
+
+**关联需求** FR-012、FR-014。
+
+`packages/shared/src/registration.ts` 导出 `normalizeRegNo`、`validateSpecialReviewPayload`、`validateUdiPayload`、`computeReviewStageStats` 及种子常量。`data/registrations/` 包含 15 项创新审批（2 项 `publicized`、4 项 `under_review`、9 项 `approved`）、12 项优先审批（覆盖 5 类法定优先情形）、5 条真实磁共振 UDI-DI 及至少 6 份《产品技术审评报告》PDF 溯源记录。所有非 `approved` 记录的 `approval_year` 与 `approval_date` 均为 `null`；所有 `source_url` 为真实官方链接，`source_sha256` 为合法 64 位十六进制 SHA-256 摘要；外键引用（`primary_doc_id`、`review_report_doc_id`）100% 闭合；`data/registrations/` 目录总体积小于 2 MB，且磁盘 JSON 与 `@mdes/shared` 导出常量完全一致。
+
+**验证方式** `packages/shared/tests/registration.test.ts`（`npm test -w @mdes/shared` 与 `npm run build -w @mdes/shared`）。
+
+### AC-023 — D1 独立领域表、FTS5 零全表扫描与冷启动自举
+
+**关联需求** FR-012、FR-014、NFR-004。
+
+全新本地 D1 按序执行 `0001`–`0011` 迁移零错误。空库首次请求 `GET /api/registrations/special-reviews` 或 `GET /api/registrations/summary` 时，`ensureRegSeededOnce(db)` 自动幂等灌入 15 项创新、12 项优先、5 条 UDI 与原件记录（不向 `catalog_record` 双写），`summary` 严格分列各阶段计数且 `review_report_pdf_total >= 6`。`GET /api/registrations/special-reviews/:id` 返回完整解析字段、原件/PDF 页码摘录及关联 UDI，未知 ID 返回 404 `NOT_FOUND`；非法枚举参数返回 400 `REG_QUERY_INVALID`。`GET /api/search` 在单次 `db.batch()` 内并发返回 `reg_hits`。`EXPLAIN QUERY PLAN` 门禁确认频道/阶段/企业筛选命中复合索引、关键词 `q` 检索命中 `reg_search_fts`（FTS5），不存在针对 `reg_special_review` 或 `reg_udi_item` 的全表扫描。
+
+**验证方式** `apps/api/tests/reg-api.test.ts`（Miniflare 真实 Worker + 本地 D1 集成测试与 `EXPLAIN QUERY PLAN` 断言）。
+
+### AC-024 — 5 条磁共振真实 UDI-DI 落地与错挂证号修正
+
+**关联需求** FR-013。
+
+`GET /api/registrations/udi` 返回全部 5 条真实磁共振 UDI-DI（`06971576830336` uMR Jupiter、`06971576830268` uMR 880、`06938964322125` i_Vision 1.5T、`06970167442248` NeuMR Luna、`04056869039176` MAGNETOM Vida），支持按 `reg_no`、`enterprise_slug`、`model_slug`、`category_code` 与 `q` 筛选，所有链接指向 `udi.nmpa.gov.cn` 官方详情页。`packages/shared/src/v2-seed.ts` 彻底清除占位 DI（`06971928370016`/`023`/`108`），`uMR 880` 关联真实注册证号 `国械注准20213060700`，既有 `V2_SEED_STATISTICS` 快照哈希零漂移，受影响的 4 处既有测试断言全部更新通过。
+
+**验证方式** `packages/shared/tests/registration.test.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/api/tests/reg-api.test.ts`。
+
+### AC-025 — 离线 D1 幂等同步与管理端轻量 JSON 预览写入
+
+**关联需求** FR-014、FR-015。
+
+`node scripts/sync-reg-to-d1.mjs --dry-run` 校验全部数据文件并以退出码 0 输出摘要；在本地 D1 连续两次执行同步后，`reg_source_document`、`reg_special_review`、`reg_udi_item` 与 `reg_search_fts` 行数及全部 `source_sha256` 严格一致。`POST /api/registrations/import` 在 `dry_run: true` 时仅执行校验预检且不写入 D1；传入缺失必填字段、非法注册证号或非 `approved` 却填写 `approval_year` 的数据时返回 400 `REG_PAYLOAD_INVALID` 且不留半批数据；合法负载在 `dry_run: false` 时单次 `db.batch()` 原子写入 `import_batch`、业务表和 `reg_search_fts`，写入结果可立即被 `/api/registrations/*` 与 `/api/search` 查到。
+
+**验证方式** `apps/api/tests/reg-sync.test.ts` 与 `apps/api/tests/reg-api.test.ts`。
+
+### AC-026 — 前台全站联动、写实配图、离线同构与无障碍门禁
+
+**关联需求** FR-012、FR-013、FR-015、NFR-004。
+
+`/regulation/registrations` 默认突出「创新审批」「优先审批」重点 Tab（保留「注册证书」「审查指导原则」兼容）并显示样本口径提示，展开记录可见核心创新点/优先理由、原件页码摘录、官方直链与《产品技术审评报告》PDF 链接。`/products` 与 `/products/:slug` 接入真实 UDI 接口展示 5 条磁共振 UDI-DI 直链，`/products/umr-jupiter` 与 `/products/umr-880` 渲染写实医疗影像配图。`/enterprises/united-imaging` 挂载企业创新管线与磁共振 UDI；`/system/02`、`03`、`05` 标明文本解析形态并渲染实时聚合 ECharts 图表；`/admin/import` 支持 `02`/`03`/`05` 轻量 JSON 预览与提交。`demo-api.ts` 同构实现全部新接口且 `npm run build:demo -w @mdes/web` 构建通过。`style-rules.test.ts` 与 `copy-cleanliness.test.ts` 零违规；Playwright `08` 与 `09` E2E 及桌面 `1440×900` / 手机 `390×844` × 浅/深色 WCAG 2.1 AA 零违规、零横向溢出。
+
+**验证方式** `apps/web/tests/core-query-pages-minimal.test.tsx`、`apps/web/tests/research-pages-minimal.test.tsx`、`apps/web/tests/style-rules.test.ts`、`apps/web/e2e/08-v2-portal-acceptance.spec.ts`、`apps/web/e2e/09-registration-parsing-udi.spec.ts`、`npm run build:demo -w @mdes/web`。
+
