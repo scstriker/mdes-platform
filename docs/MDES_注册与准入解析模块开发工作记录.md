@@ -38,8 +38,8 @@
 | --- | --- | --- | --- |
 | Batch 0a | `chore(git): remove legacy 15MB screenshot baselines`：独立清理 `docs/screenshots/{baseline,phase1,target-ui}/` 共 41 个历史截图文件 | 已提交 | `b18b1b8` |
 | Batch 0b | `docs(reg): ignore local reference assets and initialize dev worklog`：更新 `.gitignore` 隔离本地参考目录、按 D1–D10 重写本地 `inbox/` 架构方案文档并初始化本开发工作记录 | 已提交 | `d1de7bf` |
-| Batch 1 | `docs(reg): add ADR-007 and update PRD/DATA_MODEL/API/ACCEPTANCE contracts`：新增 `ADR-007`，补齐 `FR-012`–`FR-015`、`NFR-004`、`0011` 数据模型、`/api/registrations/*` 与 `/api/search` 契约及 `AC-022`–`AC-026`，通过 `validate_docs.py`（退出码 0） | 已验证（本批提交） | 待提交后核验 |
-| Batch 2 | 共享契约、解析校验器、真实 JSON 种子与修正 `v2-seed.ts` 5 条磁共振 UDI（TDD Seam 1） | 待开始 | — |
+| Batch 1 | `docs(reg): add ADR-007 and update PRD/DATA_MODEL/API/ACCEPTANCE contracts`：新增 `ADR-007`，补齐 `FR-012`–`FR-015`、`NFR-004`、`0011` 数据模型、`/api/registrations/*` 与 `/api/search` 契约及 `AC-022`–`AC-026`，通过 `validate_docs.py`（退出码 0） | 已提交 | `40afa3d` |
+| Batch 2 | `feat(shared,data): add registration V3.0 contracts, validators, and verified CMDE/UDI seed datasets`：交付 `packages/shared/src/registration.ts` 与 `tests/registration.test.ts`、3 份核验 JSON 种子（`61,927 B`）、修正 `v2-seed.ts` 5 条磁共振 UDI 与 `uMR 880` 证号，并接入 `errors.ts` 与 `types.ts`（TDD Seam 1） | 已验证（本批提交） | 待下一批回填 |
 | Batch 3 | `0011` D1 迁移、`reg-store.ts`（含 `ensureRegSeededOnce`）与 `scripts/sync-reg-to-d1.mjs`（TDD Seam 3） | 待开始 | — |
 | Batch 4 | `/api/registrations/*` 专属接口、`/api/search` 单次 `db.batch()` 聚合与 `EXPLAIN QUERY PLAN` 门禁（TDD Seam 2） | 待开始 | — |
 | Batch 5 | 前台 6 页深度联动、写实磁共振配图、`mapper-02/03/05` 升级、`demo-api.ts` 同构与前端测试（TDD Seam 4） | 待开始 | — |
@@ -58,9 +58,11 @@
 - **校验实测**：`python docs/software-development-docs/scripts/validate_docs.py .` 退出码 `0`（0 个错误；仅 1 条既有 `SECURITY.md` 启发式提示）。
 - **互链与写作检查**：确认 `ADR-007` 与 4 份契约文档中的 `FR` / `NFR` / `AC` 编号、字段名与错误码相互一致，新写内容无残留空话或禁用词。
 
-### Batch 2：`@mdes/shared` 与真实数据基线（待执行）
+### Batch 2：`@mdes/shared` 与真实数据基线
 
-- `npm test -w @mdes/shared`、`npm run build -w @mdes/shared`、`data/registrations/` 体积校验：待运行。
+- **变更范围**：新增 `packages/shared/src/registration.ts`、`packages/shared/tests/registration.test.ts`、`data/registrations/{source_docs,special_reviews,mri_udi}.json`；更新 `packages/shared/src/index.ts`、`packages/shared/src/errors.ts`（新增 `REG_QUERY_INVALID`、`REG_PAYLOAD_INVALID`）、`packages/shared/src/types.ts`（`GlobalSearchResult` 增加可选 `reg_hits`）与 `packages/shared/src/v2-seed.ts`（彻底替换占位 DI `06971928370016`/`023`/`108`，将 `uMR 880` 修正为 `国械注准20213060700` 并新增 `reg-cert-20213060700` 关联边，既有统计快照哈希零改动）。
+- **核验数据集规模**：`data/registrations/` 总计 `61,927 B`（约 `60.5 KB`，远低于 2 MB 上限），包含 `source_docs.json`（31 份原件、`34,026 B`，含 7 份实测 HTTP 200 CMDE《产品技术审评报告》PDF）、`special_reviews.json`（27 项、`24,465 B`：创新 15 项〔2 公示中、4 审评中、9 已获批〕+ 优先 12 项〔3 公示中、6 审评中、3 已获批，覆盖 5 类法定情形〕，非获批项 `approval_year` 与 `approval_date` 均为 `null`）与 `mri_udi.json`（5 条真实磁共振 UDI-DI、`3,436 B`）。31 份原件 SHA-256 摘要经独立 `hashlib.sha256` 逐一核验通过。
+- **测试与构建实测**：`npm test -w @mdes/shared` 通过（7 套件 / 72 用例，含 `registration.test.ts` 14/14 与 `copy-cleanliness.test.ts` 7/7）；`npm run build -w @mdes/shared`（`tsc --noEmit`）退出码 `0`。
 
 ### Batch 3：D1 `0011` 迁移与离线同步（待执行）
 
