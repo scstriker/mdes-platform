@@ -914,13 +914,15 @@ export function queryAllPublicGrouped(
 
   const matched =
     tokens.length === 0
-      ? pool
+      ? [...pool]
       : pool.filter((item) => matchesQuery(item.keywords, tokens));
 
-  // 注册解析域与磁共振 UDI 由服务端 FTS5 / 精确索引直接召回，置顶合并避免被客户端关键词漏滤
+  // 注册解析域与磁共振 UDI 由服务端 FTS5 / 精确索引直接召回，紧随产品型号之后合并：
+  // 既保留权威产品型号（如 uMR Jupiter / uMR 880）在「全部结果」前 8 条置顶，
+  // 又确保 reg_hits 优先于静态注册证与补充名录行且不被客户端关键词漏滤
+  const regSuggestions: SearchSuggestionItem[] = [];
   if (extraServerRegHits && extraServerRegHits.length > 0) {
     const matchedIds = new Set(matched.map((m) => m.id));
-    const regSuggestions: SearchSuggestionItem[] = [];
     for (const hit of extraServerRegHits) {
       const mapped = mapRegSearchHitToSuggestion(hit, rawQuery);
       if (!matchedIds.has(mapped.id)) {
@@ -928,8 +930,12 @@ export function queryAllPublicGrouped(
         matchedIds.add(mapped.id);
       }
     }
-    matched.unshift(...regSuggestions);
   }
+
+  const productMatches = matched.filter((m) => m.scope === "/products");
+  const canonicalModelMatches = productMatches.filter((m) => m.scopeLabel === "产品型号");
+  const otherProductMatches = productMatches.filter((m) => m.scopeLabel !== "产品型号");
+  const orderedProductItems = [...canonicalModelMatches, ...regSuggestions, ...otherProductMatches];
 
   const allGroups: {
     scope: Exclude<PublicSearchScope, "/search">;
@@ -938,7 +944,7 @@ export function queryAllPublicGrouped(
     items: SearchSuggestionItem[];
   }[] = [
     { scope: "/statistics", param: "statistics", label: "统计成果库", items: matched.filter((m) => m.scope === "/statistics") },
-    { scope: "/products", param: "products", label: "注册与产品", items: matched.filter((m) => m.scope === "/products") },
+    { scope: "/products", param: "products", label: "注册与产品", items: orderedProductItems },
     { scope: "/enterprises", param: "enterprises", label: "企业与机构", items: matched.filter((m) => m.scope === "/enterprises") },
     { scope: "/markets", param: "markets", label: "市场与技术", items: matched.filter((m) => m.scope === "/markets") },
     { scope: "/trade", param: "trade", label: "进出口贸易", items: matched.filter((m) => m.scope === "/trade") },
@@ -947,7 +953,7 @@ export function queryAllPublicGrouped(
   ];
 
   return {
-    total: matched.length,
+    total: matched.length + regSuggestions.length,
     allGroups,
     groups: allGroups.filter((g) => g.items.length > 0),
   };

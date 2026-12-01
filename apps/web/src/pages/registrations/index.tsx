@@ -466,7 +466,8 @@ export default function RegistrationsQueryPage() {
     }
   }
 
-  const autoExpandSpecial = specialItems.length > 0 && (specialItems.length <= 2 || Boolean(focusedId));
+  const hasFocusedSpecialItem = Boolean(focusedId) && specialItems.some((item) => item.id === focusedId);
+  const autoExpandSpecial = !hasFocusedSpecialItem && specialItems.length > 0 && specialItems.length <= 2;
   const autoExpandCatalog =
     filteredCatalogItems.length > 0 && (filteredCatalogItems.length <= 3 || Boolean(q.trim()));
 

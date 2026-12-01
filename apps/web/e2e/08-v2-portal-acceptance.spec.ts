@@ -57,12 +57,13 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(marketTable).toContainText("人民币 4,980 万元");
   });
 
-  test("Task 2 — 按证号查型号、器审受理号独立显示与一证多型号/UDI 包装内折去重", async ({ page }) => {
+  test("Task 2 — 按证号查型号、器审受理号独立显示与真实磁共振 UDI-DI 包装内折去重", async ({ page }) => {
     await page.goto("/regulation/registrations");
+    await page.getByRole("tab", { name: "注册证书" }).click();
     await page.getByLabel("证号 / 产品名 / 注册人 / 器审受理号").fill("国械注准20223061141");
     await expect(page).toHaveURL(/q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620223061141/);
 
-    // 证书列表计 1 张证，独立显示器审受理号 CQZ2200057，同时列出覆盖的两个型号 uMR Jupiter 与 uMR 880
+    // 证书列表计 1 张证，独立显示器审受理号 CQZ2200057，关联真实覆盖型号 uMR Jupiter（uMR 880 归属国械注准20213060700）
     const certRows = page.locator('[data-testid^="reg-row-"]');
     await expect(certRows).toHaveCount(1);
     const certRow = certRows.first();
@@ -70,9 +71,9 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(certRow).toContainText("器审受理号：");
     await expect(certRow).toContainText("CQZ2200057");
     await expect(certRow.getByRole("link", { name: /uMR Jupiter/ }).first()).toBeVisible();
-    await expect(certRow.getByRole("link", { name: /uMR 880/ }).first()).toBeVisible();
+    await expect(certRow).not.toContainText("uMR 880");
 
-    // 从覆盖型号进入 uMR Jupiter 档案，核验 CMDE 审评报告 #page=4 链接及可收合/展开的 2 条 UDI-DI 包装赋码记录
+    // 从覆盖型号进入 uMR Jupiter 档案，核验 CMDE 审评报告 #page=4 链接及可收合/展开的真实 UDI-DI 包装赋码记录
     await certRow.getByRole("link", { name: /uMR Jupiter/ }).first().click();
     await expect(page).toHaveURL(/\/products\/umr-jupiter$/);
     await expect(
@@ -80,14 +81,16 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     ).toBeVisible();
 
     const udiDetails = page.locator('section[aria-labelledby="model-specs-heading"] details');
-    // UDI-DI 包装层级默认折叠，展开后核验 2 条赋码记录并验证可再次收起与展开
+    // UDI-DI 包装层级默认折叠，展开后核验真实国家药监局 UDI-DI（06971576830336）与官方直链，并验证可再次收起与展开
     await expect(udiDetails).not.toHaveAttribute("open", "");
     await udiDetails.locator("summary").click();
     await expect(udiDetails).toHaveAttribute("open", "");
     const udiRows = udiDetails.locator("tbody tr");
-    await expect(udiRows).toHaveCount(2);
-    await expect(udiDetails).toContainText("06971928370016");
-    await expect(udiDetails).toContainText("06971928370023");
+    await expect(udiRows).toHaveCount(1);
+    await expect(udiDetails).toContainText("06971576830336");
+    await expect(udiDetails).toContainText("国械注准20223061141");
+    await expect(udiDetails.locator('a[href*="udi.nmpa.gov.cn/showDetailCX.html"]')).toBeVisible();
+    await expect(udiDetails).not.toContainText("06971928370016");
 
     // 验证规格区内折叠面板可交互收起与重新展开
     await udiDetails.locator("summary").click();
@@ -95,17 +98,21 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await udiDetails.locator("summary").click();
     await expect(udiDetails).toHaveAttribute("open", "");
 
-    // 双向可达：从型号详情点击注册证链接返回证书核验页
+    // 双向可达：从型号详情点击注册证链接返回证书核验页（带 tab=cert）
     await page.getByRole("link", { name: "国械注准20223061141 → 证书记录" }).click();
     await expect(page).toHaveURL(/\/regulation\/registrations\?q=/);
     await expect(page.locator('[data-testid="reg-row-reg-cert-20223061141"]')).toBeVisible();
 
-    // 产品目录按证号筛选：同一张证覆盖 2 个产品型号（不会因 2+1 条 UDI 包装膨胀行数）
+    // 产品目录按证号筛选：国械注准20223061141 对应 uMR Jupiter，国械注准20213060700 对应 uMR 880（真实 UDI-DI 06971576830268）
     await page.goto("/products?cert=国械注准20223061141");
     const productRows = page.getByRole("table", { name: "医疗器械产品型号名录" }).locator("tbody tr");
-    await expect(productRows).toHaveCount(2);
+    await expect(productRows).toHaveCount(1);
     await expect(page.getByRole("table", { name: "医疗器械产品型号名录" })).toContainText("uMR Jupiter");
+
+    await page.goto("/products?cert=国械注准20213060700");
+    await expect(productRows).toHaveCount(1);
     await expect(page.getByRole("table", { name: "医疗器械产品型号名录" })).toContainText("uMR 880");
+    await expect(page.locator("#mri-udi-section")).toContainText("06971576830268");
   });
 
   test("Task 3 — 按服务类型、省市与专业查找检验检测机构并核验主管部门公开依据", async ({ page }) => {
@@ -301,11 +308,12 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(page.locator("#trade-local-filter")).toHaveValue("90181310");
     await expect(page.locator("main table")).toContainText(/9018\.?1310/);
 
-    // B. 旧链接抽查 1：/products?channel=priority -> 平滑导向注册与准入优先审批列表
+    // B. 旧链接抽查 1：/products?channel=priority -> 平滑导向注册与准入优先审批列表（12 项真实 CMDE 解析记录）
     await page.goto("/products?channel=priority");
     await expect(page).toHaveURL(/\/regulation\/registrations\?channel=priority/);
-    await expect(page.getByRole("tab", { name: "优先审批", selected: true })).toBeVisible();
-    await expect(page.locator("main")).toContainText("儿童先天性心脏病可降解封堵系统优先审批决定");
+    await expect(page.getByRole("tab", { name: /优先审批/, selected: true })).toBeVisible();
+    await expect(page.locator("main")).toContainText("磁共振成像系统（Spin MRI）");
+    await expect(page.locator("main")).toContainText("CQZ2400150");
 
     // C. 旧链接抽查 2 + 2–5 家企业多维横向对标核验：/enterprises?group=ashare&province=上海 -> 精确筛选上海 A 股企业（联影医疗 & 奕瑞科技）
     await page.goto("/enterprises?group=ashare&province=上海");

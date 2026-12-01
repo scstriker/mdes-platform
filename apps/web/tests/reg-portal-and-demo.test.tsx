@@ -657,4 +657,185 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       root.unmount();
     });
   });
+
+  it("GlobalSearchPage 搜索「磁共振」并在合并 8+ 条服务端 reg_hits 后，全部结果前 8 条仍保留权威产品型号 uMR Jupiter 与 uMR 880", async () => {
+    const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("磁共振")}&limit=30`);
+    expect(searchRes.status).toBe(200);
+    const searchData = (await searchRes.json()) as GlobalSearchResult;
+    expect((searchData.reg_hits ?? []).length).toBeGreaterThanOrEqual(8);
+
+    const qc = createTestQueryClient();
+    qc.setQueryData(queryKeys.search("磁共振", 30), searchData);
+
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent("磁共振")}`]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const text = stripTags(html);
+    expect(text).toContain("磁共振成像系统 · uMR Jupiter");
+    expect(text).toContain("磁共振成像系统 · uMR 880");
+    expect(html).toContain('id="search-hit-mdl-umr-jupiter"');
+    expect(html).toContain('id="search-hit-mdl-umr-880"');
+    expect(html).toContain('id="search-hit-reg-hit-');
+  });
+
+  it("?id=... 深链定位仅展开命中的单条记录并只触发 1 次详情请求（杜绝 15/12 行 N+1 并发风暴）", async () => {
+    const requestedUrls: string[] = [];
+    const fetchSpy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      requestedUrls.push(url);
+      return demoFetch(url, init);
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { container } = installClickDomStub();
+
+    // 1) 创新审批 15 行 + ?id=innov:2026-CQZ2600324 -> 仅展开目标 1 行、仅请求 1 次详情接口
+    {
+      requestedUrls.length = 0;
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      });
+      const root = createRoot(container as unknown as Element);
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={qc}>
+            <NuqsTestingAdapter searchParams="tab=innovation&id=innov:2026-CQZ2600324">
+              <MemoryRouter initialEntries={["/regulation/registrations?tab=innovation&id=innov%3A2026-CQZ2600324"]}>
+                <RegistrationsQueryPage />
+              </MemoryRouter>
+            </NuqsTestingAdapter>
+          </QueryClientProvider>,
+        );
+        await new Promise((r) => setTimeout(r, 400));
+      });
+
+      const allRows = container.findAll((n) => (n.getAttribute("data-testid") ?? "").startsWith("special-review-row-"));
+      const expandedDetails = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
+      );
+      const expandedButtons = container.findAll(
+        (n) => n.tagName === "BUTTON" && n.getAttribute("aria-expanded") === "true",
+      );
+      const detailRequests = requestedUrls.filter((u) => /\/api\/registrations\/special-reviews\/[^/?]+/.test(u));
+
+      expect(allRows).toHaveLength(15);
+      expect(expandedDetails).toHaveLength(1);
+      expect(expandedDetails[0]?.getAttribute("data-testid")).toBe("special-review-detail-innov:2026-CQZ2600324");
+      expect(expandedButtons).toHaveLength(1);
+      expect(detailRequests).toEqual(["/api/registrations/special-reviews/innov%3A2026-CQZ2600324"]);
+
+      await act(async () => {
+        root.unmount();
+      });
+    }
+
+    // 2) 优先审批 12 行 + ?id=priority:CQZ2400150 -> 仅展开目标 1 行、仅请求 1 次详情接口
+    {
+      requestedUrls.length = 0;
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      });
+      const root = createRoot(container as unknown as Element);
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={qc}>
+            <NuqsTestingAdapter searchParams="tab=priority&id=priority:CQZ2400150">
+              <MemoryRouter initialEntries={["/regulation/registrations?tab=priority&id=priority%3ACQZ2400150"]}>
+                <RegistrationsQueryPage />
+              </MemoryRouter>
+            </NuqsTestingAdapter>
+          </QueryClientProvider>,
+        );
+        await new Promise((r) => setTimeout(r, 400));
+      });
+
+      const allRows = container.findAll((n) => (n.getAttribute("data-testid") ?? "").startsWith("special-review-row-"));
+      const expandedDetails = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
+      );
+      const detailRequests = requestedUrls.filter((u) => /\/api\/registrations\/special-reviews\/[^/?]+/.test(u));
+
+      expect(allRows).toHaveLength(12);
+      expect(expandedDetails).toHaveLength(1);
+      expect(expandedDetails[0]?.getAttribute("data-testid")).toBe("special-review-detail-priority:CQZ2400150");
+      expect(detailRequests).toEqual(["/api/registrations/special-reviews/priority%3ACQZ2400150"]);
+
+      await act(async () => {
+        root.unmount();
+      });
+    }
+
+    // 3) 2 行筛选结果带 ?id=... 时也只展开目标 1 行；无 ?id 时保留 <=2 行自动展开
+    {
+      requestedUrls.length = 0;
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      });
+      const root = createRoot(container as unknown as Element);
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={qc}>
+            <NuqsTestingAdapter searchParams="tab=innovation&stage=publicized&id=innov:2026-19-tingsheng">
+              <MemoryRouter
+                initialEntries={[
+                  "/regulation/registrations?tab=innovation&stage=publicized&id=innov%3A2026-19-tingsheng",
+                ]}
+              >
+                <RegistrationsQueryPage />
+              </MemoryRouter>
+            </NuqsTestingAdapter>
+          </QueryClientProvider>,
+        );
+        await new Promise((r) => setTimeout(r, 400));
+      });
+
+      const allRows = container.findAll((n) => (n.getAttribute("data-testid") ?? "").startsWith("special-review-row-"));
+      const expandedDetails = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
+      );
+      const detailRequests = requestedUrls.filter((u) => /\/api\/registrations\/special-reviews\/[^/?]+/.test(u));
+
+      expect(allRows).toHaveLength(2);
+      expect(expandedDetails).toHaveLength(1);
+      expect(expandedDetails[0]?.getAttribute("data-testid")).toBe("special-review-detail-innov:2026-19-tingsheng");
+      expect(detailRequests).toEqual(["/api/registrations/special-reviews/innov%3A2026-19-tingsheng"]);
+
+      await act(async () => {
+        root.unmount();
+      });
+    }
+
+    {
+      requestedUrls.length = 0;
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      });
+      const root = createRoot(container as unknown as Element);
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={qc}>
+            <NuqsTestingAdapter searchParams="tab=innovation&stage=publicized">
+              <MemoryRouter initialEntries={["/regulation/registrations?tab=innovation&stage=publicized"]}>
+                <RegistrationsQueryPage />
+              </MemoryRouter>
+            </NuqsTestingAdapter>
+          </QueryClientProvider>,
+        );
+        await new Promise((r) => setTimeout(r, 400));
+      });
+
+      const expandedDetails = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
+      );
+      expect(expandedDetails).toHaveLength(2);
+
+      await act(async () => {
+        root.unmount();
+      });
+    }
+  });
 });
