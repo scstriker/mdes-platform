@@ -39,8 +39,8 @@
 | Batch 0a | `chore(git): remove legacy 15MB screenshot baselines`：独立清理 `docs/screenshots/{baseline,phase1,target-ui}/` 共 41 个历史截图文件 | 已提交 | `b18b1b8` |
 | Batch 0b | `docs(reg): ignore local reference assets and initialize dev worklog`：更新 `.gitignore` 隔离本地参考目录、按 D1–D10 重写本地 `inbox/` 架构方案文档并初始化本开发工作记录 | 已提交 | `d1de7bf` |
 | Batch 1 | `docs(reg): add ADR-007 and update PRD/DATA_MODEL/API/ACCEPTANCE contracts`：新增 `ADR-007`，补齐 `FR-012`–`FR-015`、`NFR-004`、`0011` 数据模型、`/api/registrations/*` 与 `/api/search` 契约及 `AC-022`–`AC-026`，通过 `validate_docs.py`（退出码 0） | 已提交 | `40afa3d` |
-| Batch 2 | `feat(shared,data): add registration V3.0 contracts, validators, and verified CMDE/UDI seed datasets`：交付 `packages/shared/src/registration.ts` 与 `tests/registration.test.ts`、3 份核验 JSON 种子（`61,927 B`）、修正 `v2-seed.ts` 5 条磁共振 UDI 与 `uMR 880` 证号，并接入 `errors.ts` 与 `types.ts`（TDD Seam 1） | 已验证（本批提交） | 待下一批回填 |
-| Batch 3 | `0011` D1 迁移、`reg-store.ts`（含 `ensureRegSeededOnce`）与 `scripts/sync-reg-to-d1.mjs`（TDD Seam 3） | 待开始 | — |
+| Batch 2 | `feat(shared,data): add registration V3.0 contracts, validators, and verified CMDE/UDI seed datasets`：交付 `packages/shared/src/registration.ts` 与 `tests/registration.test.ts`、3 份核验 JSON 种子（`61,927 B`）、修正 `v2-seed.ts` 5 条磁共振 UDI 与 `uMR 880` 证号，并接入 `errors.ts` 与 `types.ts`（TDD Seam 1） | 已提交 | `c7f82a3` |
+| Batch 3 | `feat(api,sync): add D1 0011 registration schema, FTS5 store, and idempotent sync CLI`：交付 `0011` D1 迁移、`reg-store.ts`（含 `ensureRegSeededOnce` 与 FTS5 词元检索）、`scripts/sync-reg-to-d1.mjs` 与 `reg-sync.test.ts`（TDD Seam 3） | 已验证（本批提交） | 待下一批回填 |
 | Batch 4 | `/api/registrations/*` 专属接口、`/api/search` 单次 `db.batch()` 聚合与 `EXPLAIN QUERY PLAN` 门禁（TDD Seam 2） | 待开始 | — |
 | Batch 5 | 前台 6 页深度联动、写实磁共振配图、`mapper-02/03/05` 升级、`demo-api.ts` 同构与前端测试（TDD Seam 4） | 待开始 | — |
 | Batch 6 | 更新 `08` E2E、新增 `09-registration-parsing-udi.spec.ts`、多视口截图自查与全仓门禁收口 | 待开始 | — |
@@ -64,9 +64,10 @@
 - **核验数据集规模**：`data/registrations/` 总计 `61,927 B`（约 `60.5 KB`，远低于 2 MB 上限），包含 `source_docs.json`（31 份原件、`34,026 B`，含 7 份实测 HTTP 200 CMDE《产品技术审评报告》PDF）、`special_reviews.json`（27 项、`24,465 B`：创新 15 项〔2 公示中、4 审评中、9 已获批〕+ 优先 12 项〔3 公示中、6 审评中、3 已获批，覆盖 5 类法定情形〕，非获批项 `approval_year` 与 `approval_date` 均为 `null`）与 `mri_udi.json`（5 条真实磁共振 UDI-DI、`3,436 B`）。31 份原件 SHA-256 摘要经独立 `hashlib.sha256` 逐一核验通过。
 - **测试与构建实测**：`npm test -w @mdes/shared` 通过（7 套件 / 72 用例，含 `registration.test.ts` 14/14 与 `copy-cleanliness.test.ts` 7/7）；`npm run build -w @mdes/shared`（`tsc --noEmit`）退出码 `0`。
 
-### Batch 3：D1 `0011` 迁移与离线同步（待执行）
+### Batch 3：D1 `0011` 迁移与离线同步
 
-- `node scripts/sync-reg-to-d1.mjs --dry-run` 与 `apps/api/tests/reg-sync.test.ts`：待运行。
+- **变更范围**：新增 `apps/api/migrations/0011_reg_special_and_udi.sql`（3 张独立领域表 `reg_source_document`、`reg_special_review`、`reg_udi_item` + 复合与关联索引 + `reg_search_fts` FTS5 `unicode61`，零 `catalog_record` 双写）、`apps/api/src/reg-store.ts`（`ensureRegSeededOnce` 冷启动幂等自举、分批 `db.batch()` 幂等 Upsert、中英文分界与二元中文 FTS5 词元生成及 `prepareRegSearchStatements`）、`scripts/sync-reg-to-d1.mjs`（支持 `--dry-run` / `--apply-local` / `--apply-remote`）与 `apps/api/tests/reg-sync.test.ts`。
+- **同步预检与测试实测**：`node scripts/sync-reg-to-d1.mjs --dry-run` 退出码 `0`，核验 `31` 份原件、`27` 条审评（创新 `15` + 优先 `12`）、`5` 条磁共振 UDI 与 `7` 份审评报告 PDF，输出确定性幂等 SQL `97` 条（单句最大 `1,733 B <= 85,000 B`，摘要 `sha256: 30453d1b20b9ef18d6af9bc2a387662f0f8b8e77e800047787ee9c500cb5ab49`）。`apps/api/tests/reg-sync.test.ts` 4/4 通过，覆盖篡改 SHA-256、悬空外键、非获批填写年份 fail-closed 拦截及 Miniflare 本地 D1 双次重放幂等校验。
 
 ### Batch 4：Worker API 与执行计划门禁（待执行）
 
