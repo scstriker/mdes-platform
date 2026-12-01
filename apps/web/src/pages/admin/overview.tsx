@@ -116,7 +116,12 @@ export default function AdminOverviewPage() {
           name: m.name,
           indicatorId: m.indicatorId,
           scopeNote: demo?.scopeNote,
-          method: m.channel === "table" ? "表格 CSV" : "原件+JSON",
+          method:
+            m.channel === "table"
+              ? "表格 CSV"
+              : m.channel === "mixed"
+                ? `解析 JSON ${m.parsingMark ?? "▲"} / CSV`
+                : "原件+JSON",
           stored: liveTradeSynced
             ? `${formatNumber(trdObsCount)} 条（实时库）`
             : (demo?.stored ?? "—"),

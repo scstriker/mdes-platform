@@ -10,6 +10,8 @@ import {
   type ImportBatch,
   type IndicatorListItem,
   type ObservationSearchHit,
+  type RegReviewStage,
+  type RegSearchHit,
   type Statistic,
   type TradeOverviewPublished,
   type TradeOverviewResponse,
@@ -125,6 +127,9 @@ export function resolveCatalogDirectHref(record: CatalogRecord): string {
   if (record.kind === "registration" && record.subkind === "guideline") {
     return `/regulation/registrations?subkind=guideline&q=${encodeURIComponent(record.code ?? record.title.slice(0, 8))}`;
   }
+  if (record.kind === "registration") {
+    return `/regulation/registrations?q=${encodeURIComponent(record.code ?? record.title)}&tab=cert`;
+  }
   return buildCatalogRecordHref(record);
 }
 
@@ -234,6 +239,39 @@ export function mapUnifiedV2HitToSuggestion(hit: UnifiedSearchHit, rawQuery: str
   };
 }
 
+const REG_HIT_STAGE_LABEL: Record<RegReviewStage, string> = {
+  publicized: "公示中",
+  under_review: "审评中",
+  approved: "已获批",
+  withdrawn: "已撤回",
+};
+
+export function mapRegSearchHitToSuggestion(hit: RegSearchHit, rawQuery: string): SearchSuggestionItem {
+  const isUdi = hit.kind === "udi";
+  const badge =
+    hit.kind === "innovation" ? "创新审批" : hit.kind === "priority" ? "优先审批" : "磁共振 UDI";
+  const scopeLabel = isUdi ? "产品与 UDI" : "注册与准入";
+  const itemId = `reg-hit-${hit.id}`;
+
+  return {
+    id: itemId,
+    scope: "/products",
+    scopeLabel,
+    badge,
+    title: hit.title,
+    subtitle: hit.subtitle,
+    href: buildPublicSearchUrl({ q: rawQuery || hit.title, scope: "/products", item: itemId }),
+    subpageHref: hit.href,
+    fields: [
+      { label: isUdi ? "UDI-DI 产品标识" : "受理号 / 注册证号", value: hit.code },
+      ...(hit.stage ? [{ label: "审评阶段", value: REG_HIT_STAGE_LABEL[hit.stage] }] : []),
+      ...(hit.region ? [{ label: "省份 / 地区", value: hit.region }] : []),
+      { label: "权威来源", value: hit.source_label },
+    ],
+    keywords: `${hit.id} ${hit.kind} ${hit.title} ${hit.subtitle} ${hit.code} ${hit.region ?? ""} ${hit.source_label} ${rawQuery}`.toLowerCase(),
+  };
+}
+
 export function mapObservationHitToSuggestion(
   hit: ObservationSearchHit,
   rawQuery: string,
@@ -300,7 +338,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
         subtitle: `${r.registrant} · ${r.originRegion} · ${r.certOrCode}`,
         href: buildPublicSearchUrl({ q: r.productName, scope: "/products", item: id }),
         subpageHref: isRegCert
-          ? `/regulation/registrations?q=${encodeURIComponent(r.certOrCode)}`
+          ? `/regulation/registrations?q=${encodeURIComponent(r.certOrCode)}&tab=${r.channel === "priority" ? "priority" : "cert"}`
           : `/products?q=${encodeURIComponent(r.productName)}`,
         fields: [
           { label: "编号 / 注册证号", value: r.certOrCode },
@@ -591,11 +629,11 @@ export const ADMIN_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       id: `adm-ovw-${m.seq}`,
       scope: "/admin",
       scopeLabel: "入库概况",
-      badge: m.channel === "table" ? "表格 CSV" : "原件+JSON",
+      badge: m.channel === "table" ? "表格 CSV" : m.channel === "mixed" ? "解析 JSON / CSV" : "原件+JSON",
       title: `${m.seq} ${m.name}`,
       subtitle: `入库台账核查${m.indicatorId ? ` · 映射 ${m.indicatorId}` : ""}`,
       href: `/admin?q=${encodeURIComponent(m.seq)}`,
-      keywords: `${m.seq} ${m.name} ${m.indicatorId ?? ""} ${m.channel === "table" ? "表格 csv" : "原件 文件 解析 json"}`.toLowerCase(),
+      keywords: `${m.seq} ${m.name} ${m.indicatorId ?? ""} ${m.channel === "table" ? "表格 csv" : m.channel === "mixed" ? "表格 csv 原件 解析 json" : "原件 文件 解析 json"}`.toLowerCase(),
     }),
   ),
   ...MAPPERS.map(
@@ -603,11 +641,11 @@ export const ADMIN_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       id: `adm-imp-${m.seq}`,
       scope: "/admin/import",
       scopeLabel: "新建导入",
-      badge: m.channel === "table" ? "表格通道" : "原件+JSON",
+      badge: m.channel === "table" ? "表格通道" : m.channel === "mixed" ? "解析 JSON / CSV" : "原件+JSON",
       title: `${m.seq} ${m.name}`,
       subtitle: `进入该指标导入向导${m.indicatorId ? `（${m.indicatorId}）` : ""}`,
       href: `/admin/import?seq=${m.seq}`,
-      keywords: `${m.seq} ${m.name} ${m.indicatorId ?? ""} ${m.channel === "table" ? "表格 csv excel" : "原件 文件 解析 json pdf"}`.toLowerCase(),
+      keywords: `${m.seq} ${m.name} ${m.indicatorId ?? ""} ${m.channel === "table" ? "表格 csv excel" : m.channel === "mixed" ? "表格 csv 原件 文件 解析 json" : "原件 文件 解析 json pdf"}`.toLowerCase(),
     }),
   ),
   ...SYSTEM_INDICATORS.flatMap((ind) =>
@@ -858,13 +896,14 @@ export function queryAllPublicGrouped(
   rawQuery: string,
   liveTradeOverview?: TradeOverviewResponse | null,
   extraServerV2Hits?: readonly UnifiedSearchHit[] | null,
+  extraServerRegHits?: readonly RegSearchHit[] | null,
 ) {
   const tokens = tokenizeQuery(rawQuery);
   const basePool = resolvePublicPool(liveTradeOverview);
 
-  let pool: SearchSuggestionItem[] = [...basePool];
+  const pool: SearchSuggestionItem[] = [...basePool];
+  const existingIds = new Set(pool.map((p) => p.id));
   if (extraServerV2Hits && extraServerV2Hits.length > 0) {
-    const existingIds = new Set(pool.map((p) => p.id));
     for (const hit of extraServerV2Hits) {
       if (!existingIds.has(hit.id)) {
         pool.unshift(mapUnifiedV2HitToSuggestion(hit, rawQuery));
@@ -877,6 +916,20 @@ export function queryAllPublicGrouped(
     tokens.length === 0
       ? pool
       : pool.filter((item) => matchesQuery(item.keywords, tokens));
+
+  // 注册解析域与磁共振 UDI 由服务端 FTS5 / 精确索引直接召回，置顶合并避免被客户端关键词漏滤
+  if (extraServerRegHits && extraServerRegHits.length > 0) {
+    const matchedIds = new Set(matched.map((m) => m.id));
+    const regSuggestions: SearchSuggestionItem[] = [];
+    for (const hit of extraServerRegHits) {
+      const mapped = mapRegSearchHitToSuggestion(hit, rawQuery);
+      if (!matchedIds.has(mapped.id)) {
+        regSuggestions.push(mapped);
+        matchedIds.add(mapped.id);
+      }
+    }
+    matched.unshift(...regSuggestions);
+  }
 
   const allGroups: {
     scope: Exclude<PublicSearchScope, "/search">;

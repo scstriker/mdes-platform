@@ -1,0 +1,660 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  REG_SEED_MRI_UDI,
+  REG_SEED_SOURCE_DOCS,
+  REG_SEED_SPECIAL_REVIEWS,
+  V2_SEED_CATALOG_RECORDS,
+  type GlobalSearchResult,
+  type RegImportResponse,
+  type RegSpecialReviewDetail,
+  type RegSpecialReviewListResponse,
+  type RegSummaryResponse,
+  type RegUdiListResponse,
+} from "@mdes/shared";
+import { SYSTEM_INDICATORS } from "../src/content/system-v3";
+import { demoFetch } from "../src/demo/demo-api";
+import { errorMessage } from "../src/lib/api/errors";
+import { queryKeys } from "../src/lib/api/queries";
+import { getMapper } from "../src/lib/import-mappers";
+import AdminImportPage from "../src/pages/admin/import";
+import EnterpriseDetailPage from "../src/pages/enterprise-detail";
+import ProductDetailPage from "../src/pages/product-detail";
+import ProductsPage from "../src/pages/products";
+import RegistrationsQueryPage from "../src/pages/registrations";
+import GlobalSearchPage from "../src/pages/search";
+import SystemDetailPage from "../src/pages/system-detail";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function createTestQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function stripTags(html: string): string {
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function installClickDomStub() {
+  class StubNode {
+    nodeType = 1;
+    tagName: string;
+    namespaceURI = "http://www.w3.org/1999/xhtml";
+    style: Record<string, unknown> = {};
+    children: StubNode[] = [];
+    parentNode: StubNode | null = null;
+    ownerDocument: unknown;
+    attributes = new Map<string, string>();
+    listeners = new Map<string, Set<(e: unknown) => void>>();
+    textContent = "";
+    private _value = "";
+    selected = false;
+    defaultSelected = false;
+
+    constructor(tagName: string, ownerDoc: unknown) {
+      this.tagName = tagName.toUpperCase();
+      this.ownerDocument = ownerDoc;
+    }
+
+    get value() {
+      return this._value;
+    }
+    set value(v: string) {
+      this._value = String(v);
+    }
+
+    get options() {
+      return this.children.filter((c) => c.tagName === "OPTION");
+    }
+
+    get firstChild() {
+      return this.children[0] ?? null;
+    }
+    setAttribute(k: string, v: string) {
+      this.attributes.set(k, String(v));
+    }
+    removeAttribute(k: string) {
+      this.attributes.delete(k);
+    }
+    getAttribute(k: string) {
+      return this.attributes.get(k) ?? null;
+    }
+    appendChild<T extends StubNode>(child: T): T {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    removeChild<T extends StubNode>(child: T): T {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    }
+    insertBefore<T extends StubNode>(child: T, refNode: StubNode | null): T {
+      child.parentNode = this;
+      if (!refNode) {
+        this.children.push(child);
+        return child;
+      }
+      const idx = this.children.indexOf(refNode);
+      if (idx >= 0) this.children.splice(idx, 0, child);
+      else this.children.push(child);
+      return child;
+    }
+    addEventListener(type: string, cb: (e: unknown) => void) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type)!.add(cb);
+    }
+    removeEventListener(type: string, cb: (e: unknown) => void) {
+      this.listeners.get(type)?.delete(cb);
+    }
+    closest(selector: string): StubNode | null {
+      let cur: StubNode | null = this;
+      while (cur) {
+        if (selector.toUpperCase() === cur.tagName) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    dispatchEvent(event: { type: string; target?: unknown; bubbles?: boolean }) {
+      const evt = {
+        ...event,
+        target: event.target ?? this,
+        currentTarget: this,
+        defaultPrevented: false,
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation: () => {},
+      };
+      let node: StubNode | null = this;
+      while (node) {
+        for (const cb of node.listeners.get(event.type) ?? []) {
+          cb(evt);
+        }
+        if (event.bubbles === false) break;
+        node = node.parentNode;
+      }
+      return true;
+    }
+    getAllText(): string {
+      const parts: string[] = [];
+      if (this.textContent) parts.push(this.textContent);
+      for (const ch of this.children) {
+        if (ch instanceof StubNode) {
+          parts.push(ch.getAllText());
+        } else if (typeof (ch as unknown as { nodeValue?: string }).nodeValue === "string") {
+          parts.push((ch as unknown as { nodeValue: string }).nodeValue);
+        }
+      }
+      return parts.join("");
+    }
+    findAll(pred: (n: StubNode) => boolean): StubNode[] {
+      const out: StubNode[] = [];
+      if (pred(this)) out.push(this);
+      for (const ch of this.children) {
+        if (ch instanceof StubNode) out.push(...ch.findAll(pred));
+      }
+      return out;
+    }
+  }
+
+  class StubIFrame extends StubNode {}
+
+  const doc: Record<string, unknown> = {
+    nodeType: 9,
+    documentElement: null as unknown,
+    body: null as unknown,
+    activeElement: null as unknown,
+    defaultView: null as unknown,
+    createElement(tag: string) {
+      return new StubNode(tag, doc);
+    },
+    createElementNS(_ns: string, tag: string) {
+      return new StubNode(tag, doc);
+    },
+    createTextNode(text: string) {
+      return { nodeType: 3, nodeValue: text, ownerDocument: doc };
+    },
+    createComment(text: string) {
+      return { nodeType: 8, nodeValue: text, ownerDocument: doc };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const docEl = new StubNode("html", doc);
+  const bodyEl = new StubNode("body", doc);
+  doc.documentElement = docEl;
+  doc.body = bodyEl;
+  doc.activeElement = bodyEl;
+  docEl.appendChild(bodyEl);
+
+  const win = {
+    document: doc,
+    Node: StubNode,
+    Element: StubNode,
+    HTMLElement: StubNode,
+    HTMLSelectElement: StubNode,
+    HTMLInputElement: StubNode,
+    HTMLButtonElement: StubNode,
+    HTMLIFrameElement: StubIFrame,
+    Event: globalThis.Event,
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    getComputedStyle: () => ({ animationName: "none", getPropertyValue: () => "" }),
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({
+      matches: false,
+      media: "",
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+    }),
+    requestAnimationFrame: (cb: FrameRequestCallback) => {
+      cb(16);
+      return 1;
+    },
+    cancelAnimationFrame: () => {},
+  };
+  doc.defaultView = win;
+
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("location", {
+    href: "http://localhost/regulation/registrations",
+    pathname: "/regulation/registrations",
+    search: "",
+    hash: "",
+  });
+  vi.stubGlobal("HTMLElement", StubNode);
+  vi.stubGlobal("HTMLFormElement", StubNode);
+  vi.stubGlobal("HTMLSelectElement", StubNode);
+  vi.stubGlobal("HTMLIFrameElement", StubIFrame);
+  vi.stubGlobal("getComputedStyle", win.getComputedStyle);
+
+  const container = new StubNode("div", doc);
+  bodyEl.appendChild(container);
+  return { container };
+}
+
+describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构与轻量导入", () => {
+  it("system-v3 与 import-mappers 标明 02/03 为解析混合类（▲ / mixed / text）且 05 UDI 对齐 V3.0 最小字段", () => {
+    const ind02 = SYSTEM_INDICATORS.find((i) => i.seq === "02")!;
+    const ind03 = SYSTEM_INDICATORS.find((i) => i.seq === "03")!;
+    expect(ind02.channel).toBe("mixed");
+    expect(ind02.dataForms).toContain("text");
+    expect(ind02.parsingMark).toBe("▲");
+    expect(ind03.channel).toBe("mixed");
+    expect(ind03.dataForms).toContain("text");
+    expect(ind03.parsingMark).toBe("▲");
+
+    const m02 = getMapper("02")!;
+    const m03 = getMapper("03")!;
+    const m05 = getMapper("05")!;
+    expect(m02.channel).toBe("mixed");
+    expect(m02.parsingMark).toBe("▲");
+    expect(m03.channel).toBe("mixed");
+    expect(m03.parsingMark).toBe("▲");
+    expect(m05.status).toBe("ready");
+    expect(m05.fields.map((f) => f.key)).toEqual(
+      expect.arrayContaining(["udi_di", "reg_no", "product_name", "model_spec", "package_level", "enterprise_name", "category_code", "source_url"]),
+    );
+
+    expect(errorMessage("REG_QUERY_INVALID", { param: "stage", value: "bad" })).toContain("stage");
+    expect(errorMessage("REG_PAYLOAD_INVALID", { field: "approval_year", reason: "invalid", error_count: 2 })).toContain("2");
+  });
+
+  it("SystemDetailPage 在 /system/02、03、05 渲染实时注册聚合与 UDI 摘要图表，严格分列公示/审评/获批", () => {
+    const qc = createTestQueryClient();
+
+    for (const [seq, expectedTitle] of [
+      ["02", "创新审批审评阶段分布"],
+      ["03", "优先审批审评阶段分布"],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={[`/system/${seq}`]}>
+            <Routes>
+              <Route path="/system/:seq" element={<SystemDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      const text = stripTags(html);
+      expect(html).toContain(`data-testid="system-${seq}-live-summary"`);
+      expect(text).toContain("▲");
+      expect(text).toContain(expectedTitle);
+      expect(text).toContain("公示中");
+      expect(text).toContain("审评中");
+      expect(text).toContain("已获批");
+      expect(text).toContain("申请/公示年度与获批年度分列趋势");
+      expect(html).toContain(`href="/regulation/registrations?tab=${seq === "02" ? "innovation" : "priority"}"`);
+    }
+
+    const html05 = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/system/05"]}>
+          <Routes>
+            <Route path="/system/:seq" element={<SystemDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const text05 = stripTags(html05);
+    expect(html05).toContain('data-testid="system-05-live-summary"');
+    expect(text05).toContain("磁共振成像系统（06-09-03）真实 UDI-DI 企业分布");
+    expect(text05).toContain("06971576830336");
+    expect(text05).toContain("06971576830268");
+    expect(html05).toContain('href="/products?channel=udi"');
+  });
+
+  it("AdminImportPage 为 02/03/05 提供轻量 JSON 导入模式同时保留通用观测值 CSV 切换", () => {
+    const qc = createTestQueryClient();
+    const html02 = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/admin/import?seq=02"]}>
+          <AdminImportPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const text02 = stripTags(html02);
+    expect(html02).toContain('data-testid="reg-json-import-flow"');
+    expect(text02).toContain("解析 JSON（轻量导入）");
+    expect(text02).toContain("通用观测值 CSV（兼容模板）");
+    expect(text02).toContain("预检校验（dry_run）");
+    expect(text02).toContain("确认原子写入");
+
+    const html05 = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/admin/import?seq=05"]}>
+          <AdminImportPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const text05 = stripTags(html05);
+    expect(html05).toContain('data-testid="reg-json-import-flow"');
+    expect(text05).toContain("UDI 最小字段 JSON（轻量导入）");
+
+    // ?mode=csv 保留原有 CSV 导入通道
+    const html05Csv = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/admin/import?seq=05&mode=csv"]}>
+          <AdminImportPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(html05Csv).not.toContain('data-testid="reg-json-import-flow"');
+    expect(stripTags(html05Csv)).toContain("选择 CSV 文件");
+  });
+
+  it("GlobalSearchPage 渲染服务端 reg_hits 并提供直达 /regulation/registrations 与 /products 的链接", () => {
+    const qc = createTestQueryClient();
+    const mockSearch: GlobalSearchResult = {
+      query: "脑机接口",
+      observations: { items: [], total: 0 },
+      indicators: { items: [], total: 0 },
+      v2_hits: [],
+      reg_hits: [
+        {
+          id: "innov:2026-CQZ2600324",
+          kind: "innovation",
+          title: "植入式脑机接口手部运动功能代偿系统",
+          subtitle: "博睿康医疗科技（上海）有限公司 · 已获批",
+          code: "国械注准20263120537",
+          region: "上海",
+          stage: "approved",
+          href: "/regulation/registrations?tab=innovation&id=innov%3A2026-CQZ2600324",
+          source_label: "国家药监局（NMPA）",
+        },
+      ],
+    };
+    qc.setQueryData(queryKeys.search("脑机接口", 30), mockSearch);
+
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/search?q=%E8%84%91%E6%9C%BA%E6%8E%A5%E5%8F%A3"]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const text = stripTags(html);
+    expect(text).toContain("植入式脑机接口手部运动功能代偿系统");
+    expect(text).toContain("创新审批");
+    expect(html).toContain('href="/regulation/registrations?tab=innovation&amp;id=innov%3A2026-CQZ2600324"');
+  });
+
+  it("离线 demo-api 完整同构实现全部 5 个 /api/registrations/* 接口、错误码与 /api/search reg_hits", async () => {
+    // 1. GET /api/registrations/special-reviews
+    const listRes = await demoFetch("/api/registrations/special-reviews?channel=innovation");
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as RegSpecialReviewListResponse;
+    expect(listBody.total).toBe(15);
+    expect(listBody.scope_notice).toContain("分开统计");
+
+    // 非法查询参数返回 400 REG_QUERY_INVALID
+    const badStage = await demoFetch("/api/registrations/special-reviews?stage=invalid_stage");
+    expect(badStage.status).toBe(400);
+    expect(((await badStage.json()) as { error: { code: string } }).error.code).toBe("REG_QUERY_INVALID");
+
+    // 2. GET /api/registrations/special-reviews/:id + 404
+    const detailRes = await demoFetch("/api/registrations/special-reviews/innov%3A2022-CQZ2200057");
+    expect(detailRes.status).toBe(200);
+    const detailBody = (await detailRes.json()) as RegSpecialReviewDetail;
+    expect(detailBody.item.reg_no).toBe("国械注准20223061141");
+    expect(detailBody.review_report_doc?.doc_id).toBe("doc:cmde-pdf:CQZ2200057");
+    expect(detailBody.linked_udi.map((u) => u.udi_di)).toContain("06971576830336");
+
+    const missDetail = await demoFetch("/api/registrations/special-reviews/non-existent-id");
+    expect(missDetail.status).toBe(404);
+
+    // 3. GET /api/registrations/summary
+    const sumRes = await demoFetch("/api/registrations/summary");
+    expect(sumRes.status).toBe(200);
+    const sumBody = (await sumRes.json()) as RegSummaryResponse;
+    expect(sumBody.innovation.by_stage).toEqual({ publicized: 2, under_review: 4, approved: 9, withdrawn: 0 });
+    expect(sumBody.priority.total).toBe(12);
+    expect(sumBody.udi.total).toBe(5);
+    expect(sumBody.udi.distinct_reg_nos).toBe(5);
+
+    // 4. GET /api/registrations/udi
+    const udiRes = await demoFetch("/api/registrations/udi?model_slug=umr-880");
+    expect(udiRes.status).toBe(200);
+    const udiBody = (await udiRes.json()) as RegUdiListResponse;
+    expect(udiBody.total).toBe(1);
+    expect(udiBody.items[0]?.udi_di).toBe("06971576830268");
+    expect(udiBody.items[0]?.reg_no).toBe("国械注准20213060700");
+
+    // 5. GET /api/search 返回 reg_hits
+    const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("鑫高益")}`);
+    expect(searchRes.status).toBe(200);
+    const searchBody = (await searchRes.json()) as GlobalSearchResult;
+    expect(searchBody.reg_hits?.some((h) => h.id === "priority:CQZ2400150")).toBe(true);
+
+    const udiSearchRes = await demoFetch("/api/search?q=06971576830336");
+    const udiSearchBody = (await udiSearchRes.json()) as GlobalSearchResult;
+    expect(udiSearchBody.reg_hits?.some((h) => h.kind === "udi" && h.href === "/products/umr-jupiter")).toBe(true);
+
+    // 6. POST /api/registrations/import (dry_run invalid -> 200 invalid; dry_run valid -> 200 valid; write invalid -> 400; write valid -> 200 completed)
+    const invalidReview = {
+      ...REG_SEED_SPECIAL_REVIEWS[0]!,
+      id: "innov:test-dry-run-invalid",
+      review_stage: "publicized",
+      approval_year: 2026,
+      approval_date: "2026-11-20",
+    };
+    const dryInvalidRes = await demoFetch("/api/registrations/import", {
+      method: "POST",
+      body: JSON.stringify({
+        target: "special_reviews",
+        dry_run: true,
+        special_reviews: [invalidReview],
+      }),
+    });
+    expect(dryInvalidRes.status).toBe(200);
+    const dryInvalidBody = (await dryInvalidRes.json()) as RegImportResponse;
+    expect(dryInvalidBody.status).toBe("invalid");
+    expect(dryInvalidBody.errors.some((e) => e.field === "approval_year")).toBe(true);
+
+    const writeInvalidRes = await demoFetch("/api/registrations/import", {
+      method: "POST",
+      body: JSON.stringify({
+        target: "special_reviews",
+        dry_run: false,
+        special_reviews: [invalidReview],
+      }),
+    });
+    expect(writeInvalidRes.status).toBe(400);
+    expect(((await writeInvalidRes.json()) as { error: { code: string } }).error.code).toBe("REG_PAYLOAD_INVALID");
+
+    // 合法 UDI 幂等 dry_run 与原子写入（不破坏原 5 条 UDI 总数）
+    const existingUdi = REG_SEED_MRI_UDI[0]!;
+    const dryValidRes = await demoFetch("/api/registrations/import", {
+      method: "POST",
+      body: JSON.stringify({
+        target: "udi",
+        filename: "mri_udi_replay.json",
+        dry_run: true,
+        udi_items: [existingUdi],
+      }),
+    });
+    expect(dryValidRes.status).toBe(200);
+    expect(((await dryValidRes.json()) as RegImportResponse).status).toBe("valid");
+
+    const commitRes = await demoFetch("/api/registrations/import", {
+      method: "POST",
+      body: JSON.stringify({
+        target: "udi",
+        filename: "mri_udi_replay.json",
+        dry_run: false,
+        source_docs: [REG_SEED_SOURCE_DOCS[0]!],
+        udi_items: [existingUdi],
+      }),
+    });
+    expect(commitRes.status).toBe(200);
+    const commitBody = (await commitRes.json()) as RegImportResponse;
+    expect(commitBody.status).toBe("completed");
+    expect(commitBody.batch_id).toBeTruthy();
+
+    // 7. 同批 payload 重复 ID（doc_id / id / udi_di）拦截，与后端路由完全同构
+    const dupPayload = {
+      target: "bundle",
+      filename: "dup_ids.json",
+      dry_run: true,
+      source_docs: [REG_SEED_SOURCE_DOCS[0]!, REG_SEED_SOURCE_DOCS[0]!],
+      special_reviews: [REG_SEED_SPECIAL_REVIEWS[0]!, REG_SEED_SPECIAL_REVIEWS[0]!],
+      udi_items: [existingUdi, existingUdi],
+    };
+    const dupDryRes = await demoFetch("/api/registrations/import", {
+      method: "POST",
+      body: JSON.stringify(dupPayload),
+    });
+    expect(dupDryRes.status).toBe(200);
+    const dupDryBody = (await dupDryRes.json()) as RegImportResponse;
+    expect(dupDryBody.status).toBe("invalid");
+    expect(dupDryBody.errors.some((e) => e.section === "source_docs" && e.field === "doc_id" && e.index === 1)).toBe(true);
+    expect(dupDryBody.errors.some((e) => e.section === "special_reviews" && e.field === "id" && e.index === 1)).toBe(true);
+    expect(dupDryBody.errors.some((e) => e.section === "udi_items" && e.field === "udi_di" && e.index === 1)).toBe(true);
+
+    const dupWriteRes = await demoFetch("/api/registrations/import", {
+      method: "POST",
+      body: JSON.stringify({ ...dupPayload, dry_run: false }),
+    });
+    expect(dupWriteRes.status).toBe(400);
+    expect(((await dupWriteRes.json()) as { error: { code: string } }).error.code).toBe("REG_PAYLOAD_INVALID");
+  });
+
+  it("证书深链带 tab=cert 且 /regulation/registrations 支持无 tab 的历史证号链接回落，同时允许手动收起自动展开行", async () => {
+    const qc = createTestQueryClient();
+    const uMR880Rec = V2_SEED_CATALOG_RECORDS.find((r) => r.slug === "umr-880")!;
+    const uihRec = V2_SEED_CATALOG_RECORDS.find((r) => r.slug === "united-imaging")!;
+    qc.setQueryData(queryKeys.catalogDetail("product_model", "umr-880"), { record: uMR880Rec, relations: [] });
+    qc.setQueryData(queryKeys.catalogDetail("enterprise", "united-imaging"), { record: uihRec, relations: [] });
+
+    // 1. 产品详情页、产品目录页、企业档案页的证书深链均包含 ?q=...&tab=cert
+    const pdHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/products/umr-880"]}>
+          <Routes>
+            <Route path="/products/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(pdHtml).toContain(
+      `href="/regulation/registrations?q=${encodeURIComponent("国械注准20213060700")}&amp;tab=cert"`,
+    );
+
+    const productsHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/products"]}>
+          <ProductsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(productsHtml).toContain(
+      `href="/regulation/registrations?q=${encodeURIComponent("国械注准20213060700")}&amp;tab=cert"`,
+    );
+
+    const entHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/enterprises/united-imaging"]}>
+          <Routes>
+            <Route path="/enterprises/:slug" element={<EnterpriseDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(entHtml).toContain('href="/regulation/registrations?q=国械注准20223061141&amp;tab=cert"');
+
+    // 2. 显式 ?q=国械注准20213060700&tab=cert 与无 tab 遗留链接 ?q=国械注准20213060700 均落到注册证书页签并命中记录
+    for (const sp of ["q=国械注准20213060700&tab=cert", "q=国械注准20213060700"]) {
+      const regHtml = renderToStaticMarkup(
+        <QueryClientProvider client={qc}>
+          <NuqsTestingAdapter searchParams={sp}>
+            <MemoryRouter initialEntries={[`/regulation/registrations?${sp}`]}>
+              <RegistrationsQueryPage />
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+      expect(regHtml).toMatch(/id="reg-tab-cert"[^>]*aria-selected="true"/);
+      expect(regHtml).toContain('data-testid="reg-row-reg-cert-20213060700"');
+    }
+
+    // 3. 空查询 /regulation/registrations 仍默认落到创新审批页签
+    const defaultHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="">
+          <MemoryRouter initialEntries={["/regulation/registrations"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(defaultHtml).toMatch(/id="reg-tab-innovation"[^>]*aria-selected="true"/);
+
+    // 4. 自动展开或 id 定位展开的条目点击「收起详情」可正常收起，再次点击「展开详情」可恢复展开
+    vi.stubGlobal("fetch", demoFetch);
+    const interactiveQc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    const { container } = installClickDomStub();
+    const root = createRoot(container as unknown as Element);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={interactiveQc}>
+          <NuqsTestingAdapter searchParams="tab=innovation&id=innov:2022-CQZ2200057">
+            <MemoryRouter initialEntries={["/regulation/registrations?tab=innovation&id=innov%3A2022-CQZ2200057"]}>
+              <RegistrationsQueryPage />
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+      await new Promise((r) => setTimeout(r, 400));
+    });
+
+    const getRow = () =>
+      container.findAll((n) => n.getAttribute("data-testid") === "special-review-row-innov:2022-CQZ2200057")[0]!;
+    const getToggleBtn = () =>
+      getRow().findAll((n) => n.tagName === "BUTTON" && n.getAttribute("aria-expanded") !== null)[0]!;
+
+    expect(getRow()).toBeDefined();
+    expect(
+      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
+    ).toBe(1);
+    expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
+    expect(getToggleBtn().getAllText()).toContain("收起详情");
+
+    await act(async () => {
+      getToggleBtn().dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(getToggleBtn().getAttribute("aria-expanded")).toBe("false");
+    expect(getToggleBtn().getAllText()).toContain("展开详情");
+    expect(
+      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
+    ).toBe(0);
+
+    await act(async () => {
+      getToggleBtn().dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
+    expect(
+      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
+    ).toBe(1);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+});

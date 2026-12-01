@@ -41,8 +41,8 @@
 | Batch 1 | `docs(reg): add ADR-007 and update PRD/DATA_MODEL/API/ACCEPTANCE contracts`：新增 `ADR-007`，补齐 `FR-012`–`FR-015`、`NFR-004`、`0011` 数据模型、`/api/registrations/*` 与 `/api/search` 契约及 `AC-022`–`AC-026`，通过 `validate_docs.py`（退出码 0） | 已提交 | `40afa3d` |
 | Batch 2 | `feat(shared,data): add registration V3.0 contracts, validators, and verified CMDE/UDI seed datasets`：交付 `packages/shared/src/registration.ts` 与 `tests/registration.test.ts`、3 份核验 JSON 种子（`61,927 B`）、修正 `v2-seed.ts` 5 条磁共振 UDI 与 `uMR 880` 证号，并接入 `errors.ts` 与 `types.ts`（TDD Seam 1） | 已提交 | `c7f82a3` |
 | Batch 3 | `feat(api,sync): add D1 0011 registration schema, FTS5 store, and idempotent sync CLI`：交付 `0011` D1 迁移、`reg-store.ts`（含 `ensureRegSeededOnce` 与 FTS5 词元检索）、`scripts/sync-reg-to-d1.mjs` 与 `reg-sync.test.ts`（TDD Seam 3） | 已提交 | `212683f` |
-| Batch 4 | `feat(api): add /api/registrations routes, /api/search batch aggregation, and EXPLAIN QUERY PLAN gates`：交付 5 个 `/api/registrations/*` 接口、`/api/search` 单次 `db.batch()` 聚合 `reg_hits`、D5 测试更新与 7/7 `EXPLAIN QUERY PLAN` 索引/FTS5 门禁（TDD Seam 2） | 已验证（本批提交） | 待下一批回填 |
-| Batch 5 | 前台 6 页深度联动、写实磁共振配图、`mapper-02/03/05` 升级、`demo-api.ts` 同构与前端测试（TDD Seam 4） | 待开始 | — |
+| Batch 4 | `feat(api): add /api/registrations routes, /api/search batch aggregation, and EXPLAIN QUERY PLAN gates`：交付 5 个 `/api/registrations/*` 接口、`/api/search` 单次 `db.batch()` 聚合 `reg_hits`、D5 测试更新与 7/7 `EXPLAIN QUERY PLAN` 索引/FTS5 门禁（TDD Seam 2） | 已提交 | `b519aa1` |
+| Batch 5 | `feat(web): integrate registration parsing, real MRI UDI visuals, live summary charts, and demo parity`：完成 6 个前台页联动、写实磁共振配图、`mapper-02/03/05` 升级、轻量 JSON 导入与 `demo-api.ts` 同构（TDD Seam 4） | 已验证（本批提交） | 待 Batch 6 回填 |
 | Batch 6 | 更新 `08` E2E、新增 `09-registration-parsing-udi.spec.ts`、多视口截图自查与全仓门禁收口 | 待开始 | — |
 
 ## 三、分批验证与门禁证据
@@ -74,9 +74,11 @@
 - **变更范围**：新增 `apps/api/src/routes/registrations.ts`（完整实现 `GET /api/registrations/special-reviews`、`:id`、`summary`、`udi` 及 `POST /api/registrations/import` 5 个接口）与 `apps/api/tests/reg-api.test.ts`；更新 `apps/api/src/app.ts`（挂载 `registrationRoutes`）、`apps/api/src/routes/search.ts`（并发 `ensureV2SeededOnce` + `ensureRegSeededOnce`，在同一次 `db.batch()` 中聚合 `prepareRegSearchStatements` 返回 `reg_hits`）及 `apps/api/tests/v2-statistics-catalog.test.ts`（同步 D5 断言至 `06971576830336` 与 `国械注准20213060700` / `06971576830268`）。
 - **测试、执行计划与构建实测**：`npm test -w @mdes/api` 通过（14 套件 / 104 用例全绿），其中 `reg-api.test.ts` 包含 7/7 `EXPLAIN QUERY PLAN` 门禁，验证全部列表筛选命中复合索引、关键词检索命中 `reg_search_fts`（FTS5），零全表扫描；`npm run build -w @mdes/api`（`tsc --noEmit`）退出码 `0`。
 
-### Batch 5：前台联动、样式文案门禁与离线包（待执行）
+### Batch 5：前台联动、样式文案门禁与离线包
 
-- `npm run tokens:check -w @mdes/web`、`npm test -w @mdes/web`、`npm run build`、`npm run build:demo -w @mdes/web`：待运行。
+- **变更范围**：在 `apps/web/` 下新增 4 个文件（写实磁共振配图 `public/images/products/{umr-jupiter-5t,umr-880-3t}.png`、`src/pages/admin/reg-json-import.tsx`、`tests/reg-portal-and-demo.test.tsx`）并更新 25 个文件（`system-v3.ts`、`mapper-02/03/05`、API 客户端与错误码、`demo-api.ts` 全量同构、搜索索引与弹层/搜索页、`/regulation/registrations`、`/products`、`/products/:slug`、`/enterprises/:slug`、`/system`、`/system/:seq`、`/admin/{overview,import}`、`inline-demo.mjs` 及前端极简测试）；未触碰 `apps/web/e2e/`。
+- **视觉素材核验**：`umr-jupiter-5t.png`（`880×657`，`310,925 B`）与 `umr-880-3t.png`（`880×657`，`240,998 B`）均为写实临床磁共振配图，零文字、零标志与零水印，仅用于对应产品详情页。
+- **测试、构建与离线包实测**：`npm test -w @mdes/web` 通过（16 套件 / 98 用例全绿，含 `style-rules.test.ts` 13/13 与 `reg-portal-and-demo.test.tsx` 6/6，D5 断言同步更新）；`npm run build -w @mdes/web`（`tsc --noEmit && vite build`）退出码 `0`，确认 `apps/web/dist/404.html` 不存在且两张配图已输出至 `dist/images/products/`；`npm run build:demo -w @mdes/web` 退出码 `0`，产出 `apps/web/dist-demo/mdes-demo.html`（`3,962,059 B` / `3.78 MB`），`0` 处未内联 `/images/products/` 引用。
 
 ### Batch 6：全仓 E2E 回归与多视口截图自查（待执行）
 

@@ -64,8 +64,8 @@ export default function GlobalSearchPage() {
   );
 
   const { total: benchmarkTotal, allGroups, groups } = useMemo(
-    () => queryAllPublicGrouped(q, liveTrade.data, liveSearch.data?.v2_hits),
-    [q, liveTrade.data, liveSearch.data?.v2_hits],
+    () => queryAllPublicGrouped(q, liveTrade.data, liveSearch.data?.v2_hits, liveSearch.data?.reg_hits),
+    [q, liveTrade.data, liveSearch.data?.v2_hits, liveSearch.data?.reg_hits],
   );
 
   const liveObsTotal = q ? (liveSearch.data?.observations.total ?? 0) : 0;
@@ -158,9 +158,12 @@ export default function GlobalSearchPage() {
   function resolveDirectActionLabel(item: SearchSuggestionItem): string {
     if (item.scope === "/statistics") return "查看统计详情";
     if (item.scope === "/system") return "查看指标口径";
+    if (item.subpageHref?.startsWith("/products?channel=udi")) return "查看磁共振 UDI";
     if (item.subpageHref?.startsWith("/products/")) return "查看型号详情";
     if (item.subpageHref?.startsWith("/enterprises/")) return "查看企业档案";
     if (item.subpageHref?.startsWith("/reports/")) return "阅读报告正文";
+    if (item.subpageHref?.startsWith("/regulation/registrations?tab=innovation")) return "查看创新审批";
+    if (item.subpageHref?.startsWith("/regulation/registrations?tab=priority")) return "查看优先审批";
     if (item.subpageHref?.startsWith("/regulation/registrations")) return "查看注册与准入";
     if (item.subpageHref?.startsWith("/institutions")) return "查看机构名录";
     if (item.subpageHref?.startsWith("/standards")) return "查看技术标准";

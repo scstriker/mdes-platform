@@ -118,12 +118,15 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
     }
 
     const pub = indexMod.queryPublicSuggestions(trimmed, scope, liveTrade.data);
+    const serverReg = (livePublicSearch.data?.reg_hits ?? []).map((h) =>
+      indexMod.mapRegSearchHitToSuggestion(h, trimmed),
+    );
     const serverV2 = (livePublicSearch.data?.v2_hits ?? []).map((h) =>
       indexMod.mapUnifiedV2HitToSuggestion(h, trimmed),
     );
     const seenIds = new Set(pub.scopedMatches.map((m) => m.id));
     const mergedScoped = [...pub.scopedMatches];
-    for (const hit of serverV2) {
+    for (const hit of [...serverReg, ...serverV2]) {
       if (seenIds.has(hit.id)) continue;
       if (scope === "/search" || hit.scope === scope) {
         mergedScoped.push(hit);

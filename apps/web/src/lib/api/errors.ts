@@ -63,6 +63,12 @@ const MESSAGES: Record<ErrorCode, (p: ApiErrorParams) => string> = {
     `统计期间「${text(p.period, "输入值")}」格式无效，支持月度（2024-12）、季度（2024-Q4）、年度（2024）或年内累计（2024-YTD-09）`,
   TRADE_WRITE_DISABLED: () =>
     "当前环境未启用海关原件写入与发布权限（仅限受控本地管理环境或携带有效管理令牌启用）",
+  REG_QUERY_INVALID: (p) =>
+    `查询参数「${text(p.param, "参数")}」取值「${text(p.value, "空")}」无效，请核对筛选条件后重试`,
+  REG_PAYLOAD_INVALID: (p) =>
+    p.error_count !== undefined
+      ? `注册与 UDI 导入校验未通过（共 ${text(p.error_count)} 处错误，首个字段：${text(p.field, "payload")}），请修正后重试`
+      : `注册与 UDI 导入字段「${text(p.field, "payload")}」无效${p.reason ? `（${p.reason}）` : ""}，请对照契约修正后重试`,
   NOT_FOUND: (p) =>
     p.id && p.resource !== "route" ? `未找到 ${p.id}，请确认编号是否正确` : "请求的内容不存在，请返回上一页重试",
   INTERNAL_ERROR: () => "服务器内部错误，请稍后重试",
