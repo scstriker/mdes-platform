@@ -222,7 +222,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(pageCompact.alias_correction?.canonical_code).toBe("YY 9706.233-2021");
   });
 
-  it("GET /api/catalog?kind=registration&q=国械注准20223061141 返回 1 张注册证覆盖 2 个型号（uMR Jupiter 含 2 级 UDI + uMR 880）", async () => {
+  it("GET /api/catalog?kind=registration 分别校验国械注准20223061141（uMR Jupiter 06971576830336）与国械注准20213060700（uMR 880 06971576830268）真实关联", async () => {
     const res = await h.request(
       `/api/catalog?kind=registration&q=${encodeURIComponent("国械注准20223061141")}`,
     );
@@ -234,10 +234,10 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const cert = page.items[0]!;
     expect(cert.code).toBe("国械注准20223061141");
     const coveredModels = cert.detail.covered_models as Array<{ slug: string; label: string }>;
-    expect(coveredModels).toHaveLength(2);
-    expect(coveredModels.map((m) => m.slug)).toEqual(["umr-jupiter", "umr-880"]);
+    expect(coveredModels).toHaveLength(1);
+    expect(coveredModels.map((m) => m.slug)).toEqual(["umr-jupiter"]);
 
-    // 单次 db.batch 详情接口按证书号直接取回双向关联的 2 个产品型号记录
+    // 单次 db.batch 详情接口按证书号取回双向关联的 uMR Jupiter 型号及真实 UDI-DI 06971576830336
     const detailRes = await h.request(
       `/api/catalog/registration/${encodeURIComponent("国械注准20223061141")}`,
     );
@@ -246,11 +246,24 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(detail.record.id).toBe("reg-cert-20223061141");
 
     const jupiter = detail.related_records.find((r) => r.slug === "umr-jupiter")!;
-    const umr880 = detail.related_records.find((r) => r.slug === "umr-880")!;
     expect(jupiter).toBeDefined();
+    expect(detail.related_records.some((r) => r.slug === "umr-880")).toBe(false);
+    const jupiterUdi = jupiter.detail.udi_packages as Array<{ udi_di: string }>;
+    expect(jupiterUdi).toHaveLength(1);
+    expect(jupiterUdi[0]?.udi_di).toBe("06971576830336");
+
+    // 核验 D5 修正后的 uMR 880 独立注册证 国械注准20213060700 与真实 UDI-DI 06971576830268
+    const detail880Res = await h.request(
+      `/api/catalog/registration/${encodeURIComponent("国械注准20213060700")}`,
+    );
+    expect(detail880Res.status).toBe(200);
+    const detail880 = (await detail880Res.json()) as CatalogDetailResponse;
+    expect(detail880.record.id).toBe("reg-cert-20213060700");
+    const umr880 = detail880.related_records.find((r) => r.slug === "umr-880")!;
     expect(umr880).toBeDefined();
-    expect((jupiter.detail.udi_packages as unknown[]).length).toBe(2);
-    expect((umr880.detail.udi_packages as unknown[]).length).toBe(1);
+    const umr880Udi = umr880.detail.udi_packages as Array<{ udi_di: string }>;
+    expect(umr880Udi).toHaveLength(1);
+    expect(umr880Udi[0]?.udi_di).toBe("06971576830268");
   });
 
   it("GET /api/trade/overview?period=2024&releaseId=... 精确锁定历史快照（rows_read === 1），缺失 releaseId 返回 404，且自动适配合并至 /api/statistics", async () => {
