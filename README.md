@@ -103,13 +103,13 @@ Cloudflare 的 API 令牌等凭据不要写进仓库。选型说明见 `docs/dec
 
 ### 同步本地海关贸易发布态到线上 D1
 
-本地持久化 D1 保存全量 124 万行 `trade_fact` 用于聚合与四分组对账；线上 D1 通过 `scripts/sync-trade-release-to-d1.mjs` 仅同步已核验的发布态快照与审计元数据（不含 `trade_fact`，实测约 `115 MB`，安全落在免费 500 MB 上限内，且线上 Worker 保持默认关闭写接口）：
+本地持久化 D1 保存全量 124 万行 `trade_fact` 用于聚合与四分组对账；线上 D1 通过 `scripts/sync-trade-release-to-d1.mjs` 仅同步已核验的发布态快照与审计元数据（不含 `trade_fact`，经暂存表 + 单文件原子切换，实测目标库约 `159 MB`，安全落在免费 500 MB 上限内，且线上 Worker 保持默认关闭写接口）：
 
 ```bash
-# 默认 --dry-run 预检（校验迁移/字典/指标种子/容量红线，生成分块 SQL，不写远端）
+# 默认 --dry-run 预检（校验迁移/字典/指标种子/版本防回退/容量红线，在 .mdes-sync-chunks/ 生成分块 SQL，不写远端）
 node scripts/sync-trade-release-to-d1.mjs
 
-# 确认预检无误后推送线上 D1 并自动验收全套只读 API（支持断点续推）
+# 确认预检无误后推送线上 D1 并自动验收全套只读 API（按目标库标识隔离断点，支持断点续推）
 node scripts/sync-trade-release-to-d1.mjs --apply-remote
 ```
 

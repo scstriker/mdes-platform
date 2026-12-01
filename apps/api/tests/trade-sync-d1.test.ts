@@ -242,9 +242,10 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
     expect(result.releaseId).toBe(seeded.releaseId);
     expect(result.effectiveVersionSeq).toBe(1);
     expect(result.plan.chunks.length).toBeGreaterThanOrEqual(2);
-    // trade_current_snapshot 切换必须在最后一个数据分块（清理临时表前）
-    const cutoverIndex = result.plan.chunks.findIndex((c: { phase: string }) => c.phase === "current_snapshot_cutover");
+    // atomic_cutover 必须唯一且位于最后一个数据分块（清理临时表前）
+    const cutoverIndex = result.plan.chunks.findIndex((c: { phase: string }) => c.phase === "atomic_cutover");
     expect(cutoverIndex).toBeGreaterThan(0);
+    expect(result.plan.chunks.filter((c: { phase: string }) => c.phase === "atomic_cutover").length).toBe(1);
     expect(result.plan.chunks[result.plan.chunks.length - 1].phase).toBe("cleanup_stage_table");
     expect(result.plan.maxStatementBytesObserved).toBeLessThanOrEqual(85_000);
 
@@ -574,7 +575,7 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
     const flakyTarget = {
       ...baseTarget,
       async executeSqlFile(filePath: string, chunk: { phase: string; filename: string }) {
-        if (!failedOnce && chunk.phase === "period_snapshots") {
+        if (!failedOnce && chunk.phase === "stage_period_snapshots") {
           failedOnce = true;
           throw new Error("SIMULATED_NETWORK_TIMEOUT_ON_PERIOD_SNAPSHOTS");
         }
@@ -1038,23 +1039,20 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
       ...baseTarget,
       async executeSqlFile(filePath: string, chunk: { phase: string }) {
         await baseTarget.executeSqlFile(filePath);
-        if (chunk.phase === "release_draft" && !midReleaseChecked) {
+        if (chunk.phase === "stage_period_snapshots" && !midReleaseChecked) {
           midReleaseChecked = true;
-          // P1-1: release_draft 刚落地但未切指针前，version_seq 必须为 NULL 且 available_periods_json='[]'
+          // P2-1: 切指针前 trade_release 绝不写入任何草稿行
           const checkDb = new DatabaseSync(targetDbPath, { readOnly: true });
-          const row = checkDb
-            .prepare("SELECT version_seq, available_periods_json FROM trade_release WHERE release_id = ?")
-            .get(seeded.releaseId) as { version_seq: number | null; available_periods_json: string };
+          const relCnt = (checkDb.prepare("SELECT COUNT(*) AS cnt FROM trade_release").get() as { cnt: number }).cnt;
           checkDb.close();
-          expect(row.version_seq).toBeNull();
-          expect(row.available_periods_json).toBe("[]");
+          expect(relCnt).toBe(0);
         }
         // 模拟：D1 已提交该分块，但 wrangler 轮询超时抛错 -> 触发 maxRetries 重试同一分块
-        if (chunk.phase === "period_snapshots" && !postCommitTimeoutSnapOnce) {
+        if (chunk.phase === "stage_period_snapshots" && !postCommitTimeoutSnapOnce) {
           postCommitTimeoutSnapOnce = true;
           throw new Error("SIMULATED_POST_COMMIT_POLL_TIMEOUT_SNAP");
         }
-        if (chunk.phase === "observations" && !postCommitTimeoutObsOnce) {
+        if (chunk.phase === "stage_observations" && !postCommitTimeoutObsOnce) {
           postCommitTimeoutObsOnce = true;
           throw new Error("SIMULATED_POST_COMMIT_POLL_TIMEOUT_OBS");
         }
@@ -1184,7 +1182,7 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
         {
           ...t2Base,
           async executeSqlFile(fp: string, chunk: { phase: string }) {
-            if (failOnce && chunk.phase === "period_snapshots") {
+            if (failOnce && chunk.phase === "stage_period_snapshots") {
               failOnce = false;
               throw new Error("FAIL_MID");
             }
@@ -1200,5 +1198,443 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
     );
     expect(dryRes.mode).toBe("dry-run");
     expect(fs.readFileSync(path.join(activeStage, "plan.json"), "utf8")).toBe(planBeforeDryRun);
+  });
+
+  it("Slice 12 [P1-1/P1-2/P2-1]: 暂存表 + 单块原子切换——中断前零草稿、零观测值泄漏、零部分切换，且切换块超时重试严格幂等", async () => {
+    const mod = await import(SYNC_SCRIPT_HREF);
+    const tmp = makeTempDir("mdes-sync-s12-");
+    const localDbPath = path.join(tmp, "local-atomic.sqlite");
+    const targetDbPath = path.join(tmp, "target-atomic.sqlite");
+    const stagingDir = path.join(tmp, "st-atomic");
+
+    const localDb = initFreshD1Sqlite(localDbPath);
+    const seeded = seedSampleLocalTradeRelease(localDb, { oversized: true });
+    for (let m = 2; m <= 6; m++) {
+      const p = `2024-${String(m).padStart(2, "0")}`;
+      localDb
+        .prepare(
+          `INSERT INTO observation (indicator_id, period, geo, dims, value_num, value_text, unit, batch_id, object_ref, created_at, value_type)
+           VALUES ('TRD-001', ?, 'CN', '{"dictVersion":"202601","flow":"import"}', ?, NULL, 'USD', ?, ?, '2026-11-30T00:00:00.000Z', 'actual')`,
+        )
+        .run(p, m * 1000, seeded.batchId, `trade_snapshot:${DICT_VERSION}:${p}`);
+    }
+    localDb.close();
+
+    const targetInit = initFreshD1Sqlite(targetDbPath);
+    targetInit.close();
+    const baseTarget = mod.createSqliteTarget(targetDbPath);
+
+    // 1. 模拟在 atomic_cutover 执行前中断：检查空目标库完全不可见任何草稿 release、current_snapshot 或 observation
+    let interruptedBeforeCutover = false;
+    await expect(
+      mod.syncTradeReleaseToD1(
+        {
+          localDbPath,
+          stagingDir,
+          dictVersion: DICT_VERSION,
+          applyRemote: true,
+          maxChunkBytes: 90_000,
+          maxRetries: 0,
+        },
+        {
+          ...baseTarget,
+          async executeSqlFile(fp: string, chunk: { phase: string }) {
+            if (chunk.phase === "atomic_cutover" && !interruptedBeforeCutover) {
+              interruptedBeforeCutover = true;
+              const midDb = new DatabaseSync(targetDbPath, { readOnly: true });
+              try {
+                // P2-1: 首次发布中断前，trade_release 必须为 0（/api/trade/periods 绝不返回草稿）
+                expect((midDb.prepare("SELECT COUNT(*) AS cnt FROM trade_release").get() as { cnt: number }).cnt).toBe(0);
+                // P1-1: trade_current_snapshot 必须为 0（绝不部分切换）
+                expect((midDb.prepare("SELECT COUNT(*) AS cnt FROM trade_current_snapshot").get() as { cnt: number }).cnt).toBe(0);
+                // P1-2: observation 必须为 0（绝不在发布前对外可见）
+                expect((midDb.prepare("SELECT COUNT(*) AS cnt FROM observation").get() as { cnt: number }).cnt).toBe(0);
+              } finally {
+                midDb.close();
+              }
+              throw new Error("INTERRUPT_BEFORE_ATOMIC_CUTOVER");
+            }
+            return baseTarget.executeSqlFile(fp);
+          },
+        },
+      ),
+    ).rejects.toThrow(/INTERRUPT_BEFORE_ATOMIC_CUTOVER/);
+    expect(interruptedBeforeCutover).toBe(true);
+
+    // 2. 续推并在 atomic_cutover 提交后模拟轮询超时重试 1 次：验证 atomic_cutover 恒为单块且重试完全幂等
+    let cutoverTimeoutOnce = false;
+    const resumed = await mod.syncTradeReleaseToD1(
+      {
+        localDbPath,
+        stagingDir,
+        dictVersion: DICT_VERSION,
+        applyRemote: true,
+        maxChunkBytes: 90_000,
+        maxRetries: 1,
+        retryDelayMs: 0,
+      },
+      {
+        ...baseTarget,
+        async executeSqlFile(fp: string, chunk: { phase: string }) {
+          await baseTarget.executeSqlFile(fp);
+          if (chunk.phase === "atomic_cutover" && !cutoverTimeoutOnce) {
+            cutoverTimeoutOnce = true;
+            throw new Error("POST_COMMIT_TIMEOUT_ON_ATOMIC_CUTOVER");
+          }
+        },
+      },
+    );
+
+    expect(resumed.applied).toBe(true);
+    expect(cutoverTimeoutOnce).toBe(true);
+    const cutoverChunks = resumed.plan.chunks.filter((c: { phase: string }) => c.phase === "atomic_cutover");
+    expect(cutoverChunks.length).toBe(1);
+
+    const finalDb = new DatabaseSync(targetDbPath, { readOnly: true });
+    try {
+      expect((finalDb.prepare("SELECT COUNT(*) AS cnt FROM trade_release").get() as { cnt: number }).cnt).toBe(1);
+      expect((finalDb.prepare("SELECT COUNT(*) AS cnt FROM trade_current_snapshot").get() as { cnt: number }).cnt).toBe(2);
+      expect((finalDb.prepare("SELECT COUNT(*) AS cnt FROM observation").get() as { cnt: number }).cnt).toBe(7);
+      // 全部暂存表必须已清理
+      const leftStageTables = finalDb
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '_trade_sync_%'")
+        .all();
+      expect(leftStageTables).toEqual([]);
+    } finally {
+      finalDb.close();
+    }
+  });
+
+  it("Slice 13 [P1-3]: 切换目标数据库绝不误用另一库的断点进度（共享目录抛出 CHECKPOINT_TARGET_MISMATCH，默认目录自动隔离）", async () => {
+    const mod = await import(SYNC_SCRIPT_HREF);
+    const tmp = makeTempDir("mdes-sync-s13-");
+    const localDbPath = path.join(tmp, "local.sqlite");
+    const targetAPath = path.join(tmp, "target-a.sqlite");
+    const targetBPath = path.join(tmp, "target-b.sqlite");
+    const sharedStaging = path.join(tmp, "shared-staging");
+
+    const localDb = initFreshD1Sqlite(localDbPath);
+    seedSampleLocalTradeRelease(localDb, { oversized: false });
+    localDb.close();
+    initFreshD1Sqlite(targetAPath).close();
+    initFreshD1Sqlite(targetBPath).close();
+
+    const targetA = mod.createSqliteTarget(targetAPath);
+    const targetB = mod.createSqliteTarget(targetBPath);
+
+    // 向 A 推送一半中断
+    await expect(
+      mod.syncTradeReleaseToD1(
+        { localDbPath, stagingDir: sharedStaging, dictVersion: DICT_VERSION, applyRemote: true, maxRetries: 0 },
+        {
+          ...targetA,
+          async executeSqlFile(fp: string, chunk: { phase: string }) {
+            if (chunk.phase === "atomic_cutover") throw new Error("STOP_HALFWAY_A");
+            return targetA.executeSqlFile(fp);
+          },
+        },
+      ),
+    ).rejects.toThrow(/STOP_HALFWAY_A/);
+
+    // 使用同一 sharedStaging 改推目标库 B：必须拦截 CHECKPOINT_TARGET_MISMATCH，绝不跳过 B 未执行的分块
+    await expect(
+      mod.syncTradeReleaseToD1(
+        { localDbPath, stagingDir: sharedStaging, dictVersion: DICT_VERSION, applyRemote: true, maxRetries: 0 },
+        targetB,
+      ),
+    ).rejects.toThrow(/CHECKPOINT_TARGET_MISMATCH/);
+
+    // B 仍为空库，未被半截写入污染
+    const bDb = new DatabaseSync(targetBPath, { readOnly: true });
+    expect((bDb.prepare("SELECT COUNT(*) AS cnt FROM trade_import_batch").get() as { cnt: number }).cnt).toBe(0);
+    bDb.close();
+
+    // 使用不同 stagingDir（或默认隔离目录）推送 B：全量执行，skippedChunks === 0
+    const bRes = await mod.syncTradeReleaseToD1(
+      { localDbPath, stagingDir: path.join(tmp, "staging-b"), dictVersion: DICT_VERSION, applyRemote: true },
+      targetB,
+    );
+    expect(bRes.applied).toBe(true);
+    expect(bRes.execution.skippedChunks).toBe(0);
+  });
+
+  it("Slice 14 [P1-4]: 已发布 R2 后重放旧版 R1 默认拒绝（PREFLIGHT_STALE_RELEASE_REPLAY）；显式 allowRollback 时发布头与全部指针原子一致回滚", async () => {
+    const mod = await import(SYNC_SCRIPT_HREF);
+    const tmp = makeTempDir("mdes-sync-s14-");
+    const localR1Path = path.join(tmp, "local-r1.sqlite");
+    const localR2Path = path.join(tmp, "local-r2.sqlite");
+    const targetDbPath = path.join(tmp, "target.sqlite");
+
+    const db1 = initFreshD1Sqlite(localR1Path);
+    seedSampleLocalTradeRelease(db1, {
+      releaseId: "rel-001",
+      versionSeq: 1,
+      month: "2024-01",
+      period: "2024",
+      batchId: "batch-r1",
+      oversized: false,
+    });
+    db1.close();
+
+    const db2 = initFreshD1Sqlite(localR2Path);
+    seedSampleLocalTradeRelease(db2, {
+      releaseId: "rel-002",
+      versionSeq: 1,
+      month: "2025-01",
+      period: "2025",
+      batchId: "batch-r2",
+      oversized: false,
+    });
+    db2.close();
+
+    initFreshD1Sqlite(targetDbPath).close();
+    const target = mod.createSqliteTarget(targetDbPath);
+
+    // 依次上线 R1 -> R2
+    await mod.syncTradeReleaseToD1(
+      { localDbPath: localR1Path, stagingDir: path.join(tmp, "st-r1"), dictVersion: DICT_VERSION, applyRemote: true },
+      target,
+    );
+    await mod.syncTradeReleaseToD1(
+      { localDbPath: localR2Path, stagingDir: path.join(tmp, "st-r2"), dictVersion: DICT_VERSION, applyRemote: true },
+      target,
+    );
+
+    // 默认重放旧版 R1：必须在写前拒绝 PREFLIGHT_STALE_RELEASE_REPLAY，且线上仍保持 R2
+    await expect(
+      mod.syncTradeReleaseToD1(
+        { localDbPath: localR1Path, stagingDir: path.join(tmp, "st-replay"), dictVersion: DICT_VERSION, applyRemote: true },
+        target,
+      ),
+    ).rejects.toThrow(/PREFLIGHT_STALE_RELEASE_REPLAY/);
+
+    const checkStillR2 = new DatabaseSync(targetDbPath, { readOnly: true });
+    expect(
+      (checkStillR2.prepare("SELECT release_id FROM trade_current_snapshot WHERE is_latest_month = 1").get() as { release_id: string })
+        .release_id,
+    ).toBe("rel-002");
+    checkStillR2.close();
+
+    // 显式 allowRollback=true：R1 提升为 version_seq=3，发布头与 trade_current_snapshot 原子一致指向 R1
+    const rbRes = await mod.syncTradeReleaseToD1(
+      {
+        localDbPath: localR1Path,
+        stagingDir: path.join(tmp, "st-rollback"),
+        dictVersion: DICT_VERSION,
+        applyRemote: true,
+        allowRollback: true,
+      },
+      target,
+    );
+    expect(rbRes.applied).toBe(true);
+    expect(rbRes.effectiveVersionSeq).toBe(3);
+
+    const checkRb = new DatabaseSync(targetDbPath, { readOnly: true });
+    try {
+      const topRel = checkRb
+        .prepare("SELECT release_id, version_seq FROM trade_release ORDER BY version_seq DESC LIMIT 1")
+        .get() as { release_id: string; version_seq: number };
+      expect(topRel).toEqual({ release_id: "rel-001", version_seq: 3 });
+      const curRels = checkRb
+        .prepare("SELECT DISTINCT release_id FROM trade_current_snapshot")
+        .all()
+        .map((r) => (r as { release_id: string }).release_id);
+      expect(curRels).toEqual(["rel-001"]);
+    } finally {
+      checkRb.close();
+    }
+  });
+
+  it("Slice 15 [P1-5]: --dry-run 与 --apply-remote 绝不删除用户暂存目录中已有的手写 SQL 文件", async () => {
+    const mod = await import(SYNC_SCRIPT_HREF);
+    const tmp = makeTempDir("mdes-sync-s15-");
+    const localDbPath = path.join(tmp, "local.sqlite");
+    const targetDbPath = path.join(tmp, "target.sqlite");
+    const existingSqlDir = path.join(tmp, "precious-migrations");
+    fs.mkdirSync(existingSqlDir, { recursive: true });
+    const migFile = path.join(existingSqlDir, "0001_init.sql");
+    const customFile = path.join(existingSqlDir, "handwritten.sql");
+    fs.writeFileSync(migFile, "-- precious migration\nSELECT 1;\n", "utf8");
+    fs.writeFileSync(customFile, "-- user sql\nSELECT 2;\n", "utf8");
+
+    const localDb = initFreshD1Sqlite(localDbPath);
+    seedSampleLocalTradeRelease(localDb, { oversized: false });
+    localDb.close();
+    initFreshD1Sqlite(targetDbPath).close();
+    const target = mod.createSqliteTarget(targetDbPath);
+
+    await mod.syncTradeReleaseToD1(
+      { localDbPath, stagingDir: existingSqlDir, dictVersion: DICT_VERSION, applyRemote: false },
+      target,
+    );
+    expect(fs.readFileSync(migFile, "utf8")).toContain("precious migration");
+    expect(fs.readFileSync(customFile, "utf8")).toContain("user sql");
+
+    await mod.syncTradeReleaseToD1(
+      { localDbPath, stagingDir: existingSqlDir, dictVersion: DICT_VERSION, applyRemote: true },
+      target,
+    );
+    expect(fs.readFileSync(migFile, "utf8")).toContain("precious migration");
+    expect(fs.readFileSync(customFile, "utf8")).toContain("user sql");
+  });
+
+  it("Slice 16 [P2-2/P2-3]: 历史月份回补时，容量预检不重复计入远端已有旧快照，且 API 验收分别校验最新月快照 ID 与发布头 ID", async () => {
+    const mod = await import(SYNC_SCRIPT_HREF);
+    const tmp = makeTempDir("mdes-sync-s16-");
+    const localDbPath = path.join(tmp, "local-backfill.sqlite");
+    const targetDbPath = path.join(tmp, "target-backfill.sqlite");
+    const rel1 = "aaaa1111-0000-4000-8000-000000000001";
+    const rel2 = "bbbb2222-0000-4000-8000-000000000002";
+    const ts1 = "2026-11-01T00:00:00.000Z";
+    const ts2 = "2026-12-01T00:00:00.000Z";
+
+    const makeFullSnap = (period: string, releaseId: string, avail: string[], padBytes: number) =>
+      JSON.stringify({
+        status: "published",
+        dictVersion: DICT_VERSION,
+        period,
+        releaseId,
+        availablePeriods: avail,
+        source: { label: "中华人民共和国海关总署", currency: "USD", pad: "x".repeat(padBytes) },
+        units: { amount: "USD", displayAmount: "100M_USD" },
+        totals: { importUsd: 100000, exportUsd: 200000, totalUsd: 300000, balanceUsd: 100000, importYoyPct: null, exportYoyPct: null, totalYoyPct: null },
+        annualTrend: [{ period: "2024", label: "2024", importUsd: 100000, exportUsd: 200000, totalUsd: 300000, balanceUsd: 100000, isYtd: false }],
+        trend: [{ period, importUsd: 100000, exportUsd: 200000, totalUsd: 300000, balanceUsd: 100000 }],
+        categories: [
+          {
+            categoryId: "cat-01",
+            category: "医用诊断装备",
+            importUsd: 100000,
+            exportUsd: 200000,
+            shareImportPct: 100,
+            shareExportPct: 100,
+            importConcentration: { cr1: 40, cr3: 80, cr5: 95, hhi: 2500 },
+            exportConcentration: { cr1: 30, cr3: 70, cr5: 90, hhi: 2000 },
+          },
+        ],
+        partners: [],
+        regimes: [],
+        regions: [],
+        hsItems: [],
+        concentration: { import: { cr1: 40, cr3: 80, cr5: 95, hhi: 2500 }, export: { cr1: 30, cr3: 70, cr5: 90, hhi: 2000 } },
+        groupingTotals: { import: { product: 100000, partner: 100000, regime: 100000, region: 100000 }, export: { product: 200000, partner: 200000, regime: 200000, region: 200000 } },
+        coverage: { applicableHs8: 164, receivedHs8: 164, confirmedEmptyHs8: 0, missingHs8: 0 },
+        sourceBatches: ["b1"],
+      });
+
+    const avail = ["2024-01", "2024", "2026-10"];
+    // 1. 先在本地和目标库写入 R1（其中 2026-10 带 2 MB 模拟大快照，确保若重复计入 R1 会超过 420 MB）
+    const bigSnap2026 = makeFullSnap("2026-10", rel1, avail, 1_500_000);
+    const snap2024R1 = makeFullSnap("2024", rel1, avail, 200);
+    const snap202401R1 = makeFullSnap("2024-01", rel1, avail, 200);
+    const snap2024R2 = makeFullSnap("2024", rel2, avail, 500);
+    const snap202401R2 = makeFullSnap("2024-01", rel2, avail, 500);
+
+    const localDb = initFreshD1Sqlite(localDbPath);
+    localDb.prepare("INSERT INTO import_batch (id, filename, status, row_ok, row_err, errors_json, created_at) VALUES ('b1', 'b1.csv', 'done', 1, 0, '[]', ?)").run(ts1);
+    localDb
+      .prepare(
+        `INSERT INTO trade_import_batch (batch_id, dict_version, month, flow, currency, grouping, scope_key, hs8_json, empty_hs8_json, received_hs8_json, confirmed_empty_hs8_json, missing_hs8_json, filename, source_sha256, evidence_sha256s_json, row_count, publish_state, superseded_by, created_at)
+         VALUES ('b1', ?, '2024-01', 'import', 'USD', 'product', 'k1', '["90181100"]', '[]', '["90181100"]', '[]', '[]', 'b1.csv', ?, '[]', 1, 'published', NULL, ?)`,
+      )
+      .run(DICT_VERSION, "a".repeat(64), ts1);
+    localDb
+      .prepare("INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (?, ?, NULL, 1, '[\"2024-01\",\"2026-10\"]', ?, ?)")
+      .run(rel1, DICT_VERSION, JSON.stringify(avail), ts1);
+    for (const [p, pl] of [
+      ["2024-01", snap202401R1],
+      ["2024", snap2024R1],
+      ["2026-10", bigSnap2026],
+    ]) {
+      localDb
+        .prepare("INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES (?, ?, ?, ?, '[\"b1\"]', ?, ?)")
+        .run(`s1-${p}`, DICT_VERSION, p, rel1, pl, ts1);
+      localDb
+        .prepare("INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(DICT_VERSION, p, p === "2026-10" ? 1 : 0, rel1, JSON.stringify(avail), pl, ts1);
+    }
+    localDb
+      .prepare("INSERT INTO observation (indicator_id, period, geo, dims, value_num, value_text, unit, batch_id, object_ref, created_at, value_type) VALUES ('TRD-001', '2026-10', 'CN', '{}', 100000, NULL, 'USD', 'b1', 'trade_snapshot:202601:2026-10', ?, 'actual')")
+      .run(ts1);
+    localDb.close();
+
+    initFreshD1Sqlite(targetDbPath).close();
+    const baseTarget = mod.createSqliteTarget(targetDbPath);
+    await mod.syncTradeReleaseToD1(
+      { localDbPath, stagingDir: path.join(tmp, "st-bf-r1"), dictVersion: DICT_VERSION, applyRemote: true },
+      baseTarget,
+    );
+
+    // 2. 本地新增 R2 仅修订历史期 2024-01 与 2024（2026-10 仍保留 rel1！）
+    const localDb2 = new DatabaseSync(localDbPath);
+    localDb2
+      .prepare("INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (?, ?, ?, 2, '[\"2024-01\",\"2026-10\"]', ?, ?)")
+      .run(rel2, DICT_VERSION, rel1, JSON.stringify(avail), ts2);
+    for (const [p, pl] of [
+      ["2024-01", snap202401R2],
+      ["2024", snap2024R2],
+    ]) {
+      localDb2
+        .prepare("INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES (?, ?, ?, ?, '[\"b1\"]', ?, ?)")
+        .run(`s2-${p}`, DICT_VERSION, p, rel2, pl, ts2);
+      localDb2
+        .prepare("UPDATE trade_current_snapshot SET release_id = ?, payload_json = ?, updated_at = ? WHERE period = ?")
+        .run(rel2, pl, ts2, p);
+    }
+    localDb2.close();
+
+    // P2-3: 模拟远端库已占 419 MB（距 420 MB 红线仅剩 1 MB）；R1 的 1.5 MB 快照已在远端，R2 仅增 ~2 KB，绝不能误报超限！
+    const nearLimitTarget = {
+      ...baseTarget,
+      async getRemoteState(dv: string) {
+        const st = await baseTarget.getRemoteState(dv);
+        return { ...st, databaseSizeBytes: 419 * 1024 * 1024 };
+      },
+    };
+
+    const r2Res = await mod.syncTradeReleaseToD1(
+      {
+        localDbPath,
+        stagingDir: path.join(tmp, "st-bf-r2"),
+        dictVersion: DICT_VERSION,
+        applyRemote: true,
+        maxRemoteMb: 420,
+      },
+      nearLimitTarget,
+    );
+    expect(r2Res.applied).toBe(true);
+    expect(r2Res.preflight.skippedExistingPeriodSnapshots).toBe(3); // R1 的 3 条快照全部跳过不重复上传与计容
+    expect(r2Res.preflight.rowCounts.periodSnapshots).toBe(2); // 仅同步 R2 新增的 2 条
+
+    // P2-2: 对接真实 Hono createApp 验证历史回补态（/periods=rel2, /overview 最新月=rel1, V2 统计=rel1, /overview?period=2024=rel2）
+    const serveDb = new DatabaseSync(targetDbPath);
+    try {
+      const d1 = createSqliteD1Adapter(serveDb);
+      const app = createApp(async (c, next) => {
+        c.set("db", d1);
+        c.set("importMaxRows", 5000);
+        await next();
+      });
+      const verify = await mod.verifyRemoteTradeEndpoints({
+        apiUrl: "http://localhost",
+        dictVersion: DICT_VERSION,
+        expectedReleaseId: rel2,
+        expectedLatestSnapshotReleaseId: rel1,
+        expectedYearSnapshotReleaseId: rel2,
+        expectedLatestPeriod: "2026-10",
+        expectedAvailablePeriodsCount: 3,
+        expectedYear: "2024",
+        expectedPeriodForHistorical: "2024",
+        expectZeroMissing: false,
+        fetchImpl: (url: string) => app.request(url),
+      });
+      expect(verify.ok).toBe(true);
+      expect(verify.checks.periods.releaseId).toBe(rel2);
+      expect(verify.checks.overviewLatest.releaseId).toBe(rel1);
+      expect(verify.checks.overviewYear?.releaseId).toBe(rel2);
+      expect(verify.checks.statisticsV2.overallAnnualVersion).toBe(`2026-10.${rel1.slice(0, 8)}.r2`);
+    } finally {
+      serveDb.close();
+    }
   });
 });

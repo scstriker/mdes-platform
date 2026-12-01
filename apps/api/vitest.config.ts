@@ -7,7 +7,7 @@ export default defineConfig({
     hookTimeout: 60_000,
     poolOptions: {
       forks: {
-        maxForks: 4,
+        maxForks: 2,
       },
     },
   },

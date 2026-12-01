@@ -2,6 +2,11 @@
 /**
  * 将本地持久化 D1 中已核验通过的贸易发布态（不含 124 万行 trade_fact 明细）以幂等分块 SQL 同步到远端 Cloudflare D1。
  * 默认运行在 --dry-run 预检模式；必须显式传入 --apply-remote 才写入目标 D1。
+ *
+ * 原子可见性模型（Shadow Staging + Single-File Atomic Cutover）：
+ * - 先将新快照与派生观测值分块写入瞬态暂存表（_trade_sync_stage_*），全程不写草稿发布头、不改线上 trade_current_snapshot 与 observation；
+ * - 最后由单一原子切换文件（atomic_cutover.sql，< 15 KB）在同一次 D1 事务内一次性写入/激活 trade_release、trade_period_snapshot、trade_current_snapshot 与 observation；
+ * - 切完后在清理块删除全部 _trade_sync_* 瞬态表。
  */
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
@@ -14,6 +19,8 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const PLATFORM_ROOT = path.resolve(here, "..");
 export const API_ROOT = path.join(PLATFORM_ROOT, "apps", "api");
+export const TOOL_MARKER = "mdes-trade-d1-sync";
+export const MANAGED_CHUNKS_SUBDIR = ".mdes-sync-chunks";
 export const DEFAULT_DICT_VERSION = "202601";
 export const DEFAULT_DATABASE_NAME = "mdes";
 export const DEFAULT_API_URL = "https://mdes-api.scstriker0120.workers.dev";
@@ -27,6 +34,10 @@ export const DEFAULT_MAX_REMOTE_MB = 420;
 export const DEFAULT_WRANGLER_TIMEOUT_MS = 300_000;
 export const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
 export const STAGE_TABLE = "_trade_sync_blob_stage";
+export const STAGE_PERIOD_SNAP_TABLE = "_trade_sync_stage_period_snap";
+export const STAGE_CURRENT_SNAP_TABLE = "_trade_sync_stage_current_snap";
+export const STAGE_OBS_TABLE = "_trade_sync_stage_obs";
+export const ALL_STAGE_TABLES = [STAGE_TABLE, STAGE_PERIOD_SNAP_TABLE, STAGE_CURRENT_SNAP_TABLE, STAGE_OBS_TABLE];
 
 function requireValue(argv, index, flag) {
   const next = argv[index + 1];
@@ -65,6 +76,7 @@ export function parseArgs(argv) {
     releaseId: "",
     maxRemoteMb: DEFAULT_MAX_REMOTE_MB,
     allowOverLimit: false,
+    allowRollback: false,
     maxChunkBytes: DEFAULT_MAX_CHUNK_BYTES,
     maxStatementBytes: DEFAULT_MAX_STATEMENT_BYTES,
     maxRetries: 2,
@@ -88,6 +100,7 @@ export function parseArgs(argv) {
     else if (a === "--max-remote-mb") {
       opts.maxRemoteMb = parseValidatedNumber(requireValue(argv, i++, a), a, { min: 1 });
     } else if (a === "--allow-over-limit") opts.allowOverLimit = true;
+    else if (a === "--allow-rollback") opts.allowRollback = true;
     else if (a === "--max-chunk-bytes") {
       opts.maxChunkBytes = parseValidatedNumber(requireValue(argv, i++, a), a, { min: MIN_STATEMENT_BYTES, integer: true });
     } else if (a === "--max-statement-bytes") {
@@ -325,12 +338,13 @@ function buildStagedLargeTextStatements(stageKey, rawText, maxStatementBytes) {
 }
 
 /**
- * 构造单个快照行（trade_period_snapshot 或 trade_current_snapshot）的不可拆分语句组。
+ * 构造单个大行（暂存快照表）的不可拆分语句组。
  * 若直接 INSERT 超出 maxStatementBytes，则在同一不可拆分语句组内通过 _trade_sync_blob_stage 拼接重组并清理，
  * 确保任意分块失败重试时 100% 幂等、绝不跨分块残留半截暂存键。
  */
 function buildIndivisibleStagedRowGroup({
   table,
+  ensureTableSql,
   columns,
   row,
   conflictTarget,
@@ -344,10 +358,13 @@ function buildIndivisibleStagedRowGroup({
   const directStmt = `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${directValues.join(", ")}) ON CONFLICT(${conflictTarget}) DO UPDATE SET ${updateClause};`;
 
   if (Buffer.byteLength(directStmt, "utf8") <= maxStatementBytes) {
-    return [directStmt];
+    return ensureTableSql ? [ensureTableSql, directStmt] : [directStmt];
   }
 
-  const inlineLimit = Math.min(DEFAULT_INLINE_THRESHOLD_BYTES, Math.floor((maxStatementBytes - 4_000) / Math.max(1, stageableColumns.length)));
+  const inlineLimit = Math.min(
+    DEFAULT_INLINE_THRESHOLD_BYTES,
+    Math.floor((maxStatementBytes - 4_000) / Math.max(1, stageableColumns.length)),
+  );
   const colLiteralBytes = new Map();
   for (const col of stageableColumns) {
     colLiteralBytes.set(col, Buffer.byteLength(sqlLiteral(row[col] ?? ""), "utf8"));
@@ -360,7 +377,10 @@ function buildIndivisibleStagedRowGroup({
   }
 
   const buildGroupForSet = (stagedSet) => {
-    const stmts = [`CREATE TABLE IF NOT EXISTS ${STAGE_TABLE} (chunk_key TEXT PRIMARY KEY, buf TEXT NOT NULL);`];
+    const stmts = [
+      ...(ensureTableSql ? [ensureTableSql] : []),
+      `CREATE TABLE IF NOT EXISTS ${STAGE_TABLE} (chunk_key TEXT PRIMARY KEY, buf TEXT NOT NULL);`,
+    ];
     const stageKeys = [];
     const exprs = columns.map((col) => {
       if (stagedSet.has(col)) {
@@ -386,13 +406,28 @@ function buildIndivisibleStagedRowGroup({
   return [...built.stmts, built.assemble, built.cleanup];
 }
 
-function buildPeriodSnapshotGroups(rows, maxStatementBytes) {
+const CREATE_STAGE_BLOB_SQL = `CREATE TABLE IF NOT EXISTS ${STAGE_TABLE} (chunk_key TEXT PRIMARY KEY, buf TEXT NOT NULL);`;
+const CREATE_STAGE_PERIOD_SNAP_SQL = `CREATE TABLE IF NOT EXISTS ${STAGE_PERIOD_SNAP_TABLE} (sync_release_id TEXT NOT NULL, snapshot_id TEXT NOT NULL, dict_version TEXT NOT NULL, period TEXT NOT NULL, release_id TEXT NOT NULL, source_batches_json TEXT NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (sync_release_id, dict_version, period, release_id));`;
+const CREATE_STAGE_CURRENT_SNAP_SQL = `CREATE TABLE IF NOT EXISTS ${STAGE_CURRENT_SNAP_TABLE} (sync_release_id TEXT NOT NULL, dict_version TEXT NOT NULL, period TEXT NOT NULL, is_latest_month INTEGER NOT NULL, release_id TEXT NOT NULL, available_periods_json TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at TEXT NOT NULL, use_period_snapshot INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (sync_release_id, dict_version, period));`;
+const CREATE_STAGE_OBS_SQL = `CREATE TABLE IF NOT EXISTS ${STAGE_OBS_TABLE} (sync_release_id TEXT NOT NULL, seq INTEGER NOT NULL, indicator_id TEXT NOT NULL, period TEXT NOT NULL, geo TEXT NOT NULL, dims TEXT NOT NULL, value_num REAL, value_text TEXT, unit TEXT NOT NULL, batch_id TEXT, object_ref TEXT NOT NULL, created_at TEXT NOT NULL, value_type TEXT NOT NULL DEFAULT 'actual', forecast_as_of TEXT, revision_id TEXT, PRIMARY KEY (sync_release_id, seq));`;
+
+function buildStagedPeriodSnapshotGroups(syncReleaseId, rows, maxStatementBytes) {
   return rows.map((row) =>
     buildIndivisibleStagedRowGroup({
-      table: "trade_period_snapshot",
-      columns: ["snapshot_id", "dict_version", "period", "release_id", "source_batches_json", "payload_json", "created_at"],
-      row,
-      conflictTarget: "dict_version, period, release_id",
+      table: STAGE_PERIOD_SNAP_TABLE,
+      ensureTableSql: CREATE_STAGE_PERIOD_SNAP_SQL,
+      columns: [
+        "sync_release_id",
+        "snapshot_id",
+        "dict_version",
+        "period",
+        "release_id",
+        "source_batches_json",
+        "payload_json",
+        "created_at",
+      ],
+      row: { ...row, sync_release_id: syncReleaseId },
+      conflictTarget: "sync_release_id, dict_version, period, release_id",
       updateColumns: ["snapshot_id", "source_batches_json", "payload_json", "created_at"],
       stageableColumns: ["source_batches_json", "payload_json"],
       keyPrefix: `ps:${row.release_id}:${row.period}`,
@@ -401,11 +436,57 @@ function buildPeriodSnapshotGroups(rows, maxStatementBytes) {
   );
 }
 
+function buildStagedCurrentSnapshotGroups(syncReleaseId, currentRows, periodSnapMap, maxStatementBytes) {
+  return currentRows.map((row) => {
+    const matchingPeriodSnap = periodSnapMap.get(`${row.release_id}|${row.period}`);
+    const canZeroCopy = Boolean(matchingPeriodSnap && matchingPeriodSnap.payload_json === row.payload_json);
+    const stagedRow = {
+      sync_release_id: syncReleaseId,
+      dict_version: row.dict_version,
+      period: row.period,
+      is_latest_month: row.is_latest_month,
+      release_id: row.release_id,
+      available_periods_json: row.available_periods_json,
+      payload_json: canZeroCopy ? "" : row.payload_json,
+      updated_at: row.updated_at,
+      use_period_snapshot: canZeroCopy ? 1 : 0,
+    };
+    return buildIndivisibleStagedRowGroup({
+      table: STAGE_CURRENT_SNAP_TABLE,
+      ensureTableSql: CREATE_STAGE_CURRENT_SNAP_SQL,
+      columns: [
+        "sync_release_id",
+        "dict_version",
+        "period",
+        "is_latest_month",
+        "release_id",
+        "available_periods_json",
+        "payload_json",
+        "updated_at",
+        "use_period_snapshot",
+      ],
+      row: stagedRow,
+      conflictTarget: "sync_release_id, dict_version, period",
+      updateColumns: [
+        "is_latest_month",
+        "release_id",
+        "available_periods_json",
+        "payload_json",
+        "updated_at",
+        "use_period_snapshot",
+      ],
+      stageableColumns: ["payload_json"],
+      keyPrefix: `cs:${row.release_id}:${row.period}`,
+      maxStatementBytes,
+    });
+  });
+}
+
 /**
  * 按不可拆分语句组（group）打包分块：同一 group 绝不拆裂到两个分块中，
  * 同时对 group 内每一条 SQL 语句强制断言字节数 <= maxStatementBytes。
  */
-function packStatementGroupsIntoChunks(phase, groups, { maxChunkBytes, maxStatementBytes }) {
+function packStatementGroupsIntoChunks(phase, groups, { maxChunkBytes, maxStatementBytes, singleChunk = false }) {
   const nonEmpty = groups.filter((g) => Array.isArray(g) && g.length > 0);
   if (nonEmpty.length === 0) return [];
 
@@ -437,7 +518,7 @@ function packStatementGroupsIntoChunks(phase, groups, { maxChunkBytes, maxStatem
       groupBytes += b + 1;
       if (b > groupMaxStmt) groupMaxStmt = b;
     }
-    if (curStmts.length > 0 && curBytes + groupBytes > maxChunkBytes) {
+    if (!singleChunk && curStmts.length > 0 && curBytes + groupBytes > maxChunkBytes) {
       flush();
     }
     curStmts.push(...group);
@@ -495,7 +576,6 @@ function readLocalReleaseSnapshot(localDbPath, { dictVersion = DEFAULT_DICT_VERS
 
     let currentSnapshots;
     if (isLatestTarget) {
-      // P0-2: 必须读取 dictVersion 下全部 trade_current_snapshot（包含未改动但沿用旧 release_id 的历史期）
       currentSnapshots = db
         .prepare(
           `SELECT dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at
@@ -521,7 +601,6 @@ function readLocalReleaseSnapshot(localDbPath, { dictVersion = DEFAULT_DICT_VERS
       }));
     }
 
-    // 强校验本地快照完整性，杜绝不完整快照推入生产
     const currentPeriodSet = new Set(currentSnapshots.map((s) => String(s.period)));
     const missingAvailPeriods = availPeriods.filter((p) => !currentPeriodSet.has(String(p)));
     const latestMonthCount = currentSnapshots.filter((s) => Number(s.is_latest_month) === 1).length;
@@ -531,7 +610,6 @@ function readLocalReleaseSnapshot(localDbPath, { dictVersion = DEFAULT_DICT_VERS
       );
     }
 
-    // 收集目标发布与全部 currentSnapshots 引用的 release_id，保证外键完整
     const neededReleaseIds = new Set([String(release.release_id)]);
     for (const s of currentSnapshots) neededReleaseIds.add(String(s.release_id));
 
@@ -633,9 +711,12 @@ function readLocalReleaseSnapshot(localDbPath, { dictVersion = DEFAULT_DICT_VERS
 }
 
 export function createSqliteTarget(targetDbPath) {
+  const resolved = path.resolve(targetDbPath);
+  const targetId = `sqlite:${resolved}`;
   return {
+    targetId,
     async getRemoteState(dictVersion = DEFAULT_DICT_VERSION) {
-      const db = new DatabaseSync(targetDbPath, { readOnly: true });
+      const db = new DatabaseSync(resolved, { readOnly: true });
       try {
         const tables = new Set(
           db
@@ -669,12 +750,20 @@ export function createSqliteTarget(targetDbPath) {
               )
               .all(dictVersion)
           : [];
-        const remotePeriodSnapCountByRelease = new Map();
+        const remotePeriodSnapshotKeys = new Set();
         if (tables.has("trade_period_snapshot")) {
           for (const r of db
-            .prepare("SELECT release_id, COUNT(*) AS cnt FROM trade_period_snapshot WHERE dict_version = ? GROUP BY release_id")
+            .prepare("SELECT release_id, period FROM trade_period_snapshot WHERE dict_version = ?")
             .all(dictVersion)) {
-            remotePeriodSnapCountByRelease.set(String(r.release_id), Number(r.cnt || 0));
+            remotePeriodSnapshotKeys.add(`${r.release_id}|${r.period}`);
+          }
+        }
+        const remoteCurrentPeriods = new Set();
+        if (tables.has("trade_current_snapshot")) {
+          for (const r of db
+            .prepare("SELECT period FROM trade_current_snapshot WHERE dict_version = ?")
+            .all(dictVersion)) {
+            remoteCurrentPeriods.add(String(r.period));
           }
         }
         const remoteCoverageCountByBatch = new Map();
@@ -698,13 +787,15 @@ export function createSqliteTarget(targetDbPath) {
               .map((r) => String(r.scope_key))
           : [];
         const maxVersionSeq = existingReleases.reduce((m, r) => Math.max(m, Number(r.version_seq || 0)), 0);
-        const databaseSizeBytes = fs.existsSync(targetDbPath) ? fs.statSync(targetDbPath).size : 0;
+        const databaseSizeBytes = fs.existsSync(resolved) ? fs.statSync(resolved).size : 0;
         return {
+          targetId,
           migrationNames,
           dictMeta,
           existingIndicatorIds,
           existingReleases,
-          remotePeriodSnapCountByRelease,
+          remotePeriodSnapshotKeys,
+          remoteCurrentPeriods,
           remoteCoverageCountByBatch,
           remoteActiveBatchIds,
           remoteActiveScopeKeys,
@@ -717,7 +808,7 @@ export function createSqliteTarget(targetDbPath) {
     },
     async executeSqlFile(filePath) {
       const sqlText = fs.readFileSync(filePath, "utf8");
-      const db = new DatabaseSync(targetDbPath);
+      const db = new DatabaseSync(resolved);
       try {
         db.exec("PRAGMA foreign_keys = ON;");
         db.exec("BEGIN;");
@@ -763,11 +854,13 @@ function computeLocalContentDigest(local) {
 }
 
 function computePlanFingerprint({
+  targetId,
   dictVersion,
   releaseId,
   localDigest,
   pruneOldReleases,
   fullMetadata,
+  allowRollback,
   maxStatementBytes,
   maxChunkBytes,
 }) {
@@ -775,11 +868,13 @@ function computePlanFingerprint({
     .createHash("sha256")
     .update(
       JSON.stringify({
+        targetId,
         dictVersion,
         releaseId,
         localDigest,
         pruneOldReleases: pruneOldReleases ?? null,
         fullMetadata: Boolean(fullMetadata),
+        allowRollback: Boolean(allowRollback),
         maxStatementBytes,
         maxChunkBytes,
       }),
@@ -787,7 +882,17 @@ function computePlanFingerprint({
     .digest("hex");
 }
 
-function tryLoadResumablePlanAndCheckpoint(stagingDir, { dictVersion, releaseId, expectedFingerprint }) {
+function readExistingCheckpoint(stagingDir) {
+  const cpPath = path.join(stagingDir, "checkpoint.json");
+  if (!fs.existsSync(cpPath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(cpPath, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function tryLoadResumablePlanAndCheckpoint(stagingDir, { targetId, dictVersion, releaseId, expectedFingerprint }) {
   const planPath = path.join(stagingDir, "plan.json");
   const cpPath = path.join(stagingDir, "checkpoint.json");
   if (!fs.existsSync(planPath) || !fs.existsSync(cpPath)) return null;
@@ -798,6 +903,9 @@ function tryLoadResumablePlanAndCheckpoint(stagingDir, { dictVersion, releaseId,
       !plan ||
       !cp ||
       cp.status === "completed" ||
+      plan.tool !== TOOL_MARKER ||
+      plan.targetId !== targetId ||
+      cp.targetId !== targetId ||
       plan.dictVersion !== dictVersion ||
       plan.releaseId !== releaseId ||
       cp.dictVersion !== dictVersion ||
@@ -819,14 +927,31 @@ function tryLoadResumablePlanAndCheckpoint(stagingDir, { dictVersion, releaseId,
   }
 }
 
-function hasActiveInProgressCheckpoint(stagingDir) {
-  const cpPath = path.join(stagingDir, "checkpoint.json");
-  if (!fs.existsSync(cpPath)) return false;
+/**
+ * P1-5 安全清理：仅删除此前由本工具（tool === TOOL_MARKER）写入 plan.json 且严格位于受管子目录内的历史分块文件，
+ * 绝不删除用户暂存目录中已有的任何手写或迁移 .sql 文件。
+ */
+function cleanPreviouslyGeneratedManagedChunks(stagingDir, chunksDir) {
+  const planPath = path.join(stagingDir, "plan.json");
+  if (!fs.existsSync(planPath)) return;
+  let prevPlan;
   try {
-    const cp = JSON.parse(fs.readFileSync(cpPath, "utf8"));
-    return Boolean(cp && cp.status === "in_progress");
+    prevPlan = JSON.parse(fs.readFileSync(planPath, "utf8"));
   } catch {
-    return false;
+    return;
+  }
+  if (!prevPlan || prevPlan.tool !== TOOL_MARKER || !Array.isArray(prevPlan.chunks)) return;
+  const resolvedChunksDir = path.resolve(chunksDir);
+  for (const c of prevPlan.chunks) {
+    if (!c || typeof c.filePath !== "string") continue;
+    const candidate = path.resolve(c.filePath);
+    if (
+      path.dirname(candidate) === resolvedChunksDir &&
+      /^\d{4}_[a-z0-9_]+\.sql$/i.test(path.basename(candidate)) &&
+      fs.existsSync(candidate)
+    ) {
+      fs.rmSync(candidate, { force: true });
+    }
   }
 }
 
@@ -847,6 +972,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
   const maxChunkBytes = options.maxChunkBytes ?? DEFAULT_MAX_CHUNK_BYTES;
   const maxRemoteMb = options.maxRemoteMb ?? DEFAULT_MAX_REMOTE_MB;
   const allowOverLimit = options.allowOverLimit === true;
+  const allowRollback = options.allowRollback === true;
   const maxRetries = options.maxRetries ?? 2;
   const retryDelayMs = options.retryDelayMs ?? 1000;
   const noResume = options.noResume === true;
@@ -875,6 +1001,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     releaseId: options.releaseId || "",
   });
   const remote = await targetAdapter.getRemoteState(dictVersion);
+  const targetId = String(options.targetId || targetAdapter.targetId || remote.targetId || "unknown-target");
 
   // Guard 1: 迁移版本一致性检查（远端必须至少包含本地全部已应用迁移）
   const remoteMigSet = new Set(remote.migrationNames || []);
@@ -907,22 +1034,53 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     }
   }
 
-  const baseStagingDir = path.resolve(
-    options.stagingDir || path.join(API_ROOT, ".wrangler", "sync-staging", `${dictVersion}-${local.release.release_id}`),
+  // Guard 2.6 (P1-4): 禁止默认重放旧于远端现行版本的历史 release（防止 trade_current_snapshot 回退而 /periods 仍指向新版）
+  const remoteReleaseById = new Map(remote.existingReleases.map((r) => [String(r.release_id), r]));
+  const remoteLiveReleases = remote.existingReleases
+    .filter((r) => r.version_seq != null)
+    .sort((a, b) => Number(b.version_seq) - Number(a.version_seq));
+  const remoteLatestLiveRelease = remoteLiveReleases[0] ?? null;
+  const existingTargetRelease = remoteReleaseById.get(String(local.release.release_id)) ?? null;
+  const isStaleReleaseReplay = Boolean(
+    existingTargetRelease &&
+      existingTargetRelease.version_seq != null &&
+      remoteLatestLiveRelease &&
+      String(existingTargetRelease.release_id) !== String(remoteLatestLiveRelease.release_id),
   );
+  if (isStaleReleaseReplay && !allowRollback) {
+    throw new Error(
+      `PREFLIGHT_STALE_RELEASE_REPLAY: 目标 release (${local.release.release_id}, version_seq=${existingTargetRelease.version_seq}) 旧于远端现行版本 (${remoteLatestLiveRelease.release_id}, version_seq=${remoteLatestLiveRelease.version_seq})；重放旧版会覆盖线上当前快照。请发布新版本，或若确需整体回滚请显式传入 --allow-rollback`,
+    );
+  }
+
+  const targetShortHash = crypto.createHash("sha256").update(targetId).digest("hex").slice(0, 8);
+  const baseStagingDir = path.resolve(
+    options.stagingDir ||
+      path.join(API_ROOT, ".wrangler", "sync-staging", `${dictVersion}-${local.release.release_id}-${targetShortHash}`),
+  );
+  const existingCp = readExistingCheckpoint(baseStagingDir);
+  const hasActiveCp = Boolean(existingCp && existingCp.status === "in_progress");
+
+  // P1-3: 显式共享暂存目录时，若存在属于另一目标库的未完成断点，强制拦截防止跳过未执行分块或破坏原库断点
+  if (applyRemote && !noResume && hasActiveCp && existingCp.targetId && existingCp.targetId !== targetId) {
+    throw new Error(
+      `CHECKPOINT_TARGET_MISMATCH: 暂存目录 ${baseStagingDir} 中存在目标库 "${existingCp.targetId}" 的未完成断点，与当前目标 "${targetId}" 不一致；请更换 --staging-dir 或在确认后显式传入 --no-resume`,
+    );
+  }
+
   // P1-3(2): dry-run 绝不破坏已存在的 in_progress 断点目录
-  const stagingDir =
-    !applyRemote && hasActiveInProgressCheckpoint(baseStagingDir)
-      ? `${baseStagingDir}-dryrun-preview`
-      : baseStagingDir;
+  const stagingDir = !applyRemote && hasActiveCp ? `${baseStagingDir}-dryrun-preview` : baseStagingDir;
+  const chunksDir = path.join(stagingDir, MANAGED_CHUNKS_SUBDIR);
 
   const localDigest = computeLocalContentDigest(local);
   const planFingerprint = computePlanFingerprint({
+    targetId,
     dictVersion,
     releaseId: local.release.release_id,
     localDigest,
     pruneOldReleases,
     fullMetadata: options.fullMetadata,
+    allowRollback,
     maxStatementBytes,
     maxChunkBytes,
   });
@@ -930,6 +1088,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
   const resumable =
     applyRemote && !noResume
       ? tryLoadResumablePlanAndCheckpoint(stagingDir, {
+          targetId,
           dictVersion,
           releaseId: local.release.release_id,
           expectedFingerprint: planFingerprint,
@@ -947,7 +1106,6 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     effectiveVersionSeq = plan.effectiveVersionSeq;
     checkpoint = resumable.checkpoint;
 
-    // P1-3(1): 断点续推也必须复查当前远端容量余量（按剩余未执行分块估算）
     const remainingBytes = plan.chunks
       .filter((c) => checkpoint.completedChunks[c.filename] !== c.sha256)
       .reduce((sum, c) => sum + c.byteLength, 0);
@@ -960,30 +1118,38 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
       );
     }
   } else {
-    const remoteReleaseById = new Map(remote.existingReleases.map((r) => [String(r.release_id), r]));
-    const remoteLiveReleases = remote.existingReleases.filter((r) => r.version_seq != null);
     let nextSeq = Number(remote.maxVersionSeq || 0);
-
-    // 为本次需要同步的每一个 release 分配安全不冲突的 effectiveVersionSeq 与 prev_release_id
     const releaseSeqPlan = new Map();
-    let prevLiveId = remoteLiveReleases[0]?.release_id ?? null;
+    let prevLiveId = remoteLatestLiveRelease?.release_id ?? null;
+
     for (const rel of local.referencedReleases) {
       const rid = String(rel.release_id);
       const existing = remoteReleaseById.get(rid) ?? null;
+      const isPrimary = rid === String(local.release.release_id);
       let seq;
       let prevId;
-      if (existing && existing.version_seq != null) {
+      let needsSeqPromote = false;
+
+      if (isPrimary && isStaleReleaseReplay && allowRollback) {
+        // P1-4: 显式回滚时赋予主发布新的单调递增 version_seq，使 /periods 与 trade_current_snapshot 原子一致
+        nextSeq += 1;
+        seq = nextSeq;
+        prevId = remoteLatestLiveRelease?.release_id ?? null;
+        needsSeqPromote = true;
+      } else if (existing && existing.version_seq != null) {
         seq = Number(existing.version_seq);
-        prevId = null; // 已在线发布保留原 prev_release_id，不覆盖
+        prevId = null;
       } else {
         nextSeq = Math.max(nextSeq + 1, Number(rel.version_seq || 1));
         seq = nextSeq;
         prevId = prevLiveId;
         prevLiveId = rid;
       }
+
       releaseSeqPlan.set(rid, {
         release: rel,
         alreadyLiveRemote: Boolean(existing && existing.version_seq != null),
+        needsSeqPromote,
         effectiveVersionSeq: seq,
         prevReleaseId: prevId,
       });
@@ -991,22 +1157,23 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
 
     const primaryPlan = releaseSeqPlan.get(String(local.release.release_id));
     effectiveVersionSeq = primaryPlan.effectiveVersionSeq;
+    const syncReleaseId = String(local.release.release_id);
 
     const phaseChunks = [];
 
-    // Phase 1: import_batch + trade_import_batch + trade_batch_evidence + 退位幽灵旧活跃批次
-    const localActiveBatchIdSet = new Set(
-      local.tradeImportBatches.filter((b) => !b.superseded_by).map((b) => String(b.batch_id)),
-    );
-    const ghostRemoteBatchIds = (remote.remoteActiveBatchIds || []).filter((id) => !localActiveBatchIdSet.has(String(id)));
-    const ghostSupersedeStmts = [];
-    for (let i = 0; i < ghostRemoteBatchIds.length; i += 80) {
-      const slice = ghostRemoteBatchIds.slice(i, i + 80);
-      const stmt = `UPDATE trade_import_batch SET superseded_by = 'replaced-by-sync' WHERE dict_version = ${sqlLiteral(dictVersion)} AND superseded_by IS NULL AND batch_id IN (${slice.map(sqlLiteral).join(", ")});`;
-      assertStatementByteLimit(stmt, maxStatementBytes);
-      ghostSupersedeStmts.push(stmt);
-    }
+    // Phase 1: 初始化并清空本发布专用的 4 张瞬态暂存表（绝不污染任何公开业务表）
+    const initStageStmts = [
+      CREATE_STAGE_BLOB_SQL,
+      CREATE_STAGE_PERIOD_SNAP_SQL,
+      CREATE_STAGE_CURRENT_SNAP_SQL,
+      CREATE_STAGE_OBS_SQL,
+      `DELETE FROM ${STAGE_PERIOD_SNAP_TABLE} WHERE sync_release_id = ${sqlLiteral(syncReleaseId)};`,
+      `DELETE FROM ${STAGE_CURRENT_SNAP_TABLE} WHERE sync_release_id = ${sqlLiteral(syncReleaseId)};`,
+      `DELETE FROM ${STAGE_OBS_TABLE} WHERE sync_release_id = ${sqlLiteral(syncReleaseId)};`,
+    ];
+    phaseChunks.push(...packStatementsIntoChunks("init_stage_tables", initStageStmts, { maxChunkBytes, maxStatementBytes }));
 
+    // Phase 2: import_batch + trade_import_batch + trade_batch_evidence（纯追加/幂等更新；幽灵旧批次退位移入 atomic_cutover）
     const batchStmts = [
       ...buildMultiRowUpsertStatements({
         table: "import_batch",
@@ -1052,34 +1219,21 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
         updateColumns: ["filename", "sha256", "byte_length", "covered_hs8_json"],
         maxStatementBytes,
       }),
-      ...ghostSupersedeStmts,
     ];
     phaseChunks.push(...packStatementsIntoChunks("batches", batchStmts, { maxChunkBytes, maxStatementBytes }));
 
-    // Phase 2: trade_active_scope（先 upsert 全部现行记录，再精准删除过期 scope_key，绝不前置全删）
-    const localScopeKeySet = new Set(local.activeScopes.map((s) => String(s.scope_key)));
-    const staleScopeKeys = (remote.remoteActiveScopeKeys || []).filter((k) => !localScopeKeySet.has(String(k)));
-    const staleScopeDeleteStmts = [];
-    for (let i = 0; i < staleScopeKeys.length; i += 80) {
-      const slice = staleScopeKeys.slice(i, i + 80);
-      const stmt = `DELETE FROM trade_active_scope WHERE dict_version = ${sqlLiteral(dictVersion)} AND scope_key IN (${slice.map(sqlLiteral).join(", ")});`;
-      assertStatementByteLimit(stmt, maxStatementBytes);
-      staleScopeDeleteStmts.push(stmt);
-    }
-    const scopeStmts = [
-      ...buildMultiRowUpsertStatements({
-        table: "trade_active_scope",
-        columns: ["scope_key", "dict_version", "month", "flow", "grouping", "batch_id", "release_id", "updated_at"],
-        rows: local.activeScopes,
-        conflictTarget: "scope_key",
-        updateColumns: ["batch_id", "release_id", "updated_at"],
-        maxStatementBytes,
-      }),
-      ...staleScopeDeleteStmts,
-    ];
+    // Phase 3: trade_active_scope（先 upsert 全部现行记录；过期 scope_key 删清理移入 atomic_cutover）
+    const scopeStmts = buildMultiRowUpsertStatements({
+      table: "trade_active_scope",
+      columns: ["scope_key", "dict_version", "month", "flow", "grouping", "batch_id", "release_id", "updated_at"],
+      rows: local.activeScopes,
+      conflictTarget: "scope_key",
+      updateColumns: ["batch_id", "release_id", "updated_at"],
+      maxStatementBytes,
+    });
     phaseChunks.push(...packStatementsIntoChunks("active_scope", scopeStmts, { maxChunkBytes, maxStatementBytes }));
 
-    // Phase 3: trade_hs_coverage（按 batch_id 分组不可拆分，仅当远端已完整写入该批次全部行数时才跳过）
+    // Phase 4: trade_hs_coverage（按 batch_id 不可拆分；仅当远端已完整写入该批次全部行数时才跳过）
     const remoteCovCountMap = normalizeRemoteCountMap(remote.remoteCoverageCountByBatch ?? remote.existingCoverageBatchIds);
     const covByBatch = new Map();
     for (const r of local.hsCoverage) {
@@ -1115,7 +1269,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     }
     phaseChunks.push(...packStatementGroupsIntoChunks("hs_coverage", covGroups, { maxChunkBytes, maxStatementBytes }));
 
-    // Phase 4: trade_reconciliation_log
+    // Phase 5: trade_reconciliation_log
     const reconStmts = buildMultiRowUpsertStatements({
       table: "trade_reconciliation_log",
       columns: [
@@ -1138,146 +1292,142 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     });
     phaseChunks.push(...packStatementsIntoChunks("reconciliation_log", reconStmts, { maxChunkBytes, maxStatementBytes }));
 
-    // Phase 5: release_draft（隐藏占位：version_seq=NULL, available_periods='[]'，绝不在快照就绪前暴露给 /api/trade/periods）
-    const draftReleaseRows = [...releaseSeqPlan.values()].map(({ release }) => ({
-      release_id: release.release_id,
-      dict_version: release.dict_version,
-      prev_release_id: null,
-      version_seq: null,
-      published_months_json: "[]",
-      available_periods_json: "[]",
-      created_at: release.created_at,
-    }));
-    const releaseDraftStmts = buildMultiRowUpsertStatements({
-      table: "trade_release",
+    // Phase 6: 暂存远端尚缺失的 trade_period_snapshot 至 _trade_sync_stage_period_snap（P2-1/P2-3: 不写草稿 release、不重复上传远端已有历史快照）
+    const remotePeriodSnapKeys = remote.remotePeriodSnapshotKeys instanceof Set ? remote.remotePeriodSnapshotKeys : new Set();
+    const periodSnapshotsToSync =
+      options.fullMetadata === true
+        ? local.periodSnapshots
+        : local.periodSnapshots.filter((s) => !remotePeriodSnapKeys.has(`${s.release_id}|${s.period}`));
+    const skippedExistingPeriodSnapshots = local.periodSnapshots.length - periodSnapshotsToSync.length;
+
+    const periodSnapGroups = buildStagedPeriodSnapshotGroups(syncReleaseId, periodSnapshotsToSync, maxStatementBytes);
+    phaseChunks.push(
+      ...packStatementGroupsIntoChunks("stage_period_snapshots", periodSnapGroups, { maxChunkBytes, maxStatementBytes }),
+    );
+
+    // Phase 7: 暂存全部 trade_current_snapshot 映射与就地更新载荷至 _trade_sync_stage_current_snap（P1-1: 切指针前公开表纹丝不动）
+    const periodSnapMap = new Map(local.periodSnapshots.map((s) => [`${s.release_id}|${s.period}`, s]));
+    const currentSnapStageGroups = buildStagedCurrentSnapshotGroups(
+      syncReleaseId,
+      local.currentSnapshots,
+      periodSnapMap,
+      maxStatementBytes,
+    );
+    phaseChunks.push(
+      ...packStatementGroupsIntoChunks("stage_current_snapshots", currentSnapStageGroups, { maxChunkBytes, maxStatementBytes }),
+    );
+
+    // Phase 8: 暂存全部贸易派生 observation 至 _trade_sync_stage_obs（P1-2: 切指针前公开 observation 表纹丝不动，按 seq 幂等重试零重复）
+    const stagedObsRows = local.observations.map((o, idx) => ({ ...o, sync_release_id: syncReleaseId, seq: idx + 1 }));
+    const obsStageStmts = buildMultiRowUpsertStatements({
+      table: STAGE_OBS_TABLE,
       columns: [
-        "release_id",
-        "dict_version",
-        "prev_release_id",
-        "version_seq",
-        "published_months_json",
-        "available_periods_json",
+        "sync_release_id",
+        "seq",
+        "indicator_id",
+        "period",
+        "geo",
+        "dims",
+        "value_num",
+        "value_text",
+        "unit",
+        "batch_id",
+        "object_ref",
         "created_at",
+        "value_type",
+        "forecast_as_of",
+        "revision_id",
       ],
-      rows: draftReleaseRows,
-      conflictTarget: "release_id",
-      updateColumns: [], // ON CONFLICT(release_id) DO NOTHING：已在线发布保持不动
+      rows: stagedObsRows,
+      conflictTarget: "sync_release_id, seq",
+      updateColumns: [
+        "indicator_id",
+        "period",
+        "geo",
+        "dims",
+        "value_num",
+        "value_text",
+        "unit",
+        "batch_id",
+        "object_ref",
+        "created_at",
+        "value_type",
+        "forecast_as_of",
+        "revision_id",
+      ],
+      maxRowsPerStmt: 60,
       maxStatementBytes,
     });
-    phaseChunks.push(...packStatementsIntoChunks("release_draft", releaseDraftStmts, { maxChunkBytes, maxStatementBytes }));
+    const obsStageGroups = obsStageStmts.map((s) => [CREATE_STAGE_OBS_SQL, s]);
+    phaseChunks.push(...packStatementGroupsIntoChunks("stage_observations", obsStageGroups, { maxChunkBytes, maxStatementBytes }));
 
-    // Phase 6: trade_period_snapshot（每条快照为不可拆分语句组，>100KB 在同分块内借临时表重组并清理）
-    const periodSnapGroups = buildPeriodSnapshotGroups(local.periodSnapshots, maxStatementBytes);
-    phaseChunks.push(
-      ...packStatementGroupsIntoChunks("period_snapshots", periodSnapGroups, { maxChunkBytes, maxStatementBytes }),
-    );
-
-    // Phase 7: observation（按 object_ref 分组不可拆分，每组自带 DELETE + INSERT，提交后超时重试绝不重复行）
-    const obsByRef = new Map();
-    for (const row of local.observations) {
-      const ref = String(row.object_ref);
-      let arr = obsByRef.get(ref);
-      if (!arr) {
-        arr = [];
-        obsByRef.set(ref, arr);
+    // Phase 9: 单一原子切换文件 atomic_cutover.sql（P1-1 / P1-2 / P2-1 / P1-4：在同一个 D1 事务内一次性切换 release、period_snapshot、current_snapshot 与 observation）
+    const cutoverStmts = [];
+    // 9a. 写入或激活全部引用的 trade_release（零草稿，正式 version_seq 一次生效；回滚时提升 version_seq 且保留原 prev_release_id 避免成环）
+    for (const { release, alreadyLiveRemote, needsSeqPromote, effectiveVersionSeq: seq, prevReleaseId: prevId } of releaseSeqPlan.values()) {
+      let relStmt;
+      if (alreadyLiveRemote && needsSeqPromote) {
+        relStmt = `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLiteral(release.release_id)}, ${sqlLiteral(release.dict_version)}, ${sqlLiteral(release.prev_release_id ?? null)}, ${sqlLiteral(seq)}, ${sqlLiteral(release.published_months_json)}, ${sqlLiteral(release.available_periods_json)}, ${sqlLiteral(release.created_at)}) ON CONFLICT(release_id) DO UPDATE SET version_seq = excluded.version_seq, published_months_json = excluded.published_months_json, available_periods_json = excluded.available_periods_json, created_at = excluded.created_at;`;
+      } else if (alreadyLiveRemote) {
+        relStmt = `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLiteral(release.release_id)}, ${sqlLiteral(release.dict_version)}, ${sqlLiteral(prevId)}, ${sqlLiteral(seq)}, ${sqlLiteral(release.published_months_json)}, ${sqlLiteral(release.available_periods_json)}, ${sqlLiteral(release.created_at)}) ON CONFLICT(release_id) DO UPDATE SET published_months_json = excluded.published_months_json, available_periods_json = excluded.available_periods_json, created_at = excluded.created_at;`;
+      } else {
+        relStmt = `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLiteral(release.release_id)}, ${sqlLiteral(release.dict_version)}, ${sqlLiteral(prevId)}, ${sqlLiteral(seq)}, ${sqlLiteral(release.published_months_json)}, ${sqlLiteral(release.available_periods_json)}, ${sqlLiteral(release.created_at)}) ON CONFLICT(release_id) DO UPDATE SET prev_release_id = excluded.prev_release_id, version_seq = excluded.version_seq, published_months_json = excluded.published_months_json, available_periods_json = excluded.available_periods_json, created_at = excluded.created_at;`;
       }
-      arr.push(row);
+      assertStatementByteLimit(relStmt, maxStatementBytes);
+      cutoverStmts.push(relStmt);
     }
-    const obsGroups = [];
-    for (const [ref, refRows] of obsByRef.entries()) {
-      const delStmt = `DELETE FROM observation WHERE object_ref = ${sqlLiteral(ref)};`;
-      assertStatementByteLimit(delStmt, maxStatementBytes);
-      const insStmts = buildMultiRowUpsertStatements({
-        table: "observation",
-        columns: [
-          "indicator_id",
-          "period",
-          "geo",
-          "dims",
-          "value_num",
-          "value_text",
-          "unit",
-          "batch_id",
-          "object_ref",
-          "created_at",
-          "value_type",
-          "forecast_as_of",
-          "revision_id",
-        ],
-        rows: refRows,
-        conflictTarget: "",
-        updateColumns: [],
-        maxRowsPerStmt: 60,
-        maxStatementBytes,
-      });
-      obsGroups.push([delStmt, ...insStmts]);
-    }
-    // 清理已被移除的过期贸易派生 object_ref
-    const syncedRefs = [...obsByRef.keys()];
+
+    // 9b. 原子迁入已暂存的 trade_period_snapshot（单条 SQL）
+    const movePeriodSnapStmt = `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) SELECT snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at FROM ${STAGE_PERIOD_SNAP_TABLE} WHERE sync_release_id = ${sqlLiteral(syncReleaseId)} AND dict_version = ${sqlLiteral(dictVersion)} ON CONFLICT(dict_version, period, release_id) DO UPDATE SET snapshot_id = excluded.snapshot_id, source_batches_json = excluded.source_batches_json, payload_json = excluded.payload_json, created_at = excluded.created_at;`;
+    assertStatementByteLimit(movePeriodSnapStmt, maxStatementBytes);
+    cutoverStmts.push(movePeriodSnapStmt);
+
+    // 9c. 原子切换全部 trade_current_snapshot（删过期期间 + 迁入零拷贝/就地更新快照，仅 2 条 SQL）
+    const delStaleCurStmt = `DELETE FROM trade_current_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)} AND period NOT IN (SELECT period FROM ${STAGE_CURRENT_SNAP_TABLE} WHERE sync_release_id = ${sqlLiteral(syncReleaseId)} AND dict_version = ${sqlLiteral(dictVersion)});`;
+    const moveCurSnapStmt = `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) SELECT c.dict_version, c.period, c.is_latest_month, c.release_id, c.available_periods_json, CASE WHEN c.use_period_snapshot = 1 THEN p.payload_json ELSE c.payload_json END, c.updated_at FROM ${STAGE_CURRENT_SNAP_TABLE} c LEFT JOIN trade_period_snapshot p ON c.use_period_snapshot = 1 AND p.dict_version = c.dict_version AND p.period = c.period AND p.release_id = c.release_id WHERE c.sync_release_id = ${sqlLiteral(syncReleaseId)} AND c.dict_version = ${sqlLiteral(dictVersion)} ON CONFLICT(dict_version, period) DO UPDATE SET is_latest_month = excluded.is_latest_month, release_id = excluded.release_id, available_periods_json = excluded.available_periods_json, payload_json = excluded.payload_json, updated_at = excluded.updated_at;`;
+    assertStatementByteLimit(delStaleCurStmt, maxStatementBytes);
+    assertStatementByteLimit(moveCurSnapStmt, maxStatementBytes);
+    cutoverStmts.push(delStaleCurStmt, moveCurSnapStmt);
+
+    // 9d. 同一事务内原子切换全部贸易派生 observation（仅 2 条 SQL，绝不触动非贸易观测值，重试严格零重复）
     const likePattern = `${escapeSqlLikePattern(`trade_snapshot:${dictVersion}:`)}%`;
-    if (syncedRefs.length === 0) {
-      obsGroups.push([`DELETE FROM observation WHERE object_ref LIKE ${sqlLiteral(likePattern)} ESCAPE '\\';`]);
-    } else {
-      const staleObsDel = `DELETE FROM observation WHERE object_ref LIKE ${sqlLiteral(likePattern)} ESCAPE '\\' AND object_ref NOT IN (${syncedRefs.map(sqlLiteral).join(", ")});`;
-      if (Buffer.byteLength(staleObsDel, "utf8") <= maxStatementBytes) {
-        obsGroups.push([staleObsDel]);
-      }
-    }
-    phaseChunks.push(...packStatementGroupsIntoChunks("observations", obsGroups, { maxChunkBytes, maxStatementBytes }));
+    const delTradeObsStmt = `DELETE FROM observation WHERE object_ref LIKE ${sqlLiteral(likePattern)} ESCAPE '\\';`;
+    const moveObsStmt = `INSERT INTO observation (indicator_id, period, geo, dims, value_num, value_text, unit, batch_id, object_ref, created_at, value_type, forecast_as_of, revision_id) SELECT indicator_id, period, geo, dims, value_num, value_text, unit, batch_id, object_ref, created_at, value_type, forecast_as_of, revision_id FROM ${STAGE_OBS_TABLE} WHERE sync_release_id = ${sqlLiteral(syncReleaseId)} ORDER BY seq ASC;`;
+    assertStatementByteLimit(delTradeObsStmt, maxStatementBytes);
+    assertStatementByteLimit(moveObsStmt, maxStatementBytes);
+    cutoverStmts.push(delTradeObsStmt, moveObsStmt);
 
-    // Phase 8: current_snapshot_cutover + 激活 trade_release（仅在所有快照与观测值落地后切换可见指针）
-    const periodSnapMap = new Map(local.periodSnapshots.map((s) => [`${s.release_id}|${s.period}`, s]));
-    const cutoverGroups = [];
-    const currentPeriods = local.currentSnapshots.map((r) => String(r.period));
-    if (currentPeriods.length > 0) {
-      const staleCurDel = `DELETE FROM trade_current_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)} AND period NOT IN (${currentPeriods.map(sqlLiteral).join(", ")});`;
-      assertStatementByteLimit(staleCurDel, maxStatementBytes);
-      cutoverGroups.push([staleCurDel]);
+    // 9e. 同一事务内退位幽灵旧活跃批次 & 清理过期 active_scope
+    const localActiveBatchIdSet = new Set(
+      local.tradeImportBatches.filter((b) => !b.superseded_by).map((b) => String(b.batch_id)),
+    );
+    const ghostRemoteBatchIds = (remote.remoteActiveBatchIds || []).filter((id) => !localActiveBatchIdSet.has(String(id)));
+    for (let i = 0; i < ghostRemoteBatchIds.length; i += 80) {
+      const slice = ghostRemoteBatchIds.slice(i, i + 80);
+      const stmt = `UPDATE trade_import_batch SET superseded_by = 'replaced-by-sync' WHERE dict_version = ${sqlLiteral(dictVersion)} AND superseded_by IS NULL AND batch_id IN (${slice.map(sqlLiteral).join(", ")});`;
+      assertStatementByteLimit(stmt, maxStatementBytes);
+      cutoverStmts.push(stmt);
     }
-    for (const row of local.currentSnapshots) {
-      const matchingPeriodSnap = periodSnapMap.get(`${row.release_id}|${row.period}`);
-      if (matchingPeriodSnap && matchingPeriodSnap.payload_json === row.payload_json) {
-        // 零拷贝复用同库内已校验落盘的 trade_period_snapshot.payload_json
-        const copyStmt = `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) SELECT dict_version, period, ${sqlLiteral(row.is_latest_month)}, release_id, ${sqlLiteral(row.available_periods_json)}, payload_json, ${sqlLiteral(row.updated_at)} FROM trade_period_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)} AND period = ${sqlLiteral(row.period)} AND release_id = ${sqlLiteral(row.release_id)} ON CONFLICT(dict_version, period) DO UPDATE SET is_latest_month = excluded.is_latest_month, release_id = excluded.release_id, available_periods_json = excluded.available_periods_json, payload_json = excluded.payload_json, updated_at = excluded.updated_at;`;
-        assertStatementByteLimit(copyStmt, maxStatementBytes);
-        cutoverGroups.push([copyStmt]);
-      } else {
-        // P0-2: 当 trade_current_snapshot.payload_json 经 syncUntouchedSnapshotsStmt 就地更新而与历史快照不同时，直接安全写入真实 payload_json
-        cutoverGroups.push(
-          buildIndivisibleStagedRowGroup({
-            table: "trade_current_snapshot",
-            columns: ["dict_version", "period", "is_latest_month", "release_id", "available_periods_json", "payload_json", "updated_at"],
-            row,
-            conflictTarget: "dict_version, period",
-            updateColumns: ["is_latest_month", "release_id", "available_periods_json", "payload_json", "updated_at"],
-            stageableColumns: ["payload_json"],
-            keyPrefix: `cs:${row.release_id}:${row.period}`,
-            maxStatementBytes,
-          }),
-        );
-      }
+
+    const localScopeKeySet = new Set(local.activeScopes.map((s) => String(s.scope_key)));
+    const staleScopeKeys = (remote.remoteActiveScopeKeys || []).filter((k) => !localScopeKeySet.has(String(k)));
+    for (let i = 0; i < staleScopeKeys.length; i += 80) {
+      const slice = staleScopeKeys.slice(i, i + 80);
+      const stmt = `DELETE FROM trade_active_scope WHERE dict_version = ${sqlLiteral(dictVersion)} AND scope_key IN (${slice.map(sqlLiteral).join(", ")});`;
+      assertStatementByteLimit(stmt, maxStatementBytes);
+      cutoverStmts.push(stmt);
     }
-    // 激活本次发布对应的 trade_release 头（填回正式 version_seq、published_months_json、available_periods_json）
-    const activateReleaseStmts = [];
-    for (const { release, alreadyLiveRemote, effectiveVersionSeq: seq, prevReleaseId: prevId } of releaseSeqPlan.values()) {
-      if (alreadyLiveRemote) {
-        const upd = `UPDATE trade_release SET published_months_json = ${sqlLiteral(release.published_months_json)}, available_periods_json = ${sqlLiteral(release.available_periods_json)}, created_at = ${sqlLiteral(release.created_at)} WHERE release_id = ${sqlLiteral(release.release_id)};`;
-        assertStatementByteLimit(upd, maxStatementBytes);
-        activateReleaseStmts.push(upd);
-      } else {
-        const upd = `UPDATE trade_release SET prev_release_id = ${sqlLiteral(prevId)}, version_seq = ${sqlLiteral(seq)}, published_months_json = ${sqlLiteral(release.published_months_json)}, available_periods_json = ${sqlLiteral(release.available_periods_json)}, created_at = ${sqlLiteral(release.created_at)} WHERE release_id = ${sqlLiteral(release.release_id)};`;
-        assertStatementByteLimit(upd, maxStatementBytes);
-        activateReleaseStmts.push(upd);
-      }
-    }
-    if (activateReleaseStmts.length > 0) {
-      cutoverGroups.push(activateReleaseStmts);
-    }
+
+    // 强保证：atomic_cutover 始终打包在唯一 1 个 SQL 文件内（singleChunk: true）
     phaseChunks.push(
-      ...packStatementGroupsIntoChunks("current_snapshot_cutover", cutoverGroups, { maxChunkBytes, maxStatementBytes }),
+      ...packStatementGroupsIntoChunks("atomic_cutover", [cutoverStmts], {
+        maxChunkBytes,
+        maxStatementBytes,
+        singleChunk: true,
+      }),
     );
 
-    // Phase 9 (Optional): Prune historical trade_period_snapshot payloads beyond keepN, strictly protecting active releases
+    // Phase 10 (Optional): Prune historical trade_period_snapshot payloads beyond keepN, strictly protecting active releases
     let prunedReleaseIds = [];
     if (pruneOldReleases !== undefined && pruneOldReleases !== null) {
       const activeIds = new Set(local.currentSnapshots.map((s) => String(s.release_id)));
@@ -1313,40 +1463,57 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
       }
     }
 
-    // Phase 10: Drop transient staging table
+    // Phase 11: Drop all 4 transient staging tables (only after atomic_cutover & optional prune succeeded)
+    const cleanupStmts = ALL_STAGE_TABLES.map((t) => `DROP TABLE IF EXISTS ${t};`);
     phaseChunks.push(
-      ...packStatementsIntoChunks("cleanup_stage_table", [`DROP TABLE IF EXISTS ${STAGE_TABLE};`], {
+      ...packStatementGroupsIntoChunks("cleanup_stage_table", [cleanupStmts], {
         maxChunkBytes,
         maxStatementBytes,
+        singleChunk: true,
       }),
     );
 
-    // Guard 3: 500 MB 免费库红线预警与容量拦截（按远端实际已落盘快照数精确计算新增，防止中途失败绕过）
-    const remoteSnapCountMap = normalizeRemoteCountMap(remote.remotePeriodSnapCountByRelease);
-    const localSnapCountForPrimary = local.periodSnapshots.filter(
-      (s) => String(s.release_id) === String(local.release.release_id),
-    ).length;
-    const primarySnapsAlreadySynced =
-      (remoteSnapCountMap.get(String(local.release.release_id)) ?? 0) >= localSnapCountForPrimary &&
-      localSnapCountForPrimary > 0;
-
-    const rawPeriodSnapBytes = primarySnapsAlreadySynced
-      ? 0
-      : local.periodSnapshots.reduce(
-          (sum, r) =>
-            sum + Buffer.byteLength(r.payload_json ?? "", "utf8") + Buffer.byteLength(r.source_batches_json ?? "", "utf8"),
-          0,
-        );
-    const rawCurrentSnapBytes =
+    // Guard 3 (P2-3): 按远端实际缺失的快照、暂存峰值页与新增当前期间精确估算增量体积（绝不重复计入远端已有旧快照）
+    const remoteCurrentSet = remote.remoteCurrentPeriods instanceof Set ? remote.remoteCurrentPeriods : new Set();
+    const missingPeriodSnapBytes = periodSnapshotsToSync.reduce(
+      (sum, r) =>
+        sum + Buffer.byteLength(r.payload_json ?? "", "utf8") + Buffer.byteLength(r.source_batches_json ?? "", "utf8"),
+      0,
+    );
+    const stagedCurrentOverrideBytes = local.currentSnapshots
+      .filter((r) => {
+        const p = periodSnapMap.get(`${r.release_id}|${r.period}`);
+        return !(p && p.payload_json === r.payload_json);
+      })
+      .reduce((sum, r) => sum + Buffer.byteLength(r.payload_json ?? "", "utf8"), 0);
+    const stagingPeakBytes = missingPeriodSnapBytes + stagedCurrentOverrideBytes;
+    const newCurrentSnapBytes = local.currentSnapshots
+      .filter((r) => !remoteCurrentSet.has(String(r.period)))
+      .reduce((sum, r) => sum + Buffer.byteLength(r.payload_json ?? "", "utf8"), 0);
+    const incrementalMetaBytes =
       remoteLiveReleases.length === 0
-        ? local.currentSnapshots.reduce((sum, r) => sum + Buffer.byteLength(r.payload_json ?? "", "utf8"), 0)
-        : 0;
-    const nonSnapSqlBytes = phaseChunks
-      .filter((c) => c.phase !== "period_snapshots" && c.phase !== "current_snapshot_cutover")
-      .reduce((sum, c) => sum + c.byteLength, 0);
-    const estimatedDeltaBytes = primarySnapsAlreadySynced
-      ? Math.round(nonSnapSqlBytes * 0.25)
-      : Math.round((rawPeriodSnapBytes + rawCurrentSnapBytes + nonSnapSqlBytes) * 1.35);
+        ? phaseChunks
+            .filter(
+              (c) =>
+                c.phase === "batches" ||
+                c.phase === "active_scope" ||
+                c.phase === "hs_coverage" ||
+                c.phase === "reconciliation_log" ||
+                c.phase === "stage_observations",
+            )
+            .reduce((sum, c) => sum + c.byteLength, 0)
+        : phaseChunks
+            .filter((c) => c.phase === "hs_coverage")
+            .reduce((sum, c) => sum + c.byteLength, 0) +
+          Math.round(
+            phaseChunks
+              .filter((c) => c.phase === "batches" || c.phase === "reconciliation_log")
+              .reduce((sum, c) => sum + c.byteLength, 0) * 0.15,
+          );
+
+    const estimatedDeltaBytes = Math.round(
+      (missingPeriodSnapBytes + stagingPeakBytes + newCurrentSnapBytes + incrementalMetaBytes) * 1.15,
+    );
     const remoteDatabaseBytes = Number(remote.databaseSizeBytes || 0);
     const estimatedRemoteBytesAfter = remoteDatabaseBytes + estimatedDeltaBytes;
     const maxRemoteBytes = Math.round(maxRemoteMb * 1024 * 1024);
@@ -1358,19 +1525,16 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
       );
     }
 
-    fs.mkdirSync(stagingDir, { recursive: true });
-    for (const ent of fs.readdirSync(stagingDir)) {
-      if (ent.endsWith(".sql")) {
-        fs.rmSync(path.join(stagingDir, ent), { force: true });
-      }
-    }
+    // P1-5: 仅在受管子目录 .mdes-sync-chunks 中落盘分块，且只清理此前 plan.json 记录的受管分块，绝不碰用户目录内任何手写 SQL
+    fs.mkdirSync(chunksDir, { recursive: true });
+    cleanPreviouslyGeneratedManagedChunks(stagingDir, chunksDir);
 
     let totalSqlBytes = 0;
     let maxStatementBytesObserved = 0;
     const chunks = phaseChunks.map((chunk, idx) => {
       const seq = String(idx + 1).padStart(4, "0");
       const filename = `${seq}_${chunk.phase}.sql`;
-      const filePath = path.join(stagingDir, filename);
+      const filePath = path.join(chunksDir, filename);
       fs.writeFileSync(filePath, chunk.sqlText, "utf8");
       const sha256 = crypto.createHash("sha256").update(chunk.sqlText, "utf8").digest("hex");
       totalSqlBytes += chunk.byteLength;
@@ -1390,6 +1554,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     });
 
     preflight = {
+      targetId,
       localMigrationCount: local.migrations.length,
       remoteMigrationCount: remoteMigSet.size,
       dictSha256: local.dictMeta.source_sha256,
@@ -1400,7 +1565,9 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
       sizeGuardOverridden: overLimit && allowOverLimit,
       existingRemoteReleaseCount: remoteLiveReleases.length,
       alreadySyncedRelease: primaryPlan.alreadyLiveRemote,
+      rollbackApproved: isStaleReleaseReplay && allowRollback,
       skippedExistingCoverageRows,
+      skippedExistingPeriodSnapshots,
       supersededGhostBatchCount: ghostRemoteBatchIds.length,
       prunedReleaseIds,
       rowCounts: {
@@ -1410,18 +1577,21 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
         activeScopes: local.activeScopes.length,
         hsCoverage: hsCoverageSyncedRowCount,
         reconciliationLogs: local.reconciliationLogs.length,
-        periodSnapshots: local.periodSnapshots.length,
+        periodSnapshots: periodSnapshotsToSync.length,
         currentSnapshots: local.currentSnapshots.length,
         observations: local.observations.length,
       },
     };
 
     plan = {
+      tool: TOOL_MARKER,
+      targetId,
       dictVersion,
       releaseId: local.release.release_id,
       effectiveVersionSeq,
       planFingerprint,
       stagingDir,
+      chunksDir,
       totalSqlBytes,
       maxStatementBytesObserved,
       preflight,
@@ -1429,6 +1599,8 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     };
     writeJsonAtomic(path.join(stagingDir, "plan.json"), plan);
     checkpoint = {
+      tool: TOOL_MARKER,
+      targetId,
       dictVersion,
       releaseId: local.release.release_id,
       planFingerprint,
@@ -1444,6 +1616,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
     return {
       mode: "dry-run",
       applied: false,
+      targetId,
       releaseId: local.release.release_id,
       effectiveVersionSeq,
       preflight,
@@ -1501,6 +1674,7 @@ export async function syncTradeReleaseToD1(options, targetAdapter) {
   return {
     mode: "apply-remote",
     applied: true,
+    targetId,
     releaseId: local.release.release_id,
     effectiveVersionSeq,
     preflight,
@@ -1522,7 +1696,7 @@ export function verifyPostSyncD1Counts(postSyncD1, expected) {
   }
   const failures = [];
   if (Number(c.trade_fact) !== 0) failures.push(`trade_fact 应为 0，实为 ${c.trade_fact}`);
-  if (Number(c.stage_table_leftover) !== 0) failures.push(`临时表 ${STAGE_TABLE} 未清理`);
+  if (Number(c.stage_table_leftover) !== 0) failures.push(`存在未清理的 _trade_sync_* 暂存表 (${c.stage_table_leftover})`);
   if (expected.currentSnapshots !== undefined && Number(c.trade_current_snapshot) !== expected.currentSnapshots) {
     failures.push(`trade_current_snapshot 期望 ${expected.currentSnapshots}，实为 ${c.trade_current_snapshot}`);
   }
@@ -1545,6 +1719,8 @@ export async function verifyRemoteTradeEndpoints({
   apiUrl = DEFAULT_API_URL,
   dictVersion = DEFAULT_DICT_VERSION,
   expectedReleaseId,
+  expectedLatestSnapshotReleaseId = "",
+  expectedYearSnapshotReleaseId = "",
   expectedLatestPeriod = "",
   expectedAvailablePeriodsCount = 0,
   expectedYear = "2024",
@@ -1554,6 +1730,10 @@ export async function verifyRemoteTradeEndpoints({
   fetchImpl = fetch,
 }) {
   const base = apiUrl.replace(/\/+$/, "");
+  // P2-2: 区分发布头 releaseId（/periods、历史 ?releaseId=）与最新月/年度当前快照各自的 releaseId（历史回补场景下二者可合法不同）
+  const latestSnapRelId = expectedLatestSnapshotReleaseId || expectedReleaseId || "";
+  const yearSnapRelId = expectedYearSnapshotReleaseId || expectedReleaseId || "";
+
   const getJson = async (pathname) => {
     const res =
       fetchImpl === fetch
@@ -1580,9 +1760,9 @@ export async function verifyRemoteTradeEndpoints({
   if (overviewLatest?.status !== "published") {
     throw new Error(`REMOTE_API_VERIFY_FAILED: /api/trade/overview 状态非 published: ${JSON.stringify(overviewLatest?.status)}`);
   }
-  if (expectedReleaseId && overviewLatest.releaseId !== expectedReleaseId) {
+  if (latestSnapRelId && overviewLatest.releaseId !== latestSnapRelId) {
     throw new Error(
-      `REMOTE_API_VERIFY_FAILED: /api/trade/overview releaseId(${overviewLatest.releaseId}) 与期望(${expectedReleaseId})不一致`,
+      `REMOTE_API_VERIFY_FAILED: /api/trade/overview 最新月快照 releaseId(${overviewLatest.releaseId}) 与期望(${latestSnapRelId})不一致`,
     );
   }
   if (expectedLatestPeriod && overviewLatest.period !== expectedLatestPeriod) {
@@ -1604,6 +1784,11 @@ export async function verifyRemoteTradeEndpoints({
     );
     if (overviewYear?.status !== "published" || overviewYear.period !== expectedYear) {
       throw new Error(`REMOTE_API_VERIFY_FAILED: /api/trade/overview?period=${expectedYear} 校验失败`);
+    }
+    if (yearSnapRelId && overviewYear.releaseId !== yearSnapRelId) {
+      throw new Error(
+        `REMOTE_API_VERIFY_FAILED: /api/trade/overview?period=${expectedYear} releaseId(${overviewYear.releaseId}) 与期望(${yearSnapRelId})不一致`,
+      );
     }
   }
 
@@ -1646,23 +1831,26 @@ export async function verifyRemoteTradeEndpoints({
     }
   }
 
-  // P0-1: 严格校验 V2 /api/statistics?v3_seq=38 真实适配出的 STAT-TRD-OVERALL-ANNUAL 及版本号（${period}.${releaseId.slice(0,8)}.r2）
+  // P0-1 / P2-2: V2 STAT-TRD-OVERALL-ANNUAL 适配自 is_latest_month=1 快照，版本号绑定 latestSnapRelId 短号
   const statistics = await getJson("/api/statistics?v3_seq=38&limit=50");
   const statItems = Array.isArray(statistics?.items) ? statistics.items : [];
   const overallAnnual = statItems.find((it) => it?.statistic_id === "STAT-TRD-OVERALL-ANNUAL") ?? null;
-  const shortRel = expectedReleaseId ? expectedReleaseId.slice(0, 8) : "";
+  const shortLatestRel = latestSnapRelId ? latestSnapRelId.slice(0, 8) : "";
   const matchedTradeItems = statItems.filter(
     (it) =>
       typeof it?.statistic_id === "string" &&
       it.statistic_id.startsWith("STAT-TRD-") &&
-      (!shortRel || (typeof it?.latest_version === "string" && it.latest_version.includes(`.${shortRel}.`))),
+      (!shortLatestRel || (typeof it?.latest_version === "string" && it.latest_version.includes(`.${shortLatestRel}.`))),
   );
   if (!overallAnnual) {
     throw new Error("REMOTE_API_VERIFY_FAILED: V2 /api/statistics?v3_seq=38 未找到真实适配成果 STAT-TRD-OVERALL-ANNUAL");
   }
-  if (shortRel && (typeof overallAnnual.latest_version !== "string" || !overallAnnual.latest_version.includes(`.${shortRel}.`))) {
+  if (
+    shortLatestRel &&
+    (typeof overallAnnual.latest_version !== "string" || !overallAnnual.latest_version.includes(`.${shortLatestRel}.`))
+  ) {
     throw new Error(
-      `REMOTE_API_VERIFY_FAILED: V2 STAT-TRD-OVERALL-ANNUAL latest_version(${overallAnnual.latest_version}) 未绑定期望发布短号(.${shortRel}.)`,
+      `REMOTE_API_VERIFY_FAILED: V2 STAT-TRD-OVERALL-ANNUAL latest_version(${overallAnnual.latest_version}) 未绑定最新月快照短号(.${shortLatestRel}.)`,
     );
   }
 
@@ -1713,6 +1901,25 @@ export async function verifyRemoteTradeEndpoints({
 function resolveWranglerBin() {
   const require = createRequire(import.meta.url);
   return path.resolve(path.dirname(require.resolve("wrangler/package.json")), "bin/wrangler.js");
+}
+
+function resolveDatabaseIdFromWranglerToml(apiRoot, databaseName) {
+  const tomlPath = path.join(apiRoot, "wrangler.toml");
+  if (!fs.existsSync(tomlPath)) return "";
+  try {
+    const text = fs.readFileSync(tomlPath, "utf8");
+    const blocks = text.split(/\[\[(?:env\.[^.\]]+\.)?d1_databases\]\]/);
+    for (const blk of blocks.slice(1)) {
+      const nameMatch = /database_name\s*=\s*"([^"]+)"/.exec(blk);
+      const idMatch = /database_id\s*=\s*"([^"]+)"/.exec(blk);
+      if (nameMatch && nameMatch[1] === databaseName && idMatch) {
+        return idMatch[1];
+      }
+    }
+  } catch {
+    // ignore parse failures
+  }
+  return "";
 }
 
 function runWranglerD1Args(args, { apiRoot = API_ROOT, timeoutMs = DEFAULT_WRANGLER_TIMEOUT_MS } = {}) {
@@ -1784,20 +1991,35 @@ export function parseWranglerJsonPayload(stdout) {
 }
 
 export function createWranglerRemoteTarget({ databaseName = DEFAULT_DATABASE_NAME, apiRoot = API_ROOT, onProgress } = {}) {
-  const execJsonQuery = async (sql) => {
-    const { stdout } = await runWranglerD1Args(
-      ["d1", "execute", databaseName, "--remote", "--json", "--command", sql],
-      { apiRoot },
-    );
-    const parsed = parseWranglerJsonPayload(stdout);
-    const first = parsed[0];
-    if (!first || first.success !== true) {
-      throw new Error(`远端 D1 查询失败: ${JSON.stringify(parsed)}`);
+  const dbId = resolveDatabaseIdFromWranglerToml(apiRoot, databaseName);
+  const targetId = `wrangler-d1:${databaseName}:${dbId || "custom"}`;
+
+  const execJsonQuery = async (sql, retries = 2) => {
+    let lastErr;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const { stdout } = await runWranglerD1Args(
+          ["d1", "execute", databaseName, "--remote", "--json", "--command", sql],
+          { apiRoot },
+        );
+        const parsed = parseWranglerJsonPayload(stdout);
+        const first = parsed[0];
+        if (!first || first.success !== true) {
+          throw new Error(`远端 D1 查询失败: ${JSON.stringify(parsed)}`);
+        }
+        return first;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        }
+      }
     }
-    return first;
+    throw lastErr;
   };
 
   return {
+    targetId,
     async getRemoteState(dictVersion = DEFAULT_DICT_VERSION) {
       const tblRes = await execJsonQuery("SELECT name FROM sqlite_master WHERE type='table';");
       const tables = new Set((tblRes.results || []).map((r) => String(r.name)));
@@ -1828,13 +2050,23 @@ export function createWranglerRemoteTarget({ databaseName = DEFAULT_DATABASE_NAM
         : [];
       const maxVersionSeq = existingReleases.reduce((m, r) => Math.max(m, Number(r.version_seq || 0)), 0);
 
-      const remotePeriodSnapCountByRelease = new Map();
+      const remotePeriodSnapshotKeys = new Set();
       if (tables.has("trade_period_snapshot")) {
         const res = await execJsonQuery(
-          `SELECT release_id, COUNT(*) AS cnt FROM trade_period_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)} GROUP BY release_id;`,
+          `SELECT release_id, period FROM trade_period_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)};`,
         );
         for (const r of res.results || []) {
-          remotePeriodSnapCountByRelease.set(String(r.release_id), Number(r.cnt || 0));
+          remotePeriodSnapshotKeys.add(`${r.release_id}|${r.period}`);
+        }
+      }
+
+      const remoteCurrentPeriods = new Set();
+      if (tables.has("trade_current_snapshot")) {
+        const res = await execJsonQuery(
+          `SELECT period FROM trade_current_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)};`,
+        );
+        for (const r of res.results || []) {
+          remoteCurrentPeriods.add(String(r.period));
         }
       }
 
@@ -1869,11 +2101,13 @@ export function createWranglerRemoteTarget({ databaseName = DEFAULT_DATABASE_NAM
         : [];
 
       return {
+        targetId,
         migrationNames,
         dictMeta,
         existingIndicatorIds,
         existingReleases,
-        remotePeriodSnapCountByRelease,
+        remotePeriodSnapshotKeys,
+        remoteCurrentPeriods,
         remoteCoverageCountByBatch,
         remoteActiveBatchIds,
         remoteActiveScopeKeys,
@@ -1906,7 +2140,7 @@ export function createWranglerRemoteTarget({ databaseName = DEFAULT_DATABASE_NAM
            (SELECT COUNT(*) FROM trade_period_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)}) AS trade_period_snapshot,
            (SELECT COUNT(*) FROM trade_current_snapshot WHERE dict_version = ${sqlLiteral(dictVersion)}) AS trade_current_snapshot,
            (SELECT COUNT(*) FROM observation WHERE object_ref LIKE ${sqlLiteral(likePattern)} ESCAPE '\\') AS trade_observations,
-           (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=${sqlLiteral(STAGE_TABLE)}) AS stage_table_leftover;`,
+           (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '_trade\\_sync\\_%' ESCAPE '\\') AS stage_table_leftover;`,
       );
       return {
         counts: (countsRes.results || [])[0] ?? null,
@@ -1932,9 +2166,10 @@ async function main() {
   --staging-dir <dir>          分块 SQL 与 checkpoint 存放目录
   --max-remote-mb <mb>         远端库安全容量红线 MB（默认: ${DEFAULT_MAX_REMOTE_MB}，低于免费 500MB）
   --allow-over-limit           显式放行超过安全容量红线（仅限 Paid 套餐）
+  --allow-rollback             显式允许重放旧于远端现行版本的 release 并同步提升其 version_seq
   --prune-old-releases <keepN> 同步完成后清理超出最新 keepN 版的历史 trade_period_snapshot
   --no-resume                  忽略未完成 checkpoint 重新生成计划
-  --full-metadata              不跳过远端已存在的 trade_hs_coverage 批次
+  --full-metadata              不跳过远端已存在的 trade_hs_coverage 批次与历史快照
   --api-url <url>              同步后自动验收的线上 API 地址（默认: ${DEFAULT_API_URL}）
   --skip-api-verify            跳过同步后的线上 HTTP API 自动验收`);
     return;
@@ -1960,7 +2195,7 @@ async function main() {
   let capturedPlanLen = 0;
   target.executeSqlFile = async (filePath, chunk) => {
     if (!capturedPlanLen) {
-      const planFile = path.join(path.dirname(filePath), "plan.json");
+      const planFile = path.join(path.dirname(path.dirname(filePath)), "plan.json");
       if (fs.existsSync(planFile)) {
         try {
           capturedPlanLen = JSON.parse(fs.readFileSync(planFile, "utf8")).chunks?.length ?? 0;
@@ -1982,6 +2217,7 @@ async function main() {
       applyRemote: opts.applyRemote,
       maxRemoteMb: opts.maxRemoteMb,
       allowOverLimit: opts.allowOverLimit,
+      allowRollback: opts.allowRollback,
       maxChunkBytes: opts.maxChunkBytes,
       maxStatementBytes: opts.maxStatementBytes,
       maxRetries: opts.maxRetries,
@@ -2017,6 +2253,7 @@ async function main() {
         .map((s) => String(s.period));
       const fullYears = availPeriods.filter((p) => /^\d{4}$/.test(String(p))).sort();
       const chosenYear = fullYears.includes("2024") ? "2024" : fullYears[fullYears.length - 1] || "";
+      const yearSnap = chosenYear ? localCheck.currentSnapshots.find((s) => String(s.period) === chosenYear) : null;
       const histPeriod = primaryPeriodSnaps.includes(chosenYear)
         ? chosenYear
         : primaryPeriodSnaps[primaryPeriodSnaps.length - 1] || "";
@@ -2025,6 +2262,8 @@ async function main() {
         apiUrl: opts.apiUrl,
         dictVersion: opts.dictVersion,
         expectedReleaseId: result.releaseId,
+        expectedLatestSnapshotReleaseId: latestSnap ? String(latestSnap.release_id) : result.releaseId,
+        expectedYearSnapshotReleaseId: yearSnap ? String(yearSnap.release_id) : result.releaseId,
         expectedLatestPeriod: latestSnap ? String(latestSnap.period) : "",
         expectedAvailablePeriodsCount: Array.isArray(availPeriods) ? availPeriods.length : 0,
         expectedYear: chosenYear,
@@ -2038,6 +2277,7 @@ async function main() {
       {
         mode: result.mode,
         applied: result.applied,
+        targetId: result.targetId,
         databaseName: opts.databaseName,
         dictVersion: opts.dictVersion,
         releaseId: result.releaseId,
@@ -2045,6 +2285,7 @@ async function main() {
         preflight: result.preflight,
         planSummary: {
           stagingDir: result.plan.stagingDir,
+          chunksDir: result.plan.chunksDir,
           chunkCount: result.plan.chunks.length,
           totalSqlBytes: result.plan.totalSqlBytes,
           maxStatementBytesObserved: result.plan.maxStatementBytesObserved,
