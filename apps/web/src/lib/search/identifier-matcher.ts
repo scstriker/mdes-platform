@@ -146,8 +146,7 @@ export function matchStrictIdentifier(
     const periodPrefix = livePublished?.period
       ? `period=${encodeURIComponent(livePublished.period)}&`
       : "";
-    // Batch 2 暂保留 #trade-directory-heading，Batch 3 统一升级为 #trade-query
-    const href = `/trade?${periodPrefix}tab=hs&q=${encodeURIComponent(hs8)}#trade-directory-heading`;
+    const href = `/trade?${periodPrefix}tab=hs&q=${encodeURIComponent(hs8)}#trade-query`;
     const title = liveHsItem
       ? `${hs8} ${liveHsItem.itemName}`
       : staticHs

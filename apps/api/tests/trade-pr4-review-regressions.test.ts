@@ -1210,4 +1210,405 @@ describe("PR #4 独立审查后端缺陷回归验证（P1-1 / P1-2 / P1-5 / P2-7
     expect(robot.importQty1YoyPct).toBe(-50);
     expect(robot.exportQty1YoyPct).toBe(0);
   }, 30_000);
+
+  it("[ADR-008 §4.4] sameWindowTrend 全边界：单点隐藏、历史年中间缺月、非连续同月窗口、缺重叠年跳过、分母为零与可比税号交集", async () => {
+    // 场景 A：单年部分月（仅 1 个点）=> sameWindowTrend 为 null
+    const singleDict = "ADR008-SW-SINGLE";
+    await h.sql([
+      `INSERT INTO trade_dict_meta (dict_version, source_filename, source_sha256, hs8_count, hs6_count, category_count, scope_mode)
+       VALUES ('${singleDict}', 'sw_single.csv', '${"1".repeat(64)}', 1, 1, 1, 'pilot')`,
+      `INSERT INTO trade_hs_dict (dict_version, hs8, hs6, item_name, category_id, category_name, category_order, seq_no)
+       VALUES ('${singleDict}', '${HS_ECG}', '901811', '心电图记录仪', 'cat-01', '医用诊断装备', 1, 1)`,
+    ]);
+    await importSingleMonthAllCombos(h, singleDict, "2025-01", 1000, 2000);
+    await importSingleMonthAllCombos(h, singleDict, "2025-02", 1000, 2000);
+    const ovSingle = (await (
+      await h.request(`/api/trade/overview?dictVersion=${singleDict}&period=2025-02`)
+    ).json()) as TradeOverviewPublished;
+    expect(ovSingle.sameWindowTrend).toBeNull();
+
+    // 场景 B：2024 缺中间 02 月（仅 01/03），2025 与 2026 完整覆盖 01..03，且 2026 新增 HS_ROBOT（2025 不适用）
+    const gapDict = "ADR008-SW-GAP";
+    await h.sql([
+      `INSERT INTO trade_dict_meta (dict_version, source_filename, source_sha256, hs8_count, hs6_count, category_count, scope_mode)
+       VALUES ('${gapDict}', 'sw_gap.csv', '${"2".repeat(64)}', 2, 2, 2, 'pilot')`,
+      `INSERT INTO trade_hs_dict (dict_version, hs8, hs6, item_name, category_id, category_name, category_order, seq_no) VALUES
+       ('${gapDict}', '${HS_ECG}', '901811', '心电图记录仪', 'cat-01', '医用诊断装备', 1, 1),
+       ('${gapDict}', '${HS_ROBOT}', '901890', '手术机器人', 'cat-02', '治疗装备', 2, 2)`,
+      `INSERT INTO trade_hs_year_applicability (dict_version, year, hs8, applicable, basis_note) VALUES
+       ('${gapDict}', 2024, '${HS_ROBOT}', 0, '2024不适用'),
+       ('${gapDict}', 2025, '${HS_ROBOT}', 0, '2025不适用')`,
+    ]);
+
+    const seedBulkMonths = async (
+      dictVersion: string,
+      months: string[],
+      codes: Array<{ hs8: string; name: string; impUsd: number; expUsd: number }>,
+    ) => {
+      for (const flow of ["import", "export"] as const) {
+        for (const grouping of ["product", "partner", "regime", "region"] as const) {
+          const rows = months.flatMap((m) =>
+            codes.map((c) => ({
+              ym: m.replace("-", ""),
+              hs8: c.hs8,
+              name: c.name,
+              usd: flow === "import" ? c.impUsd : c.expUsd,
+            })),
+          );
+          const res = await h.request(
+            "/api/trade/import-bulk",
+            buildBulkMultipart({
+              manifest: {
+                dictVersion,
+                months,
+                flow,
+                currency: "USD",
+                grouping,
+                hs8: codes.map((c) => c.hs8),
+                probeVerifiedZero: true,
+              },
+              csvText: buildMultiMonthCsv(grouping, rows),
+            }),
+          );
+          expect(res.status).toBe(200);
+        }
+      }
+    };
+
+    await seedBulkMonths(gapDict, ["2024-01", "2024-03"], [{ hs8: HS_ECG, name: "心电图记录仪", impUsd: 1000, expUsd: 2000 }]);
+    await seedBulkMonths(gapDict, ["2025-01", "2025-02", "2025-03"], [{ hs8: HS_ECG, name: "心电图记录仪", impUsd: 1000, expUsd: 2000 }]);
+    await seedBulkMonths(gapDict, ["2026-01", "2026-02", "2026-03"], [
+      { hs8: HS_ECG, name: "心电图记录仪", impUsd: 1200, expUsd: 2400 },
+      { hs8: HS_ROBOT, name: "手术机器人", impUsd: 5000, expUsd: 5000 },
+    ]);
+    expect((await h.post("/api/trade/publish", { dictVersion: gapDict })).status).toBe(200);
+
+    const ovGap = (await (
+      await h.request(`/api/trade/overview?dictVersion=${gapDict}&period=2026-03`)
+    ).json()) as TradeOverviewPublished;
+    expect(ovGap.sameWindowTrend).not.toBeNull();
+    const swGap = ovGap.sameWindowTrend!;
+    expect(swGap.months).toEqual(["01", "02", "03"]);
+    expect(swGap.windowLabel).toBe("1–3月");
+    expect(swGap.anchorYear).toBe(2026);
+    expect(swGap.points.map((p) => p.year)).toEqual([2024, 2025, 2026]);
+
+    // 2024 缺 02 月 => isPartial=true, missingMonths=["02"], yoy=null
+    const p2024 = swGap.points[0]!;
+    expect(p2024.coveredWindowMonths).toEqual(["01", "03"]);
+    expect(p2024.missingMonths).toEqual(["02"]);
+    expect(p2024.coveredMonths).toBe(2);
+    expect(p2024.isPartial).toBe(true);
+    expect(p2024.importUsd).toBe(2000);
+    expect(p2024.exportUsd).toBe(4000);
+    expect(p2024.importYoyPct).toBeNull();
+    expect(p2024.exportYoyPct).toBeNull();
+    expect(p2024.totalYoyPct).toBeNull();
+
+    // 2025 窗口完整，但上年 2024 缺 02 月 => 同比仍必须为 null
+    const p2025 = swGap.points[1]!;
+    expect(p2025.coveredWindowMonths).toEqual(["01", "02", "03"]);
+    expect(p2025.missingMonths).toEqual([]);
+    expect(p2025.isPartial).toBe(false);
+    expect(p2025.importUsd).toBe(3000);
+    expect(p2025.exportUsd).toBe(6000);
+    expect(p2025.importYoyPct).toBeNull();
+    expect(p2025.exportYoyPct).toBeNull();
+    expect(p2025.totalYoyPct).toBeNull();
+
+    // 2026 绝对额含新增 HS_ROBOT，同比仅按可比交集 HS_ECG（+20%）计算
+    const p2026 = swGap.points[2]!;
+    expect(p2026.coveredWindowMonths).toEqual(["01", "02", "03"]);
+    expect(p2026.missingMonths).toEqual([]);
+    expect(p2026.isPartial).toBe(false);
+    expect(p2026.importUsd).toBe((1200 + 5000) * 3);
+    expect(p2026.exportUsd).toBe((2400 + 5000) * 3);
+    expect(p2026.importYoyPct).toBe(20);
+    expect(p2026.exportYoyPct).toBe(20);
+    expect(p2026.totalYoyPct).toBe(20);
+
+    // 场景 C：非连续最新窗口 ["01","03"]、无重叠历史年 2023-12 跳过不造 0、基期分母为 0 同比为 null
+    const nonContigDict = "ADR008-SW-NONCONTIG";
+    await h.sql([
+      `INSERT INTO trade_dict_meta (dict_version, source_filename, source_sha256, hs8_count, hs6_count, category_count, scope_mode)
+       VALUES ('${nonContigDict}', 'sw_nc.csv', '${"3".repeat(64)}', 1, 1, 1, 'pilot')`,
+      `INSERT INTO trade_hs_dict (dict_version, hs8, hs6, item_name, category_id, category_name, category_order, seq_no)
+       VALUES ('${nonContigDict}', '${HS_ECG}', '901811', '心电图记录仪', 'cat-01', '医用诊断装备', 1, 1)`,
+    ]);
+    await seedBulkMonths(nonContigDict, ["2023-12"], [{ hs8: HS_ECG, name: "心电图记录仪", impUsd: 900, expUsd: 900 }]);
+    await seedBulkMonths(nonContigDict, ["2024-01", "2024-03"], [{ hs8: HS_ECG, name: "心电图记录仪", impUsd: 0, expUsd: 0 }]);
+    await seedBulkMonths(nonContigDict, ["2025-01", "2025-03"], [{ hs8: HS_ECG, name: "心电图记录仪", impUsd: 1000, expUsd: 2000 }]);
+    expect((await h.post("/api/trade/publish", { dictVersion: nonContigDict })).status).toBe(200);
+
+    const ovNc = (await (
+      await h.request(`/api/trade/overview?dictVersion=${nonContigDict}&period=2025-03`)
+    ).json()) as TradeOverviewPublished;
+    expect(ovNc.sameWindowTrend).not.toBeNull();
+    expect(ovNc.sameWindowTrend!.months).toEqual(["01", "03"]);
+    expect(ovNc.sameWindowTrend!.windowLabel).toBe("1月、3月（同月窗口）");
+    expect(ovNc.sameWindowTrend!.anchorYear).toBe(2025);
+    // 2023 仅 12 月与 ["01","03"] 零重叠 -> 跳过，不造 0
+    expect(ovNc.sameWindowTrend!.points.map((p) => p.year)).toEqual([2024, 2025]);
+    // 2024 金额为 0 => 2025 分母为 0 同比为 null
+    const nc2025 = ovNc.sameWindowTrend!.points[1]!;
+    expect(nc2025.isPartial).toBe(false);
+    expect(nc2025.importYoyPct).toBeNull();
+    expect(nc2025.exportYoyPct).toBeNull();
+    expect(nc2025.totalYoyPct).toBeNull();
+  }, 60_000);
+
+  it("[ADR-008 §4.4] R1→R2→R3 连续发布双版本不可变重放、syncUntouchedSnapshotsStmt 双 json_set 分支、暂存回滚与历史修订锚点", async () => {
+    const dictVer = "ADR008-R1-R2-R3";
+    await h.sql([
+      `INSERT INTO trade_dict_meta (dict_version, source_filename, source_sha256, hs8_count, hs6_count, category_count, scope_mode)
+       VALUES ('${dictVer}', 'r123.csv', '${"4".repeat(64)}', 1, 1, 1, 'pilot')`,
+      `INSERT INTO trade_hs_dict (dict_version, hs8, hs6, item_name, category_id, category_name, category_order, seq_no)
+       VALUES ('${dictVer}', '${HS_ECG}', '901811', '心电图记录仪', 'cat-01', '医用诊断装备', 1, 1)`,
+    ]);
+
+    const stageBulk = async (year: number, startMonth: number, endMonth: number, baseImp: number, baseExp: number) => {
+      const months = Array.from(
+        { length: endMonth - startMonth + 1 },
+        (_, i) => `${year}-${String(startMonth + i).padStart(2, "0")}`,
+      );
+      for (const flow of ["import", "export"] as const) {
+        for (const grouping of ["product", "partner", "regime", "region"] as const) {
+          const rows = months.map((m) => ({
+            ym: m.replace("-", ""),
+            hs8: HS_ECG,
+            name: "心电图记录仪",
+            usd: flow === "import" ? baseImp : baseExp,
+          }));
+          const res = await h.request(
+            "/api/trade/import-bulk",
+            buildBulkMultipart({
+              manifest: {
+                dictVersion: dictVer,
+                months,
+                flow,
+                currency: "USD",
+                grouping,
+                hs8: [HS_ECG],
+                probeVerifiedZero: true,
+              },
+              csvText: buildMultiMonthCsv(grouping, rows),
+              filename: `bulk_${year}_${startMonth}_${endMonth}_${flow}_${grouping}.csv`,
+            }),
+          );
+          expect(res.status).toBe(200);
+        }
+      }
+    };
+
+    // R1: 发布 2024-01..2025-12（两年均满 12 月，触发暂存路径 > 30 期间）
+    await stageBulk(2024, 1, 12, 1000, 2000);
+    await stageBulk(2025, 1, 12, 1100, 2200);
+    const r1Res = await h.post("/api/trade/publish", { dictVersion: dictVer });
+    expect(r1Res.status).toBe(200);
+    const r1Body = (await r1Res.json()) as TradePublishResponse;
+    const R1 = r1Body.releaseId!;
+    expect(R1).toBeTruthy();
+
+    const ov2025R1 = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025R1.releaseId).toBe(R1);
+    expect(ov2025R1.trendReleaseId).toBe(R1);
+    expect(ov2025R1.trendAnchorPeriod).toBe("2025-12");
+    expect(ov2025R1.annualTrend.map((p) => p.period)).toEqual(["2024", "2025"]);
+    expect(ov2025R1.sameWindowTrend).toBeNull();
+
+    // 人为剥离 2024-06 的 narrativeSummary，专门覆盖 syncUntouchedSnapshotsStmt 的 ELSE 分支
+    await h.sql([
+      `UPDATE trade_current_snapshot
+       SET payload_json = json_remove(payload_json, '$.narrativeSummary')
+       WHERE dict_version = '${dictVer}' AND period = '2024-06'`,
+    ]);
+
+    // R2: 暂存 2026-01..2026-10（10 个月，期间数 23；先模拟暂存中途失败回滚，再正式发布）
+    await stageBulk(2026, 1, 10, 1320, 2640);
+    const r2Fail = await h.request("/api/trade/publish", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-fail-publish-stage-after": "1",
+        "x-test-publish-stage-threshold": "5",
+      },
+      body: JSON.stringify({ dictVersion: dictVer }),
+    });
+    expect(r2Fail.status).toBe(500);
+
+    // 失败回滚后，2025 当前态仍保持 R1、无 sameWindowTrend
+    const ov2025AfterFail = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025AfterFail.releaseId).toBe(R1);
+    expect(ov2025AfterFail.trendReleaseId).toBe(R1);
+    expect(ov2025AfterFail.sameWindowTrend).toBeNull();
+
+    // 重试 R2 正式发布（经过暂存路径验证 syncUntouchedSnapshotsStmt）
+    const r2Res = await h.request("/api/trade/publish", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-publish-stage-threshold": "5",
+      },
+      body: JSON.stringify({ dictVersion: dictVer }),
+    });
+    expect(r2Res.status).toBe(200);
+    const R2 = ((await r2Res.json()) as TradePublishResponse).releaseId!;
+    expect(R2).not.toBe(R1);
+
+    // R2 后当前态读取 2025（命中 WHEN 分支 + rows_read === 1）
+    const ov2025R2Current = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025R2Current.releaseId).toBe(R1);
+    expect(ov2025R2Current.trendReleaseId).toBe(R2);
+    expect(ov2025R2Current.trendAnchorPeriod).toBe("2026-10");
+    expect(ov2025R2Current.annualTrend.map((p) => p.period)).toEqual(["2024", "2025", "2026-YTD-10"]);
+    expect(ov2025R2Current.sameWindowTrend).not.toBeNull();
+    expect(ov2025R2Current.sameWindowTrend!.windowLabel).toBe("1–10月");
+    expect(ov2025R2Current.sameWindowTrend!.anchorYear).toBe(2026);
+    expect(ov2025R2Current.sameWindowTrend!.points.map((p) => p.year)).toEqual([2024, 2025, 2026]);
+    expect(ov2025R2Current.sameWindowTrend!.points[2]!.importYoyPct).toBe(20);
+    expect(ov2025R2Current.narrativeSummary.multiYearParagraph).toContain("2026-YTD-10");
+
+    const curReadMeta = await h.queryWithMeta(
+      "SELECT payload_json, available_periods_json FROM trade_current_snapshot WHERE dict_version = ?1 AND period = ?2",
+      [dictVer, "2025"],
+    );
+    expect(curReadMeta.meta.rows_read).toBe(1);
+
+    // 验证 ELSE 分支（2024-06 无 narrativeSummary）：保留 R1 release_id，同步写入 sameWindowTrend / trendReleaseId / trendAnchorPeriod
+    const elseRowR2 = await h.query<{
+      release_id: string;
+      trend_rel: string | null;
+      trend_anchor: string | null;
+      sw_label: string | null;
+      ns_type: string | null;
+    }>(
+      `SELECT
+         release_id,
+         json_extract(payload_json, '$.trendReleaseId') AS trend_rel,
+         json_extract(payload_json, '$.trendAnchorPeriod') AS trend_anchor,
+         json_extract(payload_json, '$.sameWindowTrend.windowLabel') AS sw_label,
+         json_type(payload_json, '$.narrativeSummary') AS ns_type
+       FROM trade_current_snapshot
+       WHERE dict_version = '${dictVer}' AND period = '2024-06'`,
+    );
+    expect(elseRowR2[0]).toEqual({
+      release_id: R1,
+      trend_rel: R2,
+      trend_anchor: "2026-10",
+      sw_label: "1–10月",
+      ns_type: null,
+    });
+
+    // 双点不可变重放：主体凭 (2025, R1)，跨年/同期曲线凭 (2026-10, R2)
+    const ov2025LockedR1 = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025&releaseId=${R1}`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025LockedR1.releaseId).toBe(R1);
+    expect(ov2025LockedR1.trendReleaseId).toBe(R1);
+    expect(ov2025LockedR1.trendAnchorPeriod).toBe("2025-12");
+    expect(ov2025LockedR1.annualTrend.map((p) => p.period)).toEqual(["2024", "2025"]);
+    expect(ov2025LockedR1.sameWindowTrend).toBeNull();
+
+    const ovAnchorLockedR2 = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2026-10&releaseId=${R2}`)
+    ).json()) as TradeOverviewPublished;
+    expect(ovAnchorLockedR2.releaseId).toBe(R2);
+    expect(ovAnchorLockedR2.annualTrend).toEqual(ov2025R2Current.annualTrend);
+    expect(ovAnchorLockedR2.sameWindowTrend).toEqual(ov2025R2Current.sameWindowTrend);
+
+    // 导出物双版本中文溯源验证
+    const htmlR2 = buildTradeReportHtml(ov2025R2Current);
+    expect(htmlR2).toContain(`发布版本：${R1}`);
+    expect(htmlR2).toContain(`跨年趋势版本：${R2}`);
+    expect(htmlR2).toContain("趋势锚点期间：2026-10");
+    const csvR2 = buildTradeSummaryDualTableCsv(ov2025R2Current);
+    expect(csvR2).toContain(`发布版本=${R1}`);
+    expect(csvR2).toContain(`跨年趋势版本=${R2}`);
+    expect(csvR2).toContain("趋势锚点期间=2026-10");
+    expect(csvR2).toContain("1–10月同期汇总");
+
+    // R2.5: 通过单月入口 attemptPublishMonthOnce 发布 2026-11 -> sameWindowTrend 更新为 1–11月
+    const pub202611 = await importSingleMonthAllCombos(h, dictVer, "2026-11", 1320, 2640);
+    expect(pub202611.status).toBe("published");
+    const R2_5 = pub202611.releaseId!;
+    const ov2025AfterNov = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025AfterNov.releaseId).toBe(R1);
+    expect(ov2025AfterNov.trendReleaseId).toBe(R2_5);
+    expect(ov2025AfterNov.trendAnchorPeriod).toBe("2026-11");
+    expect(ov2025AfterNov.sameWindowTrend?.windowLabel).toBe("1–11月");
+
+    // R3: 再通过单月入口补齐 2026-12（2026 满 12 月）-> 显式写 JSON null 清除旧同期窗口（WHEN 与 ELSE 两分支均清除！）
+    const pub202612 = await importSingleMonthAllCombos(h, dictVer, "2026-12", 1320, 2640);
+    expect(pub202612.status).toBe("published");
+    const R3 = pub202612.releaseId!;
+
+    const ov2025R3 = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025R3.releaseId).toBe(R1);
+    expect(ov2025R3.trendReleaseId).toBe(R3);
+    expect(ov2025R3.trendAnchorPeriod).toBe("2026-12");
+    expect(ov2025R3.annualTrend.map((p) => p.period)).toEqual(["2024", "2025", "2026"]);
+    expect(ov2025R3.sameWindowTrend).toBeNull();
+
+    // 验证 SQLite 底层两个分支的 $.sameWindowTrend 均为显式 JSON null
+    const jsonTypesR3 = await h.query<{
+      period: string;
+      sw_type: string;
+      trend_rel: string;
+      trend_anchor: string;
+    }>(
+      `SELECT
+         period,
+         json_type(payload_json, '$.sameWindowTrend') AS sw_type,
+         json_extract(payload_json, '$.trendReleaseId') AS trend_rel,
+         json_extract(payload_json, '$.trendAnchorPeriod') AS trend_anchor
+       FROM trade_current_snapshot
+       WHERE dict_version = '${dictVer}' AND period IN ('2025', '2024-06')
+       ORDER BY period ASC`,
+    );
+    expect(jsonTypesR3).toEqual([
+      { period: "2024-06", sw_type: "null", trend_rel: R3, trend_anchor: "2026-12" },
+      { period: "2025", sw_type: "null", trend_rel: R3, trend_anchor: "2026-12" },
+    ]);
+
+    // 历史锁版仍完全不可变：R1 仍为 [2024, 2025]+null，R2 锚点仍为 1–10月
+    const ov2025StillR1 = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2025&releaseId=${R1}`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2025StillR1.annualTrend.map((p) => p.period)).toEqual(["2024", "2025"]);
+    expect(ov2025StillR1.sameWindowTrend).toBeNull();
+
+    const ovAnchorStillR2 = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2026-10&releaseId=${R2}`)
+    ).json()) as TradeOverviewPublished;
+    expect(ovAnchorStillR2.sameWindowTrend?.windowLabel).toBe("1–10月");
+
+    // R4: 修订远历史月 2024-01（不影响 2026-12，故 latestMonth 不在 snapshotsToWrite 中）-> trendAnchorPeriod 回退为 snapshotsToWrite 末项且可锁版重放
+    const rev202401 = await importSingleMonthAllCombos(h, dictVer, "2024-01", 1500, 3000);
+    expect(rev202401.status).toBe("published");
+    const R4 = rev202401.releaseId!;
+    const ov2026AfterRev = (await (
+      await h.request(`/api/trade/overview?dictVersion=${dictVer}&period=2026`)
+    ).json()) as TradeOverviewPublished;
+    expect(ov2026AfterRev.releaseId).toBe(R3);
+    expect(ov2026AfterRev.trendReleaseId).toBe(R4);
+    expect(ov2026AfterRev.trendAnchorPeriod).toBeTruthy();
+    expect(ov2026AfterRev.trendAnchorPeriod).not.toBe("2026-12");
+
+    const anchorReplayR4 = await h.request(
+      `/api/trade/overview?dictVersion=${dictVer}&period=${encodeURIComponent(ov2026AfterRev.trendAnchorPeriod!)}&releaseId=${R4}`,
+    );
+    expect(anchorReplayR4.status).toBe(200);
+    const anchorBodyR4 = (await anchorReplayR4.json()) as TradeOverviewPublished;
+    expect(anchorBodyR4.annualTrend).toEqual(ov2026AfterRev.annualTrend);
+  }, 90_000);
 });

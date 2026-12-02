@@ -1415,7 +1415,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     });
     expect(currentLocation).toBe("/search?q=90181310");
 
-    // 再次打开并点击税号直达卡 -> 直达 /trade?...#trade-directory-heading
+    // 再次打开并点击税号直达卡 -> 直达 /trade?...#trade-query
     await act(async () => {
       input4.focus();
       input4.dispatchEvent({ type: "focusin", bubbles: true, target: input4 });
@@ -1425,7 +1425,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     await act(async () => {
       hsDirectCardAgain!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(currentLocation).toBe("/trade?tab=hs&q=90181310#trade-directory-heading");
+    expect(currentLocation).toBe("/trade?tab=hs&q=90181310#trade-query");
     await act(async () => {
       root4.unmount();
     });

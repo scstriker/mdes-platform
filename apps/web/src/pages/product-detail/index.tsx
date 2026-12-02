@@ -591,7 +591,7 @@ export default function ProductDetailPage() {
                 <span className="code font-semibold text-brand-navy">8 位海关税号 {hs}</span>
                 <span className="body-sm text-ink">{HS_LABELS[hs] ?? "医疗器械相关海关税号"}</span>
               </div>
-              <TextLink to={`/trade?q=${encodeURIComponent(hs)}`} className="shrink-0 body-sm font-semibold">
+              <TextLink to={`/trade?tab=hs&q=${encodeURIComponent(hs)}#trade-query`} className="shrink-0 body-sm font-semibold">
                 进出口贸易查询
               </TextLink>
             </div>

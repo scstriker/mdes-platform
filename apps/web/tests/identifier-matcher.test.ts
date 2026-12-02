@@ -197,7 +197,7 @@ describe("matchStrictIdentifier 严格标识符与精确实体直达", () => {
       expect(m?.kind).toBe("hs8");
       expect(m?.canonicalCode).toBe(expectedCode);
       expect(m?.scope).toBe("/trade");
-      expect(m?.href).toBe(`/trade?tab=hs&q=${expectedCode}#trade-directory-heading`);
+      expect(m?.href).toBe(`/trade?tab=hs&q=${expectedCode}#trade-query`);
     }
 
     // 传入实时贸易快照时附带 period= 与实时商品名
@@ -214,7 +214,7 @@ describe("matchStrictIdentifier 严格标识符与精确实体直达", () => {
       ],
     } as unknown as TradeOverviewPublished;
     const liveHit = matchStrictIdentifier("9018.1310", { liveTrade });
-    expect(liveHit?.href).toBe("/trade?period=2026-10&tab=hs&q=90181310#trade-directory-heading");
+    expect(liveHit?.href).toBe("/trade?period=2026-10&tab=hs&q=90181310#trade-query");
     expect(liveHit?.title).toContain("成套的核磁共振成像装置");
 
     // 严格拒绝非医疗器械 8 位数字与日期格式

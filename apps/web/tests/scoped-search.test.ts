@@ -98,7 +98,7 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(cross.globalTotal).toBeGreaterThan(0);
   });
 
-  it("全站跨库分组检索按 V3.0 六域与横向产出聚合，支持非连续多词项匹配且暂保留 #trade-directory-heading", () => {
+  it("全站跨库分组检索按 V3.0 六域与横向产出聚合，支持非连续多词项匹配并指向 #trade-query", () => {
     const grouped = queryAllPublicGrouped("手术");
     expect(grouped.total).toBeGreaterThan(2);
     const scopes = grouped.groups.map((g) => g.scope);
@@ -111,7 +111,7 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(tradeGroup?.items.length).toBeGreaterThan(0);
     expect(tradeGroup?.items[0]?.href).toContain("/search?");
     expect(tradeGroup?.items[0]?.subpageHref).toContain("/trade?tab=hs");
-    expect(tradeGroup?.items[0]?.subpageHref).toContain("#trade-directory-heading");
+    expect(tradeGroup?.items[0]?.subpageHref).toContain("#trade-query");
     expect(tradeGroup?.items[0]?.fields?.length).toBeGreaterThan(0);
   });
 

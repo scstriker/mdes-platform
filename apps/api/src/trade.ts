@@ -39,6 +39,8 @@ import {
   type TradeQuantityStat,
   type TradeRegimeStat,
   type TradeRegionStat,
+  type TradeSameWindowTrend,
+  type TradeSameWindowTrendPoint,
   type TradeSourceBatchRef,
   type TradeTrendPoint,
   type TradeUnitsMeta,
@@ -505,6 +507,8 @@ async function commitPublishReleaseAtomically(
     latestMonth: string;
     availablePeriods: string[];
     annualTrend: TradeAnnualTrendPoint[];
+    sameWindowTrend: TradeSameWindowTrend | null;
+    trendAnchorPeriod: string;
     triggerBatchId: string;
     now: string;
     headerStmts: D1PreparedStatement[];
@@ -520,6 +524,8 @@ async function commitPublishReleaseAtomically(
     latestMonth,
     availablePeriods,
     annualTrend,
+    sameWindowTrend,
+    trendAnchorPeriod,
     triggerBatchId,
     now,
     headerStmts,
@@ -531,6 +537,7 @@ async function commitPublishReleaseAtomically(
 
   const availablePeriodsJson = JSON.stringify(availablePeriods);
   const annualTrendJson = JSON.stringify(annualTrend);
+  const sameWindowTrendJson = sameWindowTrend === null ? "null" : JSON.stringify(sameWindowTrend);
   const multiYearParagraph = buildMultiYearNarrativeParagraph(annualTrend);
   const stageThreshold = stageThresholdOverride ?? DEFAULT_PUBLISH_STAGE_THRESHOLD;
 
@@ -547,20 +554,35 @@ async function commitPublishReleaseAtomically(
                      payload_json,
                      '$.availablePeriods', json(?3),
                      '$.annualTrend', json(?4),
-                     '$.narrativeSummary.multiYearParagraph', ?5
+                     '$.narrativeSummary.multiYearParagraph', ?5,
+                     '$.sameWindowTrend', json(?6),
+                     '$.trendReleaseId', ?1,
+                     '$.trendAnchorPeriod', ?7
                    )
                  ELSE
                    json_set(
                      payload_json,
                      '$.availablePeriods', json(?3),
-                     '$.annualTrend', json(?4)
+                     '$.annualTrend', json(?4),
+                     '$.sameWindowTrend', json(?6),
+                     '$.trendReleaseId', ?1,
+                     '$.trendAnchorPeriod', ?7
                    )
                END
              ELSE payload_json
            END
-       WHERE dict_version = ?6`,
+       WHERE dict_version = ?8`,
     )
-    .bind(releaseId, latestMonth, availablePeriodsJson, annualTrendJson, multiYearParagraph, dictVersion);
+    .bind(
+      releaseId,
+      latestMonth,
+      availablePeriodsJson,
+      annualTrendJson,
+      multiYearParagraph,
+      sameWindowTrendJson,
+      trendAnchorPeriod,
+      dictVersion,
+    );
 
   if (snapshotsToWrite.length <= stageThreshold && derivedObsRows.length <= CHUNK_SIZE * 20) {
     const publishStmts: D1PreparedStatement[] = [...headerStmts];
@@ -1859,17 +1881,19 @@ async function attemptPublishAllReadyOnce(
   }
   const targetPeriods = [...targetPeriodsSet].sort();
 
-  const { annualTrend, snapshotsToWrite, derivedObsRows } = await buildSnapshotsForTargetPeriods(db, {
-    dictVersion,
-    releaseId,
-    availablePeriods,
-    publishedMonths,
-    publishedMonthSet,
-    activeBatchesByMonth,
-    targetPeriods,
-    dictCache,
-    getDict,
-  });
+  const { annualTrend, sameWindowTrend, trendAnchorPeriod, snapshotsToWrite, derivedObsRows } =
+    await buildSnapshotsForTargetPeriods(db, {
+      dictVersion,
+      releaseId,
+      latestMonth,
+      availablePeriods,
+      publishedMonths,
+      publishedMonthSet,
+      activeBatchesByMonth,
+      targetPeriods,
+      dictCache,
+      getDict,
+    });
 
   const headerStmts: D1PreparedStatement[] = [
     db
@@ -1930,6 +1954,8 @@ async function attemptPublishAllReadyOnce(
     latestMonth,
     availablePeriods,
     annualTrend,
+    sameWindowTrend,
+    trendAnchorPeriod,
     triggerBatchId,
     now,
     headerStmts,
@@ -2085,6 +2111,7 @@ async function buildSnapshotsForTargetPeriods(
   ctx: {
     dictVersion: string;
     releaseId: string;
+    latestMonth: string;
     availablePeriods: string[];
     publishedMonths: string[];
     publishedMonthSet: ReadonlySet<string>;
@@ -2095,6 +2122,8 @@ async function buildSnapshotsForTargetPeriods(
   },
 ): Promise<{
   annualTrend: TradeAnnualTrendPoint[];
+  sameWindowTrend: TradeSameWindowTrend | null;
+  trendAnchorPeriod: string;
   snapshotsToWrite: Array<{ period: string; payload: TradeOverviewPublished }>;
   derivedObsRows: DerivedObsPayloadRow[];
 }> {
@@ -2137,6 +2166,11 @@ async function buildSnapshotsForTargetPeriods(
     productSumsByMonth,
     dictByYear: ctx.dictCache,
   });
+  const sameWindowTrend = buildSameWindowTrend({
+    publishedMonthSet: ctx.publishedMonthSet,
+    productSumsByMonth,
+    dictByYear: ctx.dictCache,
+  });
 
   const periodsByYear = new Map<number, string[]>();
   for (const tp of ctx.targetPeriods) {
@@ -2146,10 +2180,15 @@ async function buildSnapshotsForTargetPeriods(
     periodsByYear.set(parsed.year, list);
   }
 
+  const orderedYears = [...periodsByYear.entries()].sort((a, b) => a[0] - b[0]);
+  const lastOrderedPeriod =
+    orderedYears.length > 0 ? orderedYears[orderedYears.length - 1]![1].at(-1)! : ctx.latestMonth;
+  const trendAnchorPeriod = ctx.targetPeriods.includes(ctx.latestMonth) ? ctx.latestMonth : lastOrderedPeriod;
+
   const snapshotsToWrite: Array<{ period: string; payload: TradeOverviewPublished }> = [];
   const derivedObsRows: DerivedObsPayloadRow[] = [];
 
-  for (const [year, yearPeriods] of [...periodsByYear.entries()].sort((a, b) => a[0] - b[0])) {
+  for (const [year, yearPeriods] of orderedYears) {
     const yearDetailMonths = new Set<string>();
     const yearProductMonths = new Set<string>();
 
@@ -2217,8 +2256,10 @@ async function buildSnapshotsForTargetPeriods(
         dictVersion: ctx.dictVersion,
         period: tp,
         releaseId: ctx.releaseId,
+        trendAnchorPeriod,
         availablePeriods: ctx.availablePeriods,
         annualTrend,
+        sameWindowTrend,
         publishedMonthSet: ctx.publishedMonthSet,
         activeBatchesByMonth: ctx.activeBatchesByMonth,
         batchMetaMap,
@@ -2237,7 +2278,7 @@ async function buildSnapshotsForTargetPeriods(
     productFactsByMonth.clear();
   }
 
-  return { annualTrend, snapshotsToWrite, derivedObsRows };
+  return { annualTrend, sameWindowTrend, trendAnchorPeriod, snapshotsToWrite, derivedObsRows };
 }
 
 function isTradeReleaseCasConflict(err: unknown): boolean {
@@ -2443,17 +2484,19 @@ async function attemptPublishMonthOnce(
     return dictCache.get(y)!;
   };
 
-  const { annualTrend, snapshotsToWrite, derivedObsRows } = await buildSnapshotsForTargetPeriods(db, {
-    dictVersion,
-    releaseId,
-    availablePeriods,
-    publishedMonths,
-    publishedMonthSet,
-    activeBatchesByMonth,
-    targetPeriods,
-    dictCache,
-    getDict,
-  });
+  const { annualTrend, sameWindowTrend, trendAnchorPeriod, snapshotsToWrite, derivedObsRows } =
+    await buildSnapshotsForTargetPeriods(db, {
+      dictVersion,
+      releaseId,
+      latestMonth,
+      availablePeriods,
+      publishedMonths,
+      publishedMonthSet,
+      activeBatchesByMonth,
+      targetPeriods,
+      dictCache,
+      getDict,
+    });
 
   // 测试钩子：模拟跨 Worker 实例在快照计算完毕后、事务提交前抢先提交了同 version_seq
   if (opts?.injectPreemptNow) {
@@ -2535,6 +2578,8 @@ async function attemptPublishMonthOnce(
     latestMonth,
     availablePeriods,
     annualTrend,
+    sameWindowTrend,
+    trendAnchorPeriod,
     triggerBatchId,
     now,
     headerStmts,
@@ -2763,12 +2808,145 @@ function buildAnnualTrend(opts: {
   return out;
 }
 
+function formatSameWindowLabel(windowMonths: readonly string[]): string {
+  const nums = windowMonths.map((mm) => Number(mm));
+  const isContiguousFromJan = nums.every((n, idx) => n === idx + 1);
+  if (isContiguousFromJan) {
+    return nums.length === 1 ? "1月" : `1–${nums[nums.length - 1]}月`;
+  }
+  return `${nums.map((n) => `${n}月`).join("、")}（同月窗口）`;
+}
+
+function buildSameWindowTrend(opts: {
+  publishedMonthSet: ReadonlySet<string>;
+  productSumsByMonth: ReadonlyMap<string, ProductMonthSumRow[]>;
+  dictByYear: ReadonlyMap<number, DictItemRow[]>;
+}): TradeSameWindowTrend | null {
+  const years = [...new Set([...opts.publishedMonthSet].map((m) => Number(m.slice(0, 4))))].sort((a, b) => a - b);
+  if (years.length === 0) return null;
+
+  const latestYear = years[years.length - 1]!;
+  const targetWindowMonths: string[] = [];
+  for (let mm = 1; mm <= 12; mm++) {
+    const mmStr = String(mm).padStart(2, "0");
+    if (opts.publishedMonthSet.has(`${latestYear}-${mmStr}`)) {
+      targetWindowMonths.push(mmStr);
+    }
+  }
+
+  // 最新年满 12 个月（或无月份）无需历年同期窗口
+  if (targetWindowMonths.length === 0 || targetWindowMonths.length === 12) {
+    return null;
+  }
+
+  const windowLabel = formatSameWindowLabel(targetWindowMonths);
+  const isWindowContiguousFromJan = targetWindowMonths.every((mm, idx) => Number(mm) === idx + 1);
+  const points: TradeSameWindowTrendPoint[] = [];
+
+  for (const yr of years) {
+    const coveredWindowMonths: string[] = [];
+    const missingMonths: string[] = [];
+    for (const mm of targetWindowMonths) {
+      if (opts.publishedMonthSet.has(`${yr}-${mm}`)) {
+        coveredWindowMonths.push(mm);
+      } else {
+        missingMonths.push(mm);
+      }
+    }
+    if (coveredWindowMonths.length === 0) continue;
+
+    const isWindowComplete = missingMonths.length === 0;
+    const periodLabel =
+      isWindowComplete && isWindowContiguousFromJan
+        ? `${yr}-YTD-${String(targetWindowMonths.length).padStart(2, "0")}`
+        : coveredWindowMonths.length === 1
+          ? `${yr}-${coveredWindowMonths[0]}`
+          : `${yr} (${coveredWindowMonths.length}/${targetWindowMonths.length}M)`;
+
+    const yrDict = opts.dictByYear.get(yr) ?? [];
+    const prevYrDict = opts.dictByYear.get(yr - 1) ?? [];
+    const yrApplicableSet = new Set(yrDict.filter((d) => d.applicable === 1).map((d) => d.hs8));
+    const prevApplicableSet = new Set(prevYrDict.filter((d) => d.applicable === 1).map((d) => d.hs8));
+    const compSet = new Set([...yrApplicableSet].filter((c) => prevApplicableSet.has(c)));
+
+    let impScaled = 0n;
+    let expScaled = 0n;
+    let compImpScaled = 0n;
+    let compExpScaled = 0n;
+
+    for (const mm of coveredWindowMonths) {
+      const mStr = `${yr}-${mm}`;
+      for (const f of opts.productSumsByMonth.get(mStr) ?? []) {
+        if (!yrApplicableSet.has(f.hs8)) continue;
+        const val = BigInt(f.sum_scaled_str);
+        if (f.flow === "import") {
+          impScaled += val;
+          if (compSet.has(f.hs8)) compImpScaled += val;
+        } else {
+          expScaled += val;
+          if (compSet.has(f.hs8)) compExpScaled += val;
+        }
+      }
+    }
+
+    let pImpScaled: bigint | null = null;
+    let pExpScaled: bigint | null = null;
+    const prevYearComplete = targetWindowMonths.every((mm) => opts.publishedMonthSet.has(`${yr - 1}-${mm}`));
+    if (isWindowComplete && prevYearComplete && compSet.size > 0) {
+      pImpScaled = 0n;
+      pExpScaled = 0n;
+      for (const mm of targetWindowMonths) {
+        const pmStr = `${yr - 1}-${mm}`;
+        for (const pf of opts.productSumsByMonth.get(pmStr) ?? []) {
+          if (!compSet.has(pf.hs8)) continue;
+          const val = BigInt(pf.sum_scaled_str);
+          if (pf.flow === "import") pImpScaled += val;
+          else pExpScaled += val;
+        }
+      }
+    }
+
+    const totScaled = impScaled + expScaled;
+    const compTotScaled = compImpScaled + compExpScaled;
+    const pTotScaled = pImpScaled !== null && pExpScaled !== null ? pImpScaled + pExpScaled : null;
+
+    points.push({
+      period: periodLabel,
+      year: yr,
+      coveredMonths: coveredWindowMonths.length,
+      coveredWindowMonths,
+      missingMonths,
+      importUsd: scaledToUsdNumber(impScaled),
+      exportUsd: scaledToUsdNumber(expScaled),
+      totalUsd: scaledToUsdNumber(totScaled),
+      balanceUsd: scaledToUsdNumber(expScaled - impScaled),
+      importYoyPct: computeYoyPct(compImpScaled, pImpScaled),
+      exportYoyPct: computeYoyPct(compExpScaled, pExpScaled),
+      totalYoyPct: computeYoyPct(compTotScaled, pTotScaled),
+      isPartial: !isWindowComplete,
+    });
+  }
+
+  if (points.length < 2) {
+    return null;
+  }
+
+  return {
+    months: targetWindowMonths,
+    windowLabel,
+    anchorYear: latestYear,
+    points,
+  };
+}
+
 function buildPeriodSnapshot(ctx: {
   dictVersion: string;
   period: string;
   releaseId: string;
+  trendAnchorPeriod: string;
   availablePeriods: string[];
   annualTrend: TradeAnnualTrendPoint[];
+  sameWindowTrend: TradeSameWindowTrend | null;
   publishedMonthSet: ReadonlySet<string>;
   activeBatchesByMonth: ReadonlyMap<string, string[]>;
   batchMetaMap: ReadonlyMap<string, BatchMetaRow>;
@@ -3284,6 +3462,8 @@ function buildPeriodSnapshot(ctx: {
     source: "china_customs",
     dictVersion: ctx.dictVersion,
     releaseId: ctx.releaseId,
+    trendReleaseId: ctx.releaseId,
+    trendAnchorPeriod: ctx.trendAnchorPeriod,
     units: TRADE_UNITS,
     availablePeriods: ctx.availablePeriods,
     coverage: {
@@ -3300,6 +3480,7 @@ function buildPeriodSnapshot(ctx: {
     concentration,
     trend,
     annualTrend: ctx.annualTrend,
+    sameWindowTrend: ctx.sameWindowTrend,
     narrativeSummary,
     categories,
     partners,
@@ -3536,6 +3717,7 @@ export async function getTradeOverview(
       concentration: null,
       trend: [],
       annualTrend: [],
+      sameWindowTrend: null,
       narrativeSummary: null,
       categories: [],
       partners: [],

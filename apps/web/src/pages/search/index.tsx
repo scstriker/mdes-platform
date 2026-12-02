@@ -26,7 +26,7 @@ const SUBPAGE_TABLE_ANCHOR: Record<string, string> = {
   "/enterprises": "",
   "/policies": "",
   "/standards": "",
-  "/trade": "#trade-directory-heading",
+  "/trade": "#trade-query",
   "/statistics": "",
   "/reports": "",
   "/system": "",

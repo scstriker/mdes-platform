@@ -438,7 +438,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
     };
   }),
 
-  // 3. 进出口贸易（五大品类 + 高集中度核心税号 + 主要贸易伙伴；Batch 2 暂保留 #trade-directory-heading）
+  // 3. 进出口贸易（五大品类 + 高集中度核心税号 + 主要贸易伙伴）
   ...TRADE_CATEGORIES.map((c): SearchSuggestionItem => {
     const id = `trd-cat-${c.id}`;
     return {
@@ -449,7 +449,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       title: c.category,
       subtitle: `税号 ${c.hsRange} · 出口 ${c.exportUsd} 亿美元 / 进口 ${c.importUsd} 亿美元（CR3 ${c.importCr3}）`,
       href: buildPublicSearchUrl({ q: c.category, scope: "/trade", item: id }),
-      subpageHref: `/trade?q=${encodeURIComponent(c.category)}#trade-directory-heading`,
+      subpageHref: `/trade?q=${encodeURIComponent(c.category)}#trade-query`,
       fields: [
         { label: "海关税号范围", value: c.hsRange },
         { label: "出口额（2026 年前三季度）", value: `${c.exportUsd.toFixed(1)} 亿美元（同比 ${c.yoy}）` },
@@ -471,7 +471,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       title: `${h.hsCode} ${h.itemName}`,
       subtitle: `前三大来源国：${h.topOrigins}`,
       href: buildPublicSearchUrl({ q: h.hsCode, scope: "/trade", item: id }),
-      subpageHref: `/trade?tab=hs&q=${encodeURIComponent(h.hsCode)}#trade-directory-heading`,
+      subpageHref: `/trade?tab=hs&q=${encodeURIComponent(h.hsCode)}#trade-query`,
       fields: [
         { label: "8 位海关税号", value: h.hsCode },
         { label: "归属海关品类", value: h.category },
@@ -493,7 +493,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       title: `${p.country}（进口占 ${p.importShare}% · 出口占 ${p.exportShare}%）`,
       subtitle: p.focusCategory,
       href: buildPublicSearchUrl({ q: p.country, scope: "/trade", item: id }),
-      subpageHref: `/trade?tab=partners&q=${encodeURIComponent(p.country)}#trade-directory-heading`,
+      subpageHref: `/trade?tab=partners&q=${encodeURIComponent(p.country)}#trade-query`,
       fields: [
         { label: "国家 / 地区代码", value: `${p.country}（${p.iso}）` },
         { label: "我国自该国进口额", value: `${p.importUsd.toFixed(1)} 亿美元（占进口 ${p.importShare.toFixed(1)}%）` },
@@ -688,7 +688,7 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       title: c.category,
       subtitle: `出口 ${formatUsdToYi(c.exportUsd, 4)} 亿美元 / 进口 ${formatUsdToYi(c.importUsd, 4)} 亿美元（进口 CR3 ${cr3Text}）`,
       href: buildPublicSearchUrl({ q: c.category, scope: "/trade", item: id }),
-      subpageHref: `/trade?period=${periodParam}&tab=categories&q=${encodeURIComponent(c.category)}#trade-directory-heading`,
+      subpageHref: `/trade?period=${periodParam}&tab=categories&q=${encodeURIComponent(c.category)}#trade-query`,
       fields: [
         { label: "统计期间与字典", value: `${snap.period} · 字典 ${snap.dictVersion}` },
         { label: "发布版本", value: snap.releaseId },
@@ -714,7 +714,7 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       title: `${h.hs8} ${h.itemName}`,
       subtitle: `${h.category} · 进口 ${formatUsdToYi(h.importUsd, 4)} 亿美元 / 出口 ${formatUsdToYi(h.exportUsd, 4)} 亿美元`,
       href: buildPublicSearchUrl({ q: h.hs8, scope: "/trade", item: id }),
-      subpageHref: `/trade?period=${periodParam}&tab=hs&q=${encodeURIComponent(h.hs8)}#trade-directory-heading`,
+      subpageHref: `/trade?period=${periodParam}&tab=hs&q=${encodeURIComponent(h.hs8)}#trade-query`,
       fields: [
         { label: "8 位海关税号", value: `${h.hs8}（6 位税号 ${h.hs6}）` },
         { label: "归属一级类别", value: h.category },
@@ -739,7 +739,7 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       title: `${p.partnerName}（进口占 ${formatSharePct(p.importSharePct)} · 出口占 ${formatSharePct(p.exportSharePct)}）`,
       subtitle: `海关原码 ${p.partnerCode} · 核心类别：${p.topCategory || "—"}`,
       href: buildPublicSearchUrl({ q: p.partnerName, scope: "/trade", item: id }),
-      subpageHref: `/trade?period=${periodParam}&tab=partners&q=${encodeURIComponent(p.partnerName)}#trade-directory-heading`,
+      subpageHref: `/trade?period=${periodParam}&tab=partners&q=${encodeURIComponent(p.partnerName)}#trade-query`,
       fields: [
         { label: "海关伙伴编码与名称", value: `${p.partnerName}（${p.partnerCode}）` },
         { label: "统计期间与版本", value: `${snap.period} · ${snap.releaseId}` },

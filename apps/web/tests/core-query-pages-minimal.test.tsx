@@ -258,8 +258,8 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
 
     // 底部单一清晰参考行直达统计与两类海关税号，且页面可见文案不暴露 STAT- 内部编码
     expect(html).toContain('href="/statistics/STAT-MKT-MRI-PROCUREMENT"');
-    expect(html).toContain('href="/trade?q=90181310"');
-    expect(html).toContain('href="/trade?q=90181390"');
+    expect(html).toContain('href="/trade?tab=hs&amp;q=90181310#trade-query"');
+    expect(html).toContain('href="/trade?tab=hs&amp;q=90181390#trade-query"');
     expect(text).toContain("成套装置");
     expect(text).toContain("零件");
     expect(text).not.toContain("STAT-");

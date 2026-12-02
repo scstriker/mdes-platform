@@ -98,17 +98,19 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(page.getByText(/共\s*1\s*条/).first()).toBeVisible();
   });
 
-  test("3. [P2] 全站命中 → 专题库深链跳转 → 仍能命中且收起无关宏观图表（多词项拆分与指标 canAnswer 字段一致）", async ({
+  test("3. [P2] 全站命中 → 专题库深链跳转 → 仍能命中（贸易页直达 #trade-query 且筛选期间图表保持挂载，多词项拆分与指标 canAnswer 一致）", async ({
     page,
   }) => {
-    // 非连续多词项：CT 9022.3000 在全站命中后跳转贸易页仍能命中，且自动收起顶部统计图
+    // 非连续多词项：CT 9022.3000 在全站命中后跳转贸易页 #trade-query，查询表在前且图表容器保持挂载不卸载
     await page.goto("/search?q=CT%209022.3000");
     const tradeJump = page.getByRole("link", { name: /进入进出口贸易深入筛选/ });
     await expect(tradeJump).toBeVisible();
     await tradeJump.click();
 
-    await expect(page).toHaveURL(/\/trade\?q=CT%209022\.3000/);
-    await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/trade\?q=CT%209022\.3000#trade-query/);
+    await expect(page.locator("#trade-query")).toBeVisible();
+    await expect(page.locator("#trade-figures")).toBeAttached();
+    await expect(page.locator("#fig-trade-trend")).toBeAttached();
     await expect(page.locator("main table")).toContainText("9022.3000");
     await expect(page.locator("main table")).toContainText("CT 球管");
 
@@ -157,8 +159,10 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
   }) => {
     await page.goto("/trade");
     const figure = page.locator("#fig-trade-concentration");
+    await figure.scrollIntoViewIfNeeded();
     await expect(figure.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
 
+    await figure.getByRole("button", { name: "下载" }).click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       figure.getByRole("button", { name: /导出图卡\(SVG\)/ }).click(),

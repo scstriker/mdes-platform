@@ -291,6 +291,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(page).toHaveURL(/tab=partners/);
 
     const tradeTrendFig = page.locator("#fig-trade-trend");
+    await tradeTrendFig.scrollIntoViewIfNeeded();
     await expect(tradeTrendFig).toBeVisible();
     const tradeViewGroup = tradeTrendFig.getByRole("group", { name: "图表与数据表视图切换" });
     await tradeViewGroup.getByRole("button", { name: "数据表" }).click();
@@ -298,22 +299,24 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await tradeViewGroup.getByRole("button", { name: "图表" }).click();
     await expect(tradeTrendFig.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
 
+    await tradeTrendFig.getByRole("button", { name: "下载" }).click();
     const [tradeSvgDl] = await Promise.all([
       page.waitForEvent("download"),
       tradeTrendFig.getByRole("button", { name: /导出图卡\(SVG\)/ }).click(),
     ]);
     expect(fs.statSync((await tradeSvgDl.path())!).size).toBeGreaterThan(200);
 
+    await tradeTrendFig.getByRole("button", { name: "下载" }).click();
     const [tradeCsvDl] = await Promise.all([
       page.waitForEvent("download"),
       tradeTrendFig.getByRole("button", { name: /导出数据\(CSV\)/ }).click(),
     ]);
     expect(fs.statSync((await tradeCsvDl.path())!).size).toBeGreaterThan(30);
 
-    // 跨页深链：从品类市场页点击磁共振成套装置税号链接进入 /trade?q=90181310
+    // 跨页深链：从品类市场页点击磁共振成套装置税号链接进入 /trade?tab=hs&q=90181310#trade-query
     await page.goto("/markets?category=mri");
     await page.getByRole("link", { name: /查 90181310 成套装置/ }).click();
-    await expect(page).toHaveURL(/\/trade\?q=90181310/);
+    await expect(page).toHaveURL(/\/trade\?tab=hs&q=90181310#trade-query/);
     await expect(page.locator("#trade-local-filter")).toHaveValue("90181310");
     await expect(page.locator("main table")).toContainText(/9018\.?1310/);
 
