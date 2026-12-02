@@ -72,6 +72,8 @@ type DataTableProps<T extends RowData> = {
   sorting?: SortingState;
   onSortingChange?: (sorting: SortingState) => void;
   pagination?: DataTablePagination;
+  /** 客户端分页：对完整数据排序后切片；与服务端分页互斥。 */
+  clientPageSize?: number;
   className?: string;
 };
 
@@ -122,6 +124,7 @@ export function DataTable<T extends RowData>({
   sorting: controlledSorting,
   onSortingChange,
   pagination,
+  clientPageSize,
   className,
 }: DataTableProps<T>) {
   const [innerSorting, setInnerSorting] = useState<SortingState>([]);
@@ -154,7 +157,16 @@ export function DataTable<T extends RowData>({
     },
   });
 
-  const rows = table.getRowModel().rows;
+  const allRows = table.getRowModel().rows;
+  const [clientPaging, setClientPaging] = useState<{ data: readonly T[]; sorting: SortingState; page: number }>({ data, sorting, page: 0 });
+  const localSize = !pagination && clientPageSize && clientPageSize > 0 ? Math.floor(clientPageSize) || 1 : 0;
+  const localPage = clientPaging.data === data && clientPaging.sorting === sorting
+    ? Math.min(clientPaging.page, Math.max(0, Math.ceil(allRows.length / (localSize || 1)) - 1)) : 0;
+  const rows = localSize ? allRows.slice(localPage * localSize, (localPage + 1) * localSize) : allRows;
+  const effectivePagination = pagination ?? (localSize && allRows.length > localSize ? {
+    page: localPage, pageSize: localSize, total: allRows.length,
+    onPageChange: (page: number) => setClientPaging({ data, sorting, page }),
+  } : undefined);
   const byKey = new Map(columns.map((c) => [c.key, c]));
   const primary = columns.find((c) => c.primary) ?? columns[0];
   const status: "loading" | "error" | "empty" | "ready" = loading
@@ -314,7 +326,7 @@ export function DataTable<T extends RowData>({
         )}
       </div>
 
-      {pagination && <Pager {...pagination} disabled={loading} />}
+      {effectivePagination && <Pager {...effectivePagination} disabled={loading} />}
     </div>
   );
 }
