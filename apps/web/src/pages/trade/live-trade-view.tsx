@@ -51,7 +51,7 @@ function parseLiveTab(raw: string | null): LiveTradeTab {
   if (raw && (VALID_LIVE_TABS as readonly string[]).includes(raw)) {
     return raw as LiveTradeTab;
   }
-  return "categories";
+  return "hs";
 }
 
 export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
@@ -74,6 +74,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
   );
   const [startYear, setStartYear] = useState<number>(minYear);
   const [endYear, setEndYear] = useState<number>(maxYear);
+  const [showFullPeriodCharts, setShowFullPeriodCharts] = useState(false);
   const [rankingDim, setRankingDim] = useState<StructureRankingDimension>("partners");
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
   const setActiveTab = useCallback(
     (nextTab: LiveTradeTab) => {
       const next = new URLSearchParams(searchParams);
-      if (nextTab === "categories" && !normalizedQ) next.delete("tab");
+      if (nextTab === "hs" && !normalizedQ) next.delete("tab");
       else next.set("tab", nextTab);
       setSearchParams(next, { replace: true });
     },
@@ -167,34 +168,34 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
       label: `${snap.period} 进出口总额`,
       value: formatUsdToYi(totalUsdValue, 4),
       unit: "亿美元",
-      subline: `原额 ${totalUsdValue.toLocaleString("zh-CN")} 美元 · 同比 ${formatYoyPct(snap.totals.totalYoyPct ?? null)}`,
+      subline: `同比 ${formatYoyPct(snap.totals.totalYoyPct ?? null)}`,
     },
     {
       id: "export",
       label: `${snap.period} 出口额`,
       value: formatUsdToYi(snap.totals.exportUsd, 4),
       unit: "亿美元",
-      subline: `原额 ${snap.totals.exportUsd.toLocaleString("zh-CN")} 美元 · 同比 ${formatYoyPct(snap.totals.exportYoyPct)}`,
+      subline: `同比 ${formatYoyPct(snap.totals.exportYoyPct)}`,
     },
     {
       id: "import",
       label: `${snap.period} 进口额`,
       value: formatUsdToYi(snap.totals.importUsd, 4),
       unit: "亿美元",
-      subline: `原额 ${snap.totals.importUsd.toLocaleString("zh-CN")} 美元 · 同比 ${formatYoyPct(snap.totals.importYoyPct)}`,
+      subline: `同比 ${formatYoyPct(snap.totals.importYoyPct)}`,
     },
     {
       id: "balance",
       label: "贸易顺逆差",
       value: formatBalanceYi(snap.totals.balanceUsd, 4),
       unit: "亿美元",
-      subline: `原额 ${snap.totals.balanceUsd.toLocaleString("zh-CN")} 美元 · 出口减进口`,
+      subline: "出口减进口",
     },
     {
       id: "concentration",
       label: `${flowLabel}集中度 CR3`,
       value: formatSharePct(activeConc.cr3),
-      subline: `CR1 ${formatSharePct(activeConc.cr1)} · CR5 ${formatSharePct(activeConc.cr5)} · HHI ${activeConc.hhi ?? "暂无数据"}`,
+      subline: "前三位贸易伙伴金额占比",
     },
   ];
 
@@ -661,18 +662,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
               <span>
                 统计期间 <strong className="code text-brand-navy">{snap.period}</strong>
               </span>
-              <span aria-hidden="true" className="text-ink-muted">
-                ·
-              </span>
-              <span>
-                字典 <strong className="code">{snap.dictVersion}</strong>
-              </span>
-              <span aria-hidden="true" className="text-ink-muted">
-                ·
-              </span>
-              <span>
-                发布版本 <span className="code text-brand-navy">{snap.releaseId}</span>
-              </span>
+              <span className="caption text-ink-muted">· 正式发布 · 中国海关统计</span>
               <span className="caption text-ink-muted">
                 · 覆盖 {snap.coverage.coveredHs8Count} 项 8 位海关税号
                 {snap.coverage.months.length > 0
@@ -746,28 +736,183 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
           </div>
 
           {snap.narrativeSummary && (
+            <p className="body-sm text-ink"><strong className="text-brand-navy">核心观察：</strong>{snap.narrativeSummary.concentrationAlert}</p>
+          )}
+          <nav aria-label="贸易页面章节" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-border pb-2 body-sm">
+            <a href="#trade-directory-heading" className="font-semibold text-link hover:underline focus-ring">01 数据查询</a>
+            <a href="#trade-figures-heading" className="text-link hover:underline focus-ring">02 统计图表</a>
+            <a href="#trade-analysis-heading" className="text-link hover:underline focus-ring">03 态势研判</a>
+            <a href="#trade-source-heading" className="text-link hover:underline focus-ring">数据溯源</a>
+          </nav>
+        </div>
+      </section>
+
+      <section className="bg-surface" aria-labelledby="trade-directory-heading">
+        <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-8 md:px-8 md:py-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="grid gap-1">
+              <h2 id="trade-directory-heading" className="title-sub text-brand-navy scroll-mt-20">
+                01 数据查询（{snap.period}）
+              </h2>
+              <p className="caption text-ink-muted">
+                关键词仅筛选明细；核心指标、统计图表、研判及全期导出保持原统计范围。
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="trade-local-filter" className="sr-only">
+                本表关键词筛选
+              </label>
+              <input
+                id="trade-local-filter"
+                type="search"
+                value={queryText}
+                onChange={(e) => updateParam("q", e.target.value.trim() ? e.target.value : null)}
+                placeholder="筛选品类、8 位海关税号、伙伴、方式或注册地…"
+                className="h-9 w-full sm:w-80 rounded-sm border border-border-strong bg-surface px-3 body-sm text-ink outline-none focus:border-brand-navy"
+              />
+              <span className="caption text-ink-muted tabular-nums">
+                当前栏目共 {formatNumber(activeTabMeta.count)} 条记录
+              </span>
+            </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="贸易结构与关键税号目录切换"
+            className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border"
+          >
+            {tableTabs.map((tab) => {
+              const selected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  id={`trade-dir-tab-${tab.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={selected ? `trade-dir-panel-${tab.key}` : undefined}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={cn(
+                    "cursor-pointer border-b-2 pb-3 body transition-colors focus-ring",
+                    selected
+                      ? "border-brand-navy font-semibold text-brand-navy"
+                      : "border-transparent text-ink-muted hover:text-brand-navy",
+                  )}
+                >
+                  {tab.label} <span className="caption tabular-nums text-ink-muted">({tab.count})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {fallbackTab && (
             <div
-              data-testid="trade-narrative-summary"
-              className="grid gap-1.5 border border-border border-l-2 border-l-brand-navy bg-surface-sunken px-4 py-3.5 md:px-5"
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 border border-border border-l-2 border-l-brand-navy bg-info-bg px-4 py-3"
             >
-              <h2 className="title-sub text-brand-navy">{snap.narrativeSummary.headline}</h2>
-              <p className="body-sm text-ink">{snap.narrativeSummary.scaleParagraph}</p>
-              <p className="body-sm text-ink">{snap.narrativeSummary.multiYearParagraph}</p>
-              <p className="body-sm text-ink-muted">{snap.narrativeSummary.structureParagraph}</p>
-              <p className="caption font-semibold text-brand-navy">{snap.narrativeSummary.concentrationAlert}</p>
+              <p className="body-sm text-ink">
+                当前「{activeTabMeta.label}」未命中「{queryText.trim()}」，但在「{fallbackTab.label}」中匹配到{" "}
+                <span className="font-semibold text-brand-navy tabular-nums">{formatNumber(fallbackTab.count)}</span> 条。
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab(fallbackTab.key)}
+                className="inline-flex cursor-pointer items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+              >
+                点击切换至{fallbackTab.label}
+                <IconArrowRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {activeTab === "categories" && (
+            <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories">
+              <DataTable
+                caption="医疗器械一级类别进出口与集中度明细表"
+                columns={categoryColumns}
+                data={filteredCategories}
+                clientPageSize={12}
+                getRowId={(r) => r.categoryId}
+                empty="没有匹配当前检索词的医疗器械类别"
+                fixedLayout
+                dense
+              />
+            </div>
+          )}
+
+          {activeTab === "hs" && (
+            <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs">
+              <DataTable
+                caption="海关 8 位商品编码进出口额与双数量明细表"
+                columns={hsColumns}
+                data={filteredHs}
+                clientPageSize={12}
+                getRowId={(r) => r.hs8}
+                empty="没有匹配当前检索词的 8 位海关税号"
+                fixedLayout
+                dense
+              />
+            </div>
+          )}
+
+          {activeTab === "partners" && (
+            <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners">
+              <DataTable
+                caption="中国医疗器械贸易伙伴流向与份额表"
+                columns={partnerColumns}
+                data={filteredPartners}
+                clientPageSize={12}
+                getRowId={(r) => r.partnerCode}
+                empty="没有匹配当前检索词的贸易伙伴"
+                fixedLayout
+                dense
+              />
+            </div>
+          )}
+
+          {activeTab === "regimes" && (
+            <div id="trade-dir-panel-regimes" role="tabpanel" aria-labelledby="trade-dir-tab-regimes">
+              <DataTable
+                caption="中国医疗器械贸易方式结构表"
+                columns={regimeColumns}
+                data={filteredRegimes}
+                clientPageSize={12}
+                getRowId={(r) => r.regimeCode}
+                empty="没有匹配当前检索词的贸易方式"
+                dense
+              />
+            </div>
+          )}
+
+          {activeTab === "regions" && (
+            <div id="trade-dir-panel-regions" role="tabpanel" aria-labelledby="trade-dir-tab-regions">
+              <DataTable
+                caption="中国医疗器械收发货人注册地结构表"
+                columns={regionColumns}
+                data={filteredRegions}
+                clientPageSize={12}
+                getRowId={(r) => r.regionCode}
+                empty="没有匹配当前检索词的收发货人注册地"
+                dense
+              />
             </div>
           )}
         </div>
       </section>
 
-      {!normalizedQ && (
         <section className="border-y border-border bg-surface-sunken" aria-labelledby="trade-figures-heading">
           <div className="mx-auto w-full max-w-content px-4 py-8 md:px-8 md:py-10">
-            <h2 id="trade-figures-heading" className="sr-only">
-              进出口规模走势、产品构成与供应链集中度四维图表矩阵
+            <h2 id="trade-figures-heading" className="title-sub text-brand-navy scroll-mt-20 mb-3">
+              02 统计图表
             </h2>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <p className="caption text-ink-muted mb-3">以下图表为所选统计期间的完整发布范围，不随明细关键词筛选变化。</p>
+            {normalizedQ && (
+              <button type="button" aria-expanded={showFullPeriodCharts} onClick={() => setShowFullPeriodCharts(v => !v)} className="mb-3 cursor-pointer text-link body-sm font-semibold hover:underline focus-ring">
+                {showFullPeriodCharts ? "收起全期图表" : "查看全期图表（保留检索条件）"}
+              </button>
+            )}
+            {(!normalizedQ || showFullPeriodCharts) && <div className="grid gap-6 lg:grid-cols-2">
               <StatistaFigure
                 id="fig-trade-trend"
                 title={
@@ -918,159 +1063,39 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 source={`中国海关 8 位海关税号统计 · 发布版本 ${snap.releaseId}`}
                 note="跨月期间先合并同一伙伴美元金额，再计算份额、CR1/CR3/CR5 与 HHI"
               />
-            </div>
+            </div>}
           </div>
         </section>
-      )}
 
-      <section className="bg-surface" aria-labelledby="trade-directory-heading">
-        <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-8 md:px-8 md:py-10">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="grid gap-1">
-              <h2 id="trade-directory-heading" className="title-sub text-brand-navy">
-                医疗器械贸易结构与税号明细查询台（{snap.period}）
-              </h2>
-              <p className="caption text-ink-muted">
-                四种分组（全国商品 {snap.groupingTotals.product.importUsd.toLocaleString("zh-CN")} 美元 / 伙伴{" "}
-                {snap.groupingTotals.partner.importUsd.toLocaleString("zh-CN")} 美元 / 方式{" "}
-                {snap.groupingTotals.regime.importUsd.toLocaleString("zh-CN")} 美元 / 注册地{" "}
-                {snap.groupingTotals.region.importUsd.toLocaleString("zh-CN")} 美元）已逐码对账一致。
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="trade-local-filter" className="sr-only">
-                本表关键词筛选
-              </label>
-              <input
-                id="trade-local-filter"
-                type="search"
-                value={queryText}
-                onChange={(e) => updateParam("q", e.target.value.trim() ? e.target.value : null)}
-                placeholder="筛选品类、8 位海关税号、伙伴、方式或注册地…"
-                className="h-9 w-64 rounded-sm border border-border-strong bg-surface px-3 body-sm text-ink outline-none focus:border-brand-navy"
-              />
-              <span className="caption text-ink-muted tabular-nums">
-                当前栏目共 {formatNumber(activeTabMeta.count)} 条记录
-              </span>
-            </div>
-          </div>
 
-          <div
-            role="tablist"
-            aria-label="贸易结构与关键税号目录切换"
-            className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border"
-          >
-            {tableTabs.map((tab) => {
-              const selected = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  id={`trade-dir-tab-${tab.key}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls={selected ? `trade-dir-panel-${tab.key}` : undefined}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={cn(
-                    "cursor-pointer border-b-2 pb-3 body transition-colors focus-ring",
-                    selected
-                      ? "border-brand-navy font-semibold text-brand-navy"
-                      : "border-transparent text-ink-muted hover:text-brand-navy",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {fallbackTab && (
+      <section className="bg-surface" aria-labelledby="trade-analysis-heading">
+        <div className="mx-auto grid w-full max-w-content gap-4 px-4 py-6 md:px-8">
+          <h2 id="trade-analysis-heading" className="title-sub text-brand-navy scroll-mt-20">03 态势研判</h2>
+          <p className="caption text-ink-muted">研判范围：{snap.period} 完整发布范围；不随明细筛选变化。</p>
+          {snap.narrativeSummary && (
             <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-3 border border-border border-l-2 border-l-brand-navy bg-info-bg px-4 py-3"
+              data-testid="trade-narrative-summary"
+              className="grid gap-1.5 border border-border border-l-2 border-l-brand-navy bg-surface-sunken px-4 py-3.5 md:px-5"
             >
-              <p className="body-sm text-ink">
-                当前「{activeTabMeta.label}」未命中「{queryText.trim()}」，但在「{fallbackTab.label}」中匹配到{" "}
-                <span className="font-semibold text-brand-navy tabular-nums">{formatNumber(fallbackTab.count)}</span> 条。
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab(fallbackTab.key)}
-                className="inline-flex cursor-pointer items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
-              >
-                点击切换至{fallbackTab.label}
-                <IconArrowRight size={15} aria-hidden="true" />
-              </button>
+              <h2 className="title-sub text-brand-navy">{snap.narrativeSummary.headline}</h2>
+              <p className="body-sm text-ink">{snap.narrativeSummary.scaleParagraph}</p>
+              <p className="body-sm text-ink">{snap.narrativeSummary.multiYearParagraph}</p>
+              <p className="body-sm text-ink-muted">{snap.narrativeSummary.structureParagraph}</p>
+              <p className="caption font-semibold text-brand-navy">{snap.narrativeSummary.concentrationAlert}</p>
             </div>
           )}
-
-          {activeTab === "categories" && (
-            <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories">
-              <DataTable
-                caption="医疗器械一级类别进出口与集中度明细表"
-                columns={categoryColumns}
-                data={filteredCategories}
-                getRowId={(r) => r.categoryId}
-                empty="没有匹配当前检索词的医疗器械类别"
-                fixedLayout
-                dense
-              />
+          <p className="caption text-ink-muted">集中度反映贸易伙伴分布，不等同于进口依赖率或国产替代率。收发货人注册地不等同于生产地。</p>
+          <details id="trade-source-heading" className="border-t border-border pt-3 scroll-mt-20">
+            <summary className="cursor-pointer body-sm font-semibold text-link focus-ring">数据来源与发布溯源</summary>
+            <div className="grid gap-2 pt-3 caption text-ink-muted break-all">
+              <p>来源：中国海关月度美元统计；统计期间：{snap.period}；字典：{snap.dictVersion}</p>
+              <p>发布版本：{snap.releaseId}</p>
+              <p>覆盖税号：{snap.coverage.coveredHs8Count} / {snap.coverage.applicableHs8Count}；月份：{snap.coverage.coveredMonths} / {snap.coverage.expectedMonths}</p>
+              <p>进口原额（美元）：商品 {snap.groupingTotals.product.importUsd.toLocaleString("zh-CN")} / 伙伴 {snap.groupingTotals.partner.importUsd.toLocaleString("zh-CN")} / 方式 {snap.groupingTotals.regime.importUsd.toLocaleString("zh-CN")} / 注册地 {snap.groupingTotals.region.importUsd.toLocaleString("zh-CN")}</p>
+              <p>出口原额（美元）：商品 {snap.groupingTotals.product.exportUsd.toLocaleString("zh-CN")} / 伙伴 {snap.groupingTotals.partner.exportUsd.toLocaleString("zh-CN")} / 方式 {snap.groupingTotals.regime.exportUsd.toLocaleString("zh-CN")} / 注册地 {snap.groupingTotals.region.exportUsd.toLocaleString("zh-CN")}</p>
+              <TextLink to={`/system/38?period=${encodeURIComponent(snap.period)}`}>查看 38 号指标统计口径</TextLink>
             </div>
-          )}
-
-          {activeTab === "hs" && (
-            <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs">
-              <DataTable
-                caption="海关 8 位商品编码进出口额与双数量明细表"
-                columns={hsColumns}
-                data={filteredHs}
-                getRowId={(r) => r.hs8}
-                empty="没有匹配当前检索词的 8 位海关税号"
-                fixedLayout
-                dense
-              />
-            </div>
-          )}
-
-          {activeTab === "partners" && (
-            <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners">
-              <DataTable
-                caption="中国医疗器械贸易伙伴流向与份额表"
-                columns={partnerColumns}
-                data={filteredPartners}
-                getRowId={(r) => r.partnerCode}
-                empty="没有匹配当前检索词的贸易伙伴"
-                fixedLayout
-                dense
-              />
-            </div>
-          )}
-
-          {activeTab === "regimes" && (
-            <div id="trade-dir-panel-regimes" role="tabpanel" aria-labelledby="trade-dir-tab-regimes">
-              <DataTable
-                caption="中国医疗器械贸易方式结构表"
-                columns={regimeColumns}
-                data={filteredRegimes}
-                getRowId={(r) => r.regimeCode}
-                empty="没有匹配当前检索词的贸易方式"
-                dense
-              />
-            </div>
-          )}
-
-          {activeTab === "regions" && (
-            <div id="trade-dir-panel-regions" role="tabpanel" aria-labelledby="trade-dir-tab-regions">
-              <DataTable
-                caption="中国医疗器械收发货人注册地结构表"
-                columns={regionColumns}
-                data={filteredRegions}
-                getRowId={(r) => r.regionCode}
-                empty="没有匹配当前检索词的收发货人注册地"
-                dense
-              />
-            </div>
-          )}
+          </details>
         </div>
       </section>
     </div>
