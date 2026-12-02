@@ -111,10 +111,24 @@ export default function ProductsPage() {
   const compareRaw = searchParams.get("compare") ?? "";
 
   // 旧书签平滑迁移：注册、创新、优先审批转入注册与准入库；旧趋势图锚点转入对应单项统计
-  if (channel === "reg" || channel === "innov" || channel === "priority") {
+  const normalizedChannel = channel.trim().toLowerCase();
+  const legacyChannelTab =
+    normalizedChannel === "innov"
+      ? "innovation"
+      : normalizedChannel === "reg"
+        ? "cert"
+        : normalizedChannel === "priority"
+          ? "priority"
+          : null;
+  if (legacyChannelTab) {
     const targetParams = new URLSearchParams();
-    targetParams.set("channel", channel);
-    if (trimmedQ) targetParams.set("q", trimmedQ);
+    targetParams.set("tab", legacyChannelTab);
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "channel" || key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      targetParams.append(key, normalized);
+    }
     return <Navigate to={`/regulation/registrations?${targetParams.toString()}`} replace />;
   }
   if (location.hash === "#fig-products-trend" || trimmedQ === "第三类首次注册") {

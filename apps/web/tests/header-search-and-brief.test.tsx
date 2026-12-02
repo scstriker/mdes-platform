@@ -26,7 +26,7 @@ import {
   type StatisticVersionsResponse,
 } from "@mdes/shared";
 import { AppShell } from "../src/app/app-shell";
-import { ALL_MOBILE_NAV, ALL_PUBLIC_NAV, MOBILE_NAV, PUBLIC_NAV, REFERENCE_NAV } from "../src/app/nav";
+import { resolveActiveNavKey, TOP_NAV_SLOTS } from "../src/app/nav";
 import { PublicShellWithRedirects, resolveLegacyHashRedirect } from "../src/app/router";
 import { AppHeader } from "../src/components/itei/app-header";
 import HeaderSearchDialog, {
@@ -1082,25 +1082,27 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(tableViewHtml).toContain("恢复默认视角");
   });
 
-  it("表头主导航仅保留「产业总览」和「进出口贸易」，隐藏其余 5 项及「资料查询」；窄屏 TabBar 同步仅保留「总览」和「贸易」", () => {
-    // 完整导航定义保留在 nav.ts，便于后续恢复
-    expect(ALL_PUBLIC_NAV).toHaveLength(7);
-    expect(REFERENCE_NAV).toHaveLength(7);
-    expect(ALL_MOBILE_NAV).toHaveLength(5);
-    expect(PUBLIC_NAV.map((i) => [i.href, i.label])).toEqual([
-      ["/", "产业总览"],
-      ["/trade", "进出口贸易"],
+  it("表头主导航按 V3.0 展示八槽与原生 Disclosure，移除公开门户底部 TabBar，按路由与 query 精确高亮", () => {
+    expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
+      ["overview", "总览", "link"],
+      ["registration", "注册准入", "link"],
+      ["product", "产品", "disclosure"],
+      ["enterprise", "企业机构", "disclosure"],
+      ["policy", "政策监管", "disclosure"],
+      ["ip-standard", "知产标准", "disclosure"],
+      ["trade", "进出口贸易", "link"],
+      ["report-system", "报告与口径", "disclosure"],
     ]);
-    expect(MOBILE_NAV.map((i) => [i.href, i.label])).toEqual([
-      ["/", "总览"],
-      ["/trade", "贸易"],
-    ]);
+    expect(resolveActiveNavKey("/", "")).toBe("overview");
+    expect(resolveActiveNavKey("/trade", "")).toBe("trade");
+    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("policy");
+    expect(resolveActiveNavKey("/search", "?q=磁共振")).toBeNull();
 
-    const extractLinks = (fragment: string) =>
-      [...fragment.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
-        href: m[1],
-        text: m[2].replace(/<[^>]+>/g, "").trim(),
-        current: /aria-current="page"/.test(m[0]),
+    const extractNavSlots = (fragment: string) =>
+      [...fragment.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({
+        tag: m[1],
+        text: m[3]!.replace(/<[^>]+>/g, "").trim(),
+        current: /aria-current="page"/.test(m[2]!),
       }));
 
     const renderShellAt = (initialEntry: string) => {
@@ -1112,6 +1114,8 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
             children: [
               { index: true, element: <section><h1>产业总览</h1></section> },
               { path: "trade", element: <section><h1>进出口贸易</h1></section> },
+              { path: "regulation/registrations", element: <section><h1>注册与准入</h1></section> },
+              { path: "search", element: <section><h1>全站检索</h1></section> },
             ],
           },
         ],
@@ -1126,44 +1130,38 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     const headerNavMatch = headerMatch![0].match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/);
     expect(headerNavMatch).not.toBeNull();
 
-    expect(extractLinks(headerNavMatch![0])).toEqual([
-      { href: "/", text: "产业总览", current: true },
-      { href: "/trade", text: "进出口贸易", current: false },
+    expect(extractNavSlots(headerNavMatch![0])).toEqual([
+      { tag: "a", text: "总览", current: true },
+      { tag: "a", text: "注册准入", current: false },
+      { tag: "button", text: "产品", current: false },
+      { tag: "button", text: "企业机构", current: false },
+      { tag: "button", text: "政策监管", current: false },
+      { tag: "button", text: "知产标准", current: false },
+      { tag: "a", text: "进出口贸易", current: false },
+      { tag: "button", text: "报告与口径", current: false },
     ]);
-    for (const hiddenLabel of ["市场", "技术", "产品", "企业", "研究报告", "资料查询"]) {
-      expect(headerNavMatch![0]).not.toContain(hiddenLabel);
-    }
-    // 保留右侧搜索图标与主题菜单
+    expect(headerNavMatch![0]).not.toContain('role="menu"');
+    // 保留右侧搜索图标、主题菜单与 <1024px 菜单抽屉触发按钮
     expect(headerMatch![0]).toContain('aria-label="全站搜索"');
     expect(headerMatch![0]).toContain("主题");
+    expect(headerMatch![0]).toContain('aria-label="打开全站导航菜单"');
 
-    // 窄屏 TabBar 位于 <header> 之外，同样标注 aria-label="主导航"，且仅渲染「总览」「贸易」
+    // 公开门户不再渲染底部 TabBar 与 pb-tabbar
+    expect(homeHtml).not.toContain("pb-tabbar");
     const outsideHeaderHtml = homeHtml.replace(headerMatch![0], "");
-    const tabBarMatch = outsideHeaderHtml.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/);
-    expect(tabBarMatch).not.toBeNull();
-    expect(extractLinks(tabBarMatch![0])).toEqual([
-      { href: "/", text: "总览", current: true },
-      { href: "/trade", text: "贸易", current: false },
-    ]);
-    for (const hiddenMobile of ["市场", "产品", "全部", "全站导航目录"]) {
-      expect(tabBarMatch![0]).not.toContain(hiddenMobile);
-    }
+    expect(outsideHeaderHtml).not.toMatch(/<nav\b[^>]*aria-label="主导航"/);
 
-    // 切换至 /trade 时桌面页眉与窄屏 TabBar 正确标出当前页
-    const tradeHtml = renderShellAt("/trade");
-    const tradeHeader = tradeHtml.match(/<header\b[\s\S]*?<\/header>/)![0];
-    const tradeHeaderNav = tradeHeader.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
-    expect(extractLinks(tradeHeaderNav)).toEqual([
-      { href: "/", text: "产业总览", current: false },
-      { href: "/trade", text: "进出口贸易", current: true },
-    ]);
-    const tradeTabBar = tradeHtml
-      .replace(tradeHeader, "")
-      .match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
-    expect(extractLinks(tradeTabBar)).toEqual([
-      { href: "/", text: "总览", current: false },
-      { href: "/trade", text: "贸易", current: true },
-    ]);
+    // 切换至 /trade 与 /regulation/registrations?tab=guideline 精确标出唯一当前槽位；/search 无业务高亮
+    const tradeHeaderNav = renderShellAt("/trade").match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
+    expect(extractNavSlots(tradeHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["进出口贸易"]);
+
+    const guidelineHeaderNav = renderShellAt("/regulation/registrations?tab=guideline").match(
+      /<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/,
+    )![0];
+    expect(extractNavSlots(guidelineHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["政策监管"]);
+
+    const searchHeaderNav = renderShellAt("/search?q=磁共振").match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
+    expect(extractNavSlots(searchHeaderNav).filter((s) => s.current)).toEqual([]);
   });
 
   it("前台搜索下拉框仅保留「全站搜索」与「进出口贸易」，隐藏范围深链回退 /search 且保留 activeMeta，后台保留全部 5 项", () => {

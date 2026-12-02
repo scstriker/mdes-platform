@@ -23,6 +23,17 @@ const LEGACY_REPORT_SLUG_MAP: Record<string, string> = {
   "rep-brf-02": "mdes-2026q2-customs-supply-chain-briefing",
 };
 
+function scrollToChapter(chapterId: string) {
+  if (typeof document === "undefined") return;
+  const target = document.getElementById(chapterId);
+  if (!target) return;
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+}
+
 function ReportPinnedStatisticBlock({
   statisticId,
   pinnedVersion,
@@ -221,15 +232,19 @@ export default function ReportDetailPage() {
 
         {chapters.length > 0 && (
           <nav aria-label="报告章节导航" className="flex flex-wrap items-center gap-2 pt-1">
-            {chapters.map((ch, idx) => (
-              <a
-                key={ch.chapter_no}
-                href={`#ch-${idx + 1}`}
-                className="border border-border bg-surface px-3 py-1.5 body-sm font-semibold text-ink hover:border-brand-navy hover:text-brand-navy focus-ring"
-              >
-                {ch.chapter_no} · {ch.title}
-              </a>
-            ))}
+            {chapters.map((ch, idx) => {
+              const chapterId = `ch-${idx + 1}`;
+              return (
+                <button
+                  key={ch.chapter_no}
+                  type="button"
+                  onClick={() => scrollToChapter(chapterId)}
+                  className="cursor-pointer border border-border bg-surface px-3 py-1.5 body-sm font-semibold text-ink hover:border-brand-navy hover:text-brand-navy focus-ring"
+                >
+                  {ch.chapter_no} · {ch.title}
+                </button>
+              );
+            })}
           </nav>
         )}
       </header>

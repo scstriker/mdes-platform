@@ -41,6 +41,7 @@ import {
   useRegSpecialReviews,
   useRegSummary,
 } from "@/lib/api";
+import { resolveRegistrationTab, type RegTabKey } from "@/lib/registrations/tab-resolver";
 import { cn } from "@/lib/utils";
 import {
   IconChevronDown,
@@ -50,8 +51,6 @@ import {
   IconFilterOff,
   IconSearch,
 } from "@tabler/icons-react";
-
-type RegTabKey = "innovation" | "priority" | "cert" | "guideline";
 
 const REG_TABS: readonly { key: RegTabKey; label: string }[] = [
   { key: "innovation", label: "创新审批" },
@@ -205,7 +204,7 @@ const SEED_REG_CATALOG: readonly CatalogRecord[] = V2_SEED_CATALOG_RECORDS.filte
 
 function buildSeedCatalogItems(params: {
   activeTab: RegTabKey;
-  channelParam: string;
+  restrictRegularCertOnly: boolean;
   region?: string;
   q?: string;
 }): CatalogRecord[] {
@@ -215,7 +214,7 @@ function buildSeedCatalogItems(params: {
   const exactReg = normRegRes?.ok ? normRegRes.normalized : null;
 
   return SEED_REG_CATALOG.filter((item) => {
-    if (params.channelParam === "reg" && item.subkind !== "reg") return false;
+    if (params.restrictRegularCertOnly && item.subkind !== "reg") return false;
     if (params.activeTab === "cert" && item.subkind !== "reg" && item.subkind !== "innov") return false;
     if (params.activeTab === "guideline" && item.subkind !== "guideline") return false;
     if (params.region && item.region !== params.region) return false;
@@ -266,24 +265,23 @@ export default function RegistrationsQueryPage() {
 
   const [expandOverrides, setExpandOverrides] = useState<Map<string, boolean>>(() => new Map());
 
-  // 兼容新参数 ?tab=innovation|priority|cert|guideline 与旧参数 ?subkind= / ?channel= / ?id=
-  // 若无显式 tab/subkind/channel/id 且 q 为有效注册证号且不在创新审批中，平滑导向「注册证书」页签
+  // 复用共享 resolveRegistrationTab：严格按 tab > subkind > channel > id 前缀 > q 注册证号回退 > 默认 innovation
   const activeTab: RegTabKey = useMemo(() => {
-    const raw = tabParam || subkindParam || channelParam;
-    if (raw === "priority") return "priority";
-    if (raw === "innovation" || raw === "innov") return "innovation";
-    if (raw === "cert" || raw === "reg") return "cert";
-    if (raw === "guideline") return "guideline";
-    if (focusedId.startsWith("priority:")) return "priority";
-    if (focusedId.startsWith("reg-cert-")) return "cert";
-    if (focusedId.startsWith("gd-")) return "guideline";
-    const trimmedQ = q.trim();
-    if (trimmedQ && normalizeRegNo(trimmedQ).ok) {
-      const innovMatches = buildSeedReviewListItems({ channel: "innovation", q: trimmedQ });
-      if (innovMatches.length === 0) return "cert";
-    }
-    return "innovation";
+    const sp = new URLSearchParams();
+    if (tabParam) sp.set("tab", tabParam);
+    if (subkindParam) sp.set("subkind", subkindParam);
+    if (channelParam) sp.set("channel", channelParam);
+    if (focusedId) sp.set("id", focusedId);
+    if (q) sp.set("q", q);
+    return resolveRegistrationTab(sp, {
+      isValidRegNo: (val) => normalizeRegNo(val).ok,
+      hasInnovationSeedMatch: (val) => buildSeedReviewListItems({ channel: "innovation", q: val }).length > 0,
+    });
   }, [tabParam, subkindParam, channelParam, focusedId, q]);
+
+  // 仅当由旧书签 ?channel=reg 进入且未显式指定 tab/subkind、当前仍停留在注册证书页签时才限定常规注册证
+  const restrictRegularCertOnly =
+    activeTab === "cert" && !tabParam && !subkindParam && channelParam.trim().toLowerCase() === "reg";
 
   const isSpecialTab = activeTab === "innovation" || activeTab === "priority";
   const activeChannel: RegChannelType = activeTab === "priority" ? "priority" : "innovation";
@@ -361,14 +359,14 @@ export default function RegistrationsQueryPage() {
     if (!catalogQuery.data) {
       return buildSeedCatalogItems({
         activeTab,
-        channelParam,
+        restrictRegularCertOnly,
         region: regionParam || undefined,
         q: q.trim() || undefined,
       });
     }
     const rawItems = catalogQuery.data.items;
     return rawItems.filter((item) => {
-      if (channelParam === "reg" && item.subkind !== "reg") return false;
+      if (restrictRegularCertOnly && item.subkind !== "reg") return false;
       if (activeTab === "cert") {
         return item.subkind === "reg" || item.subkind === "innov";
       }
@@ -377,7 +375,7 @@ export default function RegistrationsQueryPage() {
       }
       return true;
     });
-  }, [catalogQuery.data, activeTab, channelParam, regionParam, q]);
+  }, [catalogQuery.data, activeTab, restrictRegularCertOnly, regionParam, q]);
 
   const categoryOptions = useMemo<FilterOption[]>(
     () =>
@@ -423,7 +421,8 @@ export default function RegistrationsQueryPage() {
       applyYearParam ||
       approvalYearParam ||
       hasReportOnly ||
-      focusedId,
+      focusedId ||
+      restrictRegularCertOnly,
   );
 
   function selectTab(next: RegTabKey) {
@@ -441,6 +440,11 @@ export default function RegistrationsQueryPage() {
 
   function resetFilters() {
     setExpandOverrides(new Map());
+    if (!tabParam && activeTab !== "innovation" && (channelParam || subkindParam)) {
+      void setTabParam(activeTab);
+    }
+    void setChannelParam(null);
+    void setSubkindParam(null);
     void setQ(null);
     void setStageParam(null);
     void setCategoryParam(null);
@@ -784,6 +788,7 @@ export default function RegistrationsQueryPage() {
                       key={rec.id}
                       record={rec}
                       expanded={expanded}
+                      highlighted={focusedId === rec.id || focusedId === rec.slug}
                       onToggle={() => toggleRow(rec.id, expanded)}
                     />
                   );
@@ -1105,10 +1110,12 @@ function SpecialReviewRow({
 function RegistrationRecordRow({
   record,
   expanded,
+  highlighted,
   onToggle,
 }: {
   record: CatalogRecord;
   expanded: boolean;
+  highlighted: boolean;
   onToggle: () => void;
 }) {
   const kindLabel = SUBKIND_LABEL[record.subkind ?? ""] ?? record.subkind ?? "准入记录";
@@ -1125,7 +1132,10 @@ function RegistrationRecordRow({
   const metaParts = [kindLabel, statusText, record.region, record.period].filter(Boolean);
 
   return (
-    <li data-testid={`reg-row-${record.id}`} className="py-5">
+    <li
+      data-testid={`reg-row-${record.id}`}
+      className={cn("py-5", highlighted && "border-l-2 border-l-brand-navy bg-info-bg/30 pl-3")}
+    >
       <div className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid min-w-0 flex-1 gap-1">

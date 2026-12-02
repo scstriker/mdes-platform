@@ -21,6 +21,7 @@ import {
   EmptyState,
   Field,
   KpiTile,
+  NavDisclosure,
   Notice,
   NumberedNav,
   ProgressMeter,
@@ -30,9 +31,11 @@ import {
   Tag,
   TextLink,
   Tree,
+  type AppHeaderSlot,
   type DataTableColumn,
   type NavItem,
 } from "@/components/itei";
+import { buildMobileDrawerGroups, PRODUCT_NAME, TOP_NAV_SLOTS } from "@/app/nav";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -62,14 +65,32 @@ import { CLUSTER_TREE, EXPORT_SERIES, HS_ROWS, IMPORT_SERIES, MONTHS, type HsRow
 
 /* ------------------------------------------------------------------ */
 
-function Demo({ title, note, children, sunken }: { title: string; note?: string; children: ReactNode; sunken?: boolean }) {
+function Demo({
+  title,
+  note,
+  children,
+  sunken,
+  allowOverflow,
+}: {
+  title: string;
+  note?: string;
+  children: ReactNode;
+  sunken?: boolean;
+  allowOverflow?: boolean;
+}) {
   return (
     <section className="grid gap-2">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <SectionTitle level={2}>{title}</SectionTitle>
         {note && <span className="body-sm text-ink-muted">{note}</span>}
       </div>
-      <div className={cn("overflow-x-auto border border-border p-4 md:p-6", sunken ? "bg-surface-sunken" : "bg-surface")}>
+      <div
+        className={cn(
+          allowOverflow ? "overflow-visible" : "overflow-x-auto",
+          "border border-border p-4 md:p-6",
+          sunken ? "bg-surface-sunken" : "bg-surface",
+        )}
+      >
         {children}
       </div>
     </section>
@@ -120,10 +141,43 @@ const TEXT_STYLES: [string, string, string][] = [
 const DEMO_NAV = (current: string): NavItem[] =>
   [
     { href: "/", label: "概览", icon: IconLayoutDashboard },
-    { href: "/indicators", label: "指标目录", icon: IconListDetails },
-    { href: "/observations", label: "观测值", icon: IconTable },
-    { href: "/import", label: "数据导入", icon: IconUpload },
+    { href: "/admin/indicators", label: "指标目录", icon: IconListDetails },
+    { href: "/admin/observations", label: "观测值", icon: IconTable },
+    { href: "/admin/import", label: "数据导入", icon: IconUpload },
   ].map((n) => ({ ...n, current: n.href === current }));
+
+const DEMO_V3_SLOTS: AppHeaderSlot[] = TOP_NAV_SLOTS.map((slot) =>
+  slot.kind === "disclosure"
+    ? {
+        key: slot.key,
+        label: slot.label,
+        kind: "disclosure",
+        heading: slot.v3Domain,
+        align: slot.align,
+        current: slot.key === "product",
+        items: slot.children.map((child) => ({
+          ...child,
+          current: child.href === "/products",
+        })),
+      }
+    : {
+        key: slot.key,
+        label: slot.label,
+        kind: "link",
+        href: slot.href,
+        current: false,
+      },
+);
+
+const DEMO_V3_DRAWER_GROUPS = buildMobileDrawerGroups("/products", "");
+const DEMO_PRODUCT_DISCLOSURE = TOP_NAV_SLOTS.find(
+  (s): s is Extract<(typeof TOP_NAV_SLOTS)[number], { kind: "disclosure" }> =>
+    s.kind === "disclosure" && s.key === "product",
+)!;
+const DEMO_REPORT_DISCLOSURE = TOP_NAV_SLOTS.find(
+  (s): s is Extract<(typeof TOP_NAV_SLOTS)[number], { kind: "disclosure" }> =>
+    s.kind === "disclosure" && s.key === "report-system",
+)!;
 
 const HS_COLUMNS: DataTableColumn<HsRow>[] = [
   { key: "hs", title: "HS 编码", type: "code", sortable: true },
@@ -187,6 +241,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
   const [file, setFile] = useState<File | null>(() => new File(["indicator_id,period\n"], "trd_sample.csv", { type: "text/csv" }));
   const [page, setPage] = useState(1);
   const [step, setStep] = useState(1);
+  const [openDisclosure, setOpenDisclosure] = useState<string | null>(null);
 
   return (
     <div className="grid gap-10">
@@ -212,19 +267,57 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
         </dl>
       </Demo>
 
-      <Demo title="AppHeader" note="白底变体：下沿 3px 深蓝 + 2px 亮蓝双线；窄屏隐藏导航，改用 TabBar">
+      <Demo
+        title="AppHeader（V3.0 八槽顶栏）"
+        note="白底双线页眉：≥1024px 单行展示 8 槽导航与原生 Disclosure；<1024px 隐藏水平导航，由右侧菜单按钮展开抽屉"
+        allowOverflow
+      >
         <div className="grid grid-cols-1 gap-6">
           <div>
-            <StateLabel>当前项「概览」，右侧为操作区</StateLabel>
+            <StateLabel>当前项「产品 → 产品型号与 UDI」，右侧含全站搜索、示例操作与窄屏菜单按钮</StateLabel>
             <AppHeader
               sticky={false}
-              title="一、项目运行情况"
-              nav={DEMO_NAV("/")}
+              title={PRODUCT_NAME}
+              slots={DEMO_V3_SLOTS}
+              drawerGroups={DEMO_V3_DRAWER_GROUPS}
+              onSearchOpen={() => {}}
               actions={
                 <Button variant="ghost" size="icon" aria-label="示例操作">
                   <IconRefresh />
                 </Button>
               }
+            />
+          </div>
+        </div>
+      </Demo>
+
+      <Demo
+        title="NavDisclosure（原生导航展开面板）"
+        note="原生按钮触发器（aria-expanded / aria-controls）+ 语义化链接列表，不使用 role=menu；同刻至多一开，支持 Tab / Escape / 外部点击收起"
+        allowOverflow
+      >
+        <div className="grid gap-3">
+          <StateLabel>左侧槽位左对齐（当前项高亮）与右侧两槽右对齐交互演示</StateLabel>
+          <div className="flex h-14 items-center justify-between gap-4 border border-border bg-surface px-4">
+            <NavDisclosure
+              label={DEMO_PRODUCT_DISCLOSURE.label}
+              heading={DEMO_PRODUCT_DISCLOSURE.v3Domain}
+              active
+              align="start"
+              items={DEMO_PRODUCT_DISCLOSURE.children.map((child) => ({
+                ...child,
+                current: child.href === "/products",
+              }))}
+              open={openDisclosure === "product"}
+              onOpenChange={(next) => setOpenDisclosure(next ? "product" : null)}
+            />
+            <NavDisclosure
+              label={DEMO_REPORT_DISCLOSURE.label}
+              heading={DEMO_REPORT_DISCLOSURE.v3Domain}
+              align="end"
+              items={DEMO_REPORT_DISCLOSURE.children}
+              open={openDisclosure === "report-system"}
+              onOpenChange={(next) => setOpenDisclosure(next ? "report-system" : null)}
             />
           </div>
         </div>
@@ -436,7 +529,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
           </div>
           <div className="max-w-sm">
             <StateLabel>TabBar（当前项「指标目录」）</StateLabel>
-            <TabBar fixed={false} className="md:block" nav={DEMO_NAV("/indicators")} />
+            <TabBar fixed={false} className="md:block" nav={DEMO_NAV("/admin/indicators")} />
           </div>
         </div>
       </Demo>
@@ -584,10 +677,10 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
             </div>
             <ProgressMeter value={0} max={8} label="ENT 一期覆盖率" />
           </div>
-          <Breadcrumbs items={[{ label: "指标目录", href: "/indicators" }, { label: "进出口贸易", href: "/indicators?cluster=TRD" }, { label: "TRD-001" }]} />
+          <Breadcrumbs items={[{ label: "指标目录", href: "/admin/indicators" }, { label: "进出口贸易", href: "/admin/indicators?cluster=TRD" }, { label: "TRD-001" }]} />
           <p className="body">
             导入后可在
-            <TextLink inline to="/observations">
+            <TextLink inline to="/admin/observations">
               观测值
             </TextLink>
             页按批次查询。

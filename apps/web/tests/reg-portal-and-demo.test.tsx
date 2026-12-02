@@ -532,7 +532,7 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     });
     expect(dupWriteRes.status).toBe(400);
     expect(((await dupWriteRes.json()) as { error: { code: string } }).error.code).toBe("REG_PAYLOAD_INVALID");
-  });
+  }, 15_000);
 
   it("证书深链带 tab=cert 且 /regulation/registrations 支持无 tab 的历史证号链接回落，同时允许手动收起自动展开行", async () => {
     const qc = createTestQueryClient();

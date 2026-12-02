@@ -1,9 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
-import { AppFooter, AppHeader, TabBar } from "@/components/itei";
+import { AppFooter, AppHeader, type AppHeaderSlot } from "@/components/itei";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentTitle } from "@/lib/theme";
-import { MOBILE_NAV, PRODUCT_NAME, PUBLIC_NAV, isCurrent } from "./nav";
+import {
+  buildMobileDrawerGroups,
+  isNavDestinationCurrent,
+  PRODUCT_NAME,
+  resolveActiveNavKey,
+  TOP_NAV_SLOTS,
+} from "./nav";
 import { ThemeMenu } from "./theme-menu";
 
 const HeaderSearchDialog = lazy(() => import("@/components/layout/header-search-dialog"));
@@ -11,17 +17,17 @@ const HeaderSearchDialog = lazy(() => import("@/components/layout/header-search-
 export type RouteHandle = { title?: string };
 
 /**
- * 前台公共外框：
- * - 白底双线页眉（含右侧紧凑全站搜索图标与 / 快捷键，按需懒加载搜索弹层）+ 内容区 + 单行细页脚 AppFooter / 窄屏 TabBar。
- * - 移除常驻搜索条与底部三栏声明块，首屏让位给页面正文；仅在 /search 结果页直接展平搜索栏。
+ * 前台公共外框（ADR-008）：
+ * - 白底双线页眉（V3.0 八槽单行顶栏 + 原生 Disclosure + 右侧搜索/主题/<1024px 菜单抽屉）+ 内容区 + 单行细页脚 AppFooter（lg 及以上显示）。
+ * - 公开门户不再渲染底部 TabBar；跳至主内容链接采用 preventDefault + focus/scrollIntoView 以兼容 HashRouter。
  */
 export function AppShell() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const matches = useMatches();
   const title = [...matches].reverse().find((m) => (m.handle as RouteHandle | undefined)?.title)?.handle as
     | RouteHandle
     | undefined;
-  useDocumentTitle(title?.title ? `${title.title} · ${PRODUCT_NAME}` : PRODUCT_NAME);
+  useDocumentTitle(title?.title);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchLoaded, setSearchLoaded] = useState(false);
@@ -53,6 +59,13 @@ export function AppShell() {
     openSearch(searchTriggerRef.current);
   }, [openSearch]);
 
+  const handleSkipToMain = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const el = document.getElementById("main");
+    el?.focus();
+    el?.scrollIntoView?.();
+  }, []);
+
   // 全局 "/" 快捷键打开按需搜索弹层（/search 页由页顶常驻搜索栏自行接管）
   useEffect(() => {
     function onGlobalKeyDown(e: KeyboardEvent) {
@@ -70,25 +83,54 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
   }, [pathname, openSearch]);
 
-  const nav = PUBLIC_NAV.map((item) => ({ ...item, current: isCurrent(item.href, pathname) }));
-  // 资料查询下拉暂先隐藏（恢复时改回 REFERENCE_NAV 映射并传入 AppHeader）
-  const mobileNav = MOBILE_NAV.map((item) => ({
-    ...item,
-    current: isCurrent(item.href, pathname),
-  }));
+  const activeNavKey = resolveActiveNavKey(pathname, search);
+
+  const headerSlots = useMemo<AppHeaderSlot[]>(
+    () =>
+      TOP_NAV_SLOTS.map((slot) => {
+        if (slot.kind === "link") {
+          return {
+            key: slot.key,
+            label: slot.label,
+            kind: "link",
+            href: slot.href,
+            current: activeNavKey === slot.key,
+          };
+        }
+        return {
+          key: slot.key,
+          label: slot.label,
+          kind: "disclosure",
+          heading: slot.v3Domain,
+          align: slot.align,
+          current: activeNavKey === slot.key,
+          items: slot.children.map((child) => ({
+            href: child.href,
+            label: child.label,
+            description: child.description,
+            icon: child.icon,
+            current: isNavDestinationCurrent(child.href, pathname, search),
+          })),
+        };
+      }),
+    [activeNavKey, pathname, search],
+  );
+
+  const drawerGroups = useMemo(() => buildMobileDrawerGroups(pathname, search), [pathname, search]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-surface pb-tabbar text-ink md:pb-0">
+    <div className="flex min-h-dvh flex-col bg-surface text-ink">
       <a
         href="#main"
+        onClick={handleSkipToMain}
         className="sr-only z-(--z-toast) bg-surface px-4 py-2 button text-link focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-ring"
       >
         跳到主要内容
       </a>
       <AppHeader
         title={PRODUCT_NAME}
-        nav={nav}
-        referenceNav={[]}
+        slots={headerSlots}
+        drawerGroups={drawerGroups}
         onSearchOpen={handleHeaderSearchClick}
         searchTriggerRef={searchTriggerRef}
         actions={<ThemeMenu />}
@@ -122,7 +164,6 @@ export function AppShell() {
           </>
         }
       />
-      <TabBar nav={mobileNav} />
       {searchLoaded && (
         <Suspense fallback={null}>
           <HeaderSearchDialog

@@ -82,12 +82,26 @@ export function PublicShellWithRedirects() {
   return <AppShell />;
 }
 
-function productsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
+const LEGACY_PRODUCT_CHANNEL_TO_TAB: Record<string, string> = {
+  innov: "innovation",
+  reg: "cert",
+  priority: "priority",
+};
+
+export function productsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
-  const channel = url.searchParams.get("channel");
-  if (channel === "reg" || channel === "innov" || channel === "priority") {
-    const qs = url.searchParams.toString();
-    return redirect(qs ? `/regulation/registrations?${qs}` : "/regulation/registrations");
+  const channel = url.searchParams.get("channel")?.trim().toLowerCase() ?? "";
+  const mappedTab = LEGACY_PRODUCT_CHANNEL_TO_TAB[channel];
+  if (mappedTab) {
+    const next = new URLSearchParams();
+    next.set("tab", mappedTab);
+    for (const [key, value] of url.searchParams.entries()) {
+      if (key === "channel" || key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    return redirect(`/regulation/registrations?${next.toString()}`);
   }
   if (url.searchParams.get("q")?.trim() === "第三类首次注册") {
     return redirect("/statistics/STAT-REG-CLASS3-TREND");
@@ -95,25 +109,35 @@ function productsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
   return null;
 }
 
-function reportsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
+export function reportsLegacyRedirectLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
-  const tab = url.searchParams.get("tab");
+  const tab = url.searchParams.get("tab")?.trim().toLowerCase() ?? "";
   if (tab === "policies") {
-    const next = new URLSearchParams(url.searchParams);
-    next.delete("tab");
+    const next = new URLSearchParams();
+    for (const [key, value] of url.searchParams.entries()) {
+      if (key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
     const qs = next.toString();
     return redirect(qs ? `/policies?${qs}` : "/policies");
   }
   if (tab === "guidelines") {
-    const next = new URLSearchParams(url.searchParams);
-    next.delete("tab");
-    next.set("subkind", "guideline");
+    const next = new URLSearchParams();
+    next.set("tab", "guideline");
+    for (const [key, value] of url.searchParams.entries()) {
+      if (key === "tab" || key === "subkind") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
     return redirect(`/regulation/registrations?${next.toString()}`);
   }
   return null;
 }
 
-const routes: RouteObject[] = [
+export const appRoutes: RouteObject[] = [
   {
     path: "/",
     element: <PublicShellWithRedirects />,
@@ -201,7 +225,7 @@ const routes: RouteObject[] = [
             path: "indicators",
             handle: { title: "工程指标库" } satisfies RouteHandle,
             children: [
-              { index: true, lazy: page(() => import("@/pages/catalog")) },
+              { index: true, lazy: page(() => import("@/pages/catalog")), handle: { title: "工程指标库" } satisfies RouteHandle },
               { path: ":id", lazy: page(() => import("@/pages/indicator")), handle: { title: "工程指标档案" } satisfies RouteHandle },
             ],
           },
@@ -216,6 +240,6 @@ const routes: RouteObject[] = [
 export const router =
   typeof document !== "undefined"
     ? import.meta.env.MODE === "demo"
-      ? createHashRouter(routes)
-      : createBrowserRouter(routes)
+      ? createHashRouter(appRoutes)
+      : createBrowserRouter(appRoutes)
     : (null as unknown as ReturnType<typeof createBrowserRouter>);

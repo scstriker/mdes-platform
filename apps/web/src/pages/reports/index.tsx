@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
  * - 默认视图：左侧呈现最新一期（2026 年第 3 期）标题、发布日期、统计覆盖期与核心结论，右侧列示章节及锁定的统计快照版本；下接归档期次列表；
  * - 旧书签兼容：
  *   - ?tab=policies -> /policies
- *   - ?tab=guidelines -> /regulation/registrations?subkind=guideline
+ *   - ?tab=guidelines -> /regulation/registrations?tab=guideline
  *   - ?tab=standards -> 在原地址清晰提供「官方年报 (/sources)」与「技术标准 (/standards)」两个专用入口，并支持本页即时检索预览。
  */
 export default function ReportsPage() {
@@ -40,15 +40,26 @@ export default function ReportsPage() {
   const categoryFilter = searchParams.get("category") ?? "";
 
   if (explicitTab === "policies") {
-    return <Navigate to={`/policies${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`} replace />;
+    const next = new URLSearchParams();
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    const qs = next.toString();
+    return <Navigate to={qs ? `/policies?${qs}` : "/policies"} replace />;
   }
   if (explicitTab === "guidelines") {
-    return (
-      <Navigate
-        to={`/regulation/registrations?subkind=guideline${trimmedQ ? `&q=${encodeURIComponent(trimmedQ)}` : ""}`}
-        replace
-      />
-    );
+    const next = new URLSearchParams();
+    next.set("tab", "guideline");
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "tab" || key === "subkind") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    return <Navigate to={`/regulation/registrations?${next.toString()}`} replace />;
   }
 
   const isLegacyStandardsBookmark = explicitTab === "standards";

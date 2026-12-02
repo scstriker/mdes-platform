@@ -269,10 +269,19 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     page,
     context,
   }) => {
-    // A. 校验桌面一级导航仅保留「产业总览」「进出口贸易」，并从「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
+    // A. 校验桌面一级导航按 V3.0 呈现八槽顶栏，并从「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
     await page.goto("/");
     const headerNav = page.locator("header nav");
-    await expect(headerNav.locator("a, button")).toHaveText(["产业总览", "进出口贸易"]);
+    await expect(headerNav.locator("a, button")).toHaveText([
+      "总览",
+      "注册准入",
+      "产品",
+      "企业机构",
+      "政策监管",
+      "知产标准",
+      "进出口贸易",
+      "报告与口径",
+    ]);
     await headerNav.getByRole("link", { name: "进出口贸易" }).click();
     await expect(page).toHaveURL(/\/trade$/);
 
@@ -310,7 +319,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
 
     // B. 旧链接抽查 1：/products?channel=priority -> 平滑导向注册与准入优先审批列表（12 项真实 CMDE 解析记录）
     await page.goto("/products?channel=priority");
-    await expect(page).toHaveURL(/\/regulation\/registrations\?channel=priority/);
+    await expect(page).toHaveURL(/\/regulation\/registrations\?tab=priority/);
     await expect(page.getByRole("tab", { name: /优先审批/, selected: true })).toBeVisible();
     await expect(page.locator("main")).toContainText("磁共振成像系统（Spin MRI）");
     await expect(page.locator("main")).toContainText("CQZ2400150");

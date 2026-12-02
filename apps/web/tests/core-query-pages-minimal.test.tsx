@@ -351,7 +351,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
         </QueryClientProvider>,
       );
     });
-    expect(landedPath).toBe("/regulation/registrations?channel=priority&q=%E5%BF%83%E8%84%8F");
+    expect(landedPath).toBe("/regulation/registrations?tab=priority&q=%E5%BF%83%E8%84%8F");
     expect(container.getAllText()).toContain("REDIRECTED_REG");
 
     // 真实勾选交互：在 /products 勾选两个同品类型号可实时开启 #product-comparison-panel
