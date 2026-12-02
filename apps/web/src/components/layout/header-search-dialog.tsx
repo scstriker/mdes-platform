@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { IconArrowRight, IconChevronDown, IconSearch, IconX } from "@tabler/icons-react";
+import { IconArrowRight, IconSearch, IconX } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,41 +19,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useGlobalSearch, useTradeOverview } from "@/lib/api";
+import type { IdentifierDirectMatch } from "@/lib/search/identifier-matcher";
 import {
   buildPublicSearchUrl,
   PUBLIC_SCOPES,
   resolveDefaultPublicScope,
-  VISIBLE_PUBLIC_SCOPES,
   type PublicSearchScope,
   type SearchSuggestionItem,
 } from "@/lib/search/search-scopes";
-
-type SearchIndexModule = typeof import("@/lib/search/search-index");
-
-let cachedSearchIndex: SearchIndexModule | null = null;
-let pendingSearchIndex: Promise<SearchIndexModule> | null = null;
-
-function loadSearchIndex(): Promise<SearchIndexModule> {
-  if (cachedSearchIndex) return Promise.resolve(cachedSearchIndex);
-  if (!pendingSearchIndex) {
-    pendingSearchIndex = import("@/lib/search/search-index").then((mod) => {
-      cachedSearchIndex = mod;
-      return mod;
-    });
-  }
-  return pendingSearchIndex;
-}
+import { usePublicSearch } from "@/lib/search/use-public-search";
 
 export function submitHeaderSearch(opts: {
   query: string;
-  scope: PublicSearchScope;
+  scope?: PublicSearchScope;
   navigate: (to: string) => void;
   onDone: () => void;
 }) {
   const url = buildPublicSearchUrl({
     q: opts.query.trim(),
-    scope: opts.scope,
+    scope: opts.scope ?? "/search",
   });
   opts.onDone();
   opts.navigate(url);
@@ -68,7 +52,6 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const scopeSelectId = useId();
   const searchInputId = useId();
   const internalInputRef = useRef<HTMLInputElement>(null);
   const inputRef = externalInputRef ?? internalInputRef;
@@ -82,92 +65,35 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
 
   const [scope, setScope] = useState<PublicSearchScope>(initialScope);
   const [query, setQuery] = useState<string>(initialQuery);
-  const [indexMod, setIndexMod] = useState<SearchIndexModule | null>(() => cachedSearchIndex);
 
   const trimmed = query.trim();
-
-  useEffect(() => {
-    if (indexMod) return;
-    let active = true;
-    void loadSearchIndex().then((mod) => {
-      if (active) setIndexMod(mod);
-    });
-    return () => {
-      active = false;
-    };
-  }, [indexMod]);
-
-  const livePublicSearch = useGlobalSearch(trimmed, 6, trimmed.length > 0);
-  const liveTrade = useTradeOverview(undefined, undefined, trimmed.length > 0);
+  const { indexLoaded, directMatch, suggestions, liveObsTotal } = usePublicSearch(query, {
+    enabled: true,
+    limit: 6,
+    scope,
+  });
 
   const activeMeta = PUBLIC_SCOPES.find((s) => s.scope === scope) ?? PUBLIC_SCOPES[0];
-  const selectValue: PublicSearchScope = VISIBLE_PUBLIC_SCOPES.some((s) => s.scope === scope)
-    ? scope
-    : "/search";
   const isDomainFiltered = scope !== "/search";
 
-  const suggestions = useMemo(() => {
-    if (!indexMod || !trimmed) {
-      return {
-        scopedMatches: [] as SearchSuggestionItem[],
-        liveMatches: [] as SearchSuggestionItem[],
-        secondaryMatches: [] as SearchSuggestionItem[],
-        globalTotal: 0,
-        liveObsTotal: 0,
-      };
-    }
+  const previewScopedMatches = useMemo(() => {
+    if (!directMatch) return suggestions.scopedMatches.slice(0, 5);
+    return suggestions.scopedMatches
+      .filter((item) => (item.subpageHref ?? item.href) !== directMatch.href)
+      .slice(0, 5);
+  }, [suggestions.scopedMatches, directMatch]);
 
-    const pub = indexMod.queryPublicSuggestions(trimmed, scope, liveTrade.data);
-    const serverReg = (livePublicSearch.data?.reg_hits ?? []).map((h) =>
-      indexMod.mapRegSearchHitToSuggestion(h, trimmed),
-    );
-    const serverV2 = (livePublicSearch.data?.v2_hits ?? []).map((h) =>
-      indexMod.mapUnifiedV2HitToSuggestion(h, trimmed),
-    );
-    const seenIds = new Set(pub.scopedMatches.map((m) => m.id));
-    const mergedScoped = [...pub.scopedMatches];
-    for (const hit of [...serverReg, ...serverV2]) {
-      if (seenIds.has(hit.id)) continue;
-      if (scope === "/search" || hit.scope === scope) {
-        mergedScoped.push(hit);
-        seenIds.add(hit.id);
-      }
-    }
-
-    const liveObsTotal = livePublicSearch.data?.observations.total ?? 0;
-    const liveMatches = (livePublicSearch.data?.observations.items ?? [])
-      .slice(0, 3)
-      .map((hit) => indexMod.mapObservationHitToSuggestion(hit, trimmed));
-
-    return {
-      scopedMatches: mergedScoped.slice(0, 5),
-      liveMatches,
-      secondaryMatches: pub.indicatorMatches.slice(0, 3),
-      globalTotal: Math.max(pub.globalTotal, mergedScoped.length),
-      liveObsTotal,
-    };
-  }, [indexMod, trimmed, scope, liveTrade.data, livePublicSearch.data]);
+  function navigateToDirectMatch(match: IdentifierDirectMatch) {
+    onDone();
+    void navigate(match.href);
+  }
 
   function navigateToSuggestion(item: SearchSuggestionItem) {
     onDone();
-    if (item.scope === "/system" && item.href.startsWith("/system/")) {
-      void navigate(item.href);
-      return;
-    }
-    const targetScope = item.id.startsWith("live-obs-")
-      ? "observations"
-      : (item.scope as PublicSearchScope);
-    void navigate(
-      buildPublicSearchUrl({
-        q: trimmed || item.title,
-        scope: targetScope,
-        item: item.id,
-      }),
-    );
+    void navigate(item.subpageHref ?? item.href);
   }
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  function submitLiveInput() {
     submitHeaderSearch({
       query,
       scope,
@@ -176,14 +102,24 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
     });
   }
 
-  const flatCount = trimmed
-    ? suggestions.scopedMatches.length +
-      suggestions.liveMatches.length +
-      suggestions.secondaryMatches.length +
-      1
-    : activeMeta.hotQueries.length;
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    submitLiveInput();
+  }
+
+  const directCount = directMatch ? 1 : 0;
+  const scopedOffset = directCount;
+  const liveOffset = scopedOffset + previewScopedMatches.length;
+  const secondaryOffset = liveOffset + suggestions.liveMatches.length;
+  const allResultsIndex = secondaryOffset + suggestions.secondaryMatches.length;
+  const flatCount = trimmed ? allResultsIndex + 1 : activeMeta.hotQueries.length;
 
   function onInputKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" && !e.nativeEvent?.isComposing) {
+      e.preventDefault();
+      submitLiveInput();
+      return;
+    }
     if (e.key === "Backspace" && query === "" && isDomainFiltered) {
       setScope("/search");
       return;
@@ -208,11 +144,9 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
     }
   }
 
-  const liveOffset = suggestions.scopedMatches.length;
-  const secondaryOffset = liveOffset + suggestions.liveMatches.length;
-  const allResultsIndex = secondaryOffset + suggestions.secondaryMatches.length;
   const hasAnyMatches =
-    suggestions.scopedMatches.length > 0 ||
+    Boolean(directMatch) ||
+    previewScopedMatches.length > 0 ||
     suggestions.liveMatches.length > 0 ||
     suggestions.secondaryMatches.length > 0;
 
@@ -221,32 +155,22 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
   return (
     <div className="grid gap-4">
       <form onSubmit={handleSubmit} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-        <div className="relative shrink-0 sm:w-40">
-          <label htmlFor={scopeSelectId} className="sr-only">
-            检索范围
-          </label>
-          <select
-            id={scopeSelectId}
-            aria-label="检索范围"
-            value={selectValue}
-            onChange={(e) => setScope(e.target.value as PublicSearchScope)}
-            className="h-10 w-full cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-sunken pr-8 pl-3 body-sm font-semibold text-brand-navy focus-ring"
-          >
-            {VISIBLE_PUBLIC_SCOPES.map((s) => (
-              <option key={s.scope} value={s.scope}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <IconChevronDown
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-muted"
-          />
-        </div>
-
         <div className="flex h-10 min-w-0 flex-1 items-center rounded-sm border border-border-strong bg-surface px-2.5 focus-within:border-brand-navy">
           <IconSearch size={18} className="shrink-0 text-ink-muted" aria-hidden="true" />
+          {isDomainFiltered && (
+            <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-sm border border-border bg-info-bg px-2 py-0.5 caption font-semibold text-brand-navy">
+              <span>领域：{activeMeta.shortLabel}</span>
+              <button
+                type="button"
+                onClick={() => setScope("/search")}
+                aria-label="解除领域范围限制"
+                title="解除领域范围限制"
+                className="inline-flex cursor-pointer items-center text-brand-navy hover:text-brand-red focus-ring"
+              >
+                <IconX size={13} aria-hidden="true" />
+              </button>
+            </span>
+          )}
           <label htmlFor={searchInputId} className="sr-only">
             检索关键词
           </label>
@@ -328,81 +252,116 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
           </div>
         ) : (
           <div className="grid gap-3">
-            {!indexMod ? (
+            {!indexLoaded ? (
               <p className="py-2 body-sm text-ink-muted">正在加载检索索引…</p>
             ) : !hasAnyMatches ? (
               <p className="py-2 body-sm text-ink-muted">未匹配到快速预览词条，可按回车查看全站搜索结果。</p>
             ) : (
-              <ul className="divide-y divide-border border-y border-border">
-                {suggestions.scopedMatches.map((item, idx) => (
-                  <li key={item.id}>
-                    <button
-                      ref={(el) => {
-                        optionRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      onKeyDown={(e) => onOptionKeyDown(e, idx)}
-                      onClick={() => navigateToSuggestion(item)}
-                      className="flex w-full cursor-pointer items-start justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="body-sm font-semibold text-ink">{item.title}</span>
-                          <span className="caption text-ink-muted">
-                            {scope === "/search" ? `${item.scopeLabel} · ${item.badge}` : item.badge}
-                          </span>
-                        </div>
-                        <p className="truncate caption text-ink-muted">{item.subtitle}</p>
+              <div className="grid gap-2">
+                {directMatch && (
+                  <button
+                    ref={(el) => {
+                      optionRefs.current[0] = el;
+                    }}
+                    type="button"
+                    data-testid="search-direct-match"
+                    onKeyDown={(e) => onOptionKeyDown(e, 0)}
+                    onClick={() => navigateToDirectMatch(directMatch)}
+                    className="flex w-full cursor-pointer items-start justify-between gap-3 border border-brand-navy bg-info-bg/50 px-3 py-2.5 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="caption font-semibold text-brand-navy">直达 · {directMatch.badge}</span>
+                        <span className="body-sm font-semibold text-ink">{directMatch.title}</span>
+                        <span className="caption text-ink-muted">{directMatch.scopeLabel}</span>
                       </div>
-                      <IconArrowRight size={15} className="mt-1 shrink-0 text-ink-muted" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-                {suggestions.liveMatches.map((item, i) => {
-                  const refIdx = liveOffset + i;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        ref={(el) => {
-                          optionRefs.current[refIdx] = el;
-                        }}
-                        type="button"
-                        onKeyDown={(e) => onOptionKeyDown(e, refIdx)}
-                        onClick={() => navigateToSuggestion(item)}
-                        className="flex w-full cursor-pointer items-start justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="body-sm font-semibold text-ink">{item.title}</span>
-                            <span className="caption text-ink-muted">{item.badge}</span>
-                          </div>
-                          <p className="truncate caption text-ink-muted">{item.subtitle}</p>
-                        </div>
-                        <IconArrowRight size={15} className="mt-1 shrink-0 text-ink-muted" aria-hidden="true" />
-                      </button>
-                    </li>
-                  );
-                })}
-                {suggestions.secondaryMatches.map((item, i) => {
-                  const refIdx = secondaryOffset + i;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        ref={(el) => {
-                          optionRefs.current[refIdx] = el;
-                        }}
-                        type="button"
-                        onKeyDown={(e) => onOptionKeyDown(e, refIdx)}
-                        onClick={() => navigateToSuggestion(item)}
-                        className="flex w-full cursor-pointer items-center justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
-                      >
-                        <span className="truncate body-sm font-semibold text-brand-navy">{item.title}</span>
-                        <span className="shrink-0 caption text-ink-muted">{item.subtitle}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                      <p className="truncate caption text-ink-muted">{directMatch.subtitle}</p>
+                      {directMatch.aliasNote && (
+                        <p className="caption font-semibold text-warning">{directMatch.aliasNote}</p>
+                      )}
+                    </div>
+                    <IconArrowRight size={15} className="mt-1 shrink-0 text-brand-navy" aria-hidden="true" />
+                  </button>
+                )}
+
+                {(previewScopedMatches.length > 0 ||
+                  suggestions.liveMatches.length > 0 ||
+                  suggestions.secondaryMatches.length > 0) && (
+                  <ul className="divide-y divide-border border-y border-border">
+                    {previewScopedMatches.map((item, i) => {
+                      const refIdx = scopedOffset + i;
+                      return (
+                        <li key={item.id}>
+                          <button
+                            ref={(el) => {
+                              optionRefs.current[refIdx] = el;
+                            }}
+                            type="button"
+                            onKeyDown={(e) => onOptionKeyDown(e, refIdx)}
+                            onClick={() => navigateToSuggestion(item)}
+                            className="flex w-full cursor-pointer items-start justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="body-sm font-semibold text-ink">{item.title}</span>
+                                <span className="caption text-ink-muted">
+                                  {scope === "/search" ? `${item.scopeLabel} · ${item.badge}` : item.badge}
+                                </span>
+                              </div>
+                              <p className="truncate caption text-ink-muted">{item.subtitle}</p>
+                            </div>
+                            <IconArrowRight size={15} className="mt-1 shrink-0 text-ink-muted" aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {suggestions.liveMatches.map((item, i) => {
+                      const refIdx = liveOffset + i;
+                      return (
+                        <li key={item.id}>
+                          <button
+                            ref={(el) => {
+                              optionRefs.current[refIdx] = el;
+                            }}
+                            type="button"
+                            onKeyDown={(e) => onOptionKeyDown(e, refIdx)}
+                            onClick={() => navigateToSuggestion(item)}
+                            className="flex w-full cursor-pointer items-start justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="body-sm font-semibold text-ink">{item.title}</span>
+                                <span className="caption text-ink-muted">{item.badge}</span>
+                              </div>
+                              <p className="truncate caption text-ink-muted">{item.subtitle}</p>
+                            </div>
+                            <IconArrowRight size={15} className="mt-1 shrink-0 text-ink-muted" aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {suggestions.secondaryMatches.map((item, i) => {
+                      const refIdx = secondaryOffset + i;
+                      return (
+                        <li key={item.id}>
+                          <button
+                            ref={(el) => {
+                              optionRefs.current[refIdx] = el;
+                            }}
+                            type="button"
+                            onKeyDown={(e) => onOptionKeyDown(e, refIdx)}
+                            onClick={() => navigateToSuggestion(item)}
+                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
+                          >
+                            <span className="truncate body-sm font-semibold text-brand-navy">{item.title}</span>
+                            <span className="shrink-0 caption text-ink-muted">{item.subtitle}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             )}
 
             <button
@@ -422,8 +381,8 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
               className="flex w-full cursor-pointer items-center justify-between gap-2 px-1 py-1 body-sm font-semibold text-link hover:underline focus-ring"
             >
               <span>
-                {suggestions.liveObsTotal > 0
-                  ? `查看「${trimmed}」全部结果（名录 ${suggestions.globalTotal} 条 · 观测 ${suggestions.liveObsTotal} 条）`
+                {liveObsTotal > 0
+                  ? `查看「${trimmed}」全部结果（档案与统计 ${suggestions.globalTotal} 条 · 实时观测 ${liveObsTotal} 条）`
                   : `查看「${trimmed}」全部结果（共 ${suggestions.globalTotal} 条）`}
               </span>
               <IconArrowRight size={15} aria-hidden="true" />
@@ -507,7 +466,7 @@ export function HeaderSearchDialog({
         <DialogHeader>
           <DialogTitle>全站搜索</DialogTitle>
           <DialogDescription className="sr-only">
-            按领域检索统计成果、产品型号、注册证号、企业与机构、海关税号及技术标准
+            统一检索产品型号、注册准入、企业与机构、政策监管、标准技术、8 位海关税号及统计成果
           </DialogDescription>
         </DialogHeader>
         {open && <HeaderSearchPanel inputRef={inputRef} onDone={handleNavigateDone} />}

@@ -309,6 +309,10 @@ export default function ProductsPage() {
   }
 
   const hasActiveFilter = Boolean(category || enterprise || cert || trimmedQ || udiViewActive);
+  const hasQuickComparePair = useMemo(
+    () => allModels.some((m) => m.slug === "umr-jupiter") && allModels.some((m) => m.slug === "umr-880"),
+    [allModels],
+  );
 
   const columns = useMemo<DataTableColumn<CatalogRecord>[]>(
     () => [
@@ -606,6 +610,22 @@ export default function ProductsPage() {
           />
         </div>
       </div>
+
+      {/* 未选择对比型号时前置轻量多选对比提示与快捷入口 */}
+      {comparedModels.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 caption text-ink-muted">
+          <span>勾选 2 个同品类型号可并排对比规格参数与审评依据</span>
+          {hasQuickComparePair && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => updateParams({ compare: "umr-jupiter,umr-880" })}
+            >
+              对比 uMR Jupiter 与 uMR 880
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* 单选 1 个型号时的待对比提示 */}
       {comparedModels.length === 1 && comparedModels[0] && (

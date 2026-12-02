@@ -599,6 +599,51 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(bodyAlias.v2_hits?.[0]?.alias_note).toContain("YY 9706.233-2021");
   });
 
+  it("GET /api/search 的 v2_hits 在精确与 FTS5 两条路径均透传 subkind 并动态生成规范 tab= 链接（覆盖陈旧 search_fts.href）", async () => {
+    // 1. 精确命中路径：注册证（innov / reg）、优先审批（priority）与审查指导原则（guideline）均透传 subkind 与规范 tab=
+    const innovRes = await h.request(`/api/search?q=${encodeURIComponent("国械注准20223061141")}`);
+    expect(innovRes.status).toBe(200);
+    const innovBody = (await innovRes.json()) as GlobalSearchResult;
+    expect(innovBody.v2_hits?.find((hit) => hit.id === "reg-cert-20223061141")).toMatchObject({
+      group: "registration",
+      subkind: "innov",
+      href: "/regulation/registrations?tab=innovation&q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620223061141",
+    });
+
+    const certRes = await h.request(`/api/search?q=${encodeURIComponent("国械注准20213060700")}`);
+    expect(certRes.status).toBe(200);
+    const certBody = (await certRes.json()) as GlobalSearchResult;
+    expect(certBody.v2_hits?.find((hit) => hit.id === "reg-cert-20213060700")).toMatchObject({
+      group: "registration",
+      subkind: "reg",
+      href: "/regulation/registrations?tab=cert&q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620213060700",
+    });
+
+    const priorityRes = await h.request(`/api/search?q=${encodeURIComponent("优先审批公示2024-09号")}`);
+    expect(priorityRes.status).toBe(200);
+    const priorityBody = (await priorityRes.json()) as GlobalSearchResult;
+    expect(priorityBody.v2_hits?.find((hit) => hit.id === "reg-priority-2024-01")).toMatchObject({
+      group: "registration",
+      subkind: "priority",
+      href: "/regulation/registrations?tab=priority&q=%E4%BC%98%E5%85%88%E5%AE%A1%E6%89%B9%E5%85%AC%E7%A4%BA2024-09%E5%8F%B7",
+    });
+
+    // 2. 模拟已种旧库中 search_fts.href 存量陈旧（缺 tab=），验证 FTS5 路径动态由 catalog_record 重算规范链接并透传 subkind
+    await h.sql([
+      `UPDATE search_fts SET href = '/regulation/registrations?q=stale-legacy' WHERE entry_id = 'reg-gd-mri-2024'`,
+    ]);
+    const ftsGuidelineRes = await h.request(`/api/search?q=${encodeURIComponent("注册审查指导原则")}`);
+    expect(ftsGuidelineRes.status).toBe(200);
+    const ftsGuidelineBody = (await ftsGuidelineRes.json()) as GlobalSearchResult;
+    const gdHit = ftsGuidelineBody.v2_hits?.find((hit) => hit.id === "reg-gd-mri-2024");
+    expect(gdHit).toBeDefined();
+    expect(gdHit).toMatchObject({
+      group: "registration",
+      subkind: "guideline",
+      href: "/regulation/registrations?tab=guideline&q=%E5%9B%BD%E5%AE%B6%E8%8D%AF%E7%9B%91%E5%B1%80%E9%80%9A%E5%91%8A2024%E5%B9%B4%E7%AC%AC18%E5%8F%B7",
+    });
+  });
+
   it("P2-4 超过 20 个贸易发布批次时 /api/statistics/STAT-TRD-OVERALL-ANNUAL/versions 完整分页返回全部 25 批次版本（无 LIMIT 20 截断）", async () => {
     const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
     const makeTradeSnap = (period: string, releaseId: string, totalUsd: number): TradeOverviewPublished => ({

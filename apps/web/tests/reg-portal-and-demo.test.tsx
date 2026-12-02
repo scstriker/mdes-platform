@@ -390,7 +390,11 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     );
     const text = stripTags(html);
     expect(text).toContain("植入式脑机接口手部运动功能代偿系统");
+    expect(text).toContain("注册准入");
     expect(text).toContain("创新审批");
+    expect(html).toContain('id="group-registrations"');
+    expect(html).not.toContain('id="group-regulation/registrations"');
+    expect(html).toContain('id="search-hit-reg-hit-innov:2026-CQZ2600324"');
     expect(html).toContain('href="/regulation/registrations?tab=innovation&amp;id=innov%3A2026-CQZ2600324"');
   });
 
@@ -658,14 +662,36 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     });
   });
 
-  it("GlobalSearchPage 搜索「磁共振」并在合并 8+ 条服务端 reg_hits 后，全部结果前 8 条仍保留权威产品型号 uMR Jupiter 与 uMR 880", async () => {
+  it("GlobalSearchPage 搜索「磁共振」合并 8+ 条 reg_hits 与实时观测后，全页前 8 个 [id^=search-hit-] DOM 节点必以 uMR Jupiter 与 uMR 880 居索引 0、1，并支持 30+ 召回触顶与防串数", async () => {
     const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("磁共振")}&limit=30`);
     expect(searchRes.status).toBe(200);
-    const searchData = (await searchRes.json()) as GlobalSearchResult;
-    expect((searchData.reg_hits ?? []).length).toBeGreaterThanOrEqual(8);
+    const baseSearchData = (await searchRes.json()) as GlobalSearchResult;
+    expect((baseSearchData.reg_hits ?? []).length).toBeGreaterThanOrEqual(8);
+
+    // 叠加 5 条实时观测记录，验证 #group-live-observations 置于 orderedGroups 之后，绝不挤占全页前 8
+    const searchDataWithObs: GlobalSearchResult = {
+      ...baseSearchData,
+      observations: {
+        total: 5,
+        items: Array.from({ length: 5 }, (_, idx) => ({
+          id: `obs-mri-${idx + 1}`,
+          indicator_id: "REG-001",
+          indicator_name: "磁共振实时观测记录",
+          cluster_code: "REG",
+          period: "2026-09",
+          geo: "CN",
+          dims: {},
+          value_num: 100 + idx,
+          value_text: null,
+          unit: "台",
+          batch_id: `batch-mri-${idx + 1}`,
+          created_at: "2026-10-01T00:00:00Z",
+        })),
+      },
+    };
 
     const qc = createTestQueryClient();
-    qc.setQueryData(queryKeys.search("磁共振", 30), searchData);
+    qc.setQueryData(queryKeys.search("磁共振", 30), searchDataWithObs);
 
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -677,9 +703,85 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     const text = stripTags(html);
     expect(text).toContain("磁共振成像系统 · uMR Jupiter");
     expect(text).toContain("磁共振成像系统 · uMR 880");
-    expect(html).toContain('id="search-hit-mdl-umr-jupiter"');
-    expect(html).toContain('id="search-hit-mdl-umr-880"');
+    expect(html).toContain('id="group-products"');
+    expect(html).toContain('id="group-registrations"');
+    expect(html).toContain('id="group-live-observations"');
+    expect(html).not.toContain('id="group-regulation/registrations"');
+    expect(html.indexOf('id="group-products"')).toBeLessThan(html.indexOf('id="group-registrations"'));
+    expect(html.indexOf('id="group-registrations"')).toBeLessThan(html.indexOf('id="group-live-observations"'));
+
+    // 严格按全页 DOM 顺序断言前 8 个 [id^="search-hit-"] ID
+    const allHitIds = [...html.matchAll(/\bid="(search-hit-[^"]+)"/g)].map((m) => m[1]!);
+    const top8Ids = allHitIds.slice(0, 8);
+    expect(top8Ids[0]).toBe("search-hit-mdl-umr-jupiter");
+    expect(top8Ids[1]).toBe("search-hit-mdl-umr-880");
+    expect(top8Ids).toContain("search-hit-mdl-umr-jupiter");
+    expect(top8Ids).toContain("search-hit-mdl-umr-880");
     expect(html).toContain('id="search-hit-reg-hit-');
+
+    // 召回触顶（30 条）：显示 30+ 与专题页全库检索注脚，且「查看全部」阈值 > 8
+    const cappedRegHits = Array.from({ length: 30 }, (_, idx) => ({
+      id: `innov:2026-CQZ2600${String(100 + idx)}`,
+      kind: "innovation" as const,
+      title: `磁共振创新审评样本 ${idx + 1}`,
+      subtitle: "测试创新企业 · 审评中",
+      code: `CQZ2600${String(100 + idx)}`,
+      region: "上海",
+      stage: "under_review" as const,
+      href: `/regulation/registrations?tab=innovation&id=innov%3A2026-CQZ2600${String(100 + idx)}`,
+      source_label: "国家药监局（NMPA）",
+    }));
+    const qcCapped = createTestQueryClient();
+    qcCapped.setQueryData(queryKeys.search("磁共振", 30), {
+      query: "磁共振",
+      observations: { total: 0, items: [] },
+      indicators: { total: 0, items: [] },
+      v2_hits: [],
+      reg_hits: cappedRegHits,
+    } satisfies GlobalSearchResult);
+
+    const cappedHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcCapped}>
+        <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent("磁共振")}`]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const cappedText = stripTags(cappedHtml);
+    expect(cappedText).toContain("30+");
+    expect(cappedText).toContain("已按相关度召回前 30 条，进入专题页可检索全库");
+
+    // 强校验 query 一致性防串数：缓存中若存在其他关键词结果，绝不混入当前页面
+    const qcStale = createTestQueryClient();
+    qcStale.setQueryData(queryKeys.search("磁共振", 30), {
+      query: "旧关键词串数测试",
+      observations: { total: 9, items: [] },
+      indicators: { total: 0, items: [] },
+      v2_hits: [],
+      reg_hits: [
+        {
+          id: "priority:STALE99999",
+          kind: "priority",
+          title: "不应出现的串数记录",
+          subtitle: "陈旧查询结果",
+          code: "CQZ9999999",
+          region: "北京",
+          stage: "approved",
+          href: "/regulation/registrations?tab=priority&id=priority%3ASTALE99999",
+          source_label: "国家药监局（NMPA）",
+        },
+      ],
+    } satisfies GlobalSearchResult);
+
+    const staleHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcStale}>
+        <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent("磁共振")}`]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(staleHtml).not.toContain("不应出现的串数记录");
+    expect(stripTags(staleHtml)).toContain("另匹配 0 条实时观测");
   });
 
   it("?id=... 深链定位仅展开命中的单条记录并只触发 1 次详情请求（杜绝 15/12 行 N+1 并发风暴）", async () => {

@@ -13,7 +13,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
     const searchDialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(searchDialog).toBeVisible();
-    await expect(searchDialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
+    await expect(searchDialog.getByLabel("检索范围")).toHaveCount(0);
     const searchInput = searchDialog.getByLabel("检索关键词");
     await searchInput.fill("uMR Jupiter");
     await searchInput.press("Enter");

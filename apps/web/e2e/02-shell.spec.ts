@@ -213,7 +213,7 @@ test.describe("外框 · 桌面", () => {
     await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
     const dialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
+    await expect(dialog.getByLabel("检索范围")).toHaveCount(0);
     await expect(dialog.getByLabel("检索关键词")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

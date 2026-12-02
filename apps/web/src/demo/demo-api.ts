@@ -731,6 +731,7 @@ function searchDemoV2Hits(rawQ: string, limit: number): UnifiedSearchHit[] {
         hit: {
           id: rec.id,
           group: rec.kind,
+          ...(rec.subkind ? { subkind: rec.subkind } : {}),
           title: rec.title,
           subtitle: rec.subtitle,
           ...(rec.code ? { code: rec.code } : {}),

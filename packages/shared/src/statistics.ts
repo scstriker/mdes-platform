@@ -1106,6 +1106,7 @@ export type CatalogDetailResponse = {
 export type UnifiedSearchHit = {
   id: string;
   group: "statistics" | CatalogKind;
+  subkind?: string | null;
   title: string;
   subtitle: string;
   code?: string;
@@ -1116,7 +1117,19 @@ export type UnifiedSearchHit = {
   alias_note?: string;
 };
 
-export function buildCatalogRecordHref(record: Pick<CatalogRecord, "kind" | "slug" | "code" | "title">): string {
+function resolveRegistrationCatalogTab(
+  subkind?: string | null,
+): "guideline" | "priority" | "innovation" | "cert" {
+  const norm = subkind?.trim().toLowerCase() ?? "";
+  if (norm === "guideline") return "guideline";
+  if (norm === "priority") return "priority";
+  if (norm === "innov" || norm === "innovation") return "innovation";
+  return "cert";
+}
+
+export function buildCatalogRecordHref(
+  record: Pick<CatalogRecord, "kind" | "slug" | "code" | "title"> & { subkind?: string | null },
+): string {
   switch (record.kind) {
     case "model":
       return `/products/${encodeURIComponent(record.slug)}`;
@@ -1124,8 +1137,10 @@ export function buildCatalogRecordHref(record: Pick<CatalogRecord, "kind" | "slu
       return `/enterprises/${encodeURIComponent(record.slug)}`;
     case "report":
       return `/reports/${encodeURIComponent(record.slug)}`;
-    case "registration":
-      return `/regulation/registrations?q=${encodeURIComponent(record.code ?? record.slug)}`;
+    case "registration": {
+      const tab = resolveRegistrationCatalogTab(record.subkind);
+      return `/regulation/registrations?tab=${tab}&q=${encodeURIComponent(record.code ?? record.slug)}`;
+    }
     case "standard":
       return `/standards?q=${encodeURIComponent(record.code ?? record.slug)}`;
     case "institution":

@@ -56,21 +56,20 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
     await headerSearchBtn.click();
     const dialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
-    await expect(dialog.getByLabel("检索范围")).toHaveValue("/search");
+    await expect(dialog.getByLabel("检索范围")).toHaveCount(0);
+    await expect(dialog.getByRole("searchbox", { name: "检索关键词" })).toBeFocused();
     await expect(dialog.getByText("常用检索")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(headerSearchBtn).toBeFocused();
 
-    // 进入 /search 页后页顶直接展平同轴搜索栏，下拉同样仅保留两项且聚焦弹出搜索建议面板
+    // 进入 /search 页后页顶直接展平同轴搜索栏，无搜前下拉框且聚焦弹出搜索建议面板
     await page.goto("/search");
     const searchHeaderLogoBox = await page.locator("header a").first().boundingBox();
     const searchFormBox = await page.locator("main form[role=search]").first().boundingBox();
     expect(Math.abs(searchHeaderLogoBox!.x - searchFormBox!.x)).toBeLessThanOrEqual(1);
-    await expect(page.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
-    await expect(page.getByLabel("检索范围")).toHaveValue("/search");
-    await page.locator("#system-indicator-search").focus();
+    await expect(page.getByLabel("检索范围")).toHaveCount(0);
+    await page.getByRole("searchbox", { name: "检索关键词" }).focus();
     await expect(page.getByRole("region", { name: "搜索建议" })).toBeVisible();
   });
 
@@ -138,9 +137,9 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
     await thumbRail.getByRole("button", { name: /第 2 帧：创新器械专题/ }).click();
     await expect(h1).toContainText("创新医疗器械审评提速");
     await expect(carousel).toContainText("56 件");
-    await expect(carousel.getByRole("link", { name: /查看创新准入记录/ })).toHaveAttribute(
+    await expect(carousel.getByRole("link", { name: /查看精选已获批案例/ })).toHaveAttribute(
       "href",
-      "/regulation/registrations?channel=innov",
+      "/regulation/registrations?tab=innovation&stage=approved",
     );
 
     // 点击右箭头切换至第 3 帧（ECharts 注册趋势图），验证右侧标题、链接与图表渲染
@@ -188,27 +187,28 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
       "/reports/mdes-2026q3-high-end-imaging-report",
     );
 
-    // 通过页眉搜索弹层选择「进出口贸易」并检索，统一进入独立搜索结果页 /search（零无关宏观图表遮挡）
+    // 通过页眉无下拉统一搜索检索「磁共振」，进入独立搜索结果页 /search 后通过结果页领域 Tab 分流至「进出口贸易」
     await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
     const dialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
-    await dialog.getByLabel("检索范围").selectOption("/trade");
-    await dialog.getByLabel("检索关键词").fill("磁共振");
+    await expect(dialog.getByLabel("检索范围")).toHaveCount(0);
+    await dialog.getByRole("searchbox", { name: "检索关键词" }).fill("磁共振");
     await dialog.getByRole("button", { name: "检索", exact: true }).click();
-    await expect(page).toHaveURL(/\/search\?q=.*&scope=trade/);
+    await expect(page).toHaveURL(/\/search\?q=/);
     await expect(page.getByRole("heading", { level: 1, name: /「磁共振」的搜索结果/ })).toBeVisible();
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
+    await page.getByRole("tab", { name: /进出口贸易/ }).click();
+    await expect(page).toHaveURL(/\/search\?q=.*&scope=trade/);
     await expect(page.locator("main")).toContainText("高场强医用磁共振成像成套装置");
-    await expect(page.getByLabel("检索范围")).toHaveValue("/trade");
+    await expect(page.getByLabel("检索范围")).toHaveCount(0);
     await expect(page.getByText("领域：进出口贸易")).toBeVisible();
 
-    // 直接通过 URL 打开隐藏范围 ?scope=products 时结果与领域徽标仍正常解析，下拉安全回退至 /search
+    // 直接通过 URL 打开 ?scope=products 时结果与 V3.0 领域徽标「产品与招采」正常解析且无搜前下拉
     await page.goto("/search?q=%E7%A3%81%E5%85%B1%E6%8C%AF&scope=products");
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
     await expect(page.locator("main")).toContainText("磁共振成像系统 · uMR Jupiter");
-    await expect(page.getByLabel("检索范围")).toHaveValue("/search");
-    await expect(page.getByText("领域：注册与产品")).toBeVisible();
+    await expect(page.getByLabel("检索范围")).toHaveCount(0);
+    await expect(page.getByText("领域：产品与招采")).toBeVisible();
 
     // 旧省域与图表锚点书签平滑重定向至独立统计详情页（含 query 参数保留）
     await page.goto("/#fig-overview-provinces");

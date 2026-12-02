@@ -166,6 +166,12 @@ export default function EnterprisesPage() {
   }
 
   const hasActiveFilter = group !== "all" || Boolean(province) || Boolean(trimmedQ);
+  const hasQuickComparePair = useMemo(
+    () =>
+      allEnterprises.some((e) => e.slug === "united-imaging") &&
+      allEnterprises.some((e) => e.slug === "mindray"),
+    [allEnterprises],
+  );
 
   const columns = useMemo<DataTableColumn<CatalogRecord>[]>(
     () => [
@@ -329,6 +335,22 @@ export default function EnterprisesPage() {
           )}
         </div>
       </div>
+
+      {/* 未选择对标企业时前置轻量多选提示与快捷入口 */}
+      {comparedEnterprises.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 caption text-ink-muted">
+          <span>勾选 2–5 家企业可横向对比营收、研发占比与持证规模</span>
+          {hasQuickComparePair && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => updateParams({ compare: "united-imaging,mindray" })}
+            >
+              对比联影与迈瑞
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* 单选 1 家企业时的待对标提示 */}
       {comparedEnterprises.length === 1 && comparedEnterprises[0] && (
