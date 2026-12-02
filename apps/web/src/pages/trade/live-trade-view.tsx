@@ -664,7 +664,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
               </span>
               <span className="caption text-ink-muted">· 正式发布 · 中国海关统计</span>
               <span className="caption text-ink-muted">
-                · 覆盖 {snap.coverage.coveredHs8Count} 项 8 位海关税号
+                · 覆盖 {snap.coverage.coveredHs8Count} / {snap.coverage.applicableHs8Count} 项适用 HS8
                 {snap.coverage.months.length > 0
                   ? `（${snap.coverage.months[0]} 至 ${snap.coverage.months[snap.coverage.months.length - 1]}）`
                   : ""}
@@ -758,7 +758,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 关键词仅筛选明细；核心指标、统计图表、研判及全期导出保持原统计范围。
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-wrap items-center gap-3">
               <label htmlFor="trade-local-filter" className="sr-only">
                 本表关键词筛选
               </label>
@@ -994,6 +994,7 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 tableColumns={trendColumns}
                 tableRows={activeTrendRows}
                 exportName={`mdes-trade-trend-${snap.period}`}
+                displaySource={`中国海关月度美元统计 · 字典 ${snap.dictVersion}`}
                 source={`中国海关月度美元统计 · 字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId}`}
                 note="非完整年度以虚线及浅底区分，同比按上年同期可比税号计算"
               />
@@ -1008,13 +1009,14 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 tableColumns={categoryDonutColumns}
                 tableRows={categoryDonutRows}
                 exportName={`mdes-trade-categories-${selectedFlow}-${snap.period}`}
+                displaySource={`中国海关 8 位海关税号统计`}
                 source={`中国海关 8 位海关税号统计 · 发布版本 ${snap.releaseId}`}
               />
 
               <StatistaFigure
                 id="fig-trade-structure-ranking"
                 title={`${snap.period} ${rankingTitleMap[rankingDim]}`}
-                subtitle={`按${flowShort}金额降序排列 · 单位：亿美元（括号内为占全国${flowShort}比重）`}
+                subtitle={`按${flowShort}金额降序排列 · 单位：亿美元（括号内为占本统计范围${flowShort}比重）`}
                 controls={
                   <div role="group" aria-label="切换贸易结构排名维度" className="flex flex-wrap items-center gap-2">
                     {(
@@ -1047,19 +1049,21 @@ export function LiveTradeView({ snap }: { snap: TradeOverviewPublished }) {
                 tableColumns={rankingColumns}
                 tableRows={rankingRows}
                 exportName={`mdes-trade-${rankingDim}-${selectedFlow}-${snap.period}`}
+                displaySource={`中国海关分组明细对账快照`}
                 source={`中国海关分组明细对账快照 · 发布版本 ${snap.releaseId}`}
               />
 
               <StatistaFigure
                 id="fig-trade-concentration"
                 title={`${snap.period} 医疗器械一级类别${flowLabel} CR3 集中度`}
-                subtitle={`全行业 CR3 ${formatSharePct(activeConc.cr3)} · HHI ${activeConc.hhi ?? "暂无数据"}（0–10,000 刻度）`}
+                subtitle={`本统计范围 CR3 ${formatSharePct(activeConc.cr3)} · HHI ${activeConc.hhi ?? "暂无数据"}（0–10,000 刻度）`}
                 option={cr3Option}
                 ariaLabel={`${snap.period}医疗器械${flowLabel}集中度 CR3 横向条形图`}
                 height={316}
                 tableColumns={cr3Columns}
                 tableRows={cr3RankingItems}
                 exportName={`mdes-trade-cr3-${snap.period}`}
+                displaySource={`中国海关 8 位海关税号统计`}
                 source={`中国海关 8 位海关税号统计 · 发布版本 ${snap.releaseId}`}
                 note="跨月期间先合并同一伙伴美元金额，再计算份额、CR1/CR3/CR5 与 HHI"
               />
