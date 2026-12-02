@@ -1,86 +1,95 @@
 # MDES V3.0 布局导航与贸易工作台评审与重构工作记录
 
-- 评审与落盘日期：`2026-12-02`
-- 基线仓库与起点：`261113-MDES-UI/mdes-platform` · `origin/feat/reg-admission` @ `008432c`（已含 PR #6 极简 UI、PR #7 海关实采 D1 同步及 ADR-007 注册与准入解析、FTS5 `reg_hits` 与 5 条磁共振真实 UDI）
-- 归档分支：`docs/v3-nav-and-trade-layout`（本轮只交付架构决策、重构方案、工作记录与离线评审图，不改动业务代码）
-- 配套交付：
+- 评审与修订日期：`2026-12-02`（初版与二轮定稿）；`2026-12-03`（第三轮独立复审修订并合并方案定稿）
+- 基线仓库与提交链：`261113-MDES-UI/mdes-platform` · 分支 `docs/v3-nav-and-trade-layout` · 起点 `origin/feat/reg-admission` @ `008432c`，其上三个历史文档提交依次为 `2799aab`（Batch 1 ADR-008）、`29d7463`（Batch 2 实施计划）、`b77fcb4`（Batch 3 工作记录）
+- 第三轮修订交付边界：按用户指令，本轮仅完成实施方案合并与文档修订（工作区未提交改动待用户审阅，不重写上述三个历史提交、不执行 commit/push）；业务源码、生产测试、既有 ADR、指标 Word 原件、D1 实采库以及离线原型 `MDES_V3布局与导航终版评审图.html` 均严格保持只读核对
+- 配套交付文档：
   - [ADR-008 按 V3.0 指标体系重构全站导航、统一检索与贸易研究工作台](./decisions/ADR-008-v3-navigation-and-trade-workspace.md)（承接 [ADR-007](./decisions/ADR-007-registration-parsing-and-udi.md)）
   - [MDES_V3布局导航与贸易工作台重构方案与实施计划.md](./MDES_V3布局导航与贸易工作台重构方案与实施计划.md)
-  - 离线交互对照图（位于 `261202-MDES-SiteMap/docs/`）：`MDES_V3顶栏导航三方案对比图.html`、`MDES_V3布局与导航终版评审图.html`
+  - 外部规划目录同步副本：`261202-MDES-SiteMap/docs/MDES_V3布局导航与贸易工作台评审与重构工作记录.md`（与本文件逐字节一致）
 
 ## 一、输入基线与双仓库源码核验
 
-本轮经两轮源码核查与独立审查，对照 `261202-MDES-SiteMap/docs/` 下的原评审稿（`MDES_布局与导航方案.md`、`MDES_布局与导航评审图.html`）、实机截图（`2026-12-02_172345.png`）、《医疗器械产业数据系统指标体系 V3.0 简报及三级指标解释.docx》及 `origin/feat/reg-admission`（`008432c`）真实源码，确认以下事实：
+本轮经三轮源码核查与独立对抗复审，对照 `261202-MDES-SiteMap/docs/` 下的原评审稿（`MDES_布局与导航方案.md`、`MDES_布局与导航评审图.html`）、实机截图（`2026-12-02_172345.png`）、权威指标 Word 原件（`医疗器械产业数据系统指标体系_V3.0_简报及三级指标解释.docx`）及 `origin/feat/reg-admission`（`008432c`）真实源码，确认以下事实：
 
-| 核验项 | 源码实测现状 | 对本轮决策的直接约束 |
+| 核验项 | 源码实测现状（含精确路径与行号） | 对最终方案的直接约束 |
 | --- | --- | --- |
-| 最终基线分支选择 | `origin/feat/reg-admission`（`008432c`）已建立在 `main`（`6905660`）之上，新增 `ADR-007`、D1 `0011` 独立表、FTS5 `reg_search_fts`、5 条磁共振真实 UDI-DI、`?tab=/stage=` 参数及 2 套新测试，且零触碰 `nav.ts` / `app-header.tsx` / `pages/trade/*` | 最终基线由初版 `main`（`6905660`）切换为 `008432c`，`ADR-008` 正式承接 `ADR-007` |
-| 远端贸易草稿分支状态 | `origin/feature/trade-research-workspace`（`8b5a16c`）未实跑构建与测试，且源码出现禁用词 `HS8` | 仅参考其合理交互顺序，实施时按规范重写并守住 `copy-cleanliness.test.ts` |
-| 公开导航与搜索现状 | `nav.ts` 与 `app-shell.tsx` 仅露出“产业总览 / 进出口贸易”两项；`isCurrent()` 只看 `pathname` 不看 query；`header-search-dialog.tsx` 搜前范围下拉仅 2 项、无输入防抖、忽略 `subpageHref`；`008432c` 的 `mapRegSearchHitToSuggestion()` 将所有 `reg_hits` 统一塞入 `"/products"` | 需增加 query 感知 `resolveActiveNavKey(pathname, search)`、去掉搜前范围下拉并加 `150 ms` 防抖、将 `reg_hits` 拆归“注册准入”与“产品”两域 |
-| 贸易快照与注册页交互现状 | 贸易 `TradeOverviewPublished` 已有 `hsItems[].topImportPartners / topExportPartners` 与 `cr1/cr3/cr5/hhi`，缺历年同期窗口序列；`008432c` 的 `registrations/index.tsx`（1,116 行）采用行内展开与防 N+1 单条详情请求 | 贸易税号与注册页统一采用行内展开交互；贸易快照增补可选 `sameWindowTrend` 并向后兼容旧快照 |
-| 既有外框技术债 | `useDocumentTitle` 重复拼接两段平台名；`AdminShell` 忽略子路由 `handle.title` 且主容器宽 `max-w-7xl` 与 `AppHeader` 的 `max-w-content` 错位 | 纳入同一实施计划一并清理 |
+| 基线分支与提交链 | `008432c` 基于 `main`（`6905660`），含 `ADR-007`、`0011` 表、FTS5 `reg_search_fts`、5 条磁共振真实 UDI-DI 及 2 套新测试，且未修改 `nav.ts`、`app-header.tsx`、`pages/trade/*`；当前 `docs/v3-nav-and-trade-layout` HEAD 为 `b77fcb4` | `ADR-008` 直接承接 `ADR-007`；三轮修订仅原地更新 3 份文档并同步外部工作记录副本 |
+| V3.0 指标一期真值 | 逐行抽取 `医疗器械产业数据系统指标体系_V3.0_简报及三级指标解释.docx` 全部 33 项：`√` 仅 9 项（`01,02,03,05,12,13,24,28,38`），`部分` 1 项（`23`），`—` 23 项（含 `06` 产品技术档案、`14–16` 上市企业年报） | 修正二轮方案表 2.1 对 `06`、`14–16`、`23` 的一期误标，严格区分“指标一期范围”与“当前页面已有展示功能” |
+| 生产顶栏容量与样式 | `app-header.tsx:53-136`、`logo.tsx:11-13`、`button.tsx:10-36`、`itei-utilities.css:35-40` 原间距（`px-8`、`gap-4`、`lg:gap-5`）下 8 槽导航宽 `685 px`，`1024 px` 仅留 `95/98 px` 截断 `200 px` 标题；`390 px` 新增 40 px 菜单按钮后 3 按钮宽 `128 px` 截断 `20 px` 标题 | 改用纯 Tailwind 三档间距与两档标题字号（`px-3 md:px-4 xl:px-8`、`gap-2 xl:gap-4`、`title-nav md:title-header`、`lg:gap-1.5 xl:gap-4`、`gap-0.5 xl:gap-1`、`gap-0 md:gap-1`），经 Chromium 36 组探针实测零截断零溢出 |
+| 注册页签解析与旧链接 | `pages/registrations/index.tsx:271-286` 优先级为 `tab > subkind > channel > id 前缀 > q 回退`，且遗漏 `v2-seed.ts:1314,1339` 的 `reg-gd-*` 及 `innov:*`；`router.tsx:88-90,107-112`、`issue.ts:255,305`、`system-v3.ts:739`、`policies/index.tsx:78`、`technologies/index.tsx:365`、`search-index.ts:128,551` 仍含旧参数；`app-shell.tsx:83`、`admin-shell.tsx:25`、`report-detail/index.tsx:227` 含裸 `<a href="#...">` 在 HashRouter 下会 404 | 抽取共享 `resolveRegistrationTab(search)` 供注册页与 `nav.ts` 共用；全站修复 HashRouter 裸 `#` 锚点并收口链接；保留 `copy-cleanliness.test.ts:277-409` SHA-256 锁定的 `V2_SEED_STATISTICS` 不动并以运行时兼容承载 |
+| 贸易快照双表与 `sameWindowTrend` | 共享类型位于 `packages/shared/src/types.ts`（非 `trade.ts`）；`apps/api/src/trade.ts:537-563` `syncUntouchedSnapshotsStmt` 含两个 `json_set` 分支刷新旧期间 `trade_current_snapshot.payload_json` 而保留旧 `release_id`，`getTradeOverview`（L3445-3521）锁版查不可变 `trade_period_snapshot`、当前查 `trade_current_snapshot`（`rows_read=1`）；`buildSnapshotsForTargetPeriods`（L2134）已拉全量 `productSumsByMonth`；单月 `snap.trend`（L3178-3224）表示当年 1 月至所选月 | 在 `types.ts` 新增 `sameWindowTrend` 与 `trendReleaseId` / `trendAnchorPeriod`，确立双版本不可变重放契约与 R1→R2→R3 验收例；同步更新两个 `json_set` 分支；区分 `sync-trade-release-to-d1.mjs` 的 `85 KB` 内联 SQL 预算与 Worker 绑定参数执行 |
+| 搜索竞态、归域与离线 API | `queries.ts:110` 设 `keepPreviousData` 且无防抖导致串数；`UnifiedSearchHit`（`statistics.ts:1106-1117`）缺 `subkind`；`reg-store.ts:751` 受理号精确查区分大小写；`special_reviews.json` 实含 `CQZ/CSZ/JSZ/JQZ/CQTS` 前缀；`pages/search/index.tsx:477,497` 仅按组截前 8 且“查看全部”阈值错写 `>6`；`demo-api.ts:1743-1799` 裸 `/overview` 返回 `empty`、显式期间无版本返回 `404`、仅锁版样例返回 `published` | 增加 `150 ms` 防抖与 `!isPlaceholderData && data.query === debouncedQ` 护栏；补 `UnifiedSearchHit.subkind` 实现 V3.0 六域统一映射；定义全页前 8 DOM ID 断言；严格标识符校验拒 `20261202` 与宽泛 `"联影"`；定稿离线演示默认旅程保护现有锁版单测 |
+| 全仓测试真实规模 | 实盘点 `mdes-platform` 共 **46 份**测试文件（web 单测 16、e2e 9、api 14、shared 7），旧稿“全量 10 份”遗漏多份会直接破裂或须守护的文件（如 `06` L111 搜索卸载图表、`07` L253–272 图卡 CSV/SVG、`core-query-pages-minimal` L261–262、`trade-portal`、`trade-g4`、`trade-pr4`、`trade-sync-d1`） | 替换“全量 10 份”错误表述，按“须修改断言 / 保持原契约回归 / 新增缺失验收”列出全部 46 份真实文件并按 `CLAUDE.md` L28 重排 4 批同步更新 |
 
-## 二、国内外同类数据门户最佳实践对标
+## 二、国内外同类数据门户最佳实践对标（第一轮调研留档）
 
-本轮派发两个专项调研任务，分别检索国际与国内权威统计、海关贸易、药监医械与产业数据平台，提炼出 5 条跨市场一致的设计准则：
+第一轮对标国际权威数据平台（Statista、OWID、OECD、World Bank、Eurostat、ONS、USWDS、W3C WAI-ARIA APG、NN/g）与国内数据门户（国家统计局“国家数据”、海关总署、众成数科 MDCLOUD、药智医械、AntD/TDesign）提炼的 5 条准则延续为本方案底座：
 
-1. **顶栏容量与响应式断点**：国际对标（Statista 5 槽、OWID 4 槽、OECD / World Bank / Eurostat 5–6 槽、USWDS 与 NN/g 建议单行控制在 4–6 组并设 `$desktop = 1024 px`）与国内对标（众成数科 MDCLOUD 5 大业务场景、Ant Design / Arco Design / TDesign 规范）共同指出，`768–1023 px` 无法在单行内同时容纳标志、10 字中文标题、多组导航和右侧工具按钮，桌面主导航断点必须设在 `lg`（`1024 px`）。
-2. **导航组件语义与窄屏承载**：W3C WAI-ARIA APG 明确要求站点链接菜单使用点击触发的 Disclosure 模式（`<button aria-expanded>` + 原生 `<a>`），禁用应用命令菜单的 `role="menu"` 与纯悬停触发。USWDS、OWID、OECD、Statista 等 Web 数据门户在 `<1024 px` 均采用顶栏菜单抽屉，不在浏览器常驻底部 TabBar，避免平板拉伸变形并多留 `56 px` 垂直内容区。
-3. **搜索体系**：NN/g（*Scoped Search: Dangerous*）与药智医械“一键检索”、MDCLOUD、OEC 的实证一致：搜前范围下拉框易引发误锁零结果；正确做法是搜前统一全站检索、对明确编码（税号、14 位 UDI-DI、器审受理号、注册证号、标准号、型号）置顶直达卡片、回车进入结果页后再由多领域计数 Tab 分流。
-4. **贸易与统计可视化**：英国国家统计局（ONS）、Eurostat 与 FT Visual Vocabulary 明确规定超过 5 个类别禁止使用饼图或环形图，11 大类必须改用按占比降序的横向条形图；非完整年度累计（如 `2026-YTD-10`）不得直接并入完整年折线制造假性暴跌，应提供历年相同月份窗口对比（`sameWindowTrend`）或将当年累计脱离曲线单列。
-5. **中文数据表与精度规范**：参考国家统计局“国家数据”、海关总署、东方财富数据中心及 AntD/TDesign 表格规范，表格数值列右对齐并强制 `tabular-nums`，单位上收表头，筛选或排序变更强制页码归 `1`，分页提供多档每页条数切换，空值统一用 `—` 与 `0` 区分。
+1. 桌面多字中文单行顶栏断点设在 `lg`（`1024 px`），`<1024 px` 采用顶栏菜单抽屉替代常驻底部 TabBar。
+2. 站点链接下拉使用原生 WAI-ARIA Disclosure（`<button aria-expanded aria-controls>` + 原生 `<a>`），禁用 `role="menu"`。
+3. 搜索遵循 NN/g *Scoped Search: Dangerous*：去搜前范围下拉，统一检索 + 严格编码直达建议卡 + 结果页搜后多 Tab 计数分流。
+4. 11 大类占比禁用饼图/环形图，改用降序横向条形图；非完整年度不得接入完整自然年折线制造假性断崖。
+5. 中文数据表数值右对齐 `tabular-nums`、单位上收表头、全量过滤排序后再分页且变更归第 1 页、空值以 `—` 与 `0` 区分。
 
-## 三、对原方案 C 与初版草稿的质疑修正对照
+## 三、三轮评审质疑修正与全部拍板决策台账
 
-经过第一轮第一性原理评审（质疑原方案 C）与第二轮针对 `008432c` 的独立对抗审查，累计完成 9 项关键修正：
+### 3.1 第一、二轮核心拍板（已归档于 `2799aab`、`29d7463`、`b77fcb4`）
 
-| 修正阶段 | 原方案 / 初版缺陷 | 最终修正定案 |
+| 决策编号 | 决策主题 | 拍板结果 |
 | --- | --- | --- |
-| 一轮评审 | 方案 C 按自定义 6+1 任务组拆出“市场与技术”，把指导原则与产业政策拆散 | 按《指标体系 V3.0》六大一级指标 1:1 重构为单行 `56 px` 8 槽（`总览` + 六域 + `报告与口径▾`），桌面断点 `lg`（`1024 px`），改用零依赖 WAI-ARIA Disclosure |
-| 一轮评审 | 方案 C 设 4 项底部 TabBar（总览、贸易、报告、全部） | `<1024 px` 移除常驻底部 TabBar，统一由顶栏“菜单”按钮展开 V3.0 六域抽屉，释放 `56 px` 手机首屏并解决 `768–1023 px` 平板适配 |
-| 一轮评审 | 方案 C 在搜索弹层左侧保留搜前范围下拉并展开 8 项 | 去掉弹层搜前范围下拉，改为统一全站检索 + `150 ms` 防抖 + 标识符直达实体 + `/search` 搜后领域计数 Tab |
-| 一轮评审 | 贸易页未落盘 `sameWindowTrend` 快照缺字段问题；单税号伙伴构成推迟到远期详情页；KPI 精度未兼顾小样本 | 增补可选 `sameWindowTrend`（完整年 / 历年同期 / 期内月度三切换，旧快照自动降级）；复用快照已有 `topPartners/CR3/HHI` 实现单税号行内展开；顶部 KPI `≥10 亿` 2 位、`<10 亿` 4 位；ECharts 增加视口懒加载且搜索不卸载 |
-| 二轮审查 | 初版以 `main`（`6905660`）为基线并将 `feat/reg-admission` 排除在外 | 正式切换基线至 `008432c`，`ADR-008` 直接承接 `ADR-007` 的 `0011` 表、FTS5 与 5 条真实磁共振 UDI |
-| 二轮审查 | 统一检索漏掉 14 位 `UDI-DI` 与受理号直达，且 `008432c` 将全部 `reg_hits` 塞进 `"/products"` | `identifier-matcher.ts` 补齐 14 位 UDI-DI（如 `06971576830336`）与受理号（如 `CQZ2400150`）；`mapRegSearchHitToSuggestion()` 按 `innovation/priority → 注册准入`、`udi → 产品` 拆域，同时保留 `search-hit-reg-hit-*` 与前 8 排序 |
-| 二轮审查 | `isCurrent()` 只看 `pathname`，访问“审查指导原则”会误高亮“注册准入” | 明确 `resolveActiveNavKey(pathname, search)` 对 `?tab=guideline` / `?subkind=guideline` 唯一高亮“政策监管” |
-| 二轮审查 | 注册链接沿用旧参数 `?subkind=guideline` 与 `?channel=innov` | 统一收口为 `008432c` 规范主参数 `?tab=guideline`、`?tab=cert&q=...`、`?tab=innovation&stage=approved` |
-| 二轮审查 | 未拍板 `008432c` 注册页行内展开 vs 侧边抽屉，且测试清单漏掉 `008432c` 两套新测试 | 明确注册页保持 `008432c` 行内展开，与贸易税号行内展开保持全站一致；测试矩阵补齐 `reg-portal-and-demo.test.tsx` 与 `09-registration-parsing-udi.spec.ts`（共 10 份） |
+| 决策 1–6（第一轮） | 顶栏 8 槽、去底栏 TabBar、统一搜索、贸易重排与精度分层 | 确立单行 `56 px` 8 槽 V3.0 顶栏（`lg: 1024 px` + Disclosure）、`<1024 px` 菜单抽屉、去搜前下拉 + `150 ms` 防抖、贸易查询前置与单税号行内展开、`≥10 亿` 2 位 / `<10 亿` 4 位单阈值精度、11 大类横条与三模式趋势 |
+| 决策 R1–R3（第二轮） | 切基线至 `008432c`、全站统一行内展开、规范注册参数 | 基线由 `6905660` 切换为 `008432c` 承接 `ADR-007`；注册页保持行内展开与防 N+1（与贸易页一致）；首页 56 件读数进锁版统计页、轮播进 `?tab=innovation&stage=approved`；重建 `docs/v3-nav-and-trade-layout` 并完成 3 批文档提交 |
 
-## 四、两轮交互评审全部 9 项拍板决策台账
+### 3.2 第三轮独立复审六项 P0 阻断与七项工程边界关闭台账
 
-| 决策编号 | 决策主题 | 最终拍板结果 |
+第三轮独立复审裁定为“按 P0/P1 修订后施工”。本轮在逐行核实源码、Word 原件、只读离线原型与无头 Chromium 实测后，将全部 6 项 P0 与 7 项工程边界正式合并关闭进修订后的 `ADR-008` 与《重构方案与实施计划》：
+
+| 复审项 | 核实证据（精确路径与行号） | 最终关闭方案（已写入文档位置） |
 | --- | --- | --- |
-| 决策 1 | 本轮交付性质 | 仅交付修订后的架构决策、重构方案、工作记录与离线评审图，本轮不修改业务代码 |
-| 决策 2 | 顶栏排布（对比三方案离线 HTML 后） | 单行 `56 px` 8 槽：显式 `总览` + V3.0 六大一级指标完整直排 + `报告与口径▾`（`lg: 1024 px` 断点 + WAI-ARIA Disclosure） |
-| 决策 3 | `<1024 px` 窄屏与移动端承载 | 全窄屏移除常驻底部 TabBar，改用顶栏“菜单”按钮展开 V3.0 六域分组抽屉 |
-| 决策 4 | 全站搜索范围与直达机制 | 搜前统一全站检索（去掉搜前下拉）+ `150 ms` 防抖 + 标识符直达实体 + `/search` 搜后多 Tab 计数分流 |
-| 决策 5 | 贸易趋势口径与 KPI 精度 | 后端+前端协同增补 `sameWindowTrend`（三切换且兼容旧快照）；顶部 KPI `≥10 亿` 2 位、`<10 亿` 4 位；明细表统一 4 位并支持行内展开单税号伙伴 |
-| 决策 6 | 归档路径与 Git 分批提交策略 | 在 `261113-MDES-UI/mdes-platform` 新开分支 `docs/v3-nav-and-trade-layout` 分 3 批原子提交；同步更新 `261202-MDES-SiteMap/docs/` 终版离线评审图与工作记录副本 |
-| 决策 R1 | 基线切换（二轮审查） | 将本套方案与分支基线正式切换至 `origin/feat/reg-admission`（`008432c`），`ADR-008` 直接承接 `ADR-007` |
-| 决策 R2 | 注册页详情交互（二轮审查） | 与进出口贸易明细表保持一致，全站统一维持**行内展开**，直接保留 `008432c` 已验收的注册页代码与防 N+1 机制 |
-| 决策 R3 | 首页创新轮播落点与分支重建（二轮审查） | 首页轮播“创新器械专题”改链 `/regulation/registrations?tab=innovation&stage=approved`（标明精选已获批样本）；将 `docs/v3-nav-and-trade-layout` 重建在 `008432c` 之上重新分 3 批提交 |
+| **P0 #1：原型跨期间混数与单快照不变量** | 只读核验 `MDES_V3布局与导航终版评审图.html` L587–597（`2024-01` 全国进口 `0.2038` 亿）与 L600–609（静态 `HS_DATA` 未按期间索引，`38221900` 进口 `14.8240` 亿达全国总额 72.7 倍，共 7 行超过全国总额）、L611–624（静态 `CAT_SHARES`）、L626–659（静态 `TREND_MODES`）、L770–779（跨期混拼渲染） | 离线原型按用户指令保持只读（见第四节）；在 `ADR-008` 第 4 节与《实施计划》第 4.1 节确立生产单快照硬不变量、缺项诚实展示规则及 `max(hs) <= totals` / 原始美元复算自动化验收门禁 |
+| **P0 #2：`sameWindowTrend` 统计口径与双版本重放契约** | `packages/shared/src/types.ts` L210–222 / L332–386；`packages/shared/src/trade.ts` L4 / L123–135 / L1188–1281；`packages/shared/src/trade-report.ts` L148–207 / L301–551；`apps/api/src/trade.ts` L500–709（`syncUntouchedSnapshotsStmt` 两 `json_set` 分支与暂存发布）、L2083–2241（`productSumsByMonth`）、L2677–2764（`buildAnnualTrend`）、L3178–3224（单月 `snap.trend`）、L3438–3552（`getTradeOverview`）；`scripts/sync-trade-release-to-d1.mjs` L27–32 / L439–483；`trade-sync-d1.test.ts` L215–269 / L904–989 | 修正共享类型文件路径为 `packages/shared/src/types.ts`；在 `ADR-008` 第 4 节与《实施计划》第 4.4 节定稿 `releaseId + trendReleaseId/trendAnchorPeriod` 双标识不可变重放契约、R1→R2→R3 连续发布验收表、完整年/同期完整/缺月/分母为零/单点/旧快照降级全口径、双 `json_set` 分支与旧窗口清理、普通/暂存/重试/`rows_read=1` 边界，并严格区分 85 KB 同步脚本内联 SQL 预算与 Worker 绑定参数执行 |
+| **P0 #3：生产 ITEI 样式 1024 px & 390 px 顶栏验收** | `app-header.tsx:53-136`、`logo.tsx:11-13`、`button.tsx:10-36`、`itei-utilities.css:35-40`、`itei-theme.css:124-129`；无头 Chromium 生产样式内存探针复现基线失败（`1024 px` `nav=685px`, `title=95/98px`；`390 px` 三图标 `title=158/200px`），并验证纯 Tailwind 方案 36/36 全绿；核实原型 L461 / L1000–1014 `#measure-badge` 虚假通过缺陷 | 在 `ADR-008` 第 1 节与《实施计划》第 2.2 节固化精确 Tailwind 类名（零任意值）与 36 组探针实测数据表，明确生产 Vite/Playwright 阶段须用真实 DOM 测量复验（见第五节） |
+| **P0 #4：注册路由、共享高亮与旧链接/HashRouter 锚点** | `registrations/index.tsx:271-286`（`tab > subkind > channel > id > q`、`reg-gd-*`/`innov:*` 缺口与 L442/L1128 细节）；`router.tsx:40-221`；`issue.ts:255,305,331,341`；`system-v3.ts:739`；`search-index.ts:128,441,463,485,551,680,706,731`；`products/reports/policies/technologies/product-detail/enterprise-detail/markets/statistic-detail/design/data-tab/report-detail` 与 `v2-seed.ts` 全仓扫描 | 在 `ADR-008` 第 1 节与《实施计划》第 2.3–2.5 节定稿共享 `resolveRegistrationTab` + `resolveActiveNavKey` 算法、全量验收路径、HashRouter 锚点安全规范与逐行旧链接清单（明确保护 `V2_SEED_STATISTICS` SHA-256 字节锁） |
+| **P0 #5：搜索六域映射、全页前 8、严格标识符与防串数** | `search-scopes.ts`、`search-index.ts:91-134,210-273,906-960`、`pages/search/index.tsx:18-45,431-502`、`header-search-dialog.tsx:100-240`、`scoped-search-bar.tsx:93-473`、`queries.ts:105-113`（`keepPreviousData`）、`reg-store.ts:751`、`special_reviews.json`（`CQZ/CSZ/JSZ/JQZ/CQTS`）、`mri_udi.json`（5 条前导零 UDI）、`registration.ts:266-357`（`normalizeRegNo`） | 在 `ADR-008` 第 3 节与《实施计划》第 3.1–3.3 节定稿 `kind + subkind -> V3.0 域` 全映射、`UnifiedSearchHit.subkind`、全页前 8 DOM ID 断言、召回 vs 全库计数口径、正反例齐全的 `identifier-matcher.ts`、150 ms 防抖内回车实时提交与 `keepPreviousData` 串数阻断 |
+| **P0 #6：重排 4 批实施与全仓 46 份真实测试矩阵** | 实盘点 `apps/web/tests/`（16）、`apps/web/e2e/`（9，含 `06` L105–113、`07` L195–326、`08` L16–309、`09` L348–487）、`apps/api/tests/`（14）、`packages/shared/tests/`（7）；`CLAUDE.md` L28 | 彻底替换“全量 10 份”错误表述；在《实施计划》第五、六节输出全仓 46 份真实测试影响矩阵（分“须修改断言 / 保持原契约回归 / 新增缺失验收”），将失效断言移入引起变化的同一批次并把贸易新锚点链接归入 Batch 3 消除悬空锚点 |
+| **第三部分 7 项工程边界** | Word V3.0 33 项原表；`table.tsx:29` 斑马纹与 `data-table.tsx:184-315` 双 DOM ID；`04-a11y.spec.ts:52` `aria-busy`；`statista-figure.tsx:126-131` CSV 缺溯源；`trade/index.tsx:93-170` 加载闪现与 404 子态；`demo-api.ts:1743-1799` 离线现状；`trade.ts:3178-3224` 单月 `snap.trend` | 全部合并落盘至 `ADR-008` 与《实施计划》第二、三、四节（含 `56.64155/48.21845/104.86/8.4231` 与 `64.64 - 40.22 = 24.42` 精确算例、六态与离线默认旅程、税号行内展开无逐伙伴美元边界、无 `aria-busy` 视口懒加载与离屏 4-SVG A4 导出） |
 
-## 五、本轮分批提交台账与产出清单
+## 四、离线原型只读核验记录（未改写文件说明）
 
-### Git 分批提交台账（分支 `docs/v3-nav-and-trade-layout`，起点 `origin/feat/reg-admission` @ `008432c`）
+按用户最终指令（“本次只完成实施方案合并。提交给我审阅的产物为修订后的 ADR-008、实施计划和工作记录。业务源码、测试和原型仅供只读核对”），`261202-MDES-SiteMap/docs/MDES_V3布局与导航终版评审图.html`（共 1,235 行）在本轮**严格保持只读未改动**。以下为逐行核验确认的全部缺陷，均已转化为生产方案硬约束与后续工程验收门槛：
+
+1. **跨期间混数（L587–659、L770–779、L857、L946–972）**：`PERIOD_DATA["2024-01"]` 进口额为 `0.2038` 亿美元，但 `HS_DATA`、`CAT_SHARES` 与 `TREND_MODES` 未按期间索引，切到 `2024-01` 时仍渲染 `2026-10` 税号（`38221900` 进口 `14.8240` 亿美元，7/8 行超过全国总额）、`2026-10` 类别（IVD `21.7938` 亿美元）与 `2026` 趋势文案 → 生产约束见《实施计划》第 4.1 节。
+2. **测量徽章虚假通过（L461、L1000–1014）**：`#measure-badge` 写死 `class="badge ok"`；`<1024 px` 分支（L1003–1006）不测 `scrollWidth` 直接写“零溢出”；`≥1024 px` 分支（L1011–1013）即便 `clipped === true` 仍无条件写“实测通过” → 生产验收改由 Playwright 真实 DOM 测量把关。
+3. **点击 Disclosure 后焦点跌落 `BODY`（L781、L1124–1191、L1077–1079）**：`renderFrame()` 以 `frame.innerHTML = ...` 整块重建 DOM，点击 `[data-nav-toggle]` 等按钮后原节点卸载导致焦点跌落 `document.body`，关闭搜索弹层也未归还焦点 → 生产约束见《实施计划》第 2.4 节（稳定触发器 DOM + 焦点归位）。
+4. **搜索正则三项可复现缺陷与死控件（L1024–1056、L673/L916、L864）**：`cleanHs` 匹配任意 8 位数字导致 `20261202` 误判为税号（L1032）；`/^CQZ\d{7,}$/i`（L1029）漏判真实受理号 `CSZ2600358` / `JSZ2600047` / `JQZ2600273`；`/联影/`（L1040）无锚定子串把宽泛词“联影”误判为精确企业直达；分页 `<select>` 未切片、除税号外页签无交互 → 生产约束见《实施计划》第 3.3 节与第 4.2 节。
+
+## 五、本轮实际运行的验证与必须留待生产代码阶段验证的项目
+
+### 5.1 本轮实际执行的检查与结果
+
+| 检查项 | 执行方式与对象 | 实际结果 |
+| --- | --- | --- |
+| 仓库状态与提交链核验 | `git status -sb`、`git log -n 5 --oneline`（`mdes-platform`） | 起始 HEAD 为 `b77fcb4`，基线 `008432c`，三个历史文档提交 `2799aab` / `29d7463` / `b77fcb4` 完整保留 |
+| V3.0 Word 原件指标表抽取 | Python `zipfile + xml.etree` 解析 `医疗器械产业数据系统指标体系_V3.0_简报及三级指标解释.docx` 全部 33 行 | 核实一期 `√` 9 项、`部分` 1 项（`23`）、`—` 23 项（含 `06`、`14–16`） |
+| 生产 ITEI 样式顶栏无头 Chromium 内存探针 | Playwright 无头 Chromium 运行临时探针脚本（`scratch/probe-header-1024.mjs`，**生产样式内存探针，非离线 HTML 原型**），加载真实 `tokens.css` 与 `itei-logo.png`，测 `1440/1280/1200/1024/768/390 px` × 浅深主题 × 微软雅黑/黑体/宋体 | 基线复现失败（`1024 px` `nav=685px, title=95/98px`；`390 px` `title=158/200px`）；目标纯 Tailwind 类方案 **36/36 通过（`FAILS=0`）** |
+| 全仓源码、数据与 46 份测试只读核验 | 逐文件核查 `types.ts`、`trade.ts`、`trade-report.ts`、`sync-trade-release-to-d1.mjs`、`demo-api.ts`、`router.tsx`、`registrations/index.tsx`、`search-index.ts`、`special_reviews.json`、`mri_udi.json` 及全部 46 份测试文件 | 形成精确行号证据并全部关闭进 `ADR-008` 与《实施计划》 |
+| 交付文档一致性、副本比对与只读保护检查 | 核对 3 份文档口径一致、逐字节校验两份工作记录副本、校验 `git status`/`git diff --stat` 与原型文件时间戳未变 | 仅 3 份文档修改且两份工作记录逐字节一致；业务源码、测试、历史提交与原型 HTML 零改动 |
+
+### 5.2 仍须在生产代码实施阶段（Impl Batch 1–4）验证的项目
+
+以下项目因本轮不改动业务代码与原型，**尚未在真实生产应用中实测通过**，须在后续编码执行阶段逐项跑通验证：
+
+1. **生产顶栏与外框真实渲染（Batch 1 / Batch 4）**：在真实 Vite 构建与 Playwright 浏览器下复验 `1440 / 1280 / 1200 / 1024 / 768 / 390 px` 浅深双主题零标题截断、零换行、零碰撞、零横向溢出；实测 Disclosure 触发器 DOM 稳定与 `Tab`/`Shift+Tab`/`Escape`/外部点击/同路径换 query 焦点流；实测 `<1024 px` 菜单抽屉直达 14 公开入口及 `/admin`、`/system`、`/statistics`；实测 `AdminShell` `handle.title`/`max-w-content`、`/observations` 重定向、`/__design` 与 HashRouter `#main`/章节/贸易锚点不 404。
+2. **统一搜索、六域与防竞态实测（Batch 2）**：在真实 API 与前端单测/E2E 中验证 `UnifiedSearchHit.subkind`、`UPPER(acceptance_or_batch_no)`、`identifier-matcher.ts` 全套正反例（`20261202` 拒绝、`CSZ2600358`/`JSZ2600047`/`JQZ2600273` 命中、前导零 UDI、`normalizeRegNo`、宽泛 `"联影"` 不误跳）、`150 ms` 防抖内回车实时提交、`keepPreviousData` 防串数以及全页前 8 个 `[id^="search-hit-"]` 元素 ID 断言。
+3. **贸易工作台、双版本重放与视口懒加载实测（Batch 3）**：在真实 D1/SQLite 适配与前端单测/E2E 中验证 `sameWindowTrend` 全部边界条件、R1→R2→R3 连续发布双标识不可变重放、两个 `json_set` 分支与普通/暂存/失败回滚路径、`rows_read === 1`、`trade-sync-d1.test.ts` `<= 85 KB`、跨阈值 KPI 算例、贸易六态与 404 三子态、税号行内展开（桌面斑马纹与 `colSpan`、390 px 卡内展开、唯一面板 ID、预分页全量 CSV）、图卡 CSV/SVG/PNG 溯源、未入视口占位不阻塞 `aria-busy` 与零重复 `echarts.init`、未滚动即离屏导出 4-SVG A4、以及单月 `snap.trend` 文案。
+4. **全仓五步总门禁与离线构建（Batch 4）**：串行通过 `npm run tokens:check -w @mdes/web`、`npm test`（全部 46 份中的单测）、`npm run build`、`npm run build:demo -w @mdes/web`（含离线 `mdes-demo.html` HashRouter 与贸易默认旅程复测）、`npm run e2e`（含 `04-a11y.spec.ts` 140 项与 `09-registration-parsing-udi.spec.ts` 全绿），并产出 `1440 / 1024 / 768 / 390` 浅深截图自查。
+
+## 六、历史提交台账（`docs/v3-nav-and-trade-layout`，已保留不重写）
 
 | 批次 | 提交内容与文件 | Commit SHA |
 | --- | --- | --- |
 | Batch 1 | `docs(adr): 新增 ADR-008 承接 ADR-007 并定型 V3.0 导航、统一检索与贸易工作台架构`（`docs/decisions/ADR-008-v3-navigation-and-trade-workspace.md`） | `2799aab` |
 | Batch 2 | `docs(plan): 重写基于 008432c 的 V3.0 导航、统一检索与贸易工作台实施方案`（`docs/MDES_V3布局导航与贸易工作台重构方案与实施计划.md`） | `29d7463` |
-| Batch 3 | `docs(worklog): 落盘基于 008432c 的 V3.0 布局导航与贸易工作台评审与重构工作记录`（`docs/MDES_V3布局导航与贸易工作台评审与重构工作记录.md`） | 本提交 |
-
-### 外部规划目录同步产物（`261202-MDES-SiteMap/docs/`）
-
-- `MDES_V3顶栏导航三方案对比图.html`：评审过程用于直观对比三套 V3.0 顶栏方案与首屏余量的离线交互页。
-- `MDES_V3布局与导航终版评审图.html`：按两轮共 9 项定案同步更新的终版离线交互原型，覆盖 8 槽单行顶栏（含 `?tab=guideline` 互斥高亮）、`<1024 px` 顶栏菜单抽屉、无下拉统一搜索（含 `90181310` / `06971576830336` / `CQZ2400150` / `国械注准20223061141` / `GB 9706.233-2020` 直达演示）、贸易工作台首屏查询与单税号伙伴展开、11 大类降序横条及三模式趋势图。
-- `MDES_V3布局导航与贸易工作台评审与重构工作记录.md`：本工作记录的同步副本。
-
-## 六、下阶段代码落地验收清单
-
-基于 `origin/feat/reg-admission`（`008432c`）启动工程分支 `feat/v3-nav-and-trade-workspace` 并完成 [重构方案与实施计划](./MDES_V3布局导航与贸易工作台重构方案与实施计划.md) 中的 Impl Batch 1–4 后，按以下条件验收收口：
-
-1. **导航与无障碍**：桌面 `1440 px` 与 `1024 px` 下 8 槽单行无换行、无标题截断；5 处 Disclosure 面板键盘 `Tab` 遍历顺畅、`Escape` 焦回触发按钮；`/regulation/registrations?tab=guideline` 与 `?subkind=guideline` 唯一高亮“政策监管”；`768 px` 与 `390 px` 无底部 TabBar、顶栏菜单抽屉直达 14 公开目的地且零横向溢出。
-2. **搜索、`reg_hits` 拆域与跨页口径**：搜索弹层无搜前范围下拉；输入 `90181310`、`06971576830336`、`CQZ2400150`、`国械注准20223061141`、`GB 9706.233-2020`、`uMR Jupiter` 均直达目标实体或触发纠偏；`/search` 中创新/优先 `reg_hits` 归“注册准入”、UDI 归“产品”且全部结果前 8 保留 `uMR Jupiter / uMR 880`；首页 56 件创新读数进锁版统计页，创新轮播进 `?tab=innovation&stage=approved`。
-3. **贸易研究工作台与行内展开一致性**：`1920×1080` 首屏露出搜索框及至少 3 行税号、`1440×900` 首屏可用搜索框；单税号行内展开显示前三位伙伴与集中度（与注册页行内展开一致）；11 大类以占比降序横条呈现；趋势图完整年与历年同期切换无假性断崖；筛选期间图表不卸载、加载态不闪现静态基准、筛选明细 CSV 导出全部命中行。
-4. **工程门禁全绿**：串行通过 `npm run tokens:check -w @mdes/web`、`npm test`、`npm run build`、`npm run build:demo -w @mdes/web`、`npm run e2e`（含 `style-rules.test.ts`、`copy-cleanliness.test.ts`、`reg-portal-and-demo.test.tsx`、`04-a11y.spec.ts` 与 `09-registration-parsing-udi.spec.ts` 全绿）。
+| Batch 3 | `docs(worklog): 落盘基于 008432c 的 V3.0 布局导航与贸易工作台评审与重构工作记录`（`docs/MDES_V3布局导航与贸易工作台评审与重构工作记录.md`） | `b77fcb4` |
+| 第三轮复审合并修订 | 原地修订上述 3 份文档并同步 `261202-MDES-SiteMap/docs/` 工作记录副本 | 工作区未提交（待审阅） |
