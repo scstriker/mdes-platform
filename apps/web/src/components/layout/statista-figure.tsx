@@ -61,6 +61,8 @@ export type StatistaFigureProps = {
   exportName?: string;
   /** 权威数据来源说明 */
   source: string;
+  /** 可选的简明页面来源；导出继续使用完整 source。 */
+  displaySource?: string;
   /** 一句话统计口径或对账核验说明 */
   note?: string;
   className?: string;
@@ -84,6 +86,7 @@ export function StatistaFigure({
   tableRows,
   exportName = "mdes-figure",
   source,
+  displaySource,
   note,
   className,
 }: StatistaFigureProps) {
@@ -225,7 +228,7 @@ export function StatistaFigure({
       <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-border bg-surface-sunken px-4 py-2.5 caption text-ink-muted md:px-5">
         <div className="min-w-0 basis-48 flex-1">
           <span className="font-semibold text-ink">数据来源：</span>
-          <span>{source}</span>
+          <span>{displaySource ?? source}</span>
           {note && <span> · 注：{note}</span>}
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
