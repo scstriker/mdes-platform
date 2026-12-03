@@ -928,7 +928,7 @@ describe("Batch 3 公共原语（TDD）", () => {
       expect(figcaption.findAll((n) => n.getAttribute("role") === "menu" || n.getAttribute("role") === "menuitem")).toHaveLength(0);
       expect(figcaption.find((n) => n.getAllText().includes("导出数据(CSV)"))).toBeUndefined();
 
-      // 4) 点击展开后呈现语义化 <ul><li><button>（SVG / PNG / CSV），无 role="menu"
+      // 4) 点击展开后呈现语义化 <ul><li><button>（高清图片 / 出版矢量图 / 本图统计数据），无 role="menu"
       await act(async () => {
         env.click(downloadBtn);
       });
@@ -938,9 +938,9 @@ describe("Batch 3 公共原语（TDD）", () => {
       expect(panel.find((n) => n.tagName === "UL")).toBeDefined();
       expect(panel.findAll((n) => n.getAttribute("role") === "menu" || n.getAttribute("role") === "menuitem")).toHaveLength(0);
 
-      const svgBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("SVG"))!;
-      const pngBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("PNG"))!;
-      const csvBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("CSV"))!;
+      const svgBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载出版矢量图"))!;
+      const pngBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载高清图片"))!;
+      const csvBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载本图统计数据"))!;
       expect(svgBtn).toBeDefined();
       expect(pngBtn).toBeDefined();
       expect(csvBtn).toBeDefined();
@@ -967,7 +967,7 @@ describe("Batch 3 公共原语（TDD）", () => {
       await act(async () => {
         env.click(downloadBtn);
       });
-      const csvBtn2 = figcaption.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("CSV"))!;
+      const csvBtn2 = figcaption.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载本图统计数据"))!;
       await act(async () => {
         env.click(csvBtn2);
       });
@@ -1026,7 +1026,7 @@ describe("Batch 3 公共原语（TDD）", () => {
       await act(async () => {
         env.click(downloadBtn);
       });
-      const csvBtn = figcaption.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("CSV"))!;
+      const csvBtn = figcaption.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载本图统计数据"))!;
       await act(async () => {
         env.click(csvBtn);
       });
@@ -1076,11 +1076,11 @@ describe("Batch 3 公共原语（TDD）", () => {
       });
 
       const panel = figcaption.find((n) => n.getAttribute("data-slot") === "figure-download-menu")!;
-      expect(panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("SVG"))).toBeDefined();
-      expect(panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("PNG"))).toBeDefined();
-      expect(panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("CSV"))).toBeUndefined();
+      expect(panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载出版矢量图"))).toBeDefined();
+      expect(panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载高清图片"))).toBeDefined();
+      expect(panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载本图统计数据"))).toBeUndefined();
 
-      const svgBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("SVG"))!;
+      const svgBtn = panel.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("下载出版矢量图"))!;
       await act(async () => {
         env.click(svgBtn);
         await Promise.resolve();

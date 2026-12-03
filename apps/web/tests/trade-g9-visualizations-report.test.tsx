@@ -12,6 +12,7 @@ import {
 } from "@mdes/shared";
 import { api, ApiError } from "../src/lib/api";
 import { queryKeys } from "../src/lib/api/queries";
+import "../src/lib/charts/echarts";
 import type { ChartTheme } from "../src/lib/charts/theme";
 import TradePage from "../src/pages/trade";
 import {
@@ -22,6 +23,8 @@ import {
   filterAnnualTrendByYearRange,
   LiveTradeView,
 } from "../src/pages/trade/live-trade-view";
+import { buildCr3ChartOption } from "../src/pages/trade/trade-chart-options";
+import { buildTradeBriefing } from "../src/pages/trade/trade-briefing";
 import {
   buildFilteredTradeCsv,
   generateTradeReportHtmlFromSnapshot,
@@ -455,8 +458,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量、三模式趋势、六态隔离与离屏报告导出", () => {
-  it("图 2 改用 11 大类降序横向条形图，图 1 完整自然年脱离非完整当年且历年同期支持空心断连与缺月提示", () => {
+describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量、双联走势、六态隔离与离屏报告导出", () => {
+  it("图 2 改用 11 大类降序横向条形图，图 1 双联走势防呆剔除非完整年份，图 4 集中度仅悬停展示前三伙伴", () => {
     // 1. 11 大类降序横向条形图（取代饼图）
     const shareBarOpt = buildCategoryShareBarOption(
       MOCK_THEME,
@@ -469,43 +472,45 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     expect(firstSeries?.type).toBe("bar");
     expect((shareBarOpt.yAxis as { data: string[] }).data).toEqual(["医用诊断装备", "低值医用耗材"]);
 
-    // 2. 完整自然年折线仅连 isPartial === false 点，2026-YTD-10 脱离折线
+    // 2. 完整自然年上下双联走势仅保留 isPartial === false 年份，2026-YTD-10 彻底防呆剔除
     const annualOpt = buildAnnualTrendOption(MOCK_THEME, SAMPLE_G9_SNAP.annualTrend);
-    expect((annualOpt.xAxis as { data: string[] }).data).toEqual(["2022", "2023", "2024", "2025"]);
-    expect((annualOpt.xAxis as { data: string[] }).data).not.toContain("2026-YTD-10");
+    const annualXAxes = annualOpt.xAxis as Array<{ data: string[] }>;
+    expect(Array.isArray(annualXAxes)).toBe(true);
+    expect(annualXAxes[1]?.data).toEqual(["2022年", "2023年", "2024年", "2025年"]);
+    expect(annualXAxes[1]?.data).not.toContain("2026-YTD-10");
+    expect((annualOpt.series as Array<{ name?: string }>).some((s) => s.name === "出口同比(%)")).toBe(true);
 
-    // 3. 历年同期：缺月点在折线中置 null 断连，并单独生成空心圆点与缺月悬停提示
+    // 3. 历年同期双联走势防呆剔除缺月年份（isPartial === true），只保留完整可比窗口年份
     const swOpt = buildSameWindowTrendOption(MOCK_THEME, SAMPLE_SAME_WINDOW);
-    const swSeries = swOpt.series as Array<{
-      type?: string;
-      connectNulls?: boolean;
-      symbol?: string;
-      data?: Array<number | null>;
-    }>;
-    const lineExport = swSeries.find((s) => s.type === "line");
-    const scatterExport = swSeries.find((s) => s.type === "scatter");
-    expect(lineExport?.connectNulls).toBe(false);
-    expect(lineExport?.data?.[0]).toBeNull();
-    expect(lineExport?.data?.[1]).toBeTypeOf("number");
-    expect(scatterExport?.symbol).toBe("emptyCircle");
-    expect(scatterExport?.data?.[0]).toBeTypeOf("number");
-    expect(scatterExport?.data?.[1]).toBeNull();
+    const swXAxes = swOpt.xAxis as Array<{ data: string[] }>;
+    expect(Array.isArray(swXAxes)).toBe(true);
+    expect(swXAxes[1]?.data).toEqual(["2025年1–10月", "2026年1–10月"]);
+    expect(swXAxes[1]?.data).not.toContain("2024年1–10月");
 
     const tooltipFormatter = (swOpt.tooltip as { formatter?: (p: unknown) => string })?.formatter;
     expect(tooltipFormatter).toBeTypeOf("function");
-    const missingTooltip = tooltipFormatter!([
-      { dataIndex: 0, seriesName: "出口额(亿美元)", value: 0.7, marker: "•" },
+    const validTooltip = tooltipFormatter!([
+      { dataIndex: 0, seriesName: "出口额(亿美元)", value: 0.78, marker: "•" },
     ]);
-    expect(missingTooltip).toContain("缺 2024-02");
+    expect(validTooltip).toContain("2025年1–10月");
 
-    // 4. 结构排名与年份过滤保持正确
+    // 4. 集中度柱末仅显示百分比（不放国家名称），前三伙伴收敛至悬停提示
+    const cr3Opt = buildCr3ChartOption(MOCK_THEME, SAMPLE_G9_SNAP.categories, "import");
+    const cr3Series = (cr3Opt.series as Array<{ label?: { formatter?: (p: { dataIndex: number }) => string }; data?: unknown[] }>)[0];
+    const cr3Raw = JSON.stringify(cr3Series?.data ?? []);
+    expect(cr3Raw).not.toContain("美国");
+    const cr3Tip = (cr3Opt.tooltip as { formatter?: (p: unknown) => string })?.formatter?.([{ dataIndex: 0 }]) ?? "";
+    expect(cr3Tip).toContain("100.0%");
+    expect(cr3Tip).toContain("美国");
+
+    // 5. 结构排名与年份过滤保持正确
     const regionOpt = buildStructureRankingOption(MOCK_THEME, SAMPLE_G9_SNAP, "regions", "export");
     expect(JSON.stringify(regionOpt)).toContain("上海市");
     const filtered = filterAnnualTrendByYearRange(SAMPLE_G9_SNAP.annualTrend, 2023, 2025);
     expect(filtered.map((p) => p.period)).toEqual(["2023", "2024", "2025"]);
   });
 
-  it("单快照硬不变量、跨阈值 KPI 精度（56.64/48.22/104.86/+8.4231）、新阅读顺序与默认折叠溯源区", () => {
+  it("单快照硬不变量、无千分位 2 位小数核心公报、四段式栏目顺序与默认收起明细台", () => {
     const crossThresholdSnap: TradeOverviewPublished = {
       ...SAMPLE_G9_SNAP,
       totals: {
@@ -537,50 +542,54 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
       </MemoryRouter>,
     );
 
-    // 跨阈值 KPI 精度与历史锁定版本标签
+    // 统一无千分位 2 位小数公报句与历史锁定版本标签
+    expect(html).toContain('data-testid="trade-core-insight"');
     expect(html).toContain("104.86");
     expect(html).toContain("56.64");
     expect(html).toContain("48.22");
-    expect(html).toContain("+8.4231");
+    expect(html).toContain("8.42");
     expect(html).toContain("历史锁定版本");
     expect(html).toContain('data-testid="btn-trade-export-menu"');
-    // 390px 窄屏响应：核心观察与页内锚点小屏上下堆叠，宽屏同行并排
-    expect(html).toContain("flex flex-col gap-3 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between");
+    expect(html).toContain('data-testid="btn-trade-period-picker"');
 
-    // 阅读顺序：查询台 (#trade-query) → 四维图表 (#trade-figures) → 态势研判 (#trade-analysis) → 折叠溯源 (#trade-source)
-    const idxQuery = html.indexOf('id="trade-query"');
+    // 四段式阅读顺序：01 走势 (#trade-trend) → 02 结构 (#trade-figures) → 03 明细查询 (#trade-query) → 04 态势研判 (#trade-analysis)，无 #trade-source
+    const idxTrend = html.indexOf('id="trade-trend"');
     const idxFigures = html.indexOf('id="trade-figures"');
+    const idxQuery = html.indexOf('id="trade-query"');
     const idxAnalysis = html.indexOf('id="trade-analysis"');
-    const idxSource = html.indexOf('id="trade-source"');
-    expect(idxQuery).toBeGreaterThan(-1);
-    expect(idxFigures).toBeGreaterThan(idxQuery);
-    expect(idxAnalysis).toBeGreaterThan(idxFigures);
-    expect(idxSource).toBeGreaterThan(idxAnalysis);
+    expect(idxTrend).toBeGreaterThan(-1);
+    expect(idxFigures).toBeGreaterThan(idxTrend);
+    expect(idxQuery).toBeGreaterThan(idxFigures);
+    expect(idxAnalysis).toBeGreaterThan(idxQuery);
+    expect(html).not.toContain('id="trade-source"');
 
-    // 默认激活 hs 8 位海关税号页签，图表含 #fig-trade-category-share（已移除 donut）
-    expect(html).toContain('id="trade-dir-tab-hs"');
-    expect(html).toContain('id="trade-dir-panel-hs"');
+    // 图卡完整挂载（已移除 donut）
     expect(html).toContain('id="fig-trade-trend"');
     expect(html).toContain('id="fig-trade-category-share"');
     expect(html).not.toContain('id="fig-trade-category-donut"');
     expect(html).toContain('id="fig-trade-structure-ranking"');
     expect(html).toContain('id="fig-trade-concentration"');
 
-    // 三模式趋势按钮与非完整当年独立信息条
-    expect(html).toContain("完整自然年");
-    expect(html).toContain("历年同期（1–10月）");
-    expect(html).toContain("期内月度");
-    expect(html).toContain('data-testid="trade-partial-year-strip"');
-    expect(html).toContain("2026-YTD-10");
+    // 趋势切换仅保留「按年度 / 按月度」，不暴露「历年同期」与非完整当年信息条
+    expect(html).toContain("按年度");
+    expect(html).toContain("按月度");
+    expect(html).not.toContain("历年同期");
+    expect(html).not.toContain('data-testid="trade-partial-year-strip"');
 
-    // 溯源区默认折叠且承载 releaseId / trendReleaseId / trendAnchorPeriod
-    expect(html).toMatch(/<details id="trade-source"[^>]*>/);
-    expect(html).not.toMatch(/<details id="trade-source"[^>]*\bopen(?:=""|\b)/);
-    expect(html).toContain(SAMPLE_G9_SNAP.releaseId);
-    expect(html).toContain(SAMPLE_G9_SNAP.trendReleaseId!);
-    expect(html).toContain(SAMPLE_G9_SNAP.trendAnchorPeriod!);
+    // 03 明细查询默认收起（不直接铺出长表格）
+    expect(html).toContain('data-testid="btn-trade-query-toggle"');
+    expect(html).toContain("展开查询");
+    expect(html).not.toContain('id="trade-dir-panel-hs"');
 
-    // 搜索关键词期间四维图表保持挂载不卸载
+    // 04 态势研判为平实 4 条加粗简报且无英文缩写 CR3，附下载简报按钮
+    expect(html).toContain('data-testid="trade-narrative-summary"');
+    expect(html).toContain('data-testid="btn-trade-briefing-download"');
+    expect(html).toContain("一、总体规模：");
+    expect(html).not.toContain("CR3");
+    const briefing = buildTradeBriefing(crossThresholdSnap);
+    expect(briefing.items.length).toBeGreaterThanOrEqual(3);
+
+    // 携带搜索关键词 ?q=90181100 时自动展开明细查询台且四张图卡保持挂载不卸载
     const filteredHtml = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/trade?period=2024&q=90181100"]}>
         <LiveTradeView snap={SAMPLE_G9_SNAP} />
@@ -588,30 +597,32 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     );
     expect(filteredHtml).toContain('id="fig-trade-trend"');
     expect(filteredHtml).toContain('id="fig-trade-category-share"');
+    expect(filteredHtml).toContain('id="trade-dir-tab-hs"');
+    expect(filteredHtml).toContain('id="trade-dir-panel-hs"');
     expect(filteredHtml).toContain("90181100");
-    expect(filteredHtml).toContain("+25.0%");
+    expect(filteredHtml).toContain("心电图记录仪");
   });
 
-  it("旧快照缺 sameWindowTrend 或不足 2 点时自动隐藏「历年同期」；锁版空 hsItems 诚实提示绝不借静态基准填充", () => {
+  it("旧快照缺 sameWindowTrend 与空 hsItems 时诚实提示绝不借静态基准填充", () => {
     const legacySnap: TradeOverviewPublished = {
       ...SAMPLE_G9_SNAP,
       sameWindowTrend: null,
       hsItems: [],
     };
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/trade?period=2024"]}>
+      <MemoryRouter initialEntries={["/trade?period=2024#trade-query"]}>
         <LiveTradeView snap={legacySnap} isLockedRelease />
       </MemoryRouter>,
     );
     expect(html).not.toContain("历年同期");
-    expect(html).toContain("完整自然年");
-    expect(html).toContain("期内月度");
-    expect(html).toContain("绝不混入静态基准数据");
+    expect(html).toContain("按年度");
+    expect(html).toContain("按月度");
+    expect(html).toContain("本期暂无商品税号明细数据");
     expect(html).not.toContain("9022.3000");
     expect(html).not.toContain("CT 球管");
   });
 
-  it("单月所选 snap.trend 文案准确区分 M > 1 逐月走势（含缺月注）与 M === 1 单月读数", () => {
+  it("单月所选 snap.trend 文案准确区分 M > 1 逐月走势与 M === 1 单月规模读数", () => {
     const ytdMaySnap: TradeOverviewPublished = {
       ...SAMPLE_G9_SNAP,
       period: "2024-05",
@@ -629,8 +640,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
         <LiveTradeView snap={ytdMaySnap} />
       </MemoryRouter>,
     );
-    expect(mayHtml).toContain("2024 年 1–5 月逐月走势");
-    expect(mayHtml).toContain("缺 2024-03");
+    expect(mayHtml).toContain("2024 年 1—5 月医疗器械月度进出口与增速走势");
 
     const janSnap: TradeOverviewPublished = {
       ...SAMPLE_G9_SNAP,
@@ -646,7 +656,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
         <LiveTradeView snap={janSnap} />
       </MemoryRouter>,
     );
-    expect(janHtml).toContain("2024 年 1 月单月读数");
+    expect(janHtml).toContain("2024 年 1 月医疗器械进出口规模与增速");
   });
 
   it("分页前全量筛选明细 CSV（buildFilteredTradeCsv）导出超过每页 12 条的全部命中，仅第 0 字节含唯一 UTF-8 BOM 并附 # 溯源首部", () => {

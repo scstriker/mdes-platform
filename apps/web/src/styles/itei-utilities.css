@@ -31,6 +31,14 @@
   clip-path: polygon(var(--slash) 0, 100% 0, 100% 100%, 0 100%);
 }
 
+/* 紧凑单行刊头主标题：28px，明确高于 20px 栏目章头且与同行 15px 导语比例协调 */
+@utility title-page-compact {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
 /* AppHeader 标题：title-section 语义缩到 20px（AppHeader README） */
 @utility title-header {
   font-family: var(--font-sans);

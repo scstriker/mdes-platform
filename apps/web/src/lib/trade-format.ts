@@ -50,3 +50,81 @@ export function formatQtyStat(q: TradeQuantityStat): string {
   if (q.value === null) return q.unit === "MIXED" ? "跨单位不可加总" : "—";
   return `${q.value.toLocaleString("zh-CN")}${q.unit ? ` ${q.unit}` : ""}`;
 }
+
+export type TradePeriodKind = "year" | "ytd" | "quarter" | "month";
+
+export const TRADE_PERIOD_KIND_OPTIONS: readonly { key: TradePeriodKind; label: string }[] = [
+  { key: "year", label: "年度" },
+  { key: "ytd", label: "累计" },
+  { key: "quarter", label: "季度" },
+  { key: "month", label: "单月" },
+];
+
+export function classifyTradePeriod(period: string): TradePeriodKind {
+  const p = period.trim();
+  if (/^\d{4}$/.test(p)) return "year";
+  if (/^\d{4}-YTD-(0[1-9]|1[0-2])$/.test(p)) return "ytd";
+  if (/^\d{4}-Q[1-4]$/.test(p)) return "quarter";
+  return "month";
+}
+
+export function formatTradePeriodLabel(period: string): string {
+  const p = period.trim();
+  if (/^\d{4}$/.test(p)) {
+    return `${p}年全年`;
+  }
+  const ytdMatch = /^(\d{4})-YTD-(0[1-9]|1[0-2])$/.exec(p);
+  if (ytdMatch) {
+    const endMonth = Number(ytdMatch[2]);
+    return endMonth === 1 ? `${ytdMatch[1]}年1月（累计）` : `${ytdMatch[1]}年1–${endMonth}月（累计）`;
+  }
+  const qMatch = /^(\d{4})-Q([1-4])$/.exec(p);
+  if (qMatch) {
+    return `${qMatch[1]}年第${qMatch[2]}季度`;
+  }
+  const mMatch = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(p);
+  if (mMatch) {
+    return `${mMatch[1]}年${mMatch[2]}月`;
+  }
+  return p;
+}
+
+/**
+ * 将已发布期间按「年度 / 累计 / 季度 / 单月」四类拆桶并倒序（最新在前）排列；
+ * 累计桶自动过滤与单月完全等价的 YTD-01 及与完整年完全等价的 YTD-12（若当前停留该期间则保底保留）。
+ */
+export function groupTradePeriodsByKind(
+  periods: readonly string[],
+  currentPeriod?: string,
+): Record<TradePeriodKind, string[]> {
+  const unique = [...new Set(periods.map((p) => p.trim()).filter(Boolean))];
+  if (currentPeriod && currentPeriod.trim() && !unique.includes(currentPeriod.trim())) {
+    unique.push(currentPeriod.trim());
+  }
+  const periodSet = new Set(unique);
+  const current = currentPeriod?.trim() ?? "";
+
+  const buckets: Record<TradePeriodKind, string[]> = {
+    year: [],
+    ytd: [],
+    quarter: [],
+    month: [],
+  };
+
+  for (const p of unique) {
+    const kind = classifyTradePeriod(p);
+    if (kind === "ytd" && p !== current) {
+      const m = /^(\d{4})-YTD-(0[1-9]|1[0-2])$/.exec(p);
+      if (m) {
+        if (m[2] === "01" && periodSet.has(`${m[1]}-01`)) continue;
+        if (m[2] === "12" && periodSet.has(m[1])) continue;
+      }
+    }
+    buckets[kind].push(p);
+  }
+
+  for (const kind of Object.keys(buckets) as TradePeriodKind[]) {
+    buckets[kind].sort((a, b) => b.localeCompare(a));
+  }
+  return buckets;
+}

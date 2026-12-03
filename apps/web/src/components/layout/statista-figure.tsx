@@ -52,8 +52,8 @@ export type StatistaFigureProps = {
   eyebrow?: string;
   /** 结论式主标题（观点先行） */
   title: string;
-  /** 明确标注时间跨度、地域口径与计量单位 */
-  subtitle: string;
+  /** 可选副标题：明确标注时间跨度、地域口径与计量单位；不传时不渲染 */
+  subtitle?: string;
   /** 右上角核心趋势/极值徽标 */
   badge?: {
     label: string;
@@ -206,7 +206,7 @@ export function StatistaFigure({
       exportHeight: height,
       eyebrow,
       title,
-      subtitle,
+      subtitle: subtitle ?? "",
       badgeLabel: badge?.label,
       source,
       note,
@@ -222,7 +222,7 @@ export function StatistaFigure({
       exportHeight: height,
       eyebrow,
       title,
-      subtitle,
+      subtitle: subtitle ?? "",
       badgeLabel: badge?.label,
       source,
       note,
@@ -258,8 +258,8 @@ export function StatistaFigure({
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5">
           <div className="grid min-w-0 basis-56 flex-1 grid-cols-1 gap-1">
             {eyebrow && <p className="label text-brand-navy">{eyebrow}</p>}
-            <h3 className="title-sub text-ink">{title}</h3>
-            <p className="body-sm text-ink-muted">{subtitle}</p>
+            <h3 className="title-nav text-ink">{title}</h3>
+            {subtitle && <p className="body-sm text-ink-muted">{subtitle}</p>}
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {badge && (
@@ -271,14 +271,14 @@ export function StatistaFigure({
               <div
                 role="group"
                 aria-label="图表与数据表视图切换"
-                className="inline-flex border border-border bg-surface-sunken p-0.5"
+                className="inline-flex h-7 overflow-hidden rounded-sm border border-border-strong bg-surface"
               >
                 <button
                   type="button"
                   aria-pressed={mode === "chart"}
                   onClick={() => setMode("chart")}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                    "inline-flex h-full cursor-pointer items-center gap-1 px-2.5 caption font-semibold transition-colors focus-ring-inset",
                     mode === "chart" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
                   )}
                 >
@@ -290,7 +290,7 @@ export function StatistaFigure({
                   aria-pressed={mode === "table"}
                   onClick={() => setMode("table")}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                    "inline-flex h-full cursor-pointer items-center gap-1 border-l border-border-strong px-2.5 caption font-semibold transition-colors focus-ring-inset",
                     mode === "table" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
                   )}
                 >
@@ -376,7 +376,7 @@ export function StatistaFigure({
             <div
               id={downloadPanelId}
               data-slot="figure-download-menu"
-              className="absolute right-0 bottom-full z-(--z-dropdown) mb-1.5 min-w-44 border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal"
+              className="absolute right-0 bottom-full z-(--z-dropdown) mb-1.5 w-64 border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal"
             >
               <ul className="divide-y divide-border py-1">
                 <li>
@@ -384,12 +384,15 @@ export function StatistaFigure({
                     type="button"
                     onClick={() => {
                       setDownloadOpen(false);
-                      void handleExportSvg();
+                      void handleExportPng();
                     }}
-                    className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left body-sm text-ink transition-colors hover:bg-info-bg hover:text-brand-navy focus-ring-inset"
+                    className="flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                   >
-                    <IconDownload size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
-                    <span>导出图卡(SVG)</span>
+                    <IconPhoto size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block body-sm font-semibold text-ink">下载高清图片</span>
+                      <span className="mt-0.5 block caption text-ink-muted">适合直接插入 Word 报告或 PPT</span>
+                    </span>
                   </button>
                 </li>
                 <li>
@@ -397,12 +400,15 @@ export function StatistaFigure({
                     type="button"
                     onClick={() => {
                       setDownloadOpen(false);
-                      void handleExportPng();
+                      void handleExportSvg();
                     }}
-                    className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left body-sm text-ink transition-colors hover:bg-info-bg hover:text-brand-navy focus-ring-inset"
+                    className="flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                   >
-                    <IconPhoto size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
-                    <span>导出高清图(PNG)</span>
+                    <IconDownload size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block body-sm font-semibold text-ink">下载出版矢量图</span>
+                      <span className="mt-0.5 block caption text-ink-muted">放大不失真，适合印刷与专业排版</span>
+                    </span>
                   </button>
                 </li>
                 {hasTable && (
@@ -413,10 +419,13 @@ export function StatistaFigure({
                         setDownloadOpen(false);
                         handleExportCsv();
                       }}
-                      className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left body-sm text-ink transition-colors hover:bg-info-bg hover:text-brand-navy focus-ring-inset"
+                      className="flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                     >
-                      <IconFileSpreadsheet size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
-                      <span>导出数据(CSV)</span>
+                      <IconFileSpreadsheet size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block body-sm font-semibold text-ink">下载本图统计数据</span>
+                        <span className="mt-0.5 block caption text-ink-muted">表格文件，可直接用 Excel 打开</span>
+                      </span>
                     </button>
                   </li>
                 )}
@@ -898,35 +907,35 @@ export function StatisticFigure({
                 {exportBusy !== null ? "生成中…" : "下载"}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem onSelect={() => void handleExportPng()}>
+                <IconPhoto size={15} />
+                下载高清图片
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportSvg("publication")}>
                 <IconDownload size={15} />
-                出版图卡（SVG）
+                下载出版矢量图（含标题来源）
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportSvg("bare")}>
                 <IconDownload size={15} />
-                纯图（SVG）
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleExportPng()}>
-                <IconPhoto size={15} />
-                高清图片（PNG）
+                下载纯图表矢量图
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={handleExportCsv}>
                 <IconFileSpreadsheet size={15} />
-                数据（CSV）
+                下载本图统计数据
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportXlsx()}>
                 <IconFileSpreadsheet size={15} />
-                Excel 多表底稿（.xlsx）
+                下载 Excel 工作簿
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportPptx()}>
                 <IconPresentation size={15} />
-                可编辑幻灯片（PPT）
+                下载可编辑幻灯片
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={handleExportJson}>
                 <IconFileCode size={15} />
-                JSON 快照
+                下载结构化数据底稿
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

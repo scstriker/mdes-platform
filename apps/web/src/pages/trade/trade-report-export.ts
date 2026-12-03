@@ -92,10 +92,10 @@ export async function renderTradeReportChartsFromSnapshot(
   const flowTotalUsd = flow === "export" ? snap.totals.exportUsd : snap.totals.importUsd;
 
   return {
-    trendSvg: renderSvg(buildTrendChartOption(theme, snap, { trendMode, startYear, endYear }), 520, 292),
-    categorySvg: renderSvg(buildCategoryShareBarOption(theme, snap.categories, flow, flowTotalUsd), 520, 316),
-    rankingSvg: renderSvg(buildStructureRankingOption(theme, snap, rankingDimension, flow), 520, 316),
-    cr3Svg: renderSvg(buildCr3ChartOption(theme, snap.categories, flow), 520, 316),
+    trendSvg: renderSvg(buildTrendChartOption(theme, snap, { trendMode, startYear, endYear }), 520, 380),
+    categorySvg: renderSvg(buildCategoryShareBarOption(theme, snap.categories, flow, flowTotalUsd), 520, 340),
+    rankingSvg: renderSvg(buildStructureRankingOption(theme, snap, rankingDimension, flow), 520, 340),
+    cr3Svg: renderSvg(buildCr3ChartOption(theme, snap.categories, flow), 520, 340),
   };
 }
 
