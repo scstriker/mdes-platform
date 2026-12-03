@@ -692,6 +692,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     expect(loadingHtml).toContain('aria-busy="true"');
     expect(loadingHtml).not.toContain('data-testid="trade-empty-status"');
     expect(loadingHtml).not.toContain("9022.3000");
+    loadingQc.clear();
 
     // 2. 已发布锁版态：读取 URL releaseId 与 dictVersion 键并展示「历史锁定版本」
     const pubQc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -710,6 +711,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     );
     expect(pubHtml).toContain("历史锁定版本");
     expect(pubHtml).toContain('data-testid="trade-release-meta"');
+    pubQc.clear();
 
     // 3. 明确空库态 + 离线演示态
     const emptyQc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -734,6 +736,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     );
     expect(demoHtml).toContain('data-testid="trade-demo-banner"');
     expect(demoHtml).toContain('data-testid="trade-empty-status"');
+    emptyQc.clear();
 
     // 4. 指定期间 404 的三子态（useTradePeriods 加载中 / 请求失败含重试 / 确认空数组）
     const make404Qc = async () => {
@@ -762,6 +765,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     expect(html404Loading).toContain('data-testid="trade-unpublished-period"');
     expect(html404Loading).toContain('data-testid="trade-periods-loading"');
     expect(html404Loading).not.toContain("当前库中尚无任何已发布期间");
+    qc404Loading.clear();
 
     // 4b. periods 请求失败
     const qc404Err = await make404Qc();
@@ -784,6 +788,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     expect(html404Err).toContain('data-testid="trade-periods-error"');
     expect(html404Err).toContain("重试加载可用期间");
     expect(html404Err).not.toContain("当前库中尚无任何已发布期间");
+    qc404Err.clear();
 
     // 4c. periods 确认空数组
     const qc404Empty = await make404Qc();
@@ -802,6 +807,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     );
     expect(html404Empty).toContain('data-testid="trade-periods-empty"');
     expect(html404Empty).toContain("当前库中尚无任何已发布期间");
+    qc404Empty.clear();
 
     // 4d. 404 点击可用期间保留 q / tab / flow 并清除失效 releaseId
     const { container } = installMinimalDom();
@@ -860,10 +866,16 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
       expect(lastLoc).toContain("flow=export");
       expect(lastLoc).not.toContain("releaseId=dead-rel");
     } finally {
+      await qcClick.cancelQueries();
       await act(async () => {
         root.unmount();
       });
       qcClick.clear();
+      // 在 window 仍存续时排空 TanStack Query notifyManager 的 setTimeout(..., 0) 队列，
+      // 防止 afterEach 执行 vi.unstubAllGlobals() 后 Timeout._onTimeout 抛出 window is not defined
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 25));
+      });
     }
 
     // 5. 请求失败态（非 404）展示 QueryError，不闪现静态基准
@@ -887,6 +899,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     expect(html500).toContain("重试");
     expect(html500).not.toContain('data-testid="trade-empty-status"');
     expect(html500).not.toContain("9022.3000");
+    qc500.clear();
   });
 
   it("[P2-8] 无 DOM / 未滚动懒加载图表时，仍可直接基于快照离屏生成含全部 4 张 SVG（含第 2 张横条图）及双版本中文溯源的 A4 报告", async () => {

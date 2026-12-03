@@ -729,6 +729,21 @@ describe("Batch 3 公共原语（TDD）", () => {
         root.unmount();
       });
     });
+
+    it("外层网格容器与桌面表格包裹容器具备 min-w-0，恢复内部 overflow-x-auto 横向滚动边界防止撑破页面宽度", () => {
+      const html = renderToStaticMarkup(
+        <DataTable
+          columns={SAMPLE_COLUMNS}
+          data={makeSampleRows(2)}
+          getRowId={(r) => r.hs8}
+          caption="防横向溢出回归测试表"
+        />,
+      );
+      expect(html).toMatch(/^<div class="[^"]*\bgrid\b[^"]*\bmin-w-0\b[^"]*">/);
+      expect(html).toMatch(/<div class="[^"]*\bhidden\b[^"]*\bmin-w-0\b[^"]*\bmd:block\b[^"]*">/);
+      expect(html).toContain('data-slot="table-container"');
+      expect(html).toContain("overflow-x-auto");
+    });
   });
 
   describe("4. LazyChart 视口懒加载与无 aria-busy 约束", () => {

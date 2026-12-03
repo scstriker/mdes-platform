@@ -797,13 +797,13 @@ export function LiveTradeView({
 
   const hsColumns: DataTableColumn<TradeHsItemStat>[] = useMemo(
     () => [
-      { key: "hs8", title: "8 位海关税号", type: "code", colClassName: "w-32" },
+      { key: "hs8", title: "8 位海关税号", type: "code" },
       {
         key: "itemName",
         title: "海关商品名称与计量数量（含数量同比）",
         primary: true,
         cell: (r) => (
-          <div className="grid gap-0.5">
+          <div className="grid min-w-0 gap-0.5 md:min-w-48">
             <span className="font-semibold text-ink">{r.itemName}</span>
             <span className="caption text-ink-muted">
               进口量：{formatQtyStat(r.importQty1)}
@@ -819,14 +819,13 @@ export function LiveTradeView({
           </div>
         ),
       },
-      { key: "category", title: "一级类别", colClassName: "w-36" },
+      { key: "category", title: "一级类别" },
       {
         key: "importUsd",
         title: "进口额(亿美元)",
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.importUsd,
         cell: (r) => (
           <div className="grid gap-0.5 text-right tabular-nums">
@@ -841,7 +840,6 @@ export function LiveTradeView({
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.exportUsd,
         cell: (r) => (
           <div className="grid gap-0.5 text-right tabular-nums">
@@ -854,7 +852,6 @@ export function LiveTradeView({
         key: "cr3",
         title: `${flowLabel} CR3`,
         align: "right",
-        colClassName: "w-28",
         cell: (r) => {
           const c = selectedFlow === "export" ? r.exportConcentration : r.importConcentration;
           const v = c.cr3;
@@ -879,14 +876,13 @@ export function LiveTradeView({
         primary: true,
         cell: (r) => <span className="font-semibold text-ink">{r.category}</span>,
       },
-      { key: "hs8Count", title: "税号数", type: "number", digits: 0, colClassName: "w-24" },
+      { key: "hs8Count", title: "税号数", type: "number", digits: 0 },
       {
         key: "exportUsd",
         title: "出口额(亿美元)",
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.exportUsd,
         cell: (r) => <span className="tabular-nums text-ink">{formatUsdToYi(r.exportUsd, 4)}</span>,
       },
@@ -896,7 +892,6 @@ export function LiveTradeView({
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.importUsd,
         cell: (r) => <span className="tabular-nums text-ink">{formatUsdToYi(r.importUsd, 4)}</span>,
       },
@@ -906,7 +901,6 @@ export function LiveTradeView({
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.balanceUsd,
         cell: (r) => <span className="tabular-nums text-ink">{formatBalanceYi(r.balanceUsd, 4)}</span>,
       },
@@ -914,7 +908,6 @@ export function LiveTradeView({
         key: "cr3",
         title: `${flowLabel} CR3`,
         align: "right",
-        colClassName: "w-28",
         cell: (r) => {
           const c = selectedFlow === "export" ? r.exportConcentration : r.importConcentration;
           return <span className="font-semibold text-brand-navy tabular-nums">{formatSharePct(c.cr3)}</span>;
@@ -924,7 +917,6 @@ export function LiveTradeView({
         key: "yoy",
         title: selectedFlow === "export" ? "出口同比" : "进口同比",
         align: "right",
-        colClassName: "w-28",
         cell: (r) => (
           <span className="whitespace-nowrap text-ink-muted tabular-nums">
             {formatYoyPct(selectedFlow === "export" ? r.exportYoyPct : r.importYoyPct)}
@@ -934,7 +926,6 @@ export function LiveTradeView({
       {
         key: "tops",
         title: "前三位伙伴",
-        colClassName: "w-44",
         cell: (r) => (
           <span className="body-sm text-ink-muted">
             {(selectedFlow === "export" ? r.topExportPartners : r.topImportPartners).join(" / ") || "暂无数据"}
@@ -951,7 +942,6 @@ export function LiveTradeView({
         key: "partnerName",
         title: "贸易伙伴（海关原码）",
         primary: true,
-        colClassName: "w-44",
         cell: (r) => (
           <span className="font-semibold text-ink">
             {r.partnerName} <span className="code text-ink-muted">{r.partnerCode}</span>
@@ -964,7 +954,6 @@ export function LiveTradeView({
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.importUsd,
         cell: (r) => <span className="tabular-nums text-ink">{formatUsdToYi(r.importUsd, 4)}</span>,
       },
@@ -972,7 +961,6 @@ export function LiveTradeView({
         key: "importSharePct",
         title: "占我国进口",
         align: "right",
-        colClassName: "w-28",
         cell: (r) => <span className="tabular-nums text-ink-muted">{formatSharePct(r.importSharePct)}</span>,
       },
       {
@@ -981,7 +969,6 @@ export function LiveTradeView({
         type: "number",
         align: "right",
         sortable: true,
-        colClassName: "w-36",
         value: (r) => r.exportUsd,
         cell: (r) => <span className="tabular-nums text-ink">{formatUsdToYi(r.exportUsd, 4)}</span>,
       },
@@ -989,7 +976,6 @@ export function LiveTradeView({
         key: "exportSharePct",
         title: "占我国出口",
         align: "right",
-        colClassName: "w-28",
         cell: (r) => <span className="tabular-nums text-ink-muted">{formatSharePct(r.exportSharePct)}</span>,
       },
       { key: "topCategory", title: "双边主导类别" },
@@ -1468,7 +1454,7 @@ export function LiveTradeView({
           )}
 
           {activeTab === "hs" && (
-            <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs">
+            <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs" className="min-w-0">
               <DataTable
                 caption="海关 8 位商品编码进出口额与双数量明细表"
                 columns={hsColumns}
@@ -1479,14 +1465,13 @@ export function LiveTradeView({
                 onSortingChange={setActiveSorting}
                 renderDetail={(r) => <HsDetailPanel item={r} period={snap.period} />}
                 detailToggleLabel={(r) => `查看税号 ${r.hs8} ${r.itemName} 详情`}
-                fixedLayout
                 dense
               />
             </div>
           )}
 
           {activeTab === "categories" && (
-            <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories">
+            <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories" className="min-w-0">
               <DataTable
                 caption="医疗器械一级类别进出口与集中度明细表"
                 columns={categoryColumns}
@@ -1495,14 +1480,13 @@ export function LiveTradeView({
                 empty={emptyCategoriesMessage}
                 clientPagination={clientPaginationConfig}
                 onSortingChange={setActiveSorting}
-                fixedLayout
                 dense
               />
             </div>
           )}
 
           {activeTab === "partners" && (
-            <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners">
+            <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners" className="min-w-0">
               <DataTable
                 caption="中国医疗器械贸易伙伴流向与份额表"
                 columns={partnerColumns}
@@ -1511,14 +1495,13 @@ export function LiveTradeView({
                 empty={emptyPartnersMessage}
                 clientPagination={clientPaginationConfig}
                 onSortingChange={setActiveSorting}
-                fixedLayout
                 dense
               />
             </div>
           )}
 
           {activeTab === "regimes" && (
-            <div id="trade-dir-panel-regimes" role="tabpanel" aria-labelledby="trade-dir-tab-regimes">
+            <div id="trade-dir-panel-regimes" role="tabpanel" aria-labelledby="trade-dir-tab-regimes" className="min-w-0">
               <DataTable
                 caption="中国医疗器械贸易方式结构表"
                 columns={regimeColumns}
@@ -1533,7 +1516,7 @@ export function LiveTradeView({
           )}
 
           {activeTab === "regions" && (
-            <div id="trade-dir-panel-regions" role="tabpanel" aria-labelledby="trade-dir-tab-regions">
+            <div id="trade-dir-panel-regions" role="tabpanel" aria-labelledby="trade-dir-tab-regions" className="min-w-0">
               <DataTable
                 caption="中国医疗器械收发货人注册地结构表"
                 columns={regionColumns}

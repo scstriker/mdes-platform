@@ -281,9 +281,9 @@ export function DataTable<T extends RowData>({
     );
 
   return (
-    <div className={cn("grid gap-3", className)}>
+    <div className={cn("grid min-w-0 gap-3", className)}>
       {/* 桌面：表格 */}
-      <div className="hidden md:block">
+      <div className="hidden min-w-0 md:block">
         <Table dense={dense} className={cn(fixedLayout && "table-fixed")} aria-busy={loading || undefined}>
           <TableCaption className="sr-only">{caption}</TableCaption>
           {fixedLayout && (
@@ -429,7 +429,7 @@ export function DataTable<T extends RowData>({
       </div>
 
       {/* 窄屏：开放式横线列表（无四边框卡片墙） */}
-      <div className="md:hidden" aria-busy={loading || undefined}>
+      <div className="min-w-0 md:hidden" aria-busy={loading || undefined}>
         <p className="sr-only">{caption}</p>
         {status === "loading" && (
           <ul className="divide-y divide-border border-y border-border">

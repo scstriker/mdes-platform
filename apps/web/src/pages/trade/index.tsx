@@ -355,16 +355,15 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
         primary: true,
         cell: (r) => <span className="font-semibold text-ink">{r.category}</span>,
       },
-      { key: "hsRange", title: "海关税号范围", type: "code", colClassName: "w-44" },
-      { key: "exportUsd", title: "出口额(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
-      { key: "importUsd", title: "进口额(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
+      { key: "hsRange", title: "海关税号范围", type: "code" },
+      { key: "exportUsd", title: "出口额(亿美元)", type: "number", digits: 1, sortable: true },
+      { key: "importUsd", title: "进口额(亿美元)", type: "number", digits: 1, sortable: true },
       {
         key: "surplusUsd",
         title: "顺逆差(亿美元)",
         type: "number",
         digits: 1,
         sortable: true,
-        colClassName: "w-36",
         cell: (r) => (
           <span className="tabular-nums text-ink">
             {r.surplusUsd >= 0 ? `+${r.surplusUsd.toFixed(1)}` : r.surplusUsd.toFixed(1)}
@@ -375,43 +374,40 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
         key: "importCr3",
         title: "进口来源 CR3",
         align: "right",
-        colClassName: "w-32",
         cell: (r) => <span className="font-semibold text-brand-navy tabular-nums">{r.importCr3}</span>,
       },
       {
         key: "yoy",
         title: "出口同比",
         align: "right",
-        colClassName: "w-28",
         cell: (r) => <span className="whitespace-nowrap text-ink-muted tabular-nums">{r.yoy}</span>,
       },
-      { key: "topOrigins", title: "前三位原产国", colClassName: "w-40" },
+      { key: "topOrigins", title: "前三位原产国" },
     ],
     [],
   );
 
   const hsColumns: DataTableColumn<HighConcentrationHsRow>[] = useMemo(
     () => [
-      { key: "hsCode", title: "8 位海关税号", type: "code", colClassName: "w-32" },
+      { key: "hsCode", title: "8 位海关税号", type: "code" },
       {
         key: "itemName",
         title: "装备与关键核心部件名称",
         primary: true,
         cell: (r) => (
-          <div className="grid gap-0.5">
+          <div className="grid min-w-0 gap-0.5 md:min-w-48">
             <span className="font-semibold text-ink">{r.itemName}</span>
             <span className="caption text-ink-muted">{r.supplyNote}</span>
           </div>
         ),
       },
-      { key: "category", title: "归属海关品类", colClassName: "w-44" },
-      { key: "importUsd", title: "进口额(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
+      { key: "category", title: "归属海关品类" },
+      { key: "importUsd", title: "进口额(亿美元)", type: "number", digits: 1, sortable: true },
       {
         key: "cr3",
         title: "进口 CR3",
         type: "status",
         align: "right",
-        colClassName: "w-28",
         cell: (r) =>
           parseFloat(r.cr3) >= 70 ? (
             <Tag size="sm" tone="warning">
@@ -421,7 +417,7 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
             <span className="tabular-nums text-ink-muted">{r.cr3}</span>
           ),
       },
-      { key: "topOrigins", title: "前三大来源国", colClassName: "w-44" },
+      { key: "topOrigins", title: "前三大来源国" },
     ],
     [],
   );
@@ -432,17 +428,16 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
         key: "country",
         title: "贸易伙伴国家/地区",
         primary: true,
-        colClassName: "w-44",
         cell: (r) => (
           <span className="font-semibold text-ink">
             {r.country} <span className="code text-ink-muted">{r.iso}</span>
           </span>
         ),
       },
-      { key: "exportUsd", title: "对华市场出口(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-40", value: (r) => r.importUsd },
-      { key: "importShare", title: "占我国进口(%)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
-      { key: "cnExportUsd", title: "自华进口额(亿美元)", type: "number", digits: 1, sortable: true, colClassName: "w-40", value: (r) => r.exportUsd },
-      { key: "exportShare", title: "占我国出口(%)", type: "number", digits: 1, sortable: true, colClassName: "w-36" },
+      { key: "exportUsd", title: "对华市场出口(亿美元)", type: "number", digits: 1, sortable: true, value: (r) => r.importUsd },
+      { key: "importShare", title: "占我国进口(%)", type: "number", digits: 1, sortable: true },
+      { key: "cnExportUsd", title: "自华进口额(亿美元)", type: "number", digits: 1, sortable: true, value: (r) => r.exportUsd },
+      { key: "exportShare", title: "占我国出口(%)", type: "number", digits: 1, sortable: true },
       { key: "focusCategory", title: "双边核心贸易品类" },
     ],
     [],
@@ -597,42 +592,39 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
           )}
 
           {activeTab === "hs" && (
-            <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs">
+            <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs" className="min-w-0">
               <DataTable
                 caption="高集中度医疗装备整机与关键核心部件海关税号表"
                 columns={hsColumns}
                 data={filteredHsRows}
                 getRowId={(r) => r.hsCode}
                 empty="没有匹配当前检索词的高集中度关键税号"
-                fixedLayout
                 dense
               />
             </div>
           )}
 
           {activeTab === "categories" && (
-            <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories">
+            <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories" className="min-w-0">
               <DataTable
                 caption="五大医疗器械品类进出口结构及来源集中度明细表"
                 columns={categoryColumns}
                 data={filteredCategories}
                 getRowId={(r) => r.id}
                 empty="没有匹配当前检索词的医疗器械贸易品类"
-                fixedLayout
                 dense
               />
             </div>
           )}
 
           {activeTab === "partners" && (
-            <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners">
+            <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners" className="min-w-0">
               <DataTable
                 caption="中国医疗器械主要贸易伙伴国进出口流向表"
                 columns={partnerColumns}
                 data={filteredPartners}
                 getRowId={(r) => r.iso}
                 empty="没有匹配当前检索词的贸易伙伴国家或地区"
-                fixedLayout
                 dense
               />
             </div>
