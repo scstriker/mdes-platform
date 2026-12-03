@@ -981,7 +981,7 @@ export default function StatisticDetailPage() {
                   </TextLink>
                 ))}
                 {stat.entity_refs.hs_codes && stat.entity_refs.hs_codes.length > 0 && (
-                  <TextLink to={`/trade?q=${encodeURIComponent(stat.entity_refs.hs_codes[0]!)}`} className="caption">
+                  <TextLink to={`/trade?tab=hs&q=${encodeURIComponent(stat.entity_refs.hs_codes[0]!)}#trade-query`} className="caption">
                     海关税号（{stat.entity_refs.hs_codes.join(" / ")}）
                   </TextLink>
                 )}

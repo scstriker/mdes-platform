@@ -140,7 +140,7 @@ describe("G4 / AC-016：门户单位换算与同版快照检索索引", () => {
     const tradeGroup = grouped.groups.find((g) => g.scope === "/trade");
     expect(tradeGroup?.items).toHaveLength(1);
     expect(tradeGroup?.items[0]?.title).toContain("90181100");
-    expect(tradeGroup?.items[0]?.subpageHref).toContain("/trade?period=2024&tab=hs&q=90181100");
+    expect(tradeGroup?.items[0]?.subpageHref).toBe("/trade?period=2024&tab=hs&q=90181100#trade-query");
     expect(JSON.stringify(tradeGroup?.items[0]?.fields)).toContain("11111111-2222-3333-4444-555555555555");
 
     // 静态旧基准中的虚构税号在正式快照生效后不再混入贸易搜索结果

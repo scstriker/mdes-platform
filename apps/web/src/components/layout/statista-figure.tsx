@@ -1,8 +1,20 @@
-import { useCallback, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import { Link, useInRouterContext, useNavigate } from "react-router";
 import { projectStatisticView, type Statistic, type StatisticViewState } from "@mdes/shared";
 import {
   IconChartBar,
+  IconChevronDown,
   IconDownload,
   IconFileCode,
   IconFileSpreadsheet,
@@ -59,12 +71,46 @@ export type StatistaFigureProps = {
   tableRows?: readonly Record<string, string | number>[];
   /** 导出文件名前缀 */
   exportName?: string;
-  /** 权威数据来源说明 */
+  /** 权威数据来源说明（完整版，用于 SVG / PNG / CSV 导出溯源） */
   source: string;
+  /** 可选：界面底栏精简展示的数据来源；未传时展示完整 source */
+  displaySource?: string;
+  /** 可选：开启后仅在图卡接近视口（rootMargin: 200px）时才初始化 ECharts */
+  deferChartUntilVisible?: boolean;
+  /** 可选：CSV 导出首部 # 溯源注释行；未传时默认附 # 图表标题 与 # 数据来源 */
+  csvMetaLines?: readonly string[];
   /** 一句话统计口径或对账核验说明 */
   note?: string;
   className?: string;
 };
+
+const UTF8_BOM = "\uFEFF";
+
+function normalizeCsvMetaLine(raw: string): string {
+  const cleaned = raw.replace(/\uFEFF/g, "").replace(/[\r\n]+/g, " ").trim();
+  if (!cleaned) return "";
+  return cleaned.startsWith("#") ? cleaned : `# ${cleaned}`;
+}
+
+/** 生成带首部 # 溯源注释且整份文件仅第 0 字节含唯一 UTF-8 BOM 的图卡 CSV */
+export function buildStatistaFigureCsv(opts: {
+  title: string;
+  source: string;
+  headers: string[];
+  rows: (string | number | null | undefined)[][];
+  csvMetaLines?: readonly string[];
+}): string {
+  const metaSource =
+    opts.csvMetaLines && opts.csvMetaLines.length > 0
+      ? opts.csvMetaLines
+      : [`# 图表标题=${opts.title}`, `# 数据来源=${opts.source}`];
+  const normalizedMeta = metaSource.map(normalizeCsvMetaLine).filter((line) => line.length > 0);
+  // 剥离 toCsv() 头部自带的 BOM，保证整份 CSV 仅第 0 字节存在唯一 UTF-8 BOM
+  const csvBody = toCsv(opts.headers, opts.rows).replace(/^\uFEFF+/, "");
+  return normalizedMeta.length > 0
+    ? `${UTF8_BOM}${normalizedMeta.join("\r\n")}\r\n${csvBody}`
+    : `${UTF8_BOM}${csvBody}`;
+}
 
 /**
  * 出版物四段式信息图容器（不挂载 data-slot="card"）。
@@ -84,11 +130,74 @@ export function StatistaFigure({
   tableRows,
   exportName = "mdes-figure",
   source,
+  displaySource,
+  deferChartUntilVisible = false,
+  csvMetaLines,
   note,
   className,
 }: StatistaFigureProps) {
   const [mode, setMode] = useState<"chart" | "table">("chart");
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadPanelId = useId();
+  const downloadContainerRef = useRef<HTMLDivElement | null>(null);
+  const downloadTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const downloadOpenRef = useRef(downloadOpen);
+  downloadOpenRef.current = downloadOpen;
+
   const hasTable = Boolean(tableColumns && tableColumns.length > 0 && tableRows && tableRows.length > 0);
+
+  useEffect(() => {
+    if (!downloadOpen) return;
+
+    function handleDocKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !downloadOpenRef.current) return;
+      e.preventDefault();
+      setDownloadOpen(false);
+      downloadTriggerRef.current?.focus();
+    }
+
+    function handleDocMouseDown(e: MouseEvent) {
+      if (!downloadOpenRef.current) return;
+      const target = e.target as Node | null;
+      if (target && downloadContainerRef.current && !downloadContainerRef.current.contains(target)) {
+        setDownloadOpen(false);
+      }
+    }
+
+    function handleDocFocusIn(e: FocusEvent) {
+      if (!downloadOpenRef.current) return;
+      const target = e.target as Node | null;
+      if (target && downloadContainerRef.current && !downloadContainerRef.current.contains(target)) {
+        setDownloadOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleDocKeyDown);
+    document.addEventListener("mousedown", handleDocMouseDown);
+    document.addEventListener("focusin", handleDocFocusIn);
+    return () => {
+      document.removeEventListener("keydown", handleDocKeyDown);
+      document.removeEventListener("mousedown", handleDocMouseDown);
+      document.removeEventListener("focusin", handleDocFocusIn);
+    };
+  }, [downloadOpen]);
+
+  const handleDownloadKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && downloadOpenRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      setDownloadOpen(false);
+      downloadTriggerRef.current?.focus();
+    }
+  }, []);
+
+  const handleDownloadBlur = useCallback((e: ReactFocusEvent<HTMLDivElement>) => {
+    if (!downloadOpenRef.current) return;
+    const next = e.relatedTarget as Node | null;
+    if (next && downloadContainerRef.current && !downloadContainerRef.current.contains(next)) {
+      setDownloadOpen(false);
+    }
+  }, []);
 
   async function handleExportSvg() {
     const { exportOptionFigureSvg } = await import("@/lib/charts/exporters/export-svg-png");
@@ -127,7 +236,14 @@ export function StatistaFigure({
     if (!tableColumns || !tableRows) return;
     const headers = tableColumns.map((c) => c.title);
     const rows = tableRows.map((r) => tableColumns.map((c) => r[c.key] ?? ""));
-    downloadText(`${exportName}.csv`, toCsv(headers, rows));
+    const csv = buildStatistaFigureCsv({
+      title,
+      source,
+      headers,
+      rows,
+      csvMetaLines,
+    });
+    downloadText(`${exportName}.csv`, csv);
   }
 
   return (
@@ -190,7 +306,12 @@ export function StatistaFigure({
 
         <div data-slot="figure-canvas" className="px-4 py-3.5 md:px-5">
           {mode === "chart" || !hasTable ? (
-            <LazyChart option={option} ariaLabel={ariaLabel} height={height} />
+            <LazyChart
+              option={option}
+              ariaLabel={ariaLabel}
+              height={height}
+              deferUntilVisible={deferChartUntilVisible}
+            />
           ) : (
             <Table dense>
               <TableCaption className="sr-only">{title}底层统计数据表</TableCaption>
@@ -225,35 +346,82 @@ export function StatistaFigure({
       <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-border bg-surface-sunken px-4 py-2.5 caption text-ink-muted md:px-5">
         <div className="min-w-0 basis-48 flex-1">
           <span className="font-semibold text-ink">数据来源：</span>
-          <span>{source}</span>
+          <span>{displaySource ?? source}</span>
           {note && <span> · 注：{note}</span>}
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+        <div
+          ref={downloadContainerRef}
+          onKeyDown={handleDownloadKeyDown}
+          onBlur={handleDownloadBlur}
+          className="relative shrink-0"
+        >
           <button
+            ref={downloadTriggerRef}
             type="button"
-            onClick={() => void handleExportSvg()}
+            aria-expanded={downloadOpen}
+            aria-controls={downloadPanelId}
+            onClick={() => setDownloadOpen((prev) => !prev)}
             className="inline-flex cursor-pointer items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
           >
             <IconDownload size={14} aria-hidden="true" />
-            导出图卡(SVG)
+            <span>下载</span>
+            <IconChevronDown
+              size={14}
+              aria-hidden="true"
+              className={cn("shrink-0 transition-transform duration-150 ease-out", downloadOpen && "rotate-180")}
+            />
           </button>
-          <button
-            type="button"
-            onClick={() => void handleExportPng()}
-            className="inline-flex cursor-pointer items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
-          >
-            <IconPhoto size={14} aria-hidden="true" />
-            导出高清图(PNG)
-          </button>
-          {hasTable && (
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex cursor-pointer items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+
+          {downloadOpen && (
+            <div
+              id={downloadPanelId}
+              data-slot="figure-download-menu"
+              className="absolute right-0 bottom-full z-(--z-dropdown) mb-1.5 min-w-44 border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal"
             >
-              <IconFileSpreadsheet size={14} aria-hidden="true" />
-              导出数据(CSV)
-            </button>
+              <ul className="divide-y divide-border py-1">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDownloadOpen(false);
+                      void handleExportSvg();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left body-sm text-ink transition-colors hover:bg-info-bg hover:text-brand-navy focus-ring-inset"
+                  >
+                    <IconDownload size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
+                    <span>导出图卡(SVG)</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDownloadOpen(false);
+                      void handleExportPng();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left body-sm text-ink transition-colors hover:bg-info-bg hover:text-brand-navy focus-ring-inset"
+                  >
+                    <IconPhoto size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
+                    <span>导出高清图(PNG)</span>
+                  </button>
+                </li>
+                {hasTable && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDownloadOpen(false);
+                        handleExportCsv();
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left body-sm text-ink transition-colors hover:bg-info-bg hover:text-brand-navy focus-ring-inset"
+                    >
+                      <IconFileSpreadsheet size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
+                      <span>导出数据(CSV)</span>
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </div>
           )}
         </div>
       </figcaption>

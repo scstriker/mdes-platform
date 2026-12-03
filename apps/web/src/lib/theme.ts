@@ -61,9 +61,25 @@ export function useResolvedTheme(): ResolvedTheme {
   return pref === "system" ? (systemDark ? "dark" : "light") : pref;
 }
 
-/** 页面标题 */
+const DOCUMENT_TITLE_SUFFIX = "ITEI 医疗器械产业数据系统";
+const LEGACY_PLATFORM_SUFFIX_RE = /\s*·\s*医疗器械产业数据平台$/;
+
+export function formatDocumentTitle(title: string | undefined): string {
+  const trimmed = title?.trim();
+  if (!trimmed) return DOCUMENT_TITLE_SUFFIX;
+  if (trimmed === DOCUMENT_TITLE_SUFFIX || trimmed.endsWith(`· ${DOCUMENT_TITLE_SUFFIX}`)) {
+    return trimmed;
+  }
+  if (trimmed === "医疗器械产业数据平台") {
+    return DOCUMENT_TITLE_SUFFIX;
+  }
+  const normalized = trimmed.replace(LEGACY_PLATFORM_SUFFIX_RE, "").trim();
+  return normalized ? `${normalized} · ${DOCUMENT_TITLE_SUFFIX}` : DOCUMENT_TITLE_SUFFIX;
+}
+
+/** 页面标题（避免重复拼接平台名与系统后缀） */
 export function useDocumentTitle(title: string | undefined) {
   useEffect(() => {
-    document.title = title ? `${title} · ITEI 医疗器械产业数据系统` : "ITEI 医疗器械产业数据系统";
+    document.title = formatDocumentTitle(title);
   }, [title]);
 }

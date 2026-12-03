@@ -1637,4 +1637,322 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
       serveDb.close();
     }
   });
+
+  it("Slice 17 [ADR-008 §4.4]: 同步含 sameWindowTrend / trendReleaseId / trendAnchorPeriod 的就地刷新大快照严格 <= 85KB 且支持双版本重放", async () => {
+    const mod = await import(SYNC_SCRIPT_HREF);
+    const tmp = makeTempDir("mdes-sync-s17-");
+    const localDbPath = path.join(tmp, "local-sw.sqlite");
+    const targetDbPath = path.join(tmp, "target-sw.sqlite");
+
+    const rel1 = "aaaa1111-1111-4111-8111-111111111111";
+    const rel2 = "bbbb2222-2222-4222-8222-222222222222";
+    const ts1 = "2026-02-01T00:00:00.000Z";
+    const ts2 = "2026-11-01T00:00:00.000Z";
+
+    const sameWindowTrend = {
+      months: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"],
+      windowLabel: "1–10月",
+      anchorYear: 2026,
+      points: [
+        {
+          period: "2025-YTD-10",
+          year: 2025,
+          coveredMonths: 10,
+          coveredWindowMonths: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"],
+          missingMonths: [],
+          importUsd: 100_000,
+          exportUsd: 200_000,
+          totalUsd: 300_000,
+          balanceUsd: 100_000,
+          importYoyPct: null,
+          exportYoyPct: null,
+          totalYoyPct: null,
+          isPartial: false,
+        },
+        {
+          period: "2026-YTD-10",
+          year: 2026,
+          coveredMonths: 10,
+          coveredWindowMonths: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"],
+          missingMonths: [],
+          importUsd: 120_000,
+          exportUsd: 240_000,
+          totalUsd: 360_000,
+          balanceUsd: 120_000,
+          importYoyPct: 20,
+          exportYoyPct: 20,
+          totalYoyPct: 20,
+          isPartial: false,
+        },
+      ],
+    };
+
+    const makeSnapshotPayload = (opts: {
+      period: string;
+      releaseId: string;
+      trendReleaseId: string;
+      trendAnchorPeriod: string;
+      availablePeriods: string[];
+      sameWindowTrend: typeof sameWindowTrend | null;
+      padBytes?: number;
+    }) =>
+      JSON.stringify({
+        status: "published",
+        dictVersion: DICT_VERSION,
+        period: opts.period,
+        source: "china_customs",
+        releaseId: opts.releaseId,
+        trendReleaseId: opts.trendReleaseId,
+        trendAnchorPeriod: opts.trendAnchorPeriod,
+        units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+        availablePeriods: opts.availablePeriods,
+        coverage: {
+          months: [opts.period === "2025" ? "2025-01" : opts.period],
+          expectedMonths: 1,
+          coveredMonths: 1,
+          applicableHs8Count: 1,
+          coveredHs8Count: 1,
+          notApplicableHs8Count: 0,
+        },
+        sourceBatches: [],
+        totals: {
+          importUsd: 100_000,
+          exportUsd: 200_000,
+          totalUsd: 300_000,
+          balanceUsd: 100_000,
+          importYoyPct: null,
+          exportYoyPct: null,
+          totalYoyPct: null,
+        },
+        groupingTotals: {
+          product: { importUsd: 100_000, exportUsd: 200_000 },
+          partner: { importUsd: 100_000, exportUsd: 200_000, count: 1 },
+          regime: { importUsd: 100_000, exportUsd: 200_000, count: 1 },
+          region: { importUsd: 100_000, exportUsd: 200_000, count: 1 },
+        },
+        concentration: {
+          import: { cr1: 100, cr3: 100, cr5: 100, hhi: 10000, partnerCount: 1 },
+          export: { cr1: 100, cr3: 100, cr5: 100, hhi: 10000, partnerCount: 1 },
+        },
+        trend: [],
+        annualTrend: [
+          {
+            period: "2025",
+            year: 2025,
+            coveredMonths: 12,
+            importUsd: 100_000,
+            exportUsd: 200_000,
+            totalUsd: 300_000,
+            balanceUsd: 100_000,
+            importYoyPct: null,
+            exportYoyPct: null,
+            totalYoyPct: null,
+            isPartial: false,
+          },
+          ...(opts.sameWindowTrend
+            ? [
+                {
+                  period: "2026-YTD-10",
+                  year: 2026,
+                  coveredMonths: 10,
+                  importUsd: 120_000,
+                  exportUsd: 240_000,
+                  totalUsd: 360_000,
+                  balanceUsd: 120_000,
+                  importYoyPct: 20,
+                  exportYoyPct: 20,
+                  totalYoyPct: 20,
+                  isPartial: true,
+                },
+              ]
+            : []),
+        ],
+        sameWindowTrend: opts.sameWindowTrend,
+        narrativeSummary: {
+          headline: `${opts.period} 态势摘要`,
+          scaleParagraph: "规模摘要",
+          multiYearParagraph: opts.sameWindowTrend ? "含 2026-YTD-10 跨年趋势" : "2025 单年摘要",
+          structureParagraph: "结构摘要",
+          concentrationAlert: "集中度提示",
+        },
+        categories: [],
+        partners: [],
+        regimes: [],
+        regions: [],
+        hsItems: opts.padBytes
+          ? [
+              {
+                hs8: "90181100",
+                hs6: "901811",
+                itemName: `心电图记录仪_${"甲".repeat(Math.ceil(opts.padBytes / 3))}`,
+                category: "医用诊断装备",
+                importUsd: 100_000,
+                exportUsd: 200_000,
+                balanceUsd: 100_000,
+                importYoyPct: null,
+                exportYoyPct: null,
+                importQty1: { value: 10, unit: "台" },
+                importQty2: { value: null, unit: null },
+                importQty1YoyPct: null,
+                exportQty1: { value: 20, unit: "台" },
+                exportQty2: { value: null, unit: null },
+                exportQty1YoyPct: null,
+                importConcentration: { cr1: 100, cr3: 100, cr5: 100, hhi: 10000, partnerCount: 1 },
+                exportConcentration: { cr1: 100, cr3: 100, cr5: 100, hhi: 10000, partnerCount: 1 },
+                topImportPartners: ["美国"],
+                topExportPartners: ["美国"],
+              },
+            ]
+          : [],
+      });
+
+    const avail1 = ["2025-12", "2025"];
+    const avail2 = ["2025-12", "2025", "2026-10"];
+    const snap2025FrozenR1 = makeSnapshotPayload({
+      period: "2025",
+      releaseId: rel1,
+      trendReleaseId: rel1,
+      trendAnchorPeriod: "2025-12",
+      availablePeriods: avail1,
+      sameWindowTrend: null,
+      padBytes: 120_000,
+    });
+    const snap2025MutatedCurrent = makeSnapshotPayload({
+      period: "2025",
+      releaseId: rel1,
+      trendReleaseId: rel2,
+      trendAnchorPeriod: "2026-10",
+      availablePeriods: avail2,
+      sameWindowTrend,
+      padBytes: 120_000,
+    });
+    const snap202512R1 = makeSnapshotPayload({
+      period: "2025-12",
+      releaseId: rel1,
+      trendReleaseId: rel1,
+      trendAnchorPeriod: "2025-12",
+      availablePeriods: avail1,
+      sameWindowTrend: null,
+    });
+    const snap202610R2 = makeSnapshotPayload({
+      period: "2026-10",
+      releaseId: rel2,
+      trendReleaseId: rel2,
+      trendAnchorPeriod: "2026-10",
+      availablePeriods: avail2,
+      sameWindowTrend,
+      padBytes: 120_000,
+    });
+
+    const localDb = initFreshD1Sqlite(localDbPath);
+    localDb
+      .prepare("INSERT INTO import_batch (id, filename, status, row_ok, row_err, errors_json, created_at) VALUES ('b-sw-1', 'b1.csv', 'done', 1, 0, '[]', ?)")
+      .run(ts1);
+    localDb
+      .prepare("INSERT INTO import_batch (id, filename, status, row_ok, row_err, errors_json, created_at) VALUES ('b-sw-2', 'b2.csv', 'done', 1, 0, '[]', ?)")
+      .run(ts2);
+    localDb
+      .prepare(
+        `INSERT INTO trade_import_batch (batch_id, dict_version, month, flow, currency, grouping, scope_key, hs8_json, empty_hs8_json, received_hs8_json, confirmed_empty_hs8_json, missing_hs8_json, filename, source_sha256, evidence_sha256s_json, row_count, publish_state, superseded_by, created_at)
+         VALUES ('b-sw-1', ?, '2025-12', 'import', 'USD', 'product', 'k-2025-12', '["90181100"]', '[]', '["90181100"]', '[]', '[]', 'b1.csv', ?, '[]', 1, 'published', NULL, ?)`,
+      )
+      .run(DICT_VERSION, "a".repeat(64), ts1);
+    localDb
+      .prepare(
+        `INSERT INTO trade_import_batch (batch_id, dict_version, month, flow, currency, grouping, scope_key, hs8_json, empty_hs8_json, received_hs8_json, confirmed_empty_hs8_json, missing_hs8_json, filename, source_sha256, evidence_sha256s_json, row_count, publish_state, superseded_by, created_at)
+         VALUES ('b-sw-2', ?, '2026-10', 'import', 'USD', 'product', 'k-2026-10', '["90181100"]', '[]', '["90181100"]', '[]', '[]', 'b2.csv', ?, '[]', 1, 'published', NULL, ?)`,
+      )
+      .run(DICT_VERSION, "b".repeat(64), ts2);
+
+    localDb
+      .prepare("INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (?, ?, NULL, 1, '[\"2025-12\"]', ?, ?)")
+      .run(rel1, DICT_VERSION, JSON.stringify(avail1), ts1);
+    localDb
+      .prepare("INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (?, ?, ?, 2, '[\"2025-12\",\"2026-10\"]', ?, ?)")
+      .run(rel2, DICT_VERSION, rel1, JSON.stringify(avail2), ts2);
+
+    localDb
+      .prepare("INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r1-2025-12', ?, '2025-12', ?, '[\"b-sw-1\"]', ?, ?)")
+      .run(DICT_VERSION, rel1, snap202512R1, ts1);
+    localDb
+      .prepare("INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r1-2025', ?, '2025', ?, '[\"b-sw-1\"]', ?, ?)")
+      .run(DICT_VERSION, rel1, snap2025FrozenR1, ts1);
+    localDb
+      .prepare("INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r2-2026-10', ?, '2026-10', ?, '[\"b-sw-2\"]', ?, ?)")
+      .run(DICT_VERSION, rel2, snap202610R2, ts2);
+
+    localDb
+      .prepare("INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (?, '2025-12', 0, ?, ?, ?, ?)")
+      .run(DICT_VERSION, rel1, JSON.stringify(avail2), snap202512R1, ts1);
+    localDb
+      .prepare("INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (?, '2025', 0, ?, ?, ?, ?)")
+      .run(DICT_VERSION, rel1, JSON.stringify(avail2), snap2025MutatedCurrent, ts1);
+    localDb
+      .prepare("INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (?, '2026-10', 1, ?, ?, ?, ?)")
+      .run(DICT_VERSION, rel2, JSON.stringify(avail2), snap202610R2, ts2);
+    localDb.close();
+
+    initFreshD1Sqlite(targetDbPath).close();
+    const target = mod.createSqliteTarget(targetDbPath);
+
+    const syncRes = await mod.syncTradeReleaseToD1(
+      { localDbPath, stagingDir: path.join(tmp, "st-s17"), dictVersion: DICT_VERSION, applyRemote: true },
+      target,
+    );
+    expect(syncRes.applied).toBe(true);
+    expect(syncRes.plan.maxStatementBytesObserved).toBeLessThanOrEqual(85_000);
+    for (const chunk of syncRes.plan.chunks) {
+      const sqlText = fs.readFileSync(chunk.filePath, "utf8");
+      for (const stmt of mod.splitSqlStatementsForCheck(sqlText)) {
+        expect(Buffer.byteLength(stmt, "utf8")).toBeLessThanOrEqual(85_000);
+      }
+    }
+
+    // 经真实 Hono app 核验同步后的当前态与双版本锁版重放
+    const serveDb = new DatabaseSync(targetDbPath);
+    try {
+      const d1 = createSqliteD1Adapter(serveDb);
+      const app = createApp(async (c, next) => {
+        c.set("db", d1);
+        c.set("importMaxRows", 5000);
+        await next();
+      });
+
+      const cur2025 = (await (await app.request(`/api/trade/overview?dictVersion=${DICT_VERSION}&period=2025`)).json()) as {
+        releaseId: string;
+        trendReleaseId: string;
+        trendAnchorPeriod: string;
+        sameWindowTrend: { windowLabel: string; points: Array<{ year: number }> } | null;
+      };
+      expect(cur2025.releaseId).toBe(rel1);
+      expect(cur2025.trendReleaseId).toBe(rel2);
+      expect(cur2025.trendAnchorPeriod).toBe("2026-10");
+      expect(cur2025.sameWindowTrend?.windowLabel).toBe("1–10月");
+      expect(cur2025.sameWindowTrend?.points.map((p) => p.year)).toEqual([2025, 2026]);
+
+      const lockedR1 = (await (
+        await app.request(`/api/trade/overview?dictVersion=${DICT_VERSION}&period=2025&releaseId=${rel1}`)
+      ).json()) as {
+        releaseId: string;
+        trendReleaseId: string;
+        trendAnchorPeriod: string;
+        sameWindowTrend: unknown;
+      };
+      expect(lockedR1.releaseId).toBe(rel1);
+      expect(lockedR1.trendReleaseId).toBe(rel1);
+      expect(lockedR1.trendAnchorPeriod).toBe("2025-12");
+      expect(lockedR1.sameWindowTrend).toBeNull();
+
+      const lockedR2 = (await (
+        await app.request(`/api/trade/overview?dictVersion=${DICT_VERSION}&period=2026-10&releaseId=${rel2}`)
+      ).json()) as {
+        releaseId: string;
+        sameWindowTrend: { windowLabel: string } | null;
+      };
+      expect(lockedR2.releaseId).toBe(rel2);
+      expect(lockedR2.sameWindowTrend?.windowLabel).toBe("1–10月");
+    } finally {
+      serveDb.close();
+    }
+  });
 });

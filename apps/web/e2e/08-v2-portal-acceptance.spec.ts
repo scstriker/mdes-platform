@@ -13,7 +13,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
     const searchDialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(searchDialog).toBeVisible();
-    await expect(searchDialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
+    await expect(searchDialog.getByLabel("检索范围")).toHaveCount(0);
     const searchInput = searchDialog.getByLabel("检索关键词");
     await searchInput.fill("uMR Jupiter");
     await searchInput.press("Enter");
@@ -269,10 +269,19 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     page,
     context,
   }) => {
-    // A. 校验桌面一级导航仅保留「产业总览」「进出口贸易」，并从「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
+    // A. 校验桌面一级导航按 V3.0 呈现八槽顶栏，并从「进出口贸易」进入 /trade，切换税号与伙伴目录、切换图表/数据表并导出 SVG 与 CSV
     await page.goto("/");
     const headerNav = page.locator("header nav");
-    await expect(headerNav.locator("a, button")).toHaveText(["产业总览", "进出口贸易"]);
+    await expect(headerNav.locator("a, button")).toHaveText([
+      "总览",
+      "注册准入",
+      "产品",
+      "企业机构",
+      "政策监管",
+      "知产标准",
+      "进出口贸易",
+      "报告与口径",
+    ]);
     await headerNav.getByRole("link", { name: "进出口贸易" }).click();
     await expect(page).toHaveURL(/\/trade$/);
 
@@ -282,6 +291,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(page).toHaveURL(/tab=partners/);
 
     const tradeTrendFig = page.locator("#fig-trade-trend");
+    await tradeTrendFig.scrollIntoViewIfNeeded();
     await expect(tradeTrendFig).toBeVisible();
     const tradeViewGroup = tradeTrendFig.getByRole("group", { name: "图表与数据表视图切换" });
     await tradeViewGroup.getByRole("button", { name: "数据表" }).click();
@@ -289,28 +299,30 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await tradeViewGroup.getByRole("button", { name: "图表" }).click();
     await expect(tradeTrendFig.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
 
+    await tradeTrendFig.getByRole("button", { name: "下载" }).click();
     const [tradeSvgDl] = await Promise.all([
       page.waitForEvent("download"),
       tradeTrendFig.getByRole("button", { name: /导出图卡\(SVG\)/ }).click(),
     ]);
     expect(fs.statSync((await tradeSvgDl.path())!).size).toBeGreaterThan(200);
 
+    await tradeTrendFig.getByRole("button", { name: "下载" }).click();
     const [tradeCsvDl] = await Promise.all([
       page.waitForEvent("download"),
       tradeTrendFig.getByRole("button", { name: /导出数据\(CSV\)/ }).click(),
     ]);
     expect(fs.statSync((await tradeCsvDl.path())!).size).toBeGreaterThan(30);
 
-    // 跨页深链：从品类市场页点击磁共振成套装置税号链接进入 /trade?q=90181310
+    // 跨页深链：从品类市场页点击磁共振成套装置税号链接进入 /trade?tab=hs&q=90181310#trade-query
     await page.goto("/markets?category=mri");
     await page.getByRole("link", { name: /查 90181310 成套装置/ }).click();
-    await expect(page).toHaveURL(/\/trade\?q=90181310/);
+    await expect(page).toHaveURL(/\/trade\?tab=hs&q=90181310#trade-query/);
     await expect(page.locator("#trade-local-filter")).toHaveValue("90181310");
     await expect(page.locator("main table")).toContainText(/9018\.?1310/);
 
     // B. 旧链接抽查 1：/products?channel=priority -> 平滑导向注册与准入优先审批列表（12 项真实 CMDE 解析记录）
     await page.goto("/products?channel=priority");
-    await expect(page).toHaveURL(/\/regulation\/registrations\?channel=priority/);
+    await expect(page).toHaveURL(/\/regulation\/registrations\?tab=priority/);
     await expect(page.getByRole("tab", { name: /优先审批/, selected: true })).toBeVisible();
     await expect(page.locator("main")).toContainText("磁共振成像系统（Spin MRI）");
     await expect(page.locator("main")).toContainText("CQZ2400150");

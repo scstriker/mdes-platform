@@ -221,6 +221,23 @@ export type TradeAnnualTrendPoint = {
   isPartial: boolean;
 };
 
+export type TradeSameWindowTrendPoint = TradeAnnualTrendPoint & {
+  /** 该年实际覆盖的窗口内两位月份（升序，如 ["01",...,"10"]） */
+  coveredWindowMonths: string[];
+  /** 该年在目标窗口内缺失的两位月份（完整覆盖时为 []） */
+  missingMonths: string[];
+};
+
+export type TradeSameWindowTrend = {
+  /** 目标同期窗口的两位月份列表（升序，如 ["01","02",...,"10"]） */
+  months: string[];
+  /** 同期窗口中文标签（连续自 1 月起为 "1–M月"/"1月"，中间缺月为 "1月、3月（同月窗口）"） */
+  windowLabel: string;
+  /** 锚定目标窗口的最新年份 */
+  anchorYear: number;
+  points: TradeSameWindowTrendPoint[];
+};
+
 export type TradeNarrativeSummary = {
   headline: string;
   scaleParagraph: string;
@@ -344,6 +361,7 @@ export type TradeOverviewEmpty = {
   concentration: null;
   trend: [];
   annualTrend: [];
+  sameWindowTrend?: null;
   narrativeSummary: null;
   categories: [];
   partners: [];
@@ -358,6 +376,10 @@ export type TradeOverviewPublished = {
   source: "china_customs";
   dictVersion: string;
   releaseId: string;
+  /** 跨年趋势曲线（annualTrend / sameWindowTrend / multiYearParagraph）所属发布版本 */
+  trendReleaseId?: string;
+  /** 当次跨年趋势发布必定落盘 trade_period_snapshot 的锚点期间（供锁版重放） */
+  trendAnchorPeriod?: string;
   units: TradeUnitsMeta;
   availablePeriods: string[];
   coverage: {
@@ -377,6 +399,8 @@ export type TradeOverviewPublished = {
   };
   trend: TradeTrendPoint[];
   annualTrend: TradeAnnualTrendPoint[];
+  /** 最新年非完整年时的历年同月窗口对齐趋势；最新年满 12 个月或不足 2 个可比点时为 null */
+  sameWindowTrend?: TradeSameWindowTrend | null;
   narrativeSummary: TradeNarrativeSummary;
   categories: TradeCategoryStat[];
   partners: TradePartnerStat[];

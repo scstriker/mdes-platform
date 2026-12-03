@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { V2_SEED_CATALOG_RECORDS, V2_SEED_STATISTICS } from "@mdes/shared";
 import { ISSUE } from "../src/content/issue";
 import EnterpriseDetailPage from "../src/pages/enterprise-detail";
+import EnterprisesPage from "../src/pages/enterprises";
 import OverviewPage from "../src/pages/overview";
 import ProductDetailPage from "../src/pages/product-detail";
+import ProductsPage from "../src/pages/products";
 import TechnologiesPage from "../src/pages/technologies";
 
 afterEach(() => {
@@ -37,10 +39,17 @@ function installInteractiveDomStub() {
     attributes = new Map<string, string>();
     listeners = new Map<string, Set<(e: unknown) => void>>();
     textContent = "";
+    value = "";
+    selected = false;
+    defaultSelected = false;
 
     constructor(tagName: string, ownerDoc: unknown) {
       this.tagName = tagName.toUpperCase();
       this.ownerDocument = ownerDoc;
+    }
+
+    get options() {
+      return this.children.filter((c) => c.tagName === "OPTION");
     }
 
     get firstChild() {
@@ -83,6 +92,14 @@ function installInteractiveDomStub() {
     }
     removeEventListener(type: string, cb: (e: unknown) => void) {
       this.listeners.get(type)?.delete(cb);
+    }
+    closest(selector: string): StubNode | null {
+      let cur: StubNode | null = this;
+      while (cur) {
+        if (selector.toUpperCase() === cur.tagName) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
     }
     dispatchEvent(event: { type: string; target?: unknown; bubbles?: boolean }) {
       const evt = {
@@ -233,7 +250,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(text).toContain("器械进口额");
     expect(text).toContain("268.4");
     expect(html).toContain('href="/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1"');
-    expect(html).toContain('href="/regulation/registrations?channel=innov"');
+    expect(html).not.toContain('href="/regulation/registrations?channel=innov"');
     expect(html).toContain('href="/trade"');
 
     // 第 3 段：7:5 双栏（ITEI 研判 5 条 + 权威发布 2 份报告）
@@ -286,6 +303,11 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     });
     expect(getHeading()).toContain("创新医疗器械审评提速");
     expect(thumb2!.getAttribute("aria-pressed")).toBe("true");
+    const slide2Links = container.findAll(
+      (n) => n.tagName === "A" && n.getAttribute("href") === "/regulation/registrations?tab=innovation&stage=approved",
+    );
+    expect(slide2Links.length).toBeGreaterThanOrEqual(1);
+    expect(container.getAllText()).toContain("精选已获批案例");
 
     // 2. 点击右侧「下一帧」箭头切换至第 3 帧（三类注册趋势）
     const nextBtn = container.findAll(
@@ -376,6 +398,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(slide2.synopsis).toContain("56 件");
     expect(slide2.posterFoot).toContain("56 件");
     expect(slide2.synopsis).not.toContain("49 件");
+    expect(slide2.href).toBe("/regulation/registrations?tab=innovation&stage=approved");
+    expect(slide2.ctaLabel).toContain("精选已获批案例");
     expect(slide3.href).toBe("/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
     expect(slide3.title).toContain("78.7%");
     expect(slide3.synopsis).toContain("60.8%");
@@ -396,6 +420,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(statReg.href).toBe("/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
     expect(statReg.trend).toEqual([1948, 2500, 2654, 2812, 3074, 2402]);
     expect(statInnov.value).toBe(56);
+    expect(statInnov.href).toBe("/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1");
     expect(statInnov.trend).toEqual(innovSeries.values);
 
     // 贸易 KPI 与季度序列严格自洽（2026Q1-Q3 出口 312.6 / 进口 268.4）
@@ -773,6 +798,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(detailsTag![0]).not.toMatch(/\bopen\b/);
     expect(text).toContain("CQZ2200057");
     expect(text).toContain("YY 9706.233-2021");
+    expect(html).toContain('href="/regulation/registrations?tab=guideline&amp;q=磁共振"');
+    expect(html).not.toContain("subkind=guideline");
 
     // 移除 01–03 编号、红边大块、重复型号卡与英文括号
     expect(html).not.toMatch(/<b[^>]*>0[1-3]<\/b>/);
@@ -794,5 +821,84 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     const emptyText = stripTags(emptyHtml);
     expect(emptyText).toContain("未找到匹配当前检索词的技术路线");
     expect(emptyHtml).not.toContain("scene-mri-clinical");
+  });
+
+  it("ProductsPage 与 EnterprisesPage 默认前置轻量对比提示与代表实体快捷对比按钮，点击即展开对照面板", async () => {
+    const qc = createTestQueryClient();
+    const productsHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/products"]}>
+          <Routes>
+            <Route path="/products" element={<ProductsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const productsText = stripTags(productsHtml);
+    expect(productsText).toContain("对比 uMR Jupiter 与 uMR 880");
+    expect(productsText).not.toContain("并排比较样板");
+
+    const enterprisesHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/enterprises"]}>
+          <Routes>
+            <Route path="/enterprises" element={<EnterprisesPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const enterprisesText = stripTags(enterprisesHtml);
+    expect(enterprisesText).toContain("对比联影与迈瑞");
+    expect(enterprisesText).not.toContain("加载 5 家影像龙头对标样本");
+
+    // 交互核验：点击快捷对比按钮即刻打开对比面板
+    const { container } = installInteractiveDomStub();
+    const prodRoot = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      prodRoot.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/products"]}>
+            <Routes>
+              <Route path="/products" element={<ProductsPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const quickProdBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAllText().includes("对比 uMR Jupiter 与 uMR 880"),
+    )[0];
+    expect(quickProdBtn).toBeDefined();
+    await act(async () => {
+      quickProdBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(container.findAll((n) => n.getAttribute("id") === "product-comparison-panel")).toHaveLength(1);
+    await act(async () => {
+      prodRoot.unmount();
+    });
+
+    const entRoot = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      entRoot.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/enterprises"]}>
+            <Routes>
+              <Route path="/enterprises" element={<EnterprisesPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const quickEntBtn = container.findAll(
+      (n) => n.tagName === "BUTTON" && n.getAllText().includes("对比联影与迈瑞"),
+    )[0];
+    expect(quickEntBtn).toBeDefined();
+    await act(async () => {
+      quickEntBtn!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(container.findAll((n) => n.getAttribute("id") === "enterprise-benchmark-panel")).toHaveLength(1);
+    await act(async () => {
+      entRoot.unmount();
+    });
   });
 });

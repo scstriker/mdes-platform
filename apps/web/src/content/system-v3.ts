@@ -736,7 +736,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     boundary: "注册审查指导原则属于技术审评指导性文件，法律约束层级不同于强制性国家/行业标准（37号）。",
     relatedSeqs: ["01", "02", "06", "37"],
     v12Codes: ["REG-024"],
-    subpageHref: "/regulation/registrations?subkind=guideline",
+    subpageHref: "/regulation/registrations?tab=guideline",
     subpageLabel: "注册与准入",
   },
   {

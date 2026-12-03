@@ -102,12 +102,18 @@ export const useBatches = (enabled = true) =>
     enabled,
   });
 
-export const useGlobalSearch = (q: string, limit = 12, enabled = true) => {
+export const useGlobalSearch = (
+  q: string,
+  limit = 12,
+  enabled = true,
+  options: boolean | { keepPrevious?: boolean } = false,
+) => {
   const trimmed = q.trim();
+  const keepPrevious = typeof options === "boolean" ? options : Boolean(options.keepPrevious);
   return useQuery({
     queryKey: queryKeys.search(trimmed, limit),
     queryFn: ({ signal }) => api.search({ q: trimmed, limit }, { signal }),
-    placeholderData: keepPreviousData,
+    ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
     enabled: enabled && trimmed.length > 0,
   });
 };

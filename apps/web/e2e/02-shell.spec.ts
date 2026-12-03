@@ -1,28 +1,192 @@
 import { expect, test } from "@playwright/test";
 import { useTheme } from "./support";
 
-/** 新外框要解决的四个问题（ADR-002「现状」），外加路由与主题 */
+const EXPECTED_TOP_NAV_LABELS = [
+  "总览",
+  "注册准入",
+  "产品",
+  "企业机构",
+  "政策监管",
+  "知产标准",
+  "进出口贸易",
+  "报告与口径",
+];
+
+/** V3.0 顶栏八槽导航、原生 Disclosure、6 视口容量、窄屏抽屉、路由高亮与主题 */
 test.describe("外框 · 桌面", () => {
-  test("页眉导航仅保留产业总览与进出口贸易并标出当前页；隐藏页深链与未知路径仍正常可达", async ({ page }) => {
+  test("页眉按 V3.0 展示八槽顶栏与 query 感知互斥高亮，支持原生 Disclosure 键盘交互；/search、/__design 与 404 无业务高亮", async ({
+    page,
+  }) => {
     const headerNav = page.getByRole("banner").getByRole("navigation", { name: "主导航" });
     const headerNavCurrent = headerNav.locator("[aria-current=page]");
+
     await page.goto("/");
-    await expect(headerNav.locator("a, button")).toHaveText(["产业总览", "进出口贸易"]);
-    await expect(headerNavCurrent).toHaveText("产业总览");
+    await expect(headerNav.locator("a, button")).toHaveText(EXPECTED_TOP_NAV_LABELS);
+    await expect(headerNavCurrent).toHaveText("总览");
+    await expect(headerNav.locator('[role="menu"], [role="menuitem"]')).toHaveCount(0);
+
+    // 原生 Disclosure 交互：展开 -> Tab 移入 -> Escape 收起并焦点归还触发按钮
+    const productTrigger = headerNav.getByRole("button", { name: "产品" });
+    await expect(productTrigger).toHaveAttribute("aria-expanded", "false");
+    await productTrigger.click();
+    await expect(productTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(headerNav.locator('[role="menu"], [role="menuitem"]')).toHaveCount(0);
+
+    const productPanelId = await productTrigger.getAttribute("aria-controls");
+    expect(productPanelId).toBeTruthy();
+    const productPanel = page.locator(`#${productPanelId!}`);
+    await expect(productPanel).toBeVisible();
+    await expect(productPanel.getByRole("link", { name: /产品型号与 UDI/ })).toBeVisible();
+    await expect(productPanel.getByRole("link", { name: /招采与临床装机/ })).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    await expect(productPanel.getByRole("link", { name: /产品型号与 UDI/ })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(productTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(productPanel).toHaveCount(0);
+    await expect(productTrigger).toBeFocused();
+
+    // 同刻至多一开：展开「产品」再点击「政策监管」，前者自动关闭；点击指导原则进入 ?tab=guideline 且唯一高亮「政策监管」
+    await productTrigger.click();
+    await expect(productTrigger).toHaveAttribute("aria-expanded", "true");
+    const policyTrigger = headerNav.getByRole("button", { name: "政策监管" });
+    await policyTrigger.click();
+    await expect(productTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(policyTrigger).toHaveAttribute("aria-expanded", "true");
+
+    await headerNav.getByRole("link", { name: /注册审查指导原则/ }).click();
+    await expect(page).toHaveURL(/\/regulation\/registrations\?tab=guideline/);
+    await expect(policyTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(headerNavCurrent).toHaveText("政策监管");
+
+    // tab > subkind 优先级：?tab=cert&subkind=guideline 唯一高亮「注册准入」
+    await page.goto("/regulation/registrations?tab=cert&subkind=guideline");
+    await expect(headerNavCurrent).toHaveText("注册准入");
 
     await page.goto("/trade");
     await expect(headerNavCurrent).toHaveText("进出口贸易");
 
     await page.goto("/markets");
-    await expect(headerNavCurrent).toHaveCount(0);
+    await expect(headerNavCurrent).toHaveText("产品");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("品类市场");
 
     await page.goto("/system");
-    await expect(headerNavCurrent).toHaveCount(0);
+    await expect(headerNavCurrent).toHaveText("报告与口径");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("指标目录");
 
+    // /search、/__design 与未知路径无任何业务高亮
+    await page.goto("/search?q=磁共振");
+    await expect(headerNavCurrent).toHaveCount(0);
+
+    await page.goto("/__design");
+    await expect(headerNavCurrent).toHaveCount(0);
+
     await page.goto("/no-such-page");
+    await expect(headerNavCurrent).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("页面不存在");
+  });
+
+  test("6 视口（1440/1280/1200/1024/768/390）× 浅深主题顶栏容量零截断、零换行、零碰撞、零溢出", async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 1440, height: 900, desktop: true },
+      { width: 1280, height: 900, desktop: true },
+      { width: 1200, height: 900, desktop: true },
+      { width: 1024, height: 768, desktop: true },
+      { width: 768, height: 900, desktop: false },
+      { width: 390, height: 844, desktop: false },
+    ] as const;
+
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+
+      for (const vp of viewports) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        const label = `${vp.width}px/${theme}`;
+
+        const report = await page.evaluate((isDesktop) => {
+          const header = document.querySelector("header")!;
+          const row = header.firstElementChild as HTMLElement;
+          const logo = row.children[0] as HTMLElement;
+          const title = row.children[1] as HTMLElement;
+          const nav = header.querySelector('nav[aria-label="主导航"]') as HTMLElement;
+          const actions = row.lastElementChild as HTMLElement;
+          const menuBtn = header.querySelector('button[aria-label="打开全站导航菜单"]') as HTMLElement;
+          const footer = document.querySelector("footer") as HTMLElement;
+
+          const rect = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+          };
+
+          const titleRange = document.createRange();
+          titleRange.selectNodeContents(title);
+          const titleTextRect = titleRange.getBoundingClientRect();
+
+          const navItems = isDesktop
+            ? [...nav.querySelectorAll(":scope > a, :scope > div > button")].map((el) => rect(el))
+            : [];
+
+          return {
+            docScrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            logoRect: rect(logo),
+            titleRect: rect(title),
+            titleScrollWidth: title.scrollWidth,
+            titleClientWidth: title.clientWidth,
+            titleTextRight: titleTextRect.right,
+            navVisible: getComputedStyle(nav).display !== "none",
+            navRect: rect(nav),
+            navItems,
+            actionsRect: rect(actions),
+            menuBtnVisible: getComputedStyle(menuBtn).display !== "none",
+            menuBtnRect: rect(menuBtn),
+            footerVisible: getComputedStyle(footer).display !== "none",
+          };
+        }, vp.desktop);
+
+        expect(report.docScrollWidth, `${label} 零横向溢出`).toBeLessThanOrEqual(vp.width);
+        expect(report.titleScrollWidth, `${label} 标题零截断(scrollWidth)`).toBeLessThanOrEqual(
+          report.titleClientWidth + 1,
+        );
+        expect(report.titleTextRight, `${label} 标题文本未超出容器`).toBeLessThanOrEqual(report.titleRect.right + 1);
+        expect(report.titleRect.height, `${label} 标题单行无换行`).toBeLessThanOrEqual(32);
+        expect(report.logoRect.right, `${label} 标志与标题无碰撞`).toBeLessThanOrEqual(report.titleRect.left + 1);
+        expect(report.actionsRect.right, `${label} 右侧工具区未出视口`).toBeLessThanOrEqual(vp.width + 1);
+
+        if (vp.desktop) {
+          expect(report.navVisible, `${label} 桌面主导航可见`).toBe(true);
+          expect(report.menuBtnVisible, `${label} 桌面菜单按钮隐藏`).toBe(false);
+          expect(report.footerVisible, `${label} 桌面页脚可见`).toBe(true);
+          expect(report.titleRect.right, `${label} 标题与导航无碰撞`).toBeLessThanOrEqual(report.navRect.left + 1);
+          expect(report.navRect.right, `${label} 导航与工具区无碰撞`).toBeLessThanOrEqual(report.actionsRect.left + 1);
+          expect(report.navItems, `${label} 8 槽完整渲染`).toHaveLength(8);
+          const firstTop = report.navItems[0]!.top;
+          for (let i = 0; i < report.navItems.length; i += 1) {
+            const cur = report.navItems[i]!;
+            expect(cur.height, `${label} 槽位 ${i} 单行无换行`).toBeLessThanOrEqual(36);
+            expect(Math.abs(cur.top - firstTop), `${label} 槽位 ${i} 与首槽同行`).toBeLessThanOrEqual(4);
+            if (i > 0) {
+              expect(report.navItems[i - 1]!.right, `${label} 槽位 ${i - 1}/${i} 无碰撞`).toBeLessThanOrEqual(
+                cur.left + 1,
+              );
+            }
+          }
+        } else {
+          expect(report.navVisible, `${label} 窄屏桌面导航隐藏`).toBe(false);
+          expect(report.menuBtnVisible, `${label} 窄屏菜单按钮可见`).toBe(true);
+          expect(report.menuBtnRect.width, `${label} 菜单按钮 40px 触控宽`).toBeGreaterThanOrEqual(39);
+          expect(report.menuBtnRect.height, `${label} 菜单按钮 40px 触控高`).toBeGreaterThanOrEqual(39);
+          expect(report.footerVisible, `${label} 窄屏页脚隐藏`).toBe(false);
+          expect(report.titleRect.right, `${label} 标题与工具区无碰撞`).toBeLessThanOrEqual(
+            report.actionsRect.left + 1,
+          );
+        }
+      }
+    }
   });
 
   test("页脚右段文字不被斜切装饰遮住", async ({ page }) => {
@@ -49,7 +213,7 @@ test.describe("外框 · 桌面", () => {
     await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
     const dialog = page.getByRole("dialog", { name: "全站搜索" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("检索范围").locator("option")).toHaveText(["全站搜索", "进出口贸易"]);
+    await expect(dialog.getByLabel("检索范围")).toHaveCount(0);
     await expect(dialog.getByLabel("检索关键词")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
@@ -81,28 +245,65 @@ test.describe("外框 · 桌面", () => {
 test.describe("外框 · 窄屏", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("窄屏有底部 TabBar（仅保留总览与贸易），可切换页面；页眉导航与页脚隐藏", async ({ page }) => {
+  test("窄屏无底部 TabBar，顶栏菜单抽屉直达全站 14 公开目的地与 /statistics、/system、/admin，关闭焦点归还", async ({
+    page,
+  }) => {
     await page.goto("/");
-    const tabbar = page.getByRole("navigation", { name: "主导航" });
-    await expect(tabbar).toHaveCount(1);
-    await expect(tabbar).toBeVisible();
+    // 公开门户移除底部 TabBar：无障碍树中无可见「主导航」，DOM 仅保留页眉内 1 个隐藏的桌面 <nav>，页脚在 <1024px 隐藏
+    await expect(page.getByRole("navigation", { name: "主导航" })).toHaveCount(0);
+    await expect(page.locator('nav[aria-label="主导航"]')).toHaveCount(1);
+    await expect(page.locator('nav[aria-label="主导航"]')).toBeHidden();
     await expect(page.getByRole("contentinfo")).toBeHidden();
     expect(await page.evaluate(() => window.innerWidth)).toBe(390);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await expect(tabbar.locator("a, button")).toHaveText(["总览", "贸易"]);
-    await expect(tabbar.locator("[aria-current=page]")).toHaveText("总览");
 
-    await tabbar.getByRole("link", { name: "贸易" }).tap();
+    const menuBtn = page.getByRole("banner").getByRole("button", { name: "打开全站导航菜单" });
+    const menuBtnDom = page.locator('header button[aria-label="打开全站导航菜单"]');
+    await expect(menuBtn).toBeVisible();
+    await expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+
+    // 打开菜单抽屉并校验完整目的地与当前项标注（模态 Sheet 展开时背景 header 置 aria-hidden，用 DOM 定位验触发器属性）
+    await menuBtn.tap();
+    await expect(menuBtnDom).toHaveAttribute("aria-expanded", "true");
+    const drawerNav = page.getByRole("navigation", { name: "全站导航菜单" });
+    await expect(drawerNav).toBeVisible();
+    await expect(drawerNav.locator("[aria-current=page]")).toContainText("产业总览");
+    await expect(drawerNav.getByRole("link", { name: /统计成果库/ })).toHaveAttribute("href", "/statistics");
+    await expect(drawerNav.getByRole("link", { name: /V3\.0 指标与口径/ })).toHaveAttribute("href", "/system");
+    await expect(drawerNav.getByRole("link", { name: /数据管理/ })).toHaveAttribute("href", "/admin");
+
+    // Escape 关闭并归还焦点至菜单按钮
+    await page.keyboard.press("Escape");
+    await expect(drawerNav).toBeHidden();
+    await expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+    await expect(menuBtn).toBeFocused();
+
+    // 通过抽屉直达 /trade、/system、/statistics 与 /admin
+    await menuBtn.tap();
+    await expect(drawerNav).toBeVisible();
+    await drawerNav.getByRole("link", { name: /进出口贸易/ }).tap();
     await expect(page).toHaveURL(/\/trade$/);
-    await expect(tabbar.locator("[aria-current=page]")).toHaveText("贸易");
+    await expect(drawerNav).toBeHidden();
 
-    await tabbar.getByRole("link", { name: "总览" }).tap();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(tabbar.locator("[aria-current=page]")).toHaveText("总览");
-
-    // 隐藏路由仍可通过深链直接访问
-    await page.goto("/system");
+    await menuBtn.tap();
+    await expect(drawerNav).toBeVisible();
+    await expect(drawerNav.locator("[aria-current=page]")).toContainText("进出口贸易");
+    await drawerNav.getByRole("link", { name: /V3\.0 指标与口径/ }).tap();
+    await expect(page).toHaveURL(/\/system$/);
+    await expect(drawerNav).toBeHidden();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("指标目录");
+
+    await menuBtn.tap();
+    await expect(drawerNav).toBeVisible();
+    await drawerNav.getByRole("link", { name: /统计成果库/ }).tap();
+    await expect(page).toHaveURL(/\/statistics$/);
+    await expect(drawerNav).toBeHidden();
+
+    await menuBtn.tap();
+    await expect(drawerNav).toBeVisible();
+    await drawerNav.getByRole("link", { name: /数据管理/ }).tap();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(drawerNav).toBeHidden();
   });
 
   test("观测值页：窄屏只露出「指标」，其余条件收进「更多条件」", async ({ page }) => {
@@ -112,14 +313,20 @@ test.describe("外框 · 窄屏", () => {
     await expect(page.getByLabel("起始期间")).toBeVisible();
   });
 
-  test("内容不被 TabBar 挡住：滚到底时最后一块内容在 TabBar 之上", async ({ page }) => {
+  test("底部无常驻 TabBar 遮挡：滚到底部时主体区完整可见且无固定底栏", async ({ page }) => {
     await page.goto("/system");
     await expect(page.getByRole("heading", { name: /指标目录/ })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const tabTop = (await page.getByRole("navigation", { name: "主导航" }).boundingBox())!.y;
-    const lastBottom = await page.locator("main").evaluate((el) => el.getBoundingClientRect().bottom);
-    expect(lastBottom).toBeLessThanOrEqual(tabTop + 1);
+    const fixedBottomNavs = await page.evaluate(
+      () =>
+        [...document.querySelectorAll("nav")].filter((el) => {
+          const s = getComputedStyle(el);
+          return s.display !== "none" && s.position === "fixed";
+        }).length,
+    );
+    expect(fixedBottomNavs).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
   test("窄屏核心页面 390px 零横向溢出（含型号详情、市场、贸易与报告）", async ({ page }) => {

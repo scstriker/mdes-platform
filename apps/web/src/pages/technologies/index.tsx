@@ -362,7 +362,7 @@ export default function TechnologiesPage() {
                     </span>
                   </div>
                   <TextLink
-                    to="/regulation/registrations?subkind=guideline&q=磁共振"
+                    to="/regulation/registrations?tab=guideline&q=磁共振"
                     className="shrink-0 font-semibold"
                   >
                     审查指导原则记录

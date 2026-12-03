@@ -258,8 +258,8 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
 
     // 底部单一清晰参考行直达统计与两类海关税号，且页面可见文案不暴露 STAT- 内部编码
     expect(html).toContain('href="/statistics/STAT-MKT-MRI-PROCUREMENT"');
-    expect(html).toContain('href="/trade?q=90181310"');
-    expect(html).toContain('href="/trade?q=90181390"');
+    expect(html).toContain('href="/trade?tab=hs&amp;q=90181310#trade-query"');
+    expect(html).toContain('href="/trade?tab=hs&amp;q=90181390#trade-query"');
     expect(text).toContain("成套装置");
     expect(text).toContain("零件");
     expect(text).not.toContain("STAT-");
@@ -351,7 +351,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
         </QueryClientProvider>,
       );
     });
-    expect(landedPath).toBe("/regulation/registrations?channel=priority&q=%E5%BF%83%E8%84%8F");
+    expect(landedPath).toBe("/regulation/registrations?tab=priority&q=%E5%BF%83%E8%84%8F");
     expect(container.getAllText()).toContain("REDIRECTED_REG");
 
     // 真实勾选交互：在 /products 勾选两个同品类型号可实时开启 #product-comparison-panel

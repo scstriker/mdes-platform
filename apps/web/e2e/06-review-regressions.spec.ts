@@ -29,7 +29,7 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(table).not.toContainText("跨分页靶标光子球管");
 
     // 在顶部本栏搜索框输入跨字段中文别名词并按回车提交
-    const searchInput = page.locator("#system-indicator-search");
+    const searchInput = page.getByRole("searchbox", { name: "检索关键词" });
     await searchInput.fill("广东 德国 跨分页靶标");
     await searchInput.press("Enter");
 
@@ -57,7 +57,7 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
   test("2. [P1] 任意前台子页顶部搜索统一进入无图表专属搜索页 /search；页内局部筛选与后台搜索保留当前分栏参数", async ({
     page,
   }) => {
-    const searchInput = page.locator("#system-indicator-search");
+    const searchInput = page.getByRole("searchbox", { name: "检索关键词" });
 
     // 场景 A：即使当前身处「产品型号」子页，通过页眉搜索弹层搜「磁共振」也进入独立 /search 搜索页，且无任何宏观统计图遮挡
     await page.goto("/products");
@@ -72,8 +72,8 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
     await expect(page.locator("main")).toContainText("磁共振成像系统 · uMR Jupiter");
 
-    // 在 /search 页内切换至「注册与产品」分栏并再次按回车检索，保留 scope=products 参数且自动展开结构化字段
-    await page.getByRole("tab", { name: /注册与产品/ }).click();
+    // 在 /search 页内切换至「产品与招采」分栏并再次按回车检索，保留 scope=products 参数且自动展开结构化字段
+    await page.getByRole("tab", { name: /产品与招采/ }).click();
     await expect(page).toHaveURL(/scope=products/);
     await searchInput.fill("手术");
     await searchInput.press("Enter");
@@ -98,17 +98,19 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(page.getByText(/共\s*1\s*条/).first()).toBeVisible();
   });
 
-  test("3. [P2] 全站命中 → 专题库深链跳转 → 仍能命中且收起无关宏观图表（多词项拆分与指标 canAnswer 字段一致）", async ({
+  test("3. [P2] 全站命中 → 专题库深链跳转 → 仍能命中（贸易页直达 #trade-query 且筛选期间图表保持挂载，多词项拆分与指标 canAnswer 一致）", async ({
     page,
   }) => {
-    // 非连续多词项：CT 9022.3000 在全站命中后跳转贸易页仍能命中，且自动收起顶部统计图
+    // 非连续多词项：CT 9022.3000 在全站命中后跳转贸易页 #trade-query，查询表在前且图表容器保持挂载不卸载
     await page.goto("/search?q=CT%209022.3000");
     const tradeJump = page.getByRole("link", { name: /进入进出口贸易深入筛选/ });
     await expect(tradeJump).toBeVisible();
     await tradeJump.click();
 
-    await expect(page).toHaveURL(/\/trade\?q=CT%209022\.3000/);
-    await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/trade\?q=CT%209022\.3000#trade-query/);
+    await expect(page.locator("#trade-query")).toBeVisible();
+    await expect(page.locator("#trade-figures")).toBeAttached();
+    await expect(page.locator("#fig-trade-trend")).toBeAttached();
     await expect(page.locator("main table")).toContainText("9022.3000");
     await expect(page.locator("main table")).toContainText("CT 球管");
 
@@ -127,7 +129,7 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     page,
   }) => {
     await page.goto("/admin/batches");
-    const searchInput = page.locator("#system-indicator-search");
+    const searchInput = page.getByRole("searchbox", { name: "检索关键词" });
 
     // 在「导入记录」范围输入工程编码 TRD-001：本栏不应混入工程指标或新建导入项，而应归入「跨后台检索」
     await searchInput.fill("TRD-001");
@@ -157,8 +159,10 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
   }) => {
     await page.goto("/trade");
     const figure = page.locator("#fig-trade-concentration");
+    await figure.scrollIntoViewIfNeeded();
     await expect(figure.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
 
+    await figure.getByRole("button", { name: "下载" }).click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       figure.getByRole("button", { name: /导出图卡\(SVG\)/ }).click(),

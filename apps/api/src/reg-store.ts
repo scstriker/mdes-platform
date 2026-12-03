@@ -750,6 +750,7 @@ export function prepareRegSearchStatements(
 
   const normReg = normalizeRegNo(trimmed);
   const exactRegNo = normReg.ok ? normReg.normalized : trimmed;
+  const upperTrimmed = trimmed.toUpperCase();
   const ftsExpr = buildRegFtsMatchExpression(trimmed);
 
   const exactReviewStmt = db
@@ -759,11 +760,11 @@ export function prepareRegSearchStatements(
               coalesce(d.source_org, 'CMDE') AS source_org
        FROM reg_special_review r
        LEFT JOIN reg_source_document d ON d.doc_id = r.primary_doc_id
-       WHERE r.reg_no = ?1 OR r.acceptance_or_batch_no = ?2
+       WHERE r.reg_no = ?1 OR r.acceptance_or_batch_no IN (?2, ?3)
        ORDER BY r.apply_or_publicity_date DESC, r.id ASC
-       LIMIT ?3`,
+       LIMIT ?4`,
     )
-    .bind(exactRegNo, trimmed, limit);
+    .bind(exactRegNo, trimmed, upperTrimmed, limit);
 
   const exactUdiStmt = db
     .prepare(

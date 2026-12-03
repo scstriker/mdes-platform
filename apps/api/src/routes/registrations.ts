@@ -232,14 +232,15 @@ export function registrationRoutes(app: Hono<AppEnv>) {
     if (rawQ) {
       const normReg = normalizeRegNo(rawQ);
       const exactRegNo = normReg.ok ? normReg.normalized : rawQ;
+      const upperRawQ = rawQ.toUpperCase();
       const ftsExpr = buildRegFtsMatchExpression(rawQ);
 
       const cteParts = [
         `SELECT id AS entry_id, 0 AS exact_rank, 0.0 AS bm25_score
          FROM reg_special_review
-         WHERE reg_no = ? OR acceptance_or_batch_no = ?`,
+         WHERE reg_no = ? OR acceptance_or_batch_no IN (?, ?)`,
       ];
-      const cteBindings: unknown[] = [exactRegNo, rawQ];
+      const cteBindings: unknown[] = [exactRegNo, rawQ, upperRawQ];
 
       if (ftsExpr) {
         cteParts.push(

@@ -18,6 +18,20 @@ export function formatBalanceYi(usd: number, decimals = 4): string {
   return abs.toFixed(decimals);
 }
 
+/**
+ * 顶部 KPI 与核心观察单阈值跨精度格式化（ADR-008 §4.2）：
+ * 先从原始美元独立换算为亿美元，|yi| >= 10 保留 2 位小数，< 10 保留 4 位小数。
+ */
+export function formatKpiUsdYi(usd: number, opts?: { signed?: boolean }): string {
+  if (!Number.isFinite(usd)) return "—";
+  const absYi = Math.abs(usd) / YI_DIVISOR;
+  const decimals = absYi >= 10 ? 2 : 4;
+  const formatted = absYi.toFixed(decimals);
+  if (usd < 0) return `-${formatted}`;
+  if (usd > 0 && opts?.signed) return `+${formatted}`;
+  return formatted;
+}
+
 export function formatRawUsd(usd: number): string {
   return `${usd.toLocaleString("zh-CN")} 美元`;
 }

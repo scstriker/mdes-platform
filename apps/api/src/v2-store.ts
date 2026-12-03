@@ -1008,7 +1008,7 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
 
   const exactCatalogStmt = db
     .prepare(
-      `SELECT id, kind, slug, title, subtitle, code, region, period, legacy_aliases_json, detail_json, source_title
+      `SELECT id, kind, subkind, slug, title, subtitle, code, region, period, legacy_aliases_json, detail_json, source_title
        FROM catalog_record
        WHERE replace(replace(lower(coalesce(code, '')), ' ', ''), '　', '') = ?1
           OR lower(id) = ?2
@@ -1038,6 +1038,9 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
       db
         .prepare(
           `SELECT f.entry_id, f.entry_group, f.href, f.title, f.subtitle, f.code, f.region, f.period,
+                  c.subkind AS subkind,
+                  c.slug AS slug,
+                  c.code AS catalog_code,
                   coalesce(s.source_org, c.source_title, '') AS source_label,
                   coalesce(c.legacy_aliases_json, '[]') AS legacy_aliases_json,
                   coalesce(c.detail_json, '{}') AS detail_json,
@@ -1062,6 +1065,7 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
       const exactCatalogRows = (batchResults[0]?.results ?? []) as Array<{
         id: string;
         kind: CatalogKind;
+        subkind: string | null;
         slug: string;
         title: string;
         subtitle: string;
@@ -1082,12 +1086,19 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
         hits.push({
           id: r.id,
           group: r.kind,
+          ...(r.subkind ? { subkind: r.subkind } : {}),
           title: r.title,
           subtitle: r.subtitle,
           ...(r.code ? { code: r.code } : {}),
           ...(r.region ? { region: r.region } : {}),
           ...(r.period ? { period: r.period } : {}),
-          href: buildCatalogRecordHref({ kind: r.kind, slug: r.slug, code: r.code ?? undefined, title: r.title }),
+          href: buildCatalogRecordHref({
+            kind: r.kind,
+            slug: r.slug,
+            code: r.code ?? undefined,
+            title: r.title,
+            subkind: r.subkind ?? undefined,
+          }),
           source_label: r.source_title,
           ...(aliasNote ? { alias_note: aliasNote } : {}),
         });
@@ -1135,6 +1146,9 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
           code: string;
           region: string;
           period: string;
+          subkind: string | null;
+          slug: string | null;
+          catalog_code: string | null;
           source_label: string;
           legacy_aliases_json: string;
           detail_json: string;
@@ -1145,15 +1159,26 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
           const aliases = parseJson<string[]>(f.legacy_aliases_json, []);
           const detail = parseJson<Record<string, unknown>>(f.detail_json, {});
           const aliasNote = buildAliasNote(trimmed, f.code, f.title, aliases, detail);
+          const resolvedHref =
+            f.entry_group !== "statistics" && f.slug
+              ? buildCatalogRecordHref({
+                  kind: f.entry_group,
+                  slug: f.slug,
+                  code: f.catalog_code ?? undefined,
+                  title: f.title,
+                  subkind: f.subkind ?? undefined,
+                })
+              : f.href;
           hits.push({
             id: f.entry_id,
             group: f.entry_group,
+            ...(f.entry_group !== "statistics" && f.subkind ? { subkind: f.subkind } : {}),
             title: f.title,
             subtitle: f.subtitle,
             ...(f.code ? { code: f.code } : {}),
             ...(f.region ? { region: f.region } : {}),
             ...(f.period ? { period: f.period } : {}),
-            href: f.href,
+            href: resolvedHref,
             source_label: f.source_label,
             ...(aliasNote ? { alias_note: aliasNote } : {}),
           });

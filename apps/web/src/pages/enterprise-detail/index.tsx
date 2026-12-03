@@ -571,7 +571,7 @@ export default function EnterpriseDetailPage() {
                       进出口贸易
                     </TextLink>
                     {record.category === "mri" && (
-                      <TextLink to="/trade?q=90181310">8 位海关税号 90181310</TextLink>
+                      <TextLink to="/trade?tab=hs&q=90181310#trade-query">8 位海关税号 90181310</TextLink>
                     )}
                   </div>
                 ),

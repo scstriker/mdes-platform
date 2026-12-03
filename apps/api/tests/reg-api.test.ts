@@ -452,7 +452,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(diBody.reg_hits?.[0]?.id).toBe("06971576830336");
     expect(diBody.reg_hits?.[0]?.kind).toBe("udi");
 
-    // 4. 精确受理号 CQZ2400150 优先首位命中鑫高益优先审批
+    // 4. 精确受理号 CQZ2400150 与小写 cqz2400150 均优先首位命中鑫高益优先审批
     const accRes = await h.request("/api/search?q=CQZ2400150");
     const accBody = (await accRes.json()) as GlobalSearchResult;
     expect(accBody.reg_hits?.[0]).toMatchObject({
@@ -461,6 +461,89 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
       stage: "approved",
       href: "/regulation/registrations?tab=priority&id=priority%3ACQZ2400150",
     });
+
+    const accLowerRes = await h.request("/api/search?q=cqz2400150");
+    expect(accLowerRes.status).toBe(200);
+    const accLowerBody = (await accLowerRes.json()) as GlobalSearchResult;
+    expect(accLowerBody.reg_hits?.[0]).toMatchObject({
+      id: "priority:CQZ2400150",
+      kind: "priority",
+      stage: "approved",
+      href: "/regulation/registrations?tab=priority&id=priority%3ACQZ2400150",
+    });
+
+    const specialLowerRes = await h.request("/api/registrations/special-reviews?q=cqz2400150");
+    expect(specialLowerRes.status).toBe(200);
+    const specialLowerBody = (await specialLowerRes.json()) as RegSpecialReviewListResponse;
+    expect(specialLowerBody.items[0]?.id).toBe("priority:CQZ2400150");
+    expect(specialLowerBody.items[0]?.acceptance_or_batch_no).toBe("CQZ2400150");
+
+    // 4b. 隔离库验证：即使存在更高 BM25 文本提及的干扰记录，小写 cqz2400150 仍凭 IN (?, ?) 精确索引命中（exact_rank=0）排第 1 位
+    const decoyHarness = await startHarness();
+    try {
+      // 先触发隔离库自举写入种子（含 priority:CQZ2400150），再写入高 BM25 文本提及的干扰项
+      expect((await decoyHarness.request("/api/registrations/special-reviews?channel=priority")).status).toBe(200);
+      const decoyDocBase = {
+        doc_id: "doc:cmde-pub:decoy-cqz2400150",
+        doc_type: "cmde_publicity" as const,
+        title: "CQZ2400150 参照提及公示",
+        source_org: "CMDE" as const,
+        source_url: "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/decoy-cqz2400150.html",
+        published_date: "2026-11-30",
+        page_count: null,
+        excerpt_page: null,
+        excerpt_text: "文本多次提及 CQZ2400150 CQZ2400150 对照条目",
+        parsed_json: { batch_no: "CQZ2699999" },
+        parser_version: "v1",
+        fetched_at: "2026-11-30T12:00:00.000Z",
+      };
+      const decoyDoc = { ...decoyDocBase, source_sha256: computeSourceDocSha256(decoyDocBase) };
+      const decoyRes = await decoyHarness.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "decoy_cqz2400150.json",
+        dry_run: false,
+        source_docs: [decoyDoc],
+        special_reviews: [
+          {
+            id: "priority:CQZ2699999",
+            channel_type: "priority" as const,
+            v3_seq: "03" as const,
+            indicator_id: "REG-025" as const,
+            acceptance_or_batch_no: "CQZ2699999",
+            product_name: "CQZ2400150 参照对比设备 CQZ2400150",
+            product_category: "医学影像",
+            applicant_name: "对照测试企业",
+            enterprise_slug: null,
+            region: "北京",
+            apply_year: 2026,
+            apply_or_publicity_date: "2026-11-30",
+            review_stage: "publicized" as const,
+            approval_year: null,
+            approval_date: null,
+            reg_no: null,
+            reason_or_highlight: "正文提及 CQZ2400150 用于检验精确索引排序",
+            primary_doc_id: decoyDoc.doc_id,
+            review_report_doc_id: null,
+            batch_id: null,
+            updated_at: "2026-11-30T12:00:00.000Z",
+          },
+        ],
+        udi_items: [],
+      });
+      expect(decoyRes.status).toBe(200);
+
+      const rankedSearchRes = await decoyHarness.request("/api/search?q=cqz2400150");
+      expect(rankedSearchRes.status).toBe(200);
+      const rankedSearchBody = (await rankedSearchRes.json()) as GlobalSearchResult;
+      expect(rankedSearchBody.reg_hits?.[0]?.id).toBe("priority:CQZ2400150");
+
+      const rankedSpecialRes = await decoyHarness.request("/api/registrations/special-reviews?q=cqz2400150");
+      expect(rankedSpecialRes.status).toBe(200);
+      const rankedSpecialBody = (await rankedSpecialRes.json()) as RegSpecialReviewListResponse;
+      expect(rankedSpecialBody.items[0]?.id).toBe("priority:CQZ2400150");
+    } finally {
+      await decoyHarness.dispose();
+    }
 
     // 5. 中文企业名「鑫高益」经 FTS5 召回 Spin MRI 优先审批
     const xgyRes = await h.request(`/api/search?q=${encodeURIComponent("鑫高益")}`);
@@ -509,10 +592,12 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(planCatYear).toContain("reg_special_category_year_idx");
     expect(planCatYear).not.toMatch(/SCAN reg_special_review\b/);
 
-    // 4. 精确注册证号 / 受理号查询命中双索引 MULTI-INDEX OR，不扫表
+    // 4. 精确注册证号 / 大小写无关受理号查询（IN (?, ?)）命中双索引 MULTI-INDEX OR，严禁全表扫描
     const planExactReview = await explain(
-      `SELECT id FROM reg_special_review WHERE reg_no = '国械注准20223061141' OR acceptance_or_batch_no = 'CQZ2400150'`,
+      `SELECT id FROM reg_special_review
+       WHERE reg_no = 'cqz2400150' OR acceptance_or_batch_no IN ('cqz2400150', 'CQZ2400150')`,
     );
+    expect(planExactReview).toContain("MULTI-INDEX OR");
     expect(planExactReview).toContain("reg_special_reg_no_idx");
     expect(planExactReview).toContain("reg_special_acceptance_idx");
     expect(planExactReview).not.toMatch(/SCAN reg_special_review\b/);
@@ -548,12 +633,12 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(planFts).not.toMatch(/SCAN r\b/);
     expect(planFts).not.toMatch(/SCAN u\b/);
 
-    // 7. 核验 /api/registrations/special-reviews?q=... 实际 CTE 查询计划：双索引精确匹配 + FTS5 虚表索引 + 主键回表，零全表扫描
+    // 7. 核验 /api/registrations/special-reviews?q=... 实际 CTE 查询计划：IN (?, ?) 双索引精确匹配 + FTS5 虚表索引 + 主键回表，零全表扫描
     const planSpecialReviewQ = await explain(
       `WITH matched AS (
          SELECT id AS entry_id, 0 AS exact_rank, 0.0 AS bm25_score
          FROM reg_special_review
-         WHERE reg_no = 'CQZ2400150' OR acceptance_or_batch_no = 'CQZ2400150'
+         WHERE reg_no = 'cqz2400150' OR acceptance_or_batch_no IN ('cqz2400150', 'CQZ2400150')
          UNION ALL
          SELECT entry_id, 1 AS exact_rank,
                 bm25(reg_search_fts, 0.0, 0.0, 0.0, 10.0, 15.0, 6.0, 4.0, 2.0, 5.0) AS bm25_score
@@ -573,6 +658,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
        ORDER BY m.best_rank ASC, m.best_score ASC, r.apply_or_publicity_date DESC, r.id ASC
        LIMIT 50 OFFSET 0`,
     );
+    expect(planSpecialReviewQ).toContain("MULTI-INDEX OR");
     expect(planSpecialReviewQ).toContain("VIRTUAL TABLE INDEX");
     expect(planSpecialReviewQ).toContain("reg_special_reg_no_idx");
     expect(planSpecialReviewQ).toContain("reg_special_acceptance_idx");

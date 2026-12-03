@@ -339,10 +339,13 @@ type DemoTradeReleaseEntry = {
 function makeDemoTradeSnapshot(opts: {
   period: string;
   releaseId: string;
+  trendReleaseId?: string;
+  trendAnchorPeriod?: string;
   availablePeriods: string[];
   months: string[];
   totals: TradeOverviewPublished["totals"];
   annualTrend: TradeOverviewPublished["annualTrend"];
+  sameWindowTrend?: TradeOverviewPublished["sameWindowTrend"];
   headline: string;
   multiYearParagraph: string;
 }): TradeOverviewPublished {
@@ -352,6 +355,8 @@ function makeDemoTradeSnapshot(opts: {
     source: "china_customs",
     dictVersion: DEMO_DICT_VERSION,
     releaseId: opts.releaseId,
+    trendReleaseId: opts.trendReleaseId ?? opts.releaseId,
+    trendAnchorPeriod: opts.trendAnchorPeriod ?? opts.period,
     units: {
       amount: "USD",
       displayAmount: "100M_USD",
@@ -382,6 +387,7 @@ function makeDemoTradeSnapshot(opts: {
     },
     trend: [],
     annualTrend: opts.annualTrend,
+    sameWindowTrend: opts.sameWindowTrend ?? null,
     narrativeSummary: {
       headline: opts.headline,
       scaleParagraph: opts.headline,
@@ -731,6 +737,7 @@ function searchDemoV2Hits(rawQ: string, limit: number): UnifiedSearchHit[] {
         hit: {
           id: rec.id,
           group: rec.kind,
+          ...(rec.subkind ? { subkind: rec.subkind } : {}),
           title: rec.title,
           subtitle: rec.subtitle,
           ...(rec.code ? { code: rec.code } : {}),
@@ -1779,6 +1786,7 @@ async function handle(
       concentration: null,
       trend: [],
       annualTrend: [],
+      sameWindowTrend: null,
       narrativeSummary: null,
       categories: [],
       partners: [],

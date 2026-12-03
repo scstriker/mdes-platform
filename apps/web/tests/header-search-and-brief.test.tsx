@@ -26,7 +26,7 @@ import {
   type StatisticVersionsResponse,
 } from "@mdes/shared";
 import { AppShell } from "../src/app/app-shell";
-import { ALL_MOBILE_NAV, ALL_PUBLIC_NAV, MOBILE_NAV, PUBLIC_NAV, REFERENCE_NAV } from "../src/app/nav";
+import { resolveActiveNavKey, TOP_NAV_SLOTS } from "../src/app/nav";
 import { PublicShellWithRedirects, resolveLegacyHashRedirect } from "../src/app/router";
 import { AppHeader } from "../src/components/itei/app-header";
 import HeaderSearchDialog, {
@@ -37,6 +37,7 @@ import { PageHead } from "../src/components/layout/page-head";
 import { ScopedSearchBar } from "../src/components/layout/scoped-search-bar";
 import { queryKeys } from "../src/lib/api/queries";
 import { ADMIN_SCOPES } from "../src/lib/search/search-scopes";
+import { preloadPublicSearchModules } from "../src/lib/search/use-public-search";
 import GlobalSearchPage from "../src/pages/search";
 import StatisticDetailPage from "../src/pages/statistic-detail";
 
@@ -234,6 +235,8 @@ function installInteractiveDomStub() {
     removeEventListener(type: string, cb: (e: unknown) => void) {
       this.listeners.get(type)?.delete(cb);
     }
+    attachEvent() {}
+    detachEvent() {}
     dispatchEvent(
       event:
         | Event
@@ -427,6 +430,7 @@ function installInteractiveDomStub() {
     scrollY: 0,
     sessionStorage: { getItem: () => null, setItem: () => {} },
     localStorage: { getItem: () => null, setItem: () => {} },
+    getSelection: () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0 }),
     getComputedStyle: () => ({
       visibility: "visible",
       animationName: "none",
@@ -559,7 +563,11 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       </QueryClientProvider>,
     );
     expect(searchPageHtml).toContain('role="search"');
-    expect(searchPageHtml).toContain('id="system-indicator-search"');
+    expect(searchPageHtml).not.toContain('id="system-indicator-search"');
+    const searchLabelMatch = /<label[^>]*for="([^"]+)"[^>]*>检索关键词<\/label>/.exec(searchPageHtml);
+    expect(searchLabelMatch).not.toBeNull();
+    expect(searchPageHtml).toContain(`id="${searchLabelMatch![1]}"`);
+    expect(searchPageHtml).toContain('type="search"');
   });
 
   it("AppHeader 搜索按钮、HeaderSearchDialog 与 HeaderSearchPanel 导航至 /search 并关闭弹层", async () => {
@@ -582,7 +590,8 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       </QueryClientProvider>,
     );
     expect(panelHtml).toContain('role="search"');
-    expect(panelHtml).toContain('aria-label="检索范围"');
+    expect(panelHtml).not.toContain('aria-label="检索范围"');
+    expect(panelHtml).not.toContain("<select");
     expect(panelHtml).toContain('type="search"');
     expect(panelHtml).toContain("常用检索");
     expect(panelHtml).toContain("uMR Jupiter");
@@ -1082,25 +1091,27 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(tableViewHtml).toContain("恢复默认视角");
   });
 
-  it("表头主导航仅保留「产业总览」和「进出口贸易」，隐藏其余 5 项及「资料查询」；窄屏 TabBar 同步仅保留「总览」和「贸易」", () => {
-    // 完整导航定义保留在 nav.ts，便于后续恢复
-    expect(ALL_PUBLIC_NAV).toHaveLength(7);
-    expect(REFERENCE_NAV).toHaveLength(7);
-    expect(ALL_MOBILE_NAV).toHaveLength(5);
-    expect(PUBLIC_NAV.map((i) => [i.href, i.label])).toEqual([
-      ["/", "产业总览"],
-      ["/trade", "进出口贸易"],
+  it("表头主导航按 V3.0 展示八槽与原生 Disclosure，移除公开门户底部 TabBar，按路由与 query 精确高亮", () => {
+    expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
+      ["overview", "总览", "link"],
+      ["registration", "注册准入", "link"],
+      ["product", "产品", "disclosure"],
+      ["enterprise", "企业机构", "disclosure"],
+      ["policy", "政策监管", "disclosure"],
+      ["ip-standard", "知产标准", "disclosure"],
+      ["trade", "进出口贸易", "link"],
+      ["report-system", "报告与口径", "disclosure"],
     ]);
-    expect(MOBILE_NAV.map((i) => [i.href, i.label])).toEqual([
-      ["/", "总览"],
-      ["/trade", "贸易"],
-    ]);
+    expect(resolveActiveNavKey("/", "")).toBe("overview");
+    expect(resolveActiveNavKey("/trade", "")).toBe("trade");
+    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("policy");
+    expect(resolveActiveNavKey("/search", "?q=磁共振")).toBeNull();
 
-    const extractLinks = (fragment: string) =>
-      [...fragment.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
-        href: m[1],
-        text: m[2].replace(/<[^>]+>/g, "").trim(),
-        current: /aria-current="page"/.test(m[0]),
+    const extractNavSlots = (fragment: string) =>
+      [...fragment.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({
+        tag: m[1],
+        text: m[3]!.replace(/<[^>]+>/g, "").trim(),
+        current: /aria-current="page"/.test(m[2]!),
       }));
 
     const renderShellAt = (initialEntry: string) => {
@@ -1112,6 +1123,8 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
             children: [
               { index: true, element: <section><h1>产业总览</h1></section> },
               { path: "trade", element: <section><h1>进出口贸易</h1></section> },
+              { path: "regulation/registrations", element: <section><h1>注册与准入</h1></section> },
+              { path: "search", element: <section><h1>全站检索</h1></section> },
             ],
           },
         ],
@@ -1126,47 +1139,41 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     const headerNavMatch = headerMatch![0].match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/);
     expect(headerNavMatch).not.toBeNull();
 
-    expect(extractLinks(headerNavMatch![0])).toEqual([
-      { href: "/", text: "产业总览", current: true },
-      { href: "/trade", text: "进出口贸易", current: false },
+    expect(extractNavSlots(headerNavMatch![0])).toEqual([
+      { tag: "a", text: "总览", current: true },
+      { tag: "a", text: "注册准入", current: false },
+      { tag: "button", text: "产品", current: false },
+      { tag: "button", text: "企业机构", current: false },
+      { tag: "button", text: "政策监管", current: false },
+      { tag: "button", text: "知产标准", current: false },
+      { tag: "a", text: "进出口贸易", current: false },
+      { tag: "button", text: "报告与口径", current: false },
     ]);
-    for (const hiddenLabel of ["市场", "技术", "产品", "企业", "研究报告", "资料查询"]) {
-      expect(headerNavMatch![0]).not.toContain(hiddenLabel);
-    }
-    // 保留右侧搜索图标与主题菜单
+    expect(headerNavMatch![0]).not.toContain('role="menu"');
+    // 保留右侧搜索图标、主题菜单与 <1024px 菜单抽屉触发按钮
     expect(headerMatch![0]).toContain('aria-label="全站搜索"');
     expect(headerMatch![0]).toContain("主题");
+    expect(headerMatch![0]).toContain('aria-label="打开全站导航菜单"');
 
-    // 窄屏 TabBar 位于 <header> 之外，同样标注 aria-label="主导航"，且仅渲染「总览」「贸易」
+    // 公开门户不再渲染底部 TabBar 与 pb-tabbar
+    expect(homeHtml).not.toContain("pb-tabbar");
     const outsideHeaderHtml = homeHtml.replace(headerMatch![0], "");
-    const tabBarMatch = outsideHeaderHtml.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/);
-    expect(tabBarMatch).not.toBeNull();
-    expect(extractLinks(tabBarMatch![0])).toEqual([
-      { href: "/", text: "总览", current: true },
-      { href: "/trade", text: "贸易", current: false },
-    ]);
-    for (const hiddenMobile of ["市场", "产品", "全部", "全站导航目录"]) {
-      expect(tabBarMatch![0]).not.toContain(hiddenMobile);
-    }
+    expect(outsideHeaderHtml).not.toMatch(/<nav\b[^>]*aria-label="主导航"/);
 
-    // 切换至 /trade 时桌面页眉与窄屏 TabBar 正确标出当前页
-    const tradeHtml = renderShellAt("/trade");
-    const tradeHeader = tradeHtml.match(/<header\b[\s\S]*?<\/header>/)![0];
-    const tradeHeaderNav = tradeHeader.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
-    expect(extractLinks(tradeHeaderNav)).toEqual([
-      { href: "/", text: "产业总览", current: false },
-      { href: "/trade", text: "进出口贸易", current: true },
-    ]);
-    const tradeTabBar = tradeHtml
-      .replace(tradeHeader, "")
-      .match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
-    expect(extractLinks(tradeTabBar)).toEqual([
-      { href: "/", text: "总览", current: false },
-      { href: "/trade", text: "贸易", current: true },
-    ]);
+    // 切换至 /trade 与 /regulation/registrations?tab=guideline 精确标出唯一当前槽位；/search 无业务高亮
+    const tradeHeaderNav = renderShellAt("/trade").match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
+    expect(extractNavSlots(tradeHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["进出口贸易"]);
+
+    const guidelineHeaderNav = renderShellAt("/regulation/registrations?tab=guideline").match(
+      /<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/,
+    )![0];
+    expect(extractNavSlots(guidelineHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["政策监管"]);
+
+    const searchHeaderNav = renderShellAt("/search?q=磁共振").match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
+    expect(extractNavSlots(searchHeaderNav).filter((s) => s.current)).toEqual([]);
   });
 
-  it("前台搜索下拉框仅保留「全站搜索」与「进出口贸易」，隐藏范围深链回退 /search 且保留 activeMeta，后台保留全部 5 项", () => {
+  it("前台公开搜索移除搜前下拉框并展示 V3.0 六域标签与 useId 搜索框，后台保留全部 5 项范围下拉", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     const extractScopeOptions = (html: string) => {
@@ -1179,7 +1186,16 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       }));
     };
 
-    // 1. HeaderSearchPanel 默认仅含 2 项：全站搜索(/search)、进出口贸易(/trade)
+    const assertAccessibleSearchbox = (html: string) => {
+      expect(html).toContain('role="search"');
+      expect(html).not.toContain('id="system-indicator-search"');
+      const labelMatch = /<label[^>]*for="([^"]+)"[^>]*>检索关键词<\/label>/.exec(html);
+      expect(labelMatch).not.toBeNull();
+      expect(html).toContain(`id="${labelMatch![1]}"`);
+      expect(html).toContain('type="search"');
+    };
+
+    // 1. HeaderSearchPanel 移除搜前 <select aria-label="检索范围">，全站与子领域均无下拉框
     const panelHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/"]}>
@@ -1187,54 +1203,47 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(extractScopeOptions(panelHtml)).toEqual([
-      { value: "/search", selected: true, label: "全站搜索" },
-      { value: "/trade", selected: false, label: "进出口贸易" },
-    ]);
+    expect(panelHtml).not.toContain('aria-label="检索范围"');
+    expect(panelHtml).not.toContain("<select");
+    assertAccessibleSearchbox(panelHtml);
 
-    // 2. HeaderSearchPanel 直接打开 /search?scope=products：下拉安全回退至 /search，但 activeMeta 仍解析为注册与产品热词
-    const panelHiddenScopeHtml = renderToStaticMarkup(
+    const panelProductsScopeHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/search?scope=products"]}>
           <HeaderSearchPanel onDone={() => {}} />
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(extractScopeOptions(panelHiddenScopeHtml)).toEqual([
-      { value: "/search", selected: true, label: "全站搜索" },
-      { value: "/trade", selected: false, label: "进出口贸易" },
-    ]);
-    expect(panelHiddenScopeHtml).toContain("图迈 MT-1000");
+    expect(panelProductsScopeHtml).not.toContain('aria-label="检索范围"');
+    expect(panelProductsScopeHtml).not.toContain("<select");
+    expect(panelProductsScopeHtml).toContain("图迈 MT-1000");
 
-    // 3. ScopedSearchBar(mode="public") 仅含 2 项，且 /search?scope=trade 正确选中 /trade
-    const publicSearchHtml = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/search?scope=trade"]}>
-          <ScopedSearchBar mode="public" />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(extractScopeOptions(publicSearchHtml)).toEqual([
-      { value: "/search", selected: false, label: "全站搜索" },
-      { value: "/trade", selected: true, label: "进出口贸易" },
-    ]);
-    expect(publicSearchHtml).toContain("领域：进出口贸易");
+    // 2. ScopedSearchBar(mode="public") 移除 <select>，展示 V3.0 六域徽标并兼容旧 ?scope=markets -> 产品与招采
+    const domainCases = [
+      { scopeParam: "registrations", expectedLabel: "领域：注册准入" },
+      { scopeParam: "products", expectedLabel: "领域：产品与招采" },
+      { scopeParam: "markets", expectedLabel: "领域：产品与招采" },
+      { scopeParam: "enterprises", expectedLabel: "领域：企业与机构" },
+      { scopeParam: "policies", expectedLabel: "领域：政策与监管" },
+      { scopeParam: "standards", expectedLabel: "领域：知产与标准" },
+      { scopeParam: "trade", expectedLabel: "领域：进出口贸易" },
+    ] as const;
 
-    // 4. ScopedSearchBar(mode="public") 直接打开 /search?scope=products：下拉回退 /search，领域徽标仍准确展示「注册与产品」
-    const publicHiddenScopeHtml = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/search?scope=products"]}>
-          <ScopedSearchBar mode="public" />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(extractScopeOptions(publicHiddenScopeHtml)).toEqual([
-      { value: "/search", selected: true, label: "全站搜索" },
-      { value: "/trade", selected: false, label: "进出口贸易" },
-    ]);
-    expect(publicHiddenScopeHtml).toContain("领域：注册与产品");
+    for (const tc of domainCases) {
+      const publicHtml = renderToStaticMarkup(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={[`/search?scope=${tc.scopeParam}`]}>
+            <ScopedSearchBar mode="public" />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      expect(publicHtml).not.toContain('aria-label="检索范围"');
+      expect(publicHtml).not.toContain("<select");
+      expect(publicHtml).toContain(tc.expectedLabel);
+      assertAccessibleSearchbox(publicHtml);
+    }
 
-    // 5. ScopedSearchBar(mode="admin") 不受影响，保留全部 5 项后台范围
+    // 3. ScopedSearchBar(mode="admin") 不受影响，保留全部 5 项后台范围，且输入框同样改用 useId()
     const adminSearchHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/admin"]}>
@@ -1246,5 +1255,179 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       ADMIN_SCOPES.map((s) => [s.scope, s.label]),
     );
     expect(extractScopeOptions(adminSearchHtml)).toHaveLength(5);
+    assertAccessibleSearchbox(adminSearchHtml);
+  });
+
+  it("Batch 2：150ms 防抖窗口内按 Enter 立即提交实时输入，宽泛词「联影」不生成直达卡不误跳，精确实体点击直达卡才直达", async () => {
+    await preloadPublicSearchModules();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container, doc } = installInteractiveDomStub();
+
+    let currentLocation = "";
+    function LocationProbe() {
+      const loc = useLocation();
+      currentLocation = `${loc.pathname}${loc.search}${loc.hash}`;
+      return null;
+    }
+
+    const findSearchInput = () =>
+      container.findAll(
+        (n) => n.tagName === "INPUT" && (n.type === "search" || n.getAttribute("type") === "search"),
+      )[0];
+
+    const setInputValue = async (input: NonNullable<ReturnType<typeof findSearchInput>>, nextVal: string) => {
+      await act(async () => {
+        input.focus();
+        input.dispatchEvent({ type: "focusin", bubbles: true, target: input });
+        const prev = input.value;
+        input.value = nextVal;
+        const tracker = (input as unknown as { _valueTracker?: { setValue: (v: string) => void } })._valueTracker;
+        tracker?.setValue(prev);
+        input.dispatchEvent({ type: "input", bubbles: true, target: input });
+        input.dispatchEvent({ type: "keyup", bubbles: true, target: input });
+      });
+    };
+
+    // 1. HeaderSearchPanel：150ms 防抖窗口内输入精确型号「uMR Jupiter」直接按 Enter（未选建议项），必须以实时输入进 /search?q=uMR+Jupiter
+    const onDone1 = vi.fn();
+    const root1 = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root1.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/"]}>
+            <LocationProbe />
+            <HeaderSearchPanel onDone={onDone1} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+
+    const input1 = findSearchInput()!;
+    expect(input1).toBeDefined();
+    await setInputValue(input1, "uMR Jupiter");
+    // 精确型号出现置顶直达建议卡，但不自动跳转
+    const directCard1 = container.findAll((n) => n.getAttribute("data-testid") === "search-direct-match")[0];
+    expect(directCard1).toBeDefined();
+    expect(directCard1!.getAllText()).toContain("uMR Jupiter");
+    expect(currentLocation).toBe("/");
+
+    // 立刻（<150ms 防抖窗口内）在输入框按 Enter -> 提交实时输入到 /search?q=uMR+Jupiter
+    await act(async () => {
+      input1.dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, target: input1 } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(onDone1).toHaveBeenCalledTimes(1);
+    expect(currentLocation).toBe("/search?q=uMR+Jupiter");
+    await act(async () => {
+      root1.unmount();
+    });
+
+    // 2. HeaderSearchPanel：宽泛词「联影」不生成直达卡，按 Enter 进入 /search?q=... 而绝不误跳企业详情页
+    const onDone2 = vi.fn();
+    const root2 = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root2.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/"]}>
+            <LocationProbe />
+            <HeaderSearchPanel onDone={onDone2} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const input2 = findSearchInput()!;
+    await setInputValue(input2, "联影");
+    expect(container.findAll((n) => n.getAttribute("data-testid") === "search-direct-match")).toHaveLength(0);
+    await act(async () => {
+      input2.dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, target: input2 } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(onDone2).toHaveBeenCalledTimes(1);
+    expect(currentLocation).toBe(`/search?q=${encodeURIComponent("联影")}`);
+    await act(async () => {
+      root2.unmount();
+    });
+
+    // 3. HeaderSearchPanel：显式点击置顶直达卡（或 ArrowDown 聚焦后激活）才直达实体详情页 /products/umr-jupiter
+    const onDone3 = vi.fn();
+    const root3 = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root3.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/"]}>
+            <LocationProbe />
+            <HeaderSearchPanel onDone={onDone3} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const input3 = findSearchInput()!;
+    await setInputValue(input3, "uMR Jupiter");
+    const directCard3 = container.findAll((n) => n.getAttribute("data-testid") === "search-direct-match")[0]!;
+    expect(directCard3).toBeDefined();
+    await act(async () => {
+      input3.dispatchEvent({ type: "keydown", key: "ArrowDown", bubbles: true, target: input3 } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(doc.activeElement === directCard3).toBe(true);
+    await act(async () => {
+      directCard3.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(onDone3).toHaveBeenCalledTimes(1);
+    expect(currentLocation).toBe("/products/umr-jupiter");
+    await act(async () => {
+      root3.unmount();
+    });
+
+    // 4. ScopedSearchBar(mode="public")：150ms 内按 Enter 立即以实时值提交 /search?q=90181310，点击直达卡直达贸易税号
+    const root4 = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root4.render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={["/search"]}>
+            <LocationProbe />
+            <ScopedSearchBar mode="public" />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    });
+    const input4 = findSearchInput()!;
+    await setInputValue(input4, "90181310");
+    const hsDirectCard = container.findAll((n) => n.getAttribute("data-testid") === "search-direct-match")[0];
+    expect(hsDirectCard).toBeDefined();
+    expect(hsDirectCard!.getAllText()).toContain("90181310");
+
+    await act(async () => {
+      input4.dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, target: input4 } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(currentLocation).toBe("/search?q=90181310");
+
+    // 再次打开并点击税号直达卡 -> 直达 /trade?...#trade-query
+    await act(async () => {
+      input4.focus();
+      input4.dispatchEvent({ type: "focusin", bubbles: true, target: input4 });
+    });
+    const hsDirectCardAgain = container.findAll((n) => n.getAttribute("data-testid") === "search-direct-match")[0];
+    expect(hsDirectCardAgain).toBeDefined();
+    await act(async () => {
+      hsDirectCardAgain!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(currentLocation).toBe("/trade?tab=hs&q=90181310#trade-query");
+    await act(async () => {
+      root4.unmount();
+    });
   });
 });
