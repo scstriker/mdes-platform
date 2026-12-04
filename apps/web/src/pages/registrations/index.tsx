@@ -53,6 +53,8 @@ import {
 
 type RegTabKey = "innovation" | "priority" | "cert" | "guideline";
 
+export const SPECIAL_PAGE_SIZE = 50;
+
 const REG_TABS: readonly { key: RegTabKey; label: string }[] = [
   { key: "innovation", label: "创新审批" },
   { key: "priority", label: "优先审批" },
@@ -251,6 +253,13 @@ function parseOptionalYear(raw: string): number | undefined {
   return Number(trimmed);
 }
 
+function parsePositivePage(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return 1;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 export default function RegistrationsQueryPage() {
   const [tabParam, setTabParam] = useQueryState("tab", { defaultValue: "", shallow: false });
   const [subkindParam, setSubkindParam] = useQueryState("subkind", { defaultValue: "", shallow: false });
@@ -263,6 +272,7 @@ export default function RegistrationsQueryPage() {
   const [approvalYearParam, setApprovalYearParam] = useQueryState("approval_year", { defaultValue: "", shallow: false });
   const [hasReportParam, setHasReportParam] = useQueryState("has_review_report", { defaultValue: "", shallow: false });
   const [focusedId, setFocusedId] = useQueryState("id", { defaultValue: "", shallow: false });
+  const [pageParam, setPageParam] = useQueryState("page", { defaultValue: "", shallow: false });
 
   const [expandOverrides, setExpandOverrides] = useState<Map<string, boolean>>(() => new Map());
 
@@ -304,6 +314,9 @@ export default function RegistrationsQueryPage() {
   const summary = summaryQuery.data ?? SEED_SUMMARY;
   const channelSummary = activeChannel === "priority" ? summary.priority : summary.innovation;
 
+  const currentPage = parsePositivePage(pageParam);
+  const currentOffset = (currentPage - 1) * SPECIAL_PAGE_SIZE;
+
   const specialReviewsQuery = useRegSpecialReviews(
     {
       channel: activeChannel,
@@ -314,13 +327,14 @@ export default function RegistrationsQueryPage() {
       approval_year: approvalYearFilter,
       has_review_report: hasReportOnly ? true : undefined,
       q: q.trim() || undefined,
-      limit: 100,
+      limit: SPECIAL_PAGE_SIZE,
+      offset: currentOffset,
     },
     isSpecialTab,
   );
 
-  const specialItems = useMemo<RegSpecialReviewListItem[]>(() => {
-    if (specialReviewsQuery.data) return specialReviewsQuery.data.items;
+  const seedSpecialMatches = useMemo<RegSpecialReviewListItem[]>(() => {
+    if (specialReviewsQuery.data) return [];
     return buildSeedReviewListItems({
       channel: activeChannel,
       stage: stageFilter,
@@ -342,6 +356,14 @@ export default function RegistrationsQueryPage() {
     hasReportOnly,
     q,
   ]);
+
+  const specialItems = useMemo<RegSpecialReviewListItem[]>(() => {
+    if (specialReviewsQuery.data) return specialReviewsQuery.data.items;
+    return seedSpecialMatches.slice(currentOffset, currentOffset + SPECIAL_PAGE_SIZE);
+  }, [specialReviewsQuery.data, seedSpecialMatches, currentOffset]);
+
+  const specialTotal = specialReviewsQuery.data?.total ?? seedSpecialMatches.length;
+  const totalPages = Math.max(1, Math.ceil(specialTotal / SPECIAL_PAGE_SIZE));
 
   const scopeNotice = specialReviewsQuery.data?.scope_notice ?? summary.scope_notice ?? REG_SCOPE_NOTICE;
 
@@ -437,6 +459,7 @@ export default function RegistrationsQueryPage() {
     void setApprovalYearParam(null);
     void setHasReportParam(null);
     void setFocusedId(null);
+    void setPageParam(null);
   }
 
   function resetFilters() {
@@ -449,6 +472,7 @@ export default function RegistrationsQueryPage() {
     void setApprovalYearParam(null);
     void setHasReportParam(null);
     void setFocusedId(null);
+    void setPageParam(null);
   }
 
   function toggleRow(id: string, currentlyExpanded: boolean) {
@@ -461,13 +485,21 @@ export default function RegistrationsQueryPage() {
 
   function toggleStageQuickFilter(target: RegReviewStage) {
     void setStageParam(stageFilter === target ? null : target);
+    void setPageParam(null);
     if (target !== "approved") {
       void setApprovalYearParam(null);
     }
   }
 
+  function goToPage(nextPage: number) {
+    setExpandOverrides(new Map());
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    void setPageParam(clamped <= 1 ? null : String(clamped));
+  }
+
   const hasFocusedSpecialItem = Boolean(focusedId) && specialItems.some((item) => item.id === focusedId);
-  const autoExpandSpecial = !hasFocusedSpecialItem && specialItems.length > 0 && specialItems.length <= 2;
+  const needsIndependentFocusDetail = isSpecialTab && Boolean(focusedId) && !hasFocusedSpecialItem;
+  const autoExpandSpecial = !focusedId && specialItems.length > 0 && specialItems.length <= 2;
   const autoExpandCatalog =
     filteredCatalogItems.length > 0 && (filteredCatalogItems.length <= 3 || Boolean(q.trim()));
 
@@ -556,7 +588,10 @@ export default function RegistrationsQueryPage() {
                   unit="份"
                   hint="CMDE 技术审评 PDF"
                   active={hasReportOnly}
-                  onClick={() => void setHasReportParam(hasReportOnly ? null : "1")}
+                  onClick={() => {
+                    void setHasReportParam(hasReportOnly ? null : "1");
+                    void setPageParam(null);
+                  }}
                 />
               </div>
               <p className="caption text-ink-muted" data-testid="reg-scope-notice">
@@ -577,7 +612,10 @@ export default function RegistrationsQueryPage() {
                     <Input
                       type="search"
                       value={q}
-                      onChange={(e) => void setQ(e.target.value || null)}
+                      onChange={(e) => {
+                        void setQ(e.target.value || null);
+                        void setPageParam(null);
+                      }}
                       placeholder="如 磁共振、脑机接口、CQZ2200057、鑫高益…"
                       className="pl-9"
                     />
@@ -589,6 +627,7 @@ export default function RegistrationsQueryPage() {
                   value={stageParam}
                   onChange={(val) => {
                     void setStageParam(val || null);
+                    void setPageParam(null);
                     if (val && val !== "approved") void setApprovalYearParam(null);
                   }}
                   options={STAGE_OPTIONS}
@@ -599,7 +638,10 @@ export default function RegistrationsQueryPage() {
                 <FilterSelect
                   label="产品类别"
                   value={categoryParam}
-                  onChange={(val) => void setCategoryParam(val || null)}
+                  onChange={(val) => {
+                    void setCategoryParam(val || null);
+                    void setPageParam(null);
+                  }}
                   options={categoryOptions}
                   allLabel="全部类别"
                   className="md:col-span-2"
@@ -608,7 +650,10 @@ export default function RegistrationsQueryPage() {
                 <FilterSelect
                   label="省份 / 地区"
                   value={regionParam}
-                  onChange={(val) => void setRegionParam(val || null)}
+                  onChange={(val) => {
+                    void setRegionParam(val || null);
+                    void setPageParam(null);
+                  }}
                   options={regionOptions}
                   allLabel="全部地区"
                   className="md:col-span-2"
@@ -617,7 +662,10 @@ export default function RegistrationsQueryPage() {
                 <FilterSelect
                   label="申请 / 公示年度"
                   value={applyYearParam}
-                  onChange={(val) => void setApplyYearParam(val || null)}
+                  onChange={(val) => {
+                    void setApplyYearParam(val || null);
+                    void setPageParam(null);
+                  }}
                   options={applyYearOptions}
                   allLabel="全部年度"
                   className="md:col-span-1"
@@ -626,7 +674,10 @@ export default function RegistrationsQueryPage() {
                 <FilterSelect
                   label="获批年度"
                   value={approvalYearParam}
-                  onChange={(val) => void setApprovalYearParam(val || null)}
+                  onChange={(val) => {
+                    void setApprovalYearParam(val || null);
+                    void setPageParam(null);
+                  }}
                   options={approvalYearOptions}
                   allLabel="全部"
                   className="md:col-span-1"
@@ -635,17 +686,20 @@ export default function RegistrationsQueryPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 caption text-ink-muted">
                 <div className="flex flex-wrap items-center gap-4">
-                  <span>
+                  <span data-testid="special-reviews-total">
                     匹配{" "}
                     <strong className="font-semibold tabular-nums text-ink">
-                      {formatNumber(specialItems.length)}
+                      {formatNumber(specialTotal)}
                     </strong>{" "}
                     条记录
                   </span>
                   <label className="inline-flex cursor-pointer items-center gap-2 text-ink">
                     <Checkbox
                       checked={hasReportOnly}
-                      onCheckedChange={(checked) => void setHasReportParam(checked === true ? "1" : null)}
+                      onCheckedChange={(checked) => {
+                        void setHasReportParam(checked === true ? "1" : null);
+                        void setPageParam(null);
+                      }}
                     />
                     <span>仅看附《产品技术审评报告》PDF</span>
                   </label>
@@ -659,6 +713,14 @@ export default function RegistrationsQueryPage() {
                 )}
               </div>
             </section>
+
+            {/* 跨页深链独立详情面板：当 ?id=... 不在当前分页中时直接按单条详情接口渲染 */}
+            {needsIndependentFocusDetail && (
+              <FocusedSpecialReviewCard
+                reviewId={focusedId}
+                onClearFocus={() => void setFocusedId(null)}
+              />
+            )}
 
             {/* 结果列表 */}
             {specialReviewsQuery.isError ? (
@@ -689,21 +751,56 @@ export default function RegistrationsQueryPage() {
                 }
               />
             ) : (
-              <ul className="divide-y divide-border border-b border-border">
-                {specialItems.map((item) => {
-                  const defaultExpanded = autoExpandSpecial || focusedId === item.id;
-                  const expanded = expandOverrides.get(item.id) ?? defaultExpanded;
-                  return (
-                    <SpecialReviewRow
-                      key={item.id}
-                      item={item}
-                      expanded={expanded}
-                      highlighted={focusedId === item.id}
-                      onToggle={() => toggleRow(item.id, expanded)}
-                    />
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="divide-y divide-border border-b border-border">
+                  {specialItems.map((item) => {
+                    const defaultExpanded = autoExpandSpecial || focusedId === item.id;
+                    const expanded = expandOverrides.get(item.id) ?? defaultExpanded;
+                    return (
+                      <SpecialReviewRow
+                        key={item.id}
+                        item={item}
+                        expanded={expanded}
+                        highlighted={focusedId === item.id}
+                        onToggle={() => toggleRow(item.id, expanded)}
+                      />
+                    );
+                  })}
+                </ul>
+
+                {specialTotal > SPECIAL_PAGE_SIZE && (
+                  <nav
+                    aria-label="审评记录分页导航"
+                    data-testid="special-reviews-pagination"
+                    className="flex flex-wrap items-center justify-between gap-3 pt-2"
+                  >
+                    <span className="caption tabular-nums text-ink-muted">
+                      第 {formatNumber(currentPage)} / {formatNumber(totalPages)} 页 · 共{" "}
+                      {formatNumber(specialTotal)} 条
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={currentPage <= 1}
+                        onClick={() => goToPage(currentPage - 1)}
+                      >
+                        上一页
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => goToPage(currentPage + 1)}
+                      >
+                        下一页
+                      </Button>
+                    </div>
+                  </nav>
+                )}
+              </>
             )}
           </>
         ) : (
@@ -835,6 +932,301 @@ function StageStatButton({
   );
 }
 
+function SpecialReviewDetailBody({ detail }: { detail: RegSpecialReviewDetail }) {
+  const stageMeta = STAGE_META[detail.item.review_stage];
+  return (
+    <>
+      <dl className="grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
+        <div className="grid gap-0.5">
+          <dt className="caption text-ink-muted">审评阶段</dt>
+          <dd className="body-sm font-semibold text-ink">{stageMeta.label}</dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="caption text-ink-muted">受理号 / 公示批次</dt>
+          <dd className="code text-ink">{detail.item.acceptance_or_batch_no}</dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="caption text-ink-muted">注册证号</dt>
+          <dd className="code text-brand-navy">{detail.item.reg_no ?? "未获批 / 暂未公开"}</dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="caption text-ink-muted">申请 / 公示年度与日期</dt>
+          <dd className="body-sm tabular-nums text-ink">
+            {detail.item.apply_year} 年 · {detail.item.apply_or_publicity_date}
+          </dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="caption text-ink-muted">获批年度与日期</dt>
+          <dd className="body-sm tabular-nums text-ink">
+            {detail.item.review_stage === "approved" && detail.item.approval_date
+              ? `${detail.item.approval_year} 年 · ${detail.item.approval_date}`
+              : "未获批"}
+          </dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="caption text-ink-muted">产品类别与地区</dt>
+          <dd className="body-sm text-ink">
+            {detail.item.product_category}
+            {detail.item.region ? ` · ${detail.item.region}` : ""}
+          </dd>
+        </div>
+      </dl>
+
+      {/* 主原件溯源 */}
+      <div className="grid gap-1.5 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="caption font-semibold text-brand-navy">
+            官方原件溯源 · {detail.primary_doc.source_org}
+            {detail.primary_doc.published_date ? `（${detail.primary_doc.published_date}）` : ""}
+          </p>
+          <a
+            href={detail.primary_doc.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+          >
+            查看官方原件
+            <IconExternalLink size={13} aria-hidden="true" />
+          </a>
+        </div>
+        <p className="body-sm font-semibold text-ink">{detail.primary_doc.title}</p>
+        {detail.primary_doc.excerpt_text && (
+          <p className="border-l-2 border-brand-sky bg-surface-sunken px-3 py-2 body-sm text-ink">
+            {detail.primary_doc.excerpt_page ? `${detail.primary_doc.excerpt_page}：` : ""}
+            {detail.primary_doc.excerpt_text}
+          </p>
+        )}
+        <p className="caption text-ink-muted">
+          原件摘要校验：<span className="code">{detail.primary_doc.source_sha256.slice(0, 16)}</span>
+        </p>
+      </div>
+
+      {/* CMDE 产品技术审评报告 PDF */}
+      {detail.review_report_doc && (
+        <div className="grid gap-1.5 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="caption font-semibold text-brand-navy">
+              CMDE《产品技术审评报告》PDF
+              {detail.review_report_doc.page_count
+                ? ` · 共 ${detail.review_report_doc.page_count} 页`
+                : ""}
+              {detail.review_report_doc.excerpt_page
+                ? ` · ${detail.review_report_doc.excerpt_page}`
+                : ""}
+            </p>
+            <a
+              href={detail.review_report_doc.source_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+            >
+              打开审评报告 PDF
+              <IconExternalLink size={13} aria-hidden="true" />
+            </a>
+          </div>
+          <p className="body-sm font-semibold text-ink">{detail.review_report_doc.title}</p>
+          {detail.review_report_doc.excerpt_text && (
+            <p className="border-l-2 border-brand-navy bg-surface-sunken px-3 py-2 body-sm text-ink">
+              {detail.review_report_doc.excerpt_text}
+            </p>
+          )}
+          <p className="caption text-ink-muted">
+            PDF 摘要校验：<span className="code">{detail.review_report_doc.source_sha256.slice(0, 16)}</span>
+          </p>
+        </div>
+      )}
+
+      {/* 关联真实磁共振 UDI-DI */}
+      {detail.linked_udi.length > 0 && (
+        <div className="grid gap-2 border-t border-border pt-3">
+          <p className="caption font-semibold text-brand-navy">
+            关联医疗器械唯一标识（UDI-DI，{detail.linked_udi.length} 条）
+          </p>
+          <ul className="divide-y divide-border border border-border">
+            {detail.linked_udi.map((u) => (
+              <li
+                key={u.udi_di}
+                className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 body-sm"
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="code font-semibold text-brand-navy">{u.udi_di}</span>
+                  {u.model_slug ? (
+                    <TextLink to={`/products/${encodeURIComponent(u.model_slug)}`} className="font-semibold">
+                      {u.model_spec}
+                    </TextLink>
+                  ) : (
+                    <span className="font-semibold text-ink">{u.model_spec}</span>
+                  )}
+                  <span className="caption text-ink-muted">
+                    {u.issuing_agency} · {u.package_level}
+                    {u.publish_date ? ` · ${u.publish_date}` : ""}
+                  </span>
+                </div>
+                <a
+                  href={u.source_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+                >
+                  UDID 官方详情
+                  <IconExternalLink size={13} aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function FocusedSpecialReviewCard({
+  reviewId,
+  onClearFocus,
+}: {
+  reviewId: string;
+  onClearFocus: () => void;
+}) {
+  const detailQuery = useRegSpecialReviewDetail(reviewId, true);
+  const detail = detailQuery.data ?? buildSeedReviewDetail(reviewId);
+
+  if (detailQuery.isError && !detail) {
+    return (
+      <section
+        aria-label="深链定位审评详情"
+        data-testid="focused-special-review-panel"
+        className="grid gap-3 border border-border border-l-2 border-l-brand-navy bg-surface p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tag size="sm" tone="info">
+            深链定位记录
+          </Tag>
+          <Button type="button" variant="ghost" size="sm" onClick={onClearFocus}>
+            关闭定位
+          </Button>
+        </div>
+        <QueryError error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
+      </section>
+    );
+  }
+
+  if (detailQuery.isPending && !detail) {
+    return (
+      <section
+        aria-label="深链定位审评详情"
+        data-testid="focused-special-review-panel"
+        aria-busy="true"
+        className="grid gap-3 border border-border border-l-2 border-l-brand-navy bg-surface p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tag size="sm" tone="info">
+            深链定位记录
+          </Tag>
+          <Button type="button" variant="ghost" size="sm" onClick={onClearFocus}>
+            关闭定位
+          </Button>
+        </div>
+        <Skeleton className="h-28 w-full" />
+      </section>
+    );
+  }
+
+  if (!detail) return null;
+
+  const { item } = detail;
+  const stageMeta = STAGE_META[item.review_stage];
+  const metaParts = [
+    item.product_category,
+    item.region || null,
+    `申请/公示 ${item.apply_or_publicity_date}`,
+    item.review_stage === "approved" && item.approval_date ? `获批 ${item.approval_date}` : null,
+  ].filter(Boolean);
+
+  return (
+    <section
+      aria-label="深链定位审评详情"
+      data-testid="focused-special-review-panel"
+      className="grid gap-4 border border-border border-l-2 border-l-brand-navy bg-surface p-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid min-w-0 flex-1 gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 caption text-ink-muted">
+            <Tag size="sm" tone="info">
+              深链定位记录
+            </Tag>
+            <Tag size="sm" tone={stageMeta.tone}>
+              {stageMeta.label}
+            </Tag>
+            {item.reg_no && <span className="code font-semibold text-brand-navy">{item.reg_no}</span>}
+            <span className="code">{item.acceptance_or_batch_no}</span>
+            <span aria-hidden="true">·</span>
+            <span>{metaParts.join(" · ")}</span>
+          </div>
+
+          <h2 className="title-sub text-brand-navy">{item.product_name}</h2>
+          {item.reason_or_highlight && (
+            <p className="body-sm text-ink-muted">{item.reason_or_highlight}</p>
+          )}
+        </div>
+
+        <Button type="button" variant="ghost" size="sm" onClick={onClearFocus}>
+          关闭定位
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l-2 border-brand-navy bg-surface-sunken px-3.5 py-2.5 body-sm">
+        <span>
+          <span className="text-ink-muted">申报企业：</span>
+          {item.enterprise_slug ? (
+            <TextLink
+              to={`/enterprises/${encodeURIComponent(item.enterprise_slug)}`}
+              className="font-semibold"
+            >
+              {item.applicant_name}
+            </TextLink>
+          ) : (
+            <strong className="font-semibold text-ink">{item.applicant_name}</strong>
+          )}
+        </span>
+
+        {detail.review_report_doc && (
+          <a
+            href={detail.review_report_doc.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
+          >
+            <IconFileText size={14} aria-hidden="true" />
+            <span>
+              审评报告 PDF
+              {detail.review_report_doc.excerpt_page ? `（${detail.review_report_doc.excerpt_page}）` : ""}
+              {detail.review_report_doc.page_count ? ` · ${detail.review_report_doc.page_count} 页` : ""}
+            </span>
+            <IconExternalLink size={13} aria-hidden="true" />
+          </a>
+        )}
+
+        <a
+          href={detail.primary_doc.source_url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+        >
+          <span>{detail.primary_doc.source_org} 原件</span>
+          <IconExternalLink size={13} aria-hidden="true" />
+        </a>
+      </div>
+
+      <div
+        className="grid gap-4 border border-border bg-surface p-4"
+        data-testid={`special-review-detail-${item.id}`}
+      >
+        <SpecialReviewDetailBody detail={detail} />
+      </div>
+    </section>
+  );
+}
+
 function SpecialReviewRow({
   item,
   expanded,
@@ -952,148 +1344,7 @@ function SpecialReviewRow({
             ) : detailQuery.isPending && !detail ? (
               <Skeleton className="h-24 w-full" />
             ) : detail ? (
-              <>
-                <dl className="grid gap-x-6 gap-y-2.5 sm:grid-cols-3">
-                  <div className="grid gap-0.5">
-                    <dt className="caption text-ink-muted">审评阶段</dt>
-                    <dd className="body-sm font-semibold text-ink">{stageMeta.label}</dd>
-                  </div>
-                  <div className="grid gap-0.5">
-                    <dt className="caption text-ink-muted">受理号 / 公示批次</dt>
-                    <dd className="code text-ink">{detail.item.acceptance_or_batch_no}</dd>
-                  </div>
-                  <div className="grid gap-0.5">
-                    <dt className="caption text-ink-muted">注册证号</dt>
-                    <dd className="code text-brand-navy">{detail.item.reg_no ?? "未获批 / 暂未公开"}</dd>
-                  </div>
-                  <div className="grid gap-0.5">
-                    <dt className="caption text-ink-muted">申请 / 公示年度与日期</dt>
-                    <dd className="body-sm tabular-nums text-ink">
-                      {detail.item.apply_year} 年 · {detail.item.apply_or_publicity_date}
-                    </dd>
-                  </div>
-                  <div className="grid gap-0.5">
-                    <dt className="caption text-ink-muted">获批年度与日期</dt>
-                    <dd className="body-sm tabular-nums text-ink">
-                      {detail.item.review_stage === "approved" && detail.item.approval_date
-                        ? `${detail.item.approval_year} 年 · ${detail.item.approval_date}`
-                        : "未获批"}
-                    </dd>
-                  </div>
-                  <div className="grid gap-0.5">
-                    <dt className="caption text-ink-muted">产品类别与地区</dt>
-                    <dd className="body-sm text-ink">
-                      {detail.item.product_category}
-                      {detail.item.region ? ` · ${detail.item.region}` : ""}
-                    </dd>
-                  </div>
-                </dl>
-
-                {/* 主原件溯源 */}
-                <div className="grid gap-1.5 border-t border-border pt-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="caption font-semibold text-brand-navy">
-                      官方原件溯源 · {detail.primary_doc.source_org}
-                      {detail.primary_doc.published_date ? `（${detail.primary_doc.published_date}）` : ""}
-                    </p>
-                    <a
-                      href={detail.primary_doc.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
-                    >
-                      查看官方原件
-                      <IconExternalLink size={13} aria-hidden="true" />
-                    </a>
-                  </div>
-                  <p className="body-sm font-semibold text-ink">{detail.primary_doc.title}</p>
-                  {detail.primary_doc.excerpt_text && (
-                    <p className="border-l-2 border-brand-sky bg-surface-sunken px-3 py-2 body-sm text-ink">
-                      {detail.primary_doc.excerpt_page ? `${detail.primary_doc.excerpt_page}：` : ""}
-                      {detail.primary_doc.excerpt_text}
-                    </p>
-                  )}
-                  <p className="caption text-ink-muted">
-                    原件摘要校验：<span className="code">{detail.primary_doc.source_sha256.slice(0, 16)}</span>
-                  </p>
-                </div>
-
-                {/* CMDE 产品技术审评报告 PDF */}
-                {detail.review_report_doc && (
-                  <div className="grid gap-1.5 border-t border-border pt-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="caption font-semibold text-brand-navy">
-                        CMDE《产品技术审评报告》PDF
-                        {detail.review_report_doc.page_count
-                          ? ` · 共 ${detail.review_report_doc.page_count} 页`
-                          : ""}
-                        {detail.review_report_doc.excerpt_page
-                          ? ` · ${detail.review_report_doc.excerpt_page}`
-                          : ""}
-                      </p>
-                      <a
-                        href={detail.review_report_doc.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
-                      >
-                        打开审评报告 PDF
-                        <IconExternalLink size={13} aria-hidden="true" />
-                      </a>
-                    </div>
-                    <p className="body-sm font-semibold text-ink">{detail.review_report_doc.title}</p>
-                    {detail.review_report_doc.excerpt_text && (
-                      <p className="border-l-2 border-brand-navy bg-surface-sunken px-3 py-2 body-sm text-ink">
-                        {detail.review_report_doc.excerpt_text}
-                      </p>
-                    )}
-                    <p className="caption text-ink-muted">
-                      PDF 摘要校验：<span className="code">{detail.review_report_doc.source_sha256.slice(0, 16)}</span>
-                    </p>
-                  </div>
-                )}
-
-                {/* 关联真实磁共振 UDI-DI */}
-                {detail.linked_udi.length > 0 && (
-                  <div className="grid gap-2 border-t border-border pt-3">
-                    <p className="caption font-semibold text-brand-navy">
-                      关联医疗器械唯一标识（UDI-DI，{detail.linked_udi.length} 条）
-                    </p>
-                    <ul className="divide-y divide-border border border-border">
-                      {detail.linked_udi.map((u) => (
-                        <li
-                          key={u.udi_di}
-                          className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 body-sm"
-                        >
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span className="code font-semibold text-brand-navy">{u.udi_di}</span>
-                            {u.model_slug ? (
-                              <TextLink to={`/products/${encodeURIComponent(u.model_slug)}`} className="font-semibold">
-                                {u.model_spec}
-                              </TextLink>
-                            ) : (
-                              <span className="font-semibold text-ink">{u.model_spec}</span>
-                            )}
-                            <span className="caption text-ink-muted">
-                              {u.issuing_agency} · {u.package_level}
-                              {u.publish_date ? ` · ${u.publish_date}` : ""}
-                            </span>
-                          </div>
-                          <a
-                            href={u.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
-                          >
-                            UDID 官方详情
-                            <IconExternalLink size={13} aria-hidden="true" />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </>
+              <SpecialReviewDetailBody detail={detail} />
             ) : null}
           </div>
         )}

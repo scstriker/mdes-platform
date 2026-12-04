@@ -293,6 +293,8 @@ export async function generateRegSyncStatements(bundle) {
     );
   }
 
+  const docMap = new Map(bundle.source_docs.map((doc) => [doc.doc_id, doc]));
+
   const reviewFtsEntries = [];
   for (const r of bundle.special_reviews) {
     const vals = [
@@ -323,7 +325,7 @@ export async function generateRegSyncStatements(bundle) {
         `VALUES (${vals}) ` +
         `ON CONFLICT(id) DO UPDATE SET channel_type = excluded.channel_type, v3_seq = excluded.v3_seq, indicator_id = excluded.indicator_id, acceptance_or_batch_no = excluded.acceptance_or_batch_no, product_name = excluded.product_name, product_category = excluded.product_category, applicant_name = excluded.applicant_name, enterprise_slug = excluded.enterprise_slug, region = excluded.region, apply_year = excluded.apply_year, apply_or_publicity_date = excluded.apply_or_publicity_date, review_stage = excluded.review_stage, approval_year = excluded.approval_year, approval_date = excluded.approval_date, reg_no = excluded.reg_no, reason_or_highlight = excluded.reason_or_highlight, primary_doc_id = excluded.primary_doc_id, review_report_doc_id = excluded.review_report_doc_id, batch_id = excluded.batch_id, updated_at = excluded.updated_at`,
     );
-    reviewFtsEntries.push(buildRegReviewFtsEntry(r));
+    reviewFtsEntries.push(buildRegReviewFtsEntry(r, docMap));
   }
 
   const udiFtsEntries = [];

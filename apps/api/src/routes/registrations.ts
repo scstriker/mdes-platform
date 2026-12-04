@@ -28,17 +28,21 @@ import {
 import type { AppEnv } from "../env";
 import { AppError, intParam, textParam } from "../errors";
 import {
+  buildRefreshRegFtsStatements,
   buildRegFtsMatchExpression,
+  buildRegReviewFtsEntry,
   buildUpsertRegBundleStatements,
   ensureRegSeededOnce,
   mapSourceDocRow,
   mapSourceDocSummary,
   mapSpecialReviewRow,
   mapUdiItemRow,
+  resetRegSeedCache,
   type RegSourceDocRow,
   type RegSpecialReviewRow,
   type RegUdiRow,
 } from "../reg-store";
+import { requireTradeWriteAccess } from "./trade";
 
 const REG_LIMIT_DEFAULT = 50;
 const REG_LIMIT_MAX = 200;
@@ -184,6 +188,9 @@ export function registrationRoutes(app: Hono<AppEnv>) {
     const offset = intParam(c.req.query("offset"), 0, { min: 0 });
 
     const db = c.get("db");
+    if (c.env.ENABLE_TEST_HOOKS === "1" && c.req.header("x-test-reset-reg-seed-cache") === "1") {
+      resetRegSeedCache(db);
+    }
     await ensureRegSeededOnce(db);
 
     const clauses: string[] = [];
@@ -445,6 +452,9 @@ export function registrationRoutes(app: Hono<AppEnv>) {
     const offset = intParam(c.req.query("offset"), 0, { min: 0 });
 
     const db = c.get("db");
+    if (c.env.ENABLE_TEST_HOOKS === "1" && c.req.header("x-test-reset-reg-seed-cache") === "1") {
+      resetRegSeedCache(db);
+    }
     await ensureRegSeededOnce(db);
 
     const clauses: string[] = [];
@@ -563,6 +573,7 @@ export function registrationRoutes(app: Hono<AppEnv>) {
   });
 
   app.post("/api/registrations/import", async (c) => {
+    requireTradeWriteAccess(c);
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
@@ -655,11 +666,14 @@ export function registrationRoutes(app: Hono<AppEnv>) {
     }
 
     const db = c.get("db");
-    await ensureRegSeededOnce(db);
+    // dry_run 严格只读：仅对照 payload 与 D1 现存行做预检，绝不触发冷启动自举写入
+    if (!dryRun) {
+      await ensureRegSeededOnce(db);
+    }
 
     const errors: RegImportErrorItem[] = [];
     const validDocs: RegSourceDocument[] = [];
-    const payloadDocIds = new Set<string>();
+    const payloadDocMap = new Map<string, RegSourceDocument>();
 
     for (let i = 0; i < rawSourceDocs.length; i++) {
       const item = rawSourceDocs[i];
@@ -677,7 +691,7 @@ export function registrationRoutes(app: Hono<AppEnv>) {
         }
         continue;
       }
-      if (payloadDocIds.has(checked.value.doc_id)) {
+      if (payloadDocMap.has(checked.value.doc_id)) {
         errors.push({
           section: "source_docs",
           index: i,
@@ -687,7 +701,7 @@ export function registrationRoutes(app: Hono<AppEnv>) {
         });
         continue;
       }
-      payloadDocIds.add(checked.value.doc_id);
+      payloadDocMap.set(checked.value.doc_id, checked.value);
       validDocs.push(checked.value);
     }
 
@@ -724,36 +738,56 @@ export function registrationRoutes(app: Hono<AppEnv>) {
       validReviews.push({ index: i, value: checked.value });
     }
 
-    // 外键引用校验：primary_doc_id / review_report_doc_id 必须存在于本次 source_docs 或 D1 已有 reg_source_document
+    // 外键引用与类型校验：primary_doc_id / review_report_doc_id 必须存在于本次 source_docs 或 D1 已有 reg_source_document，
+    // 且 review_report_doc_id 必须为 cmde_review_report_pdf 类型。
     const externalDocIdsNeeded = new Set<string>();
     for (const { value } of validReviews) {
-      if (!payloadDocIds.has(value.primary_doc_id)) {
+      if (!payloadDocMap.has(value.primary_doc_id)) {
         externalDocIdsNeeded.add(value.primary_doc_id);
       }
-      if (value.review_report_doc_id && !payloadDocIds.has(value.review_report_doc_id)) {
+      if (value.review_report_doc_id && !payloadDocMap.has(value.review_report_doc_id)) {
         externalDocIdsNeeded.add(value.review_report_doc_id);
       }
     }
 
-    const existingExternalDocIds = new Set<string>();
+    const existingExternalDocs = new Map<
+      string,
+      { doc_type: RegDocType; title: string; excerpt_text: string }
+    >();
     if (externalDocIdsNeeded.size > 0) {
       const lookupRes = await db
         .prepare(
-          `SELECT doc_id
+          `SELECT doc_id, doc_type, title, excerpt_text
            FROM reg_source_document
            WHERE doc_id IN (SELECT value FROM json_each(?1))`,
         )
         .bind(JSON.stringify([...externalDocIdsNeeded]))
-        .all<{ doc_id: string }>();
+        .all<{ doc_id: string; doc_type: RegDocType; title: string; excerpt_text: string }>();
       for (const r of lookupRes.results) {
-        existingExternalDocIds.add(r.doc_id);
+        existingExternalDocs.set(r.doc_id, {
+          doc_type: r.doc_type,
+          title: r.title,
+          excerpt_text: r.excerpt_text ?? "",
+        });
       }
     }
 
-    const hasDocId = (docId: string) => payloadDocIds.has(docId) || existingExternalDocIds.has(docId);
+    const getDocMeta = (
+      docId: string,
+    ): { doc_type: RegDocType; title: string; excerpt_text: string } | undefined => {
+      const inPayload = payloadDocMap.get(docId);
+      if (inPayload) {
+        return {
+          doc_type: inPayload.doc_type,
+          title: inPayload.title,
+          excerpt_text: inPayload.excerpt_text ?? "",
+        };
+      }
+      return existingExternalDocs.get(docId);
+    };
 
     for (const { index, value } of validReviews) {
-      if (!hasDocId(value.primary_doc_id)) {
+      if (!getDocMeta(value.primary_doc_id)) {
         errors.push({
           section: "special_reviews",
           index,
@@ -762,14 +796,25 @@ export function registrationRoutes(app: Hono<AppEnv>) {
           reason: `referenced source document not found: ${value.primary_doc_id}`,
         });
       }
-      if (value.review_report_doc_id && !hasDocId(value.review_report_doc_id)) {
-        errors.push({
-          section: "special_reviews",
-          index,
-          id: value.id,
-          field: "review_report_doc_id",
-          reason: `referenced review report document not found: ${value.review_report_doc_id}`,
-        });
+      if (value.review_report_doc_id) {
+        const reportDoc = getDocMeta(value.review_report_doc_id);
+        if (!reportDoc) {
+          errors.push({
+            section: "special_reviews",
+            index,
+            id: value.id,
+            field: "review_report_doc_id",
+            reason: `referenced review report document not found: ${value.review_report_doc_id}`,
+          });
+        } else if (reportDoc.doc_type !== "cmde_review_report_pdf") {
+          errors.push({
+            section: "special_reviews",
+            index,
+            id: value.id,
+            field: "review_report_doc_id",
+            reason: `referenced doc '${value.review_report_doc_id}' must have doc_type 'cmde_review_report_pdf' (got '${reportDoc.doc_type}')`,
+          });
+        }
       }
     }
 
@@ -851,11 +896,71 @@ export function registrationRoutes(app: Hono<AppEnv>) {
         special_reviews: validReviews.map((r) => r.value),
         udi_items: validUdi,
       },
-      { batchId, chunkSize: REG_IMPORT_MAX_ITEMS },
+      { batchId, chunkSize: REG_IMPORT_MAX_ITEMS, docLookup: existingExternalDocs },
     );
 
+    // 若本批次更新了 source_docs，同步刷新引用这些原件（primary_doc_id / review_report_doc_id）的既有审评 FTS 条目
+    let affectedReviewFtsStmts: D1PreparedStatement[] = [];
+    if (validDocs.length > 0) {
+      const updatedDocIds = validDocs.map((d) => d.doc_id);
+      const affectedRes = await db
+        .prepare(
+          `SELECT r.id, r.channel_type, r.v3_seq, r.indicator_id, r.acceptance_or_batch_no,
+                  r.product_name, r.product_category, r.applicant_name, r.enterprise_slug, r.region,
+                  r.apply_year, r.apply_or_publicity_date, r.review_stage, r.approval_year, r.approval_date,
+                  r.reg_no, r.reason_or_highlight, r.primary_doc_id, r.review_report_doc_id, r.batch_id, r.updated_at,
+                  p.title AS p_title, p.excerpt_text AS p_excerpt_text,
+                  rr.title AS rr_title, rr.excerpt_text AS rr_excerpt_text
+           FROM reg_special_review r
+           LEFT JOIN reg_source_document p ON p.doc_id = r.primary_doc_id
+           LEFT JOIN reg_source_document rr ON rr.doc_id = r.review_report_doc_id
+           WHERE r.primary_doc_id IN (SELECT value FROM json_each(?1))
+              OR r.review_report_doc_id IN (SELECT value FROM json_each(?1))`,
+        )
+        .bind(JSON.stringify(updatedDocIds))
+        .all<
+          RegSpecialReviewRow & {
+            p_title: string | null;
+            p_excerpt_text: string | null;
+            rr_title: string | null;
+            rr_excerpt_text: string | null;
+          }
+        >();
+
+      const affectedFtsEntries = affectedRes.results
+        .filter((row) => !payloadReviewIds.has(row.id))
+        .map((row) => {
+          const review = mapSpecialReviewRow(row);
+          const updatedPrimary = payloadDocMap.get(review.primary_doc_id);
+          const updatedReport = review.review_report_doc_id
+            ? payloadDocMap.get(review.review_report_doc_id)
+            : undefined;
+          return buildRegReviewFtsEntry(review, {
+            primaryDoc: updatedPrimary
+              ? { title: updatedPrimary.title, excerpt_text: updatedPrimary.excerpt_text }
+              : row.p_title !== null || row.p_excerpt_text !== null
+                ? { title: row.p_title, excerpt_text: row.p_excerpt_text }
+                : null,
+            reviewReportDoc: updatedReport
+              ? { title: updatedReport.title, excerpt_text: updatedReport.excerpt_text }
+              : row.rr_title !== null || row.rr_excerpt_text !== null
+                ? { title: row.rr_title, excerpt_text: row.rr_excerpt_text }
+                : null,
+          });
+        });
+
+      if (affectedFtsEntries.length > 0) {
+        affectedReviewFtsStmts = buildRefreshRegFtsStatements(
+          db,
+          "reviews",
+          affectedFtsEntries,
+          REG_IMPORT_MAX_ITEMS,
+        );
+      }
+    }
+
     // 单次 db.batch() 事务原子写入 import_batch、目标领域表并刷新 reg_search_fts
-    await db.batch([batchInsertStmt, ...upsertStmts]);
+    await db.batch([batchInsertStmt, ...upsertStmts, ...affectedReviewFtsStmts]);
 
     const completed: RegImportResponse = {
       dry_run: false,

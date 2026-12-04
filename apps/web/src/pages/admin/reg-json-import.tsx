@@ -26,6 +26,88 @@ import { ApiError, useImportRegistrations } from "@/lib/api";
 import type { IndicatorMapper } from "@/lib/import-mappers";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const VALID_IMPORT_TARGETS: readonly RegImportTarget[] = ["special_reviews", "udi", "bundle"];
+const ARRAY_SECTION_KEYS = ["source_docs", "special_reviews", "udi_items"] as const;
+
+export type ParseRegImportResult =
+  | { ok: true; payload: RegImportPayload; error: null }
+  | { ok: false; payload: null; error: string };
+
+/**
+ * 解析并校验注册域 / UDI 轻量导入 JSON 文本：
+ * - 严格校验顶层对象、target 枚举以及 source_docs / special_reviews / udi_items 必须为数组；
+ * - 任一分段格式非法时整体拒绝并返回明确字段错误，杜绝静默丢弃损坏分段后提交其余部分。
+ */
+export function parseRegImportJsonText(
+  rawText: string,
+  defaultTarget: RegImportTarget,
+  fallbackFilename: string,
+): ParseRegImportResult {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      payload: null,
+      error: "请输入或上传合法的 JSON 对象（包含 target 与记录数组）。",
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return {
+      ok: false,
+      payload: null,
+      error: "JSON 语法不合法，请检查括号、逗号与引号后重试。",
+    };
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {
+      ok: false,
+      payload: null,
+      error: "顶层结构必须为 JSON 对象（例如 {\"target\":\"bundle\",\"source_docs\":[...]}）。",
+    };
+  }
+
+  const rec = parsed as Record<string, unknown>;
+
+  let target: RegImportTarget = defaultTarget;
+  if (rec.target !== undefined) {
+    if (typeof rec.target !== "string" || !VALID_IMPORT_TARGETS.includes(rec.target as RegImportTarget)) {
+      return {
+        ok: false,
+        payload: null,
+        error: "字段 target 必须为 special_reviews、udi 或 bundle，已阻止提交。",
+      };
+    }
+    target = rec.target as RegImportTarget;
+  }
+
+  const invalidSections = ARRAY_SECTION_KEYS.filter(
+    (key) => rec[key] !== undefined && !Array.isArray(rec[key]),
+  );
+  if (invalidSections.length > 0) {
+    return {
+      ok: false,
+      payload: null,
+      error: `字段 ${invalidSections.join("、")} 必须为数组，已阻止提交。`,
+    };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      target,
+      filename: typeof rec.filename === "string" && rec.filename.trim() ? rec.filename.trim() : fallbackFilename,
+      source_docs: rec.source_docs as RegImportPayload["source_docs"],
+      special_reviews: rec.special_reviews as RegImportPayload["special_reviews"],
+      udi_items: rec.udi_items as RegImportPayload["udi_items"],
+    },
+    error: null,
+  };
+}
 
 function buildSamplePayload(seq: string): RegImportPayload {
   if (seq === "05") {
@@ -88,28 +170,14 @@ export function RegJsonImportFlow({
 
   const mutation = useImportRegistrations();
 
-  const parsedPayload = useMemo<RegImportPayload | null>(() => {
-    const trimmed = jsonText.trim();
-    if (!trimmed) return null;
-    try {
-      const obj = JSON.parse(trimmed) as unknown;
-      if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
-      const rec = obj as Record<string, unknown>;
-      const target: RegImportTarget =
-        rec.target === "special_reviews" || rec.target === "udi" || rec.target === "bundle"
-          ? rec.target
-          : defaultTarget;
-      return {
-        target,
-        filename: typeof rec.filename === "string" && rec.filename.trim() ? rec.filename.trim() : filename,
-        source_docs: Array.isArray(rec.source_docs) ? rec.source_docs : undefined,
-        special_reviews: Array.isArray(rec.special_reviews) ? rec.special_reviews : undefined,
-        udi_items: Array.isArray(rec.udi_items) ? rec.udi_items : undefined,
-      };
-    } catch {
-      return null;
-    }
+  const parseResult = useMemo<ParseRegImportResult | null>(() => {
+    if (!jsonText.trim()) return null;
+    return parseRegImportJsonText(jsonText, defaultTarget, filename);
   }, [jsonText, defaultTarget, filename]);
+
+  const parsedPayload = parseResult?.ok ? parseResult.payload : null;
+  const liveParseError = parseResult && !parseResult.ok ? parseResult.error : null;
+  const effectiveParseError = parseError ?? liveParseError;
 
   async function handleFileChoose(chosen: File | null) {
     setFile(chosen);
@@ -122,10 +190,14 @@ export function RegJsonImportFlow({
     try {
       const content = await chosen.text();
       setJsonText(content);
-      JSON.parse(content);
+      const checked = parseRegImportJsonText(content, defaultTarget, chosen.name);
+      if (!checked.ok) {
+        setParseError(checked.error);
+        return;
+      }
       if (step < 2) setStep(2);
     } catch {
-      setParseError("所选文件不是合法的 JSON 格式，请检查括号与引号后重试。");
+      setParseError("所选文件读取失败，请检查文件编码后重试。");
     }
   }
 
@@ -145,7 +217,7 @@ export function RegJsonImportFlow({
     setParseError(null);
     setCommitResult(null);
     if (!parsedPayload) {
-      setParseError("请输入或上传合法的 JSON 对象（包含 target 与记录数组）。");
+      setParseError(liveParseError ?? "请输入或上传合法的 JSON 对象（包含 target 与记录数组）。");
       return;
     }
     setStep(2);
@@ -161,7 +233,10 @@ export function RegJsonImportFlow({
   }
 
   function runCommit() {
-    if (!parsedPayload) return;
+    if (!parsedPayload) {
+      setParseError(liveParseError ?? "请输入或上传合法的 JSON 对象（包含 target 与记录数组）。");
+      return;
+    }
     setStep(3);
     mutation.mutate(
       { ...parsedPayload, dry_run: false },
@@ -283,7 +358,7 @@ export function RegJsonImportFlow({
             </Field>
           </div>
 
-          {parseError && <Notice tone="danger" title={parseError} />}
+          {effectiveParseError && <Notice tone="danger" title={effectiveParseError} />}
           {mutation.isError && <QueryError error={mutation.error} onRetry={runDryRun} />}
 
           {dryRunResult && (
@@ -338,7 +413,7 @@ export function RegJsonImportFlow({
                 type="button"
                 variant="secondary"
                 onClick={runDryRun}
-                disabled={!jsonText.trim() || mutation.isPending}
+                disabled={!parsedPayload || mutation.isPending}
               >
                 <IconCheck aria-hidden="true" />
                 {mutation.isPending ? "校验中…" : "预检校验（dry_run）"}

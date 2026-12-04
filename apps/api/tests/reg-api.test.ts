@@ -580,3 +580,441 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(planSpecialReviewQ).not.toMatch(/SCAN r\b/);
   });
 });
+
+describe("PR8 Hardening · 注册准入写门禁、只读 dry_run、非破坏性补种、报告类型校验与 FTS 对齐", () => {
+  it("Goal B1: POST /api/registrations/import 接入 requireTradeWriteAccess 写门禁（默认拒绝 / 非回环拒绝 / X-Admin-Token 放行）", async () => {
+    const samplePayload = {
+      target: "udi",
+      dry_run: true,
+      udi_items: [
+        {
+          udi_di: "06971576838881",
+          issuing_agency: "GS1",
+          reg_no: "国械注准20263068881",
+          product_name: "磁共振成像系统",
+          model_spec: "uMR Guard Test",
+          package_level: "最小销售单元（1 套）",
+          enterprise_name: "上海联影医疗科技股份有限公司",
+          enterprise_slug: "united-imaging",
+          model_slug: null,
+          category_code: "06-09-03",
+          category_label: "磁共振成像系统",
+          publish_date: "2026-12-01",
+          source_url: "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=06971576838881",
+          batch_id: null,
+          updated_at: "2026-12-01T12:00:00.000Z",
+        },
+      ],
+    };
+
+    // 1. 默认关闭写入（ENABLE_TRADE_WRITE 未开启且无 TRADE_WRITE_TOKEN）-> 403 TRADE_WRITE_DISABLED
+    const disabledH = await startHarness({ enableTradeWrite: false });
+    try {
+      const res = await disabledH.post("/api/registrations/import", samplePayload);
+      expect(res.status).toBe(403);
+      const body = (await res.json()) as ApiErrorBody;
+      expect(body.error.code).toBe("TRADE_WRITE_DISABLED");
+    } finally {
+      await disabledH.dispose();
+    }
+
+    // 2. 开启 ENABLE_TRADE_WRITE=1（无 token）：非回环来源 -> 403；本机回环 -> 200
+    const loopbackOnlyH = await startHarness({ enableTradeWrite: true });
+    try {
+      const remoteRes = await loopbackOnlyH.request("https://mdes.example.com/api/registrations/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(samplePayload),
+      });
+      expect(remoteRes.status).toBe(403);
+      expect(((await remoteRes.json()) as ApiErrorBody).error.code).toBe("TRADE_WRITE_DISABLED");
+
+      const localRes = await loopbackOnlyH.post("/api/registrations/import", samplePayload);
+      expect(localRes.status).toBe(200);
+      expect(((await localRes.json()) as RegImportResponse).status).toBe("valid");
+    } finally {
+      await loopbackOnlyH.dispose();
+    }
+
+    // 3. 配置 TRADE_WRITE_TOKEN：无令牌或错误令牌 -> 403；正确 X-Admin-Token（含非回环来源）-> 200
+    const tokenH = await startHarness({ enableTradeWrite: false, tradeWriteToken: "reg-secret-token-2026" });
+    try {
+      const noTokenRes = await tokenH.post("/api/registrations/import", samplePayload);
+      expect(noTokenRes.status).toBe(403);
+      expect(((await noTokenRes.json()) as ApiErrorBody).error.code).toBe("TRADE_WRITE_DISABLED");
+
+      const wrongTokenRes = await tokenH.request("https://mdes.example.com/api/registrations/import", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-admin-token": "wrong-token",
+        },
+        body: JSON.stringify(samplePayload),
+      });
+      expect(wrongTokenRes.status).toBe(403);
+      expect(((await wrongTokenRes.json()) as ApiErrorBody).error.code).toBe("TRADE_WRITE_DISABLED");
+
+      const okTokenRes = await tokenH.request("https://mdes.example.com/api/registrations/import", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-admin-token": "reg-secret-token-2026",
+        },
+        body: JSON.stringify(samplePayload),
+      });
+      expect(okTokenRes.status).toBe(200);
+      expect(((await okTokenRes.json()) as RegImportResponse).status).toBe("valid");
+    } finally {
+      await tokenH.dispose();
+    }
+  }, 30_000);
+
+  it("Goal B2: 空库 POST /api/registrations/import dry_run=true 严格只读（绝不触发冷启动自举或任何表写入）", async () => {
+    const emptyH = await startHarness({ migrate: true, seed: false });
+    try {
+      const readCounts = async () => {
+        const rows = await emptyH.query<{
+          docs: number;
+          reviews: number;
+          udi: number;
+          fts: number;
+          batches: number;
+        }>(
+          `SELECT
+             (SELECT COUNT(*) FROM reg_source_document) AS docs,
+             (SELECT COUNT(*) FROM reg_special_review) AS reviews,
+             (SELECT COUNT(*) FROM reg_udi_item) AS udi,
+             (SELECT COUNT(*) FROM reg_search_fts) AS fts,
+             (SELECT COUNT(*) FROM import_batch) AS batches`,
+        );
+        return {
+          docs: Number(rows[0]?.docs ?? -1),
+          reviews: Number(rows[0]?.reviews ?? -1),
+          udi: Number(rows[0]?.udi ?? -1),
+          fts: Number(rows[0]?.fts ?? -1),
+          batches: Number(rows[0]?.batches ?? -1),
+        };
+      };
+
+      expect(await readCounts()).toEqual({ docs: 0, reviews: 0, udi: 0, fts: 0, batches: 0 });
+
+      const docBase = {
+        doc_id: "doc:cmde-pub:dry-run-readonly-test",
+        doc_type: "cmde_publicity" as const,
+        title: "创新医疗器械特别审查公示（只读预检测试）",
+        source_org: "CMDE" as const,
+        source_url: "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/dry-run-test.html",
+        published_date: "2026-12-02",
+        page_count: null,
+        excerpt_page: null,
+        excerpt_text: "验证空库 dry_run=true 不发生任何写入。",
+        parsed_json: { batch_no: "2026年第21号" },
+        parser_version: "v1",
+        fetched_at: "2026-12-02T08:00:00.000Z",
+      };
+      const doc = { ...docBase, source_sha256: computeSourceDocSha256(docBase) };
+
+      const review = {
+        id: "innov:2026-dry-run-readonly",
+        channel_type: "innovation" as const,
+        v3_seq: "02" as const,
+        indicator_id: "INN-029" as const,
+        acceptance_or_batch_no: "2026年第21号",
+        product_name: "只读预检测试影像系统",
+        product_category: "医学影像",
+        applicant_name: "测试医疗科技有限公司",
+        enterprise_slug: null,
+        region: "上海",
+        apply_year: 2026,
+        apply_or_publicity_date: "2026-12-02",
+        review_stage: "publicized" as const,
+        approval_year: null,
+        approval_date: null,
+        reg_no: null,
+        reason_or_highlight: "空库 dry_run 只读校验样例",
+        primary_doc_id: doc.doc_id,
+        review_report_doc_id: null,
+        batch_id: null,
+        updated_at: "2026-12-02T08:00:00.000Z",
+      };
+
+      const udi = {
+        udi_di: "06971576837771",
+        issuing_agency: "GS1",
+        reg_no: "国械注准20263067771",
+        product_name: "磁共振成像系统",
+        model_spec: "uMR DryRun 3T",
+        package_level: "最小销售单元（1 套）",
+        enterprise_name: "测试医疗科技有限公司",
+        enterprise_slug: null,
+        model_slug: null,
+        category_code: "06-09-03",
+        category_label: "磁共振成像系统",
+        publish_date: "2026-12-02",
+        source_url: "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=06971576837771",
+        batch_id: null,
+        updated_at: "2026-12-02T08:00:00.000Z",
+      };
+
+      const res = await emptyH.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "dry_run_readonly.json",
+        dry_run: true,
+        source_docs: [doc],
+        special_reviews: [review],
+        udi_items: [udi],
+      });
+      expect(res.status).toBe(200);
+      expect(res.ok).toBe(true);
+      const body = (await res.json()) as RegImportResponse;
+      expect(body).toEqual({
+        dry_run: true,
+        batch_id: null,
+        status: "valid",
+        counts: { source_docs: 1, special_reviews: 1, udi_items: 1 },
+        errors: [],
+      });
+
+      // 所有 5 张表必须依然严格为 0 行
+      expect(await readCounts()).toEqual({ docs: 0, reviews: 0, udi: 0, fts: 0, batches: 0 });
+    } finally {
+      await emptyH.dispose();
+    }
+  }, 30_000);
+
+  it("Goal B3: 冷启动补种仅补缺行并按 D1 现存行修复缺失 FTS，绝不覆盖已修订记录或清空 batch_id", async () => {
+    const h3 = await startHarness();
+    try {
+      // 1. 首次读取触发冷启动自举
+      const initRes = await h3.request("/api/registrations/special-reviews");
+      expect(initRes.status).toBe(200);
+
+      // 2. 读取已有种子记录 innov:2022-CQZ2200057 并通过导入接口修订其 reason_or_highlight
+      const beforeDetailRes = await h3.request(
+        `/api/registrations/special-reviews/${encodeURIComponent("innov:2022-CQZ2200057")}`,
+      );
+      expect(beforeDetailRes.status).toBe(200);
+      const beforeDetail = (await beforeDetailRes.json()) as RegSpecialReviewDetail;
+      const revisedHighlight = "管理员修订亮点：冷启动补种保真标记B3XYZ";
+
+      const reviseRes = await h3.post("/api/registrations/import", {
+        target: "special_reviews",
+        filename: "revise_jupiter_b3.json",
+        dry_run: false,
+        special_reviews: [
+          {
+            ...beforeDetail.item,
+            reason_or_highlight: revisedHighlight,
+            updated_at: "2026-12-03T10:00:00.000Z",
+          },
+        ],
+      });
+      expect(reviseRes.status).toBe(200);
+      const reviseBody = (await reviseRes.json()) as RegImportResponse;
+      expect(reviseBody.status).toBe("completed");
+      expect(reviseBody.batch_id).toMatch(/^[0-9a-f-]{36}$/i);
+      const revisedBatchId = reviseBody.batch_id!;
+
+      // 3. 模拟缺失一条无关种子记录 + 缺失被修订记录的 FTS 索引行
+      await h3.sql([
+        "DELETE FROM reg_special_review WHERE id = 'priority:CQZ2400150'",
+        "DELETE FROM reg_search_fts WHERE entry_id IN ('priority:CQZ2400150', 'innov:2022-CQZ2200057')",
+      ]);
+
+      // 4. 模拟全新 Worker 冷启动读取（重置进程内 seededRegDbs 缓存）
+      const coldReadRes = await h3.request("/api/registrations/special-reviews", {
+        headers: { "x-test-reset-reg-seed-cache": "1" },
+      });
+      expect(coldReadRes.status).toBe(200);
+
+      // 5. 被删种子记录与 FTS 应自动补回
+      const restoredRes = await h3.request(
+        `/api/registrations/special-reviews/${encodeURIComponent("priority:CQZ2400150")}`,
+      );
+      expect(restoredRes.status).toBe(200);
+      const restoredFtsRes = await h3.request(`/api/registrations/special-reviews?q=${encodeURIComponent("鑫高益")}`);
+      const restoredFtsBody = (await restoredFtsRes.json()) as RegSpecialReviewListResponse;
+      expect(restoredFtsBody.items.some((i) => i.id === "priority:CQZ2400150")).toBe(true);
+
+      // 6. 已修订记录必须保留修订后的 reason_or_highlight 与非空 batch_id
+      const afterDetailRes = await h3.request(
+        `/api/registrations/special-reviews/${encodeURIComponent("innov:2022-CQZ2200057")}`,
+      );
+      expect(afterDetailRes.status).toBe(200);
+      const afterDetail = (await afterDetailRes.json()) as RegSpecialReviewDetail;
+      expect(afterDetail.item.reason_or_highlight).toBe(revisedHighlight);
+      expect(afterDetail.item.batch_id).toBe(revisedBatchId);
+
+      // 7. 被删除后重建的 FTS 必须基于 D1 现存修订行，而非静态种子覆盖
+      const ftsRevisedRes = await h3.request("/api/registrations/special-reviews?q=B3XYZ");
+      expect(ftsRevisedRes.status).toBe(200);
+      const ftsRevisedBody = (await ftsRevisedRes.json()) as RegSpecialReviewListResponse;
+      expect(ftsRevisedBody.items.some((i) => i.id === "innov:2022-CQZ2200057")).toBe(true);
+    } finally {
+      await h3.dispose();
+    }
+  }, 30_000);
+
+  it("Goal B4: POST /api/registrations/import 强制 review_report_doc_id 仅允许引用 cmde_review_report_pdf（同批次与已存 DB 均拦截）", async () => {
+    const h4 = await startHarness();
+    try {
+      const beforeSummaryRes = await h4.request("/api/registrations/summary");
+      expect(beforeSummaryRes.status).toBe(200);
+      const beforeSummary = (await beforeSummaryRes.json()) as RegSummaryResponse;
+
+      // 从已自举库中取一条真实的 cmde_publicity 文档 ID
+      const existingPubRows = await h4.query<{ doc_id: string }>(
+        "SELECT doc_id FROM reg_source_document WHERE doc_type = 'cmde_publicity' ORDER BY doc_id ASC LIMIT 1",
+      );
+      const existingPublicityDocId = existingPubRows[0]?.doc_id;
+      expect(existingPublicityDocId).toBeTruthy();
+
+      const payloadPubDocBase = {
+        doc_id: "doc:cmde-pub:b4-wrong-report-type",
+        doc_type: "cmde_publicity" as const,
+        title: "创新医疗器械公示原件（非审评报告 PDF）",
+        source_org: "CMDE" as const,
+        source_url: "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/b4-wrong-type.html",
+        published_date: "2026-12-03",
+        page_count: null,
+        excerpt_page: null,
+        excerpt_text: "该原件类型为 cmde_publicity，不能充当 review_report_doc_id。",
+        parsed_json: { batch_no: "2026年第22号" },
+        parser_version: "v1",
+        fetched_at: "2026-12-03T12:00:00.000Z",
+      };
+      const payloadPubDoc = {
+        ...payloadPubDocBase,
+        source_sha256: computeSourceDocSha256(payloadPubDocBase),
+      };
+
+      const baseReview = {
+        id: "innov:2026-b4-wrong-report",
+        channel_type: "innovation" as const,
+        v3_seq: "02" as const,
+        indicator_id: "INN-030" as const,
+        acceptance_or_batch_no: "CQZ2699901",
+        product_name: "报告类型强校验测试设备",
+        product_category: "医学影像",
+        applicant_name: "上海校验医疗科技有限公司",
+        enterprise_slug: null,
+        region: "上海",
+        apply_year: 2026,
+        apply_or_publicity_date: "2026-12-03",
+        review_stage: "approved" as const,
+        approval_year: 2026,
+        approval_date: "2026-12-03",
+        reg_no: "国械注准20263069901",
+        reason_or_highlight: "验证 review_report_doc_id 禁止指向 cmde_publicity",
+        primary_doc_id: payloadPubDoc.doc_id,
+        review_report_doc_id: payloadPubDoc.doc_id,
+        batch_id: null,
+        updated_at: "2026-12-03T12:00:00.000Z",
+      };
+
+      // Case A: 同批次 payload 中的 cmde_publicity 被当作 review_report_doc_id -> 400
+      const samePayloadRes = await h4.post("/api/registrations/import", {
+        target: "bundle",
+        dry_run: false,
+        source_docs: [payloadPubDoc],
+        special_reviews: [baseReview],
+      });
+      expect(samePayloadRes.status).toBe(400);
+      const samePayloadBody = (await samePayloadRes.json()) as ApiErrorBody & {
+        errors?: Array<{ field: string; reason: string }>;
+      };
+      expect(samePayloadBody.error.code).toBe("REG_PAYLOAD_INVALID");
+      expect(samePayloadBody.errors?.some((e) => e.field === "review_report_doc_id")).toBe(true);
+
+      // Case B: 引用 DB 中已存在的 cmde_publicity 原件作为 review_report_doc_id -> 400
+      const dbDocRes = await h4.post("/api/registrations/import", {
+        target: "special_reviews",
+        dry_run: false,
+        special_reviews: [
+          {
+            ...baseReview,
+            id: "innov:2026-b4-wrong-report-db",
+            primary_doc_id: existingPublicityDocId!,
+            review_report_doc_id: existingPublicityDocId!,
+          },
+        ],
+      });
+      expect(dbDocRes.status).toBe(400);
+      const dbDocBody = (await dbDocRes.json()) as ApiErrorBody & {
+        errors?: Array<{ field: string; reason: string }>;
+      };
+      expect(dbDocBody.error.code).toBe("REG_PAYLOAD_INVALID");
+      expect(dbDocBody.errors?.some((e) => e.field === "review_report_doc_id")).toBe(true);
+
+      // Case C: summary 的 with_review_report / review_report_pdf_total 均未增长
+      const afterSummaryRes = await h4.request("/api/registrations/summary");
+      expect(afterSummaryRes.status).toBe(200);
+      const afterSummary = (await afterSummaryRes.json()) as RegSummaryResponse;
+      expect(afterSummary.innovation.with_review_report).toBe(beforeSummary.innovation.with_review_report);
+      expect(afterSummary.review_report_pdf_total).toBe(beforeSummary.review_report_pdf_total);
+    } finally {
+      await h4.dispose();
+    }
+  }, 30_000);
+
+  it("Goal B5: Worker FTS5 索引纳入原件与审评报告标题及摘录（sSPRT 命中 priority:CQZ2502370，更新原件时同步刷新关联 FTS）", async () => {
+    const h5 = await startHarness();
+    try {
+      // 1. 列表接口查询仅出现在审评报告 PDF 摘录中的型号关键词 sSPRT -> 命中 priority:CQZ2502370
+      const listRes = await h5.request("/api/registrations/special-reviews?q=sSPRT");
+      expect(listRes.status).toBe(200);
+      const listBody = (await listRes.json()) as RegSpecialReviewListResponse;
+      expect(listBody.items.some((i) => i.id === "priority:CQZ2502370")).toBe(true);
+
+      // 2. 全站检索接口 /api/search?q=sSPRT -> reg_hits 命中 priority:CQZ2502370
+      const searchRes = await h5.request("/api/search?q=sSPRT");
+      expect(searchRes.status).toBe(200);
+      const searchBody = (await searchRes.json()) as GlobalSearchResult;
+      expect(searchBody.reg_hits?.some((hit) => hit.id === "priority:CQZ2502370" && hit.kind === "priority")).toBe(
+        true,
+      );
+
+      // 3. 仅更新审评报告原件 excerpt_text（未重复提交 special_reviews）-> 关联审评 FTS 即时刷新可检索
+      const detailRes = await h5.request(
+        `/api/registrations/special-reviews/${encodeURIComponent("priority:CQZ2502370")}`,
+      );
+      expect(detailRes.status).toBe(200);
+      const detail = (await detailRes.json()) as RegSpecialReviewDetail;
+      expect(detail.review_report_doc).not.toBeNull();
+
+      const updatedReportBase = {
+        ...detail.review_report_doc!,
+        excerpt_text: `${detail.review_report_doc!.excerpt_text} 补充技术特征词 FlashDxDocRefreshB5Q`,
+        fetched_at: "2026-12-04T09:00:00.000Z",
+      };
+      const updatedReportDoc = {
+        ...updatedReportBase,
+        source_sha256: computeSourceDocSha256(updatedReportBase),
+      };
+
+      const docOnlyImportRes = await h5.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "update_report_doc_only_b5.json",
+        dry_run: false,
+        source_docs: [updatedReportDoc],
+      });
+      expect(docOnlyImportRes.status).toBe(200);
+      const docOnlyImport = (await docOnlyImportRes.json()) as RegImportResponse;
+      expect(docOnlyImport.status).toBe("completed");
+
+      const refreshedListRes = await h5.request("/api/registrations/special-reviews?q=FlashDxDocRefreshB5Q");
+      expect(refreshedListRes.status).toBe(200);
+      const refreshedList = (await refreshedListRes.json()) as RegSpecialReviewListResponse;
+      expect(refreshedList.items.some((i) => i.id === "priority:CQZ2502370")).toBe(true);
+
+      const refreshedSearchRes = await h5.request("/api/search?q=FlashDxDocRefreshB5Q");
+      expect(refreshedSearchRes.status).toBe(200);
+      const refreshedSearch = (await refreshedSearchRes.json()) as GlobalSearchResult;
+      expect(
+        refreshedSearch.reg_hits?.some((hit) => hit.id === "priority:CQZ2502370" && hit.kind === "priority"),
+      ).toBe(true);
+    } finally {
+      await h5.dispose();
+    }
+  }, 30_000);
+});
