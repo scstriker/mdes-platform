@@ -2,10 +2,12 @@ import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { IconArrowsLeftRight, IconExternalLink } from "@tabler/icons-react";
 import {
+  REG_SEED_MRI_UDI,
   V2_SEED_CATALOG_RECORDS,
   type CatalogRecord,
   type ClinicalActivationItem,
   type ModelParameterItem,
+  type RegUdiItem,
   type UdiPackageSpec,
 } from "@mdes/shared";
 import {
@@ -18,7 +20,20 @@ import {
 } from "@/components/itei";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useCatalogDetail, useCatalogList } from "@/lib/api/queries";
+import { useCatalogDetail, useCatalogList, useRegUdi } from "@/lib/api/queries";
+
+const PRODUCT_VISUALS: Record<string, { src: string; alt: string; caption: string }> = {
+  "umr-jupiter": {
+    src: "/images/products/umr-jupiter-5t.png",
+    alt: "uMR Jupiter 5.0T 全身超导磁共振成像系统临床扫描室示意图",
+    caption: "5.0 T 全身临床超导磁共振成像系统（uMR Jupiter）外观参考",
+  },
+  "umr-880": {
+    src: "/images/products/umr-880-3t.png",
+    alt: "uMR 880 3.0T 宽孔径超导磁共振成像系统临床扫描室示意图",
+    caption: "3.0 T 宽孔径超导磁共振成像系统（uMR 880）外观参考",
+  },
+};
 
 const HS_LABELS: Record<string, string> = {
   "90181310": "成套的核磁共振成像装置",
@@ -45,12 +60,19 @@ export default function ProductDetailPage() {
 
   const detailQuery = useCatalogDetail("model", slug);
   const dealsQuery = useCatalogList({ kind: "market_deal" });
+  const udiQuery = useRegUdi({ model_slug: slug }, Boolean(slug));
 
   const record = useMemo<CatalogRecord | undefined>(() => {
     if (detailQuery.data?.record) return detailQuery.data.record;
     if (!slug) return undefined;
     return V2_SEED_CATALOG_RECORDS.find((r) => r.kind === "model" && (r.slug === slug || r.id === slug));
   }, [detailQuery.data, slug]);
+
+  const liveUdiItems = useMemo<RegUdiItem[]>(() => {
+    if (!record) return [];
+    if (udiQuery.data) return udiQuery.data.items;
+    return REG_SEED_MRI_UDI.filter((u) => u.model_slug === record.slug);
+  }, [record, udiQuery.data]);
 
   const relatedDeals = useMemo<CatalogRecord[]>(() => {
     if (!record) return [];
@@ -112,10 +134,11 @@ export default function ProductDetailPage() {
   const reviewLinkLabel = record.source_page
     ? `审评报告${record.source_page}`
     : (primaryParam?.source_label ?? "技术审评依据");
+  const productVisual = PRODUCT_VISUALS[record.slug];
 
   return (
     <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      {/* 头部：面包屑 + 型号名 + 制造企业 + 顶部比较按钮 + 首屏直列核心参数与系统组成 */}
+      {/* 头部：面包屑 + 型号名 + 制造企业 + 顶部比较按钮 + 写实产品配图（有图型号）与首屏核心参数 */}
       <header className="grid min-w-0 gap-4 border-b border-border pb-6">
         <Breadcrumbs items={breadcrumbs} />
 
@@ -134,7 +157,7 @@ export default function ProductDetailPage() {
               {certNo && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <TextLink to={`/regulation/registrations?q=${encodeURIComponent(certNo)}`} className="code">
+                  <TextLink to={`/regulation/registrations?q=${encodeURIComponent(certNo)}&tab=cert`} className="code">
                     {certNo}
                   </TextLink>
                 </>
@@ -158,31 +181,74 @@ export default function ProductDetailPage() {
           )}
         </div>
 
-        {/* 缺实物照片时，首屏直接列出场强、审评报告原文定位与系统组成（无占位图） */}
-        {(primaryParam || composition.length > 0) && (
-          <div className="grid gap-2 border-t border-border pt-4">
-            {primaryParam && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 body">
-                <span className="font-semibold text-brand-navy">{formatHeadlineSpec(primaryParam.value)}</span>
-                {reviewReportUrl && (
+        {(primaryParam || composition.length > 0 || productVisual) && (
+          <div
+            className={
+              productVisual
+                ? "grid gap-5 border-t border-border pt-4 lg:grid-cols-12 lg:items-start"
+                : "grid gap-2 border-t border-border pt-4"
+            }
+          >
+            <div className={productVisual ? "grid min-w-0 content-start gap-3 lg:col-span-7" : "grid min-w-0 gap-2"}>
+              {primaryParam && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 body">
+                  <span className="font-semibold text-brand-navy">{formatHeadlineSpec(primaryParam.value)}</span>
+                  {reviewReportUrl && (
+                    <a
+                      href={reviewReportUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                    >
+                      <span>{reviewLinkLabel}</span>
+                      <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {composition.length > 0 && (
+                <p className="body-sm text-ink">
+                  <span className="font-semibold text-ink-muted">系统组成：</span>
+                  <span>{composition.join(" → ")}</span>
+                </p>
+              )}
+
+              {liveUdiItems.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-l-2 border-brand-navy bg-surface-sunken px-3.5 py-2 body-sm">
+                  <span>
+                    <span className="text-ink-muted">国家药监局 UDI-DI：</span>
+                    <strong className="code font-semibold text-brand-navy">{liveUdiItems[0]!.udi_di}</strong>
+                  </span>
                   <a
-                    href={reviewReportUrl}
+                    href={liveUdiItems[0]!.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                    className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
                   >
-                    <span>{reviewLinkLabel}</span>
-                    <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
+                    <span>UDID 官方详情</span>
+                    <IconExternalLink size={13} aria-hidden="true" />
                   </a>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
 
-            {composition.length > 0 && (
-              <p className="body-sm text-ink">
-                <span className="font-semibold text-ink-muted">系统组成：</span>
-                <span>{composition.join(" → ")}</span>
-              </p>
+            {productVisual && (
+              <figure
+                data-testid={`product-visual-${record.slug}`}
+                className="grid min-w-0 border border-border bg-surface-sunken lg:col-span-5"
+              >
+                <img
+                  src={productVisual.src}
+                  alt={productVisual.alt}
+                  width={880}
+                  height={657}
+                  className="block h-auto w-full object-cover"
+                />
+                <figcaption className="border-t border-border px-3 py-2 caption text-ink-muted">
+                  {productVisual.caption}
+                </figcaption>
+              </figure>
             )}
           </div>
         )}
@@ -236,33 +302,73 @@ export default function ProductDetailPage() {
           </TableBody>
         </Table>
 
-        {udiPackages.length > 0 && (
+        {(liveUdiItems.length > 0 || udiPackages.length > 0) && (
           <details className="min-w-0 border border-border bg-surface">
             <summary className="cursor-pointer bg-surface-sunken px-4 py-3 body font-semibold text-brand-navy focus-ring">
-              UDI-DI 标识与包装层级（{udiPackages.length} 条）
+              UDI-DI 标识与包装层级（{liveUdiItems.length > 0 ? liveUdiItems.length : udiPackages.length} 条）
             </summary>
             <div className="min-w-0 border-t border-border p-4">
-              <Table dense>
-                <TableCaption className="sr-only">UDI-DI 包装标识层级明细表</TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-48">产品标识（UDI-DI）</TableHead>
-                    <TableHead className="w-60">包装层级</TableHead>
-                    <TableHead className="w-24 text-right">单包数量</TableHead>
-                    <TableHead>规格说明</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {udiPackages.map((u) => (
-                    <TableRow key={u.udi_di}>
-                      <TableCell className="code font-semibold text-brand-navy">{u.udi_di}</TableCell>
-                      <TableCell>{u.package_level}</TableCell>
-                      <TableCell className="text-right tabular-nums">{u.quantity_per_pack}</TableCell>
-                      <TableCell className="text-ink-muted">{u.spec_note}</TableCell>
+              {liveUdiItems.length > 0 ? (
+                <Table dense>
+                  <TableCaption className="sr-only">国家药监局 UDI-DI 包装标识明细表</TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-44">产品标识（UDI-DI）</TableHead>
+                      <TableHead className="w-24">发码机构</TableHead>
+                      <TableHead className="w-48">关联注册证号</TableHead>
+                      <TableHead>包装层级与分类</TableHead>
+                      <TableHead className="w-28">发布日期</TableHead>
+                      <TableHead className="w-32">官方详情</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {liveUdiItems.map((u) => (
+                      <TableRow key={u.udi_di}>
+                        <TableCell className="code font-semibold text-brand-navy">{u.udi_di}</TableCell>
+                        <TableCell>{u.issuing_agency}</TableCell>
+                        <TableCell className="code">{u.reg_no}</TableCell>
+                        <TableCell className="text-ink-muted">
+                          {u.package_level} · {u.category_code}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-ink-muted">{u.publish_date ?? "—"}</TableCell>
+                        <TableCell>
+                          <a
+                            href={u.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+                          >
+                            <span>UDID 官方详情</span>
+                            <IconExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <Table dense>
+                  <TableCaption className="sr-only">UDI-DI 包装标识层级明细表</TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-48">产品标识（UDI-DI）</TableHead>
+                      <TableHead className="w-60">包装层级</TableHead>
+                      <TableHead className="w-24 text-right">单包数量</TableHead>
+                      <TableHead>规格说明</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {udiPackages.map((u) => (
+                      <TableRow key={u.udi_di}>
+                        <TableCell className="code font-semibold text-brand-navy">{u.udi_di}</TableCell>
+                        <TableCell>{u.package_level}</TableCell>
+                        <TableCell className="text-right tabular-nums">{u.quantity_per_pack}</TableCell>
+                        <TableCell className="text-ink-muted">{u.spec_note}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </div>
           </details>
         )}
@@ -315,7 +421,7 @@ export default function ProductDetailPage() {
                 value: certNo ? (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <TextLink
-                      to={`/regulation/registrations?q=${encodeURIComponent(certNo)}`}
+                      to={`/regulation/registrations?q=${encodeURIComponent(certNo)}&tab=cert`}
                       className="code font-semibold"
                     >
                       {certNo} → 证书记录

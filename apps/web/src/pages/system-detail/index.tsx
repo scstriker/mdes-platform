@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { toStatisticListItem, V2_SEED_STATISTICS } from "@mdes/shared";
-import { IconArrowRight } from "@tabler/icons-react";
+import {
+  computeReviewStageStats,
+  REG_SEED_MRI_UDI,
+  REG_SEED_SPECIAL_REVIEWS,
+  toStatisticListItem,
+  V2_SEED_STATISTICS,
+  type RegChannelType,
+} from "@mdes/shared";
+import { IconArrowRight, IconExternalLink } from "@tabler/icons-react";
 import { DataTable, formatNumber, Notice, TextLink, type DataTableColumn } from "@/components/itei";
 import { PageHead } from "@/components/layout/page-head";
 import { StatistaFigure } from "@/components/layout/statista-figure";
@@ -16,7 +23,15 @@ import {
   type IndicatorPhase,
   type SystemIndicator,
 } from "@/content/system-v3";
-import { ApiError, useAllObservations, useStatisticsList, useTradeOverview, useTradePeriods } from "@/lib/api";
+import {
+  ApiError,
+  useAllObservations,
+  useRegSummary,
+  useRegUdi,
+  useStatisticsList,
+  useTradeOverview,
+  useTradePeriods,
+} from "@/lib/api";
 import { statistaHorizontalBarOption, statistaTrendWithPartialOption } from "@/lib/charts/theme";
 import { showDemoChrome } from "@/lib/demo-chrome";
 import { buildSlice, dimensionsOf, resolveSelection } from "@/lib/observations/slice";
@@ -326,7 +341,10 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
             <span aria-hidden="true">·</span>
             <span>更新频度：{frequencyText}</span>
             <span aria-hidden="true">·</span>
-            <span>数据形态：{meta.dataForms.map((f) => DATA_FORM_LABEL[f]).join("·")}</span>
+            <span>
+              数据形态：{meta.dataForms.map((f) => DATA_FORM_LABEL[f]).join("·")}
+              {meta.parsingMark ? ` ${meta.parsingMark}` : ""}
+            </span>
             <span aria-hidden="true">·</span>
             <span>来源：{meta.source}</span>
             <span aria-hidden="true">·</span>
@@ -408,7 +426,15 @@ function IndicatorProfile({ meta }: { meta: SystemIndicator }) {
         {/* 数据预览 */}
         <section id="s-preview" className="grid scroll-mt-24 gap-6">
           <SectionHead title="数据预览" />
-          {meta.seq === "01" ? <Preview01 /> : <DomainStatistaPreview meta={meta} />}
+          {meta.seq === "01" ? (
+            <Preview01 />
+          ) : meta.seq === "02" || meta.seq === "03" ? (
+            <RegSpecialSummaryPreview meta={meta} />
+          ) : meta.seq === "05" ? (
+            <RegUdiSummaryPreview meta={meta} />
+          ) : (
+            <DomainStatistaPreview meta={meta} />
+          )}
         </section>
 
         {/* 口径与边界 */}
@@ -535,6 +561,249 @@ function Preview01() {
                 <TableCell>{r.region}</TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">{r.date}</TableCell>
                 <TableCell className="text-ink-muted">{r.status}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+const SEED_REG_SUMMARY = computeReviewStageStats(REG_SEED_SPECIAL_REVIEWS, REG_SEED_MRI_UDI);
+
+function RegSpecialSummaryPreview({ meta }: { meta: SystemIndicator }) {
+  const channel: RegChannelType = meta.seq === "02" ? "innovation" : "priority";
+  const channelLabel = channel === "innovation" ? "创新审批" : "优先审批";
+  const summaryQuery = useRegSummary(channel);
+  const summary = summaryQuery.data ?? SEED_REG_SUMMARY;
+  const stats = channel === "innovation" ? summary.innovation : summary.priority;
+
+  const stageRows = [
+    { label: "公示中", value: stats.by_stage.publicized },
+    { label: "审评中", value: stats.by_stage.under_review },
+    { label: "已获批", value: stats.by_stage.approved },
+    ...(stats.by_stage.withdrawn > 0 ? [{ label: "已撤回", value: stats.by_stage.withdrawn }] : []),
+  ];
+
+  const allYears = Array.from(
+    new Set([
+      ...stats.by_apply_year.map((y) => y.year),
+      ...stats.by_approval_year.map((y) => y.year),
+    ]),
+  ).sort((a, b) => a - b);
+
+  const applyMap = new Map(stats.by_apply_year.map((y) => [y.year, y.count]));
+  const approvalMap = new Map(stats.by_approval_year.map((y) => [y.year, y.count]));
+  const yearLabels = allYears.map((y) => String(y));
+  const applyValues = allYears.map((y) => applyMap.get(y) ?? 0);
+  const approvalValues = allYears.map((y) => approvalMap.get(y) ?? 0);
+
+  return (
+    <div className="grid gap-6" data-testid={`system-${meta.seq}-live-summary`}>
+      <div className="grid grid-cols-2 border-t-2 border-t-brand-navy border-b border-border bg-surface md:grid-cols-4 md:divide-x md:divide-border">
+        <div className="grid gap-1 border-r border-b border-border px-4 py-3.5 md:border-r-0 md:border-b-0">
+          <span className="label text-ink-muted">公示中</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(stats.by_stage.publicized)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">项</span>
+          </span>
+        </div>
+        <div className="grid gap-1 border-b border-border px-4 py-3.5 md:border-b-0">
+          <span className="label text-ink-muted">审评中</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(stats.by_stage.under_review)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">项</span>
+          </span>
+        </div>
+        <div className="grid gap-1 border-r border-border px-4 py-3.5 md:border-r-0">
+          <span className="label text-ink-muted">已获批</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(stats.by_stage.approved)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">项</span>
+          </span>
+        </div>
+        <div className="grid gap-1 px-4 py-3.5">
+          <span className="label text-ink-muted">附审评报告 PDF</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(stats.with_review_report)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">份</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <StatistaFigure
+          title={`${channelLabel}审评阶段分布（公示、审评与获批严格分列）`}
+          subtitle={`共收录 ${stats.total} 项精选解析样本 · 单位：项`}
+          ariaLabel={`${channelLabel}审评阶段横向条形图`}
+          height={236}
+          option={(t) =>
+            statistaHorizontalBarOption(t, {
+              categories: stageRows.map((r) => r.label),
+              values: stageRows.map((r) => r.value),
+              labels: stageRows.map((r) => `${formatNumber(r.value)} 项`),
+              rightPadding: 72,
+            })
+          }
+          tableColumns={[
+            { key: "stage", title: "审评阶段" },
+            { key: "count", title: "项目数(项)", align: "right" },
+          ]}
+          tableRows={stageRows.map((r) => ({ stage: r.label, count: r.value }))}
+          exportName={`indicator-${meta.seq}-stages`}
+          source="国家药监局（NMPA）· 器审中心（CMDE）"
+          note="公示中、审评中与正式获批分别计数，不合并加总"
+        />
+
+        <StatistaFigure
+          title={`${channelLabel}申请/公示年度与获批年度分列趋势`}
+          subtitle={`${yearLabels[0] ?? "2022"}—${yearLabels[yearLabels.length - 1] ?? "2026"} · 单位：项`}
+          ariaLabel={`${channelLabel}年度趋势折线图`}
+          height={236}
+          option={(t) =>
+            statistaTrendWithPartialOption(t, {
+              periods: yearLabels,
+              lastIsPartial: false,
+              series: [
+                { name: "申请/公示项目", values: applyValues, colorIndex: 1, showLabels: true },
+                { name: "正式获批注册", values: approvalValues, colorIndex: 0, showLabels: true },
+              ],
+            })
+          }
+          tableColumns={[
+            { key: "year", title: "年度" },
+            { key: "applied", title: "申请/公示(项)", align: "right" },
+            { key: "approved", title: "正式获批(项)", align: "right" },
+          ]}
+          tableRows={allYears.map((y, idx) => ({
+            year: String(y),
+            applied: applyValues[idx] ?? 0,
+            approved: approvalValues[idx] ?? 0,
+          }))}
+          exportName={`indicator-${meta.seq}-yearly`}
+          source="国家药监局（NMPA）· 器审中心（CMDE）"
+          note="获批年度仅统计已获批项，未获批项目不计入获批序列"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 caption text-ink-muted">
+        <span>{summary.scope_notice}</span>
+        <TextLink to={`/regulation/registrations?tab=${channel}`} className="body-sm font-semibold">
+          浏览全部{channelLabel}解析记录 →
+        </TextLink>
+      </div>
+    </div>
+  );
+}
+
+function RegUdiSummaryPreview({ meta }: { meta: SystemIndicator }) {
+  const summaryQuery = useRegSummary();
+  const udiQuery = useRegUdi({ limit: 50 });
+  const summary = summaryQuery.data ?? SEED_REG_SUMMARY;
+  const udiStats = summary.udi;
+  const udiRows = udiQuery.data?.items ?? REG_SEED_MRI_UDI;
+
+  return (
+    <div className="grid gap-6" data-testid="system-05-live-summary">
+      <div className="grid grid-cols-3 border-t-2 border-t-brand-navy border-b border-border bg-surface divide-x divide-border">
+        <div className="grid gap-1 px-4 py-3.5">
+          <span className="label text-ink-muted">磁共振 UDI-DI</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(udiStats.total)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">条</span>
+          </span>
+        </div>
+        <div className="grid gap-1 px-4 py-3.5">
+          <span className="label text-ink-muted">对应注册证</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(udiStats.distinct_reg_nos)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">张</span>
+          </span>
+        </div>
+        <div className="grid gap-1 px-4 py-3.5">
+          <span className="label text-ink-muted">覆盖注册人企业</span>
+          <span className="numeral tabular-nums text-brand-navy">
+            {formatNumber(udiStats.distinct_enterprises)}
+            <span className="ml-1 body-sm font-normal text-ink-muted">家</span>
+          </span>
+        </div>
+      </div>
+
+      <StatistaFigure
+        title="磁共振成像系统（06-09-03）真实 UDI-DI 企业分布"
+        subtitle={`覆盖 ${udiStats.by_category.map((c) => `${c.category_code} ${c.category_label}`).join("、")} · 单位：条`}
+        ariaLabel="磁共振 UDI-DI 按企业分布横向条形图"
+        height={232}
+        option={(t) =>
+          statistaHorizontalBarOption(t, {
+            categories: udiStats.by_enterprise.map((e) => e.enterprise_name),
+            values: udiStats.by_enterprise.map((e) => e.count),
+            labels: udiStats.by_enterprise.map((e) => `${e.count} 条`),
+            highlightTopN: 1,
+            rightPadding: 64,
+          })
+        }
+        tableColumns={[
+          { key: "enterprise", title: "生产企业 / 注册人" },
+          { key: "count", title: "UDI-DI 条数", align: "right" },
+        ]}
+        tableRows={udiStats.by_enterprise.map((e) => ({
+          enterprise: e.enterprise_name,
+          count: e.count,
+        }))}
+        exportName={`indicator-${meta.seq}-udi`}
+        source="国家药监局医疗器械唯一标识数据库（udi.nmpa.gov.cn）"
+        note="UDI-DI 与注册证为多对一关系，不将 UDI 条数等同于注册证数量"
+      />
+
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h3 className="title-nav text-brand-navy">已收录磁共振 UDI-DI 规格明细</h3>
+          <TextLink to="/products?channel=udi" className="body-sm font-semibold">
+            前往产品与 UDI 库 →
+          </TextLink>
+        </div>
+
+        <Table dense>
+          <TableCaption className="sr-only">磁共振 UDI-DI 最小字段明细</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>UDI-DI</TableHead>
+              <TableHead>规格型号</TableHead>
+              <TableHead>关联注册证号</TableHead>
+              <TableHead>生产企业 / 注册人</TableHead>
+              <TableHead>发布日期</TableHead>
+              <TableHead>官方直链</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {udiRows.map((u) => (
+              <TableRow key={u.udi_di}>
+                <TableCell className="code font-semibold text-brand-navy">{u.udi_di}</TableCell>
+                <TableCell>
+                  {u.model_slug ? (
+                    <TextLink to={`/products/${encodeURIComponent(u.model_slug)}`} className="font-semibold">
+                      {u.model_spec}
+                    </TextLink>
+                  ) : (
+                    u.model_spec
+                  )}
+                </TableCell>
+                <TableCell className="code">{u.reg_no}</TableCell>
+                <TableCell className="text-ink-muted">{u.enterprise_name}</TableCell>
+                <TableCell className="tabular-nums text-ink-muted">{u.publish_date ?? "—"}</TableCell>
+                <TableCell>
+                  <a
+                    href={u.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+                  >
+                    <span>UDID 详情</span>
+                    <IconExternalLink size={12} aria-hidden="true" />
+                  </a>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

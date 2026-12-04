@@ -15,6 +15,15 @@ import type {
   ObservationPage,
   ObservationQuery,
   Phase,
+  RegChannelType,
+  RegImportPayload,
+  RegImportResponse,
+  RegSpecialReviewDetail,
+  RegSpecialReviewListResponse,
+  RegSpecialReviewQuery,
+  RegSummaryResponse,
+  RegUdiListResponse,
+  RegUdiQuery,
   Statistic,
   StatisticDetailResponse,
   StatisticListPage,
@@ -132,4 +141,34 @@ export const api = {
     request<CatalogPage>("/api/catalog", { ...o, query: params }),
   catalogDetail: (kind: CatalogKind, slug: string, o?: Opts) =>
     request<CatalogDetailResponse>(`/api/catalog/${encodeURIComponent(kind)}/${encodeURIComponent(slug)}`, o),
+  regSpecialReviews: (params: RegSpecialReviewQuery = {}, o?: Opts) =>
+    request<RegSpecialReviewListResponse>("/api/registrations/special-reviews", {
+      ...o,
+      query: {
+        channel: params.channel,
+        stage: params.stage,
+        category: params.category,
+        region: params.region,
+        apply_year: params.apply_year,
+        approval_year: params.approval_year,
+        enterprise_slug: params.enterprise_slug,
+        has_review_report:
+          params.has_review_report === undefined ? undefined : params.has_review_report ? "1" : "0",
+        q: params.q,
+        limit: params.limit,
+        offset: params.offset,
+      },
+    }),
+  regSpecialReviewDetail: (id: string, o?: Opts) =>
+    request<RegSpecialReviewDetail>(`/api/registrations/special-reviews/${encodeURIComponent(id)}`, o),
+  regSummary: (params: { channel?: RegChannelType } = {}, o?: Opts) =>
+    request<RegSummaryResponse>("/api/registrations/summary", { ...o, query: params }),
+  regUdi: (params: RegUdiQuery = {}, o?: Opts) =>
+    request<RegUdiListResponse>("/api/registrations/udi", { ...o, query: params }),
+  importRegistrations: (payload: RegImportPayload, o?: Opts) =>
+    request<RegImportResponse>("/api/registrations/import", {
+      ...o,
+      method: "POST",
+      json: payload,
+    }),
 };

@@ -159,3 +159,38 @@
 按期间、流向和常用筛选条件读取已发布结果。为同一批 2024 年度数据保存主要查询的 D1 执行计划、读取行数和 API 响应时间 P95，作为后续改动的比较基线。
 
 **验收** AC-016。
+
+## 13. 注册与准入解析及磁共振 UDI
+
+本节定义审评注册解析域与磁共振真实 UDI 模块的交付要求（对应 [ADR-007](decisions/ADR-007-registration-parsing-and-udi.md)）。后端仅落地 V3.0 指标体系中的 `02` 创新审批解析、`03` 优先审批解析和 `05` 磁共振真实 UDI；`01` 普通注册证、`24` 审查指导原则与 `28` 药监年报沿用现有 V2 种子，不新建后端表。所有字段以《指标体系 V3.0 简报》最小集合为准，同时保留底层 `indicator` 表 V12 编码（`INN-029`、`INN-030`、`REG-025`、`REG-022`）兼容。
+
+### FR-012 — 创新与优先审批结构化解析及原件溯源
+
+系统通过离线解析管线整理国家药监局器审中心（CMDE）公示页、国家药监局（NMPA）获批通稿与《产品技术审评报告》PDF，形成精选深度解析样本集：创新医疗器械 15 项（2 项公示中、4 项审评中、9 项已获批）和优先审批医疗器械 12 项（覆盖全部 5 类法定优先情形），其中 6 项附《产品技术审评报告》PDF 页码摘录与官方直链。每条记录保存原件 URL、SHA-256 哈希、页码锚点、原文摘录与结构化解析 JSON。审评阶段严格分为 `publicized`、`under_review`、`approved`、`withdrawn`，非 `approved` 记录的 `approval_year` 与 `approval_date` 必须为空，严禁将公示数与获批数合并加总。
+
+**验收** AC-022、AC-023、AC-026。
+
+### FR-013 — 磁共振真实 UDI-DI 落地与错挂证号修正
+
+系统直采国家药监局医疗器械唯一标识数据库（`udi.nmpa.gov.cn`）5 条真实磁共振 UDI-DI（联影 `uMR Jupiter`、`uMR 880`，万东 `i_Vision 1.5T`，东软 `NeuMR Luna`，西门子 `MAGNETOM Vida`），按 V3.0 最小字段（UDI-DI、发码机构、注册证号、产品名称、规格型号、包装层级、生产企业/注册人、分类编码、发布日期、官方详情直链）入库并提供查询。同时替换 `packages/shared/src/v2-seed.ts` 中的占位 UDI-DI，将 `uMR 880` 错挂注册证号修正为 `国械注准20213060700`，并同步更新既有测试断言。
+
+**验收** AC-024、AC-026。
+
+### FR-014 — 独立领域表直出、离线同步与首读幂等自举
+
+在 D1 迁移 `0011_reg_special_and_udi.sql` 中新建 `reg_source_document`、`reg_special_review`、`reg_udi_item` 3 张独立业务表与专属 FTS5 索引 `reg_search_fts`，经 `/api/registrations/*` 专属接口直出，不向 `catalog_record` 双写投影。提供离线同步脚本 `scripts/sync-reg-to-d1.mjs`（支持 `--dry-run`、`--apply-local`、`--apply-remote`）执行校验与幂等入库；同时在 Worker 侧提供首读幂等自举 `ensureRegSeededOnce(db)`，确保新库部署首次请求即具备完整真实种子数据。
+
+**验收** AC-022、AC-023、AC-025。
+
+### FR-015 — 前台深度全站联动、轻量导入与离线 Demo 同构
+
+前台 `/regulation/registrations` 独立设立「创新审批」「优先审批」重点 Tab（保留「注册证书」「审查指导原则」兼容），支持按阶段、类别、地区、年度和关键词筛选，展开可查看原件与审评报告 PDF 摘录及官方直链；`/products` 与 `/products/:slug` 接入 `/api/registrations/udi` 展示真实磁共振 UDI-DI 并配写实医疗影像产品图；`/enterprises/:slug` 挂载企业创新/优先管线与 UDI；`/system/02`、`03`、`05` 补标文本解析形态并接入实时聚合 ECharts 图表；`GET /api/search` 并发聚合注册域与 UDI 命中结果；管理端 `/admin/import` 经 `POST /api/registrations/import` 支持 `02`/`03` 解析 JSON 预览写入与 `05` 最小字段导入；`demo-api.ts` 提供同构实现保障离线单文件 `mdes-demo.html` 功能一致。
+
+**验收** AC-025、AC-026。
+
+### NFR-004 — FTS5 零全表扫描检索、轻量留证与界面门禁
+
+`/api/registrations/*` 与 `/api/search` 必须命中复合索引或 `reg_search_fts`（FTS5）倒排索引，`GET /api/search` 在单次 `db.batch()` 内完成多域聚合，经 `EXPLAIN QUERY PLAN` 门禁杜绝全表扫描。仓库内 `data/registrations/` 仅存放结构化 JSON 与摘录溯源，不入大体积 PDF 二进制、不引入 R2，总增量小于 2 MB。前台页面继续满足 ITEI 语义 Token（`style-rules.test.ts`）、干净中文文案（`copy-cleanliness.test.ts`）以及 `1440×900` 桌面端和 `390×844` 手机端浅深双主题 WCAG 2.1 AA 零违规要求。
+
+**验收** AC-023、AC-026。
+

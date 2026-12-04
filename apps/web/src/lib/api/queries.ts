@@ -6,6 +6,10 @@ import type {
   CsvWriteMode,
   ObservationQuery,
   Phase,
+  RegChannelType,
+  RegImportPayload,
+  RegSpecialReviewQuery,
+  RegUdiQuery,
   StatisticListQuery,
   TradeImportManifest,
 } from "./types";
@@ -32,6 +36,10 @@ export const queryKeys = {
   statisticVersions: (id: string) => ["statistics", "versions", id] as const,
   catalog: (params: CatalogQuery = {}) => ["catalog", "list", params] as const,
   catalogDetail: (kind: string, slug: string) => ["catalog", "detail", kind, slug] as const,
+  regSpecialReviews: (params: RegSpecialReviewQuery = {}) => ["registrations", "special-reviews", params] as const,
+  regSpecialReviewDetail: (id: string) => ["registrations", "special-review", id] as const,
+  regSummary: (channel = "") => ["registrations", "summary", channel] as const,
+  regUdi: (params: RegUdiQuery = {}) => ["registrations", "udi", params] as const,
 };
 
 export const useHealth = () => useQuery({ queryKey: queryKeys.health, queryFn: ({ signal }) => api.health({ signal }) });
@@ -201,6 +209,50 @@ export const useCatalogDetail = (kind: CatalogKind | undefined, slug: string | u
     queryFn: ({ signal }) => api.catalogDetail(kind!, slug!, { signal }),
     enabled: enabled && Boolean(kind) && Boolean(slug),
   });
+
+export const useRegSpecialReviews = (params: RegSpecialReviewQuery = {}, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.regSpecialReviews(params),
+    queryFn: ({ signal }) => api.regSpecialReviews(params, { signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+export const useRegSpecialReviewDetail = (id: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.regSpecialReviewDetail(id ?? ""),
+    queryFn: ({ signal }) => api.regSpecialReviewDetail(id!, { signal }),
+    enabled: enabled && Boolean(id),
+  });
+
+export const useRegSummary = (channel?: RegChannelType, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.regSummary(channel ?? ""),
+    queryFn: ({ signal }) => api.regSummary({ channel }, { signal }),
+    enabled,
+  });
+
+export const useRegUdi = (params: RegUdiQuery = {}, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.regUdi(params),
+    queryFn: ({ signal }) => api.regUdi(params, { signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+export function useImportRegistrations() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: RegImportPayload) => api.importRegistrations(payload),
+    onSuccess: (data) => {
+      if (!data.dry_run) {
+        for (const key of [["registrations"], ["batches"], ["search"], ["stats"]]) {
+          qc.invalidateQueries({ queryKey: key });
+        }
+      }
+    },
+  });
+}
 
 export function useImportCsv() {
   const qc = useQueryClient();

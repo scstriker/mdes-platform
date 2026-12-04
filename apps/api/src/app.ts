@@ -8,6 +8,7 @@ import { importRoutes } from "./routes/import";
 import { indicatorRoutes } from "./routes/indicators";
 import { metaRoutes } from "./routes/meta";
 import { observationRoutes } from "./routes/observations";
+import { registrationRoutes } from "./routes/registrations";
 import { searchRoutes } from "./routes/search";
 import { statisticsRoutes } from "./routes/statistics";
 import { statsRoutes } from "./routes/stats";
@@ -30,6 +31,7 @@ export function createApp(bindDeps: MiddlewareHandler<AppEnv>) {
   tradeRoutes(app);
   statisticsRoutes(app);
   catalogRoutes(app);
+  registrationRoutes(app);
 
   app.notFound(onNotFound);
   app.onError(onError);

@@ -36,10 +36,17 @@ export const TRADE_ERROR_CODES = [
   "TRADE_WRITE_DISABLED",
 ] as const;
 
+/** 注册与准入解析域专属错误码 */
+export const REG_ERROR_CODES = [
+  "REG_QUERY_INVALID",
+  "REG_PAYLOAD_INVALID",
+] as const;
+
 export const ERROR_CODES = [
   ...FILE_ERROR_CODES,
   ...ROW_ERROR_CODES,
   ...TRADE_ERROR_CODES,
+  ...REG_ERROR_CODES,
   "NOT_FOUND",
   "INTERNAL_ERROR",
 ] as const;
@@ -47,6 +54,7 @@ export const ERROR_CODES = [
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 export type RowErrorCode = (typeof ROW_ERROR_CODES)[number];
 export type TradeErrorCode = (typeof TRADE_ERROR_CODES)[number];
+export type RegErrorCode = (typeof REG_ERROR_CODES)[number];
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** 各错误码携带的参数 */
@@ -69,6 +77,8 @@ export type ErrorParamsMap = {
   TRADE_SCOPE_CONFLICT: { existingBatchId: string; existingHs8: string; requestedHs8: string };
   TRADE_PERIOD_INVALID: { period: string };
   TRADE_WRITE_DISABLED: { reason?: string };
+  REG_QUERY_INVALID: { param: string; value: string };
+  REG_PAYLOAD_INVALID: { field: string; reason: string; error_count?: number };
   NOT_FOUND: { resource: string; id: string };
   INTERNAL_ERROR: Record<string, never>;
 };
@@ -129,6 +139,12 @@ export function developerMessage(code: ErrorCode, params: ErrorParams = {}): str
       return `invalid trade period format: ${params.period ?? ""}`;
     case "TRADE_WRITE_DISABLED":
       return `trade write operations are disabled${params.reason ? `: ${params.reason}` : ""}`;
+    case "REG_QUERY_INVALID":
+      return `invalid registration query parameter '${params.param ?? "param"}': ${params.value ?? ""}`.trim();
+    case "REG_PAYLOAD_INVALID":
+      return params.error_count !== undefined
+        ? `registration import payload failed validation (${params.error_count} error${Number(params.error_count) === 1 ? "" : "s"}): ${params.field ?? "payload"} - ${params.reason ?? "invalid"}`
+        : `invalid registration payload field '${params.field ?? "payload"}'${params.reason ? `: ${params.reason}` : ""}`;
     case "NOT_FOUND":
       return `${params.resource ?? "resource"} not found: ${params.id ?? ""}`.trim();
     case "INTERNAL_ERROR":

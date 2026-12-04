@@ -18,6 +18,8 @@ export type SystemIndicator = {
   phase: IndicatorPhase;
   channel: "table" | "file" | "mixed";
   dataForms: readonly DataForm[];
+  /** V3.0 简报解析类标记（▲ 表示需从公报或 PDF 原文解析出结构化记录） */
+  parsingMark?: "▲";
   /** 记录什么（V3.0 附表） */
   recordWhat: string;
   /** 能回答什么典型问题（V3.0 附表） */
@@ -172,22 +174,23 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     level2: "（二）创新与优先通道",
     phase1: true,
     phase: "phase1",
-    channel: "table",
-    dataForms: ["stat", "detail"],
+    channel: "mixed",
+    dataForms: ["stat", "detail", "text"],
+    parsingMark: "▲",
     recordWhat:
-      "记录进入创新医疗器械特别审查程序的项目，以及最终获得批准上市的产品，涵盖申报企业、产品类别、审评进展和批准日期，并分别统计。",
+      "解析国家药监局器审中心（CMDE）创新特别审查公示与国家药监局（NMPA）获批通稿及《产品技术审评报告》PDF，记录申报企业、产品类别、审评阶段、批准日期与核心创新点，并按阶段分别统计。",
     canAnswer: [
       "今年有哪些创新医疗器械正式获批上市？",
-      "医学影像与手术机器人赛道获批产品分别来自哪些企业与地区？",
+      "医学影像与手术机器人领域获批产品分别来自哪些企业与地区？",
     ],
     dimensions: ["产品类别", "申报企业", "省份地区", "申请与获批年度", "审评状态"],
-    grain: "一次创新审查公示或正式获批事件一行；获批以注册证及正式公告为准",
-    entityKeys: "创新审查申请号/产品 → 正式注册证号 → 企业统一社会信用代码",
+    grain: "一次创新审查公示或正式获批事件一行；附原件 URL、SHA-256 哈希与审评报告页码摘录",
+    entityKeys: "创新审查受理号/公示批次 → 正式注册证号 → 企业统一社会信用代码 → UDI-DI",
     boundary: "进入创新特别审查程序公示不等于最终获批上市，两个阶段须分别统计，严禁混同加总。",
     relatedSeqs: ["01", "03", "04", "24"],
     v12Codes: ["INN-029", "INN-030"],
-    subpageHref: "/regulation/registrations",
-    subpageLabel: "注册与准入",
+    subpageHref: "/regulation/registrations?tab=innovation",
+    subpageLabel: "创新审批库",
   },
   {
     seq: "03",
@@ -199,22 +202,23 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     level2: "（二）创新与优先通道",
     phase1: true,
     phase: "phase1",
-    channel: "table",
-    dataForms: ["stat", "detail"],
+    channel: "mixed",
+    dataForms: ["stat", "detail", "text"],
+    parsingMark: "▲",
     recordWhat:
-      "记录申请优先审批的医疗器械项目及其公示、审评和批准状态，并按申请年度、产品类别和申报企业分别统计。",
+      "解析国家药监局器审中心（CMDE）优先审批公示、审评报告与批准通稿，记录优先审批法定情形、审评阶段、申报企业与产品类别，并按申请年度与阶段分别统计。",
     canAnswer: [
-      "哪些临床急需或罕见病诊断医疗器械进入了优先审批通道？",
+      "哪些临床急需或国家科技重大专项医疗器械进入了优先审批通道？",
       "目前各批次优先审批项目中哪些在审、哪些已获准注册？",
     ],
     dimensions: ["优先审批理由", "产品类别", "申报企业", "审批阶段", "年度"],
-    grain: "一优先审批申请及状态变更记录一行",
+    grain: "一项优先审批申请及阶段记录一行；附原件 URL、SHA-256 哈希与原文摘录",
     entityKeys: "优先审批受理号 → 注册证号（获批后） → 申报企业信用代码",
-    boundary: "纳入优先审批公示名单不代表已获批上市，须按在审、审结、批准状态分层披露。",
+    boundary: "纳入优先审批公示名单不代表已获批上市，须按公示中、审评中、已获批分层披露。",
     relatedSeqs: ["01", "02", "04"],
     v12Codes: ["REG-025"],
-    subpageHref: "/regulation/registrations",
-    subpageLabel: "注册与准入",
+    subpageHref: "/regulation/registrations?tab=priority",
+    subpageLabel: "优先审批库",
   },
   {
     seq: "04",
@@ -269,8 +273,8 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     boundary: "UDI-DI 与注册证为多对一关系（一张注册证常对应数十至数百个规格型号），严禁将 UDI 条目数等同于注册证数量。",
     relatedSeqs: ["01", "06", "07", "10"],
     v12Codes: ["REG-022"],
-    subpageHref: "/products",
-    subpageLabel: "产品",
+    subpageHref: "/products?channel=udi",
+    subpageLabel: "产品与 UDI",
   },
   {
     seq: "06",

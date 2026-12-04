@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ImportBatch, IndicatorListItem } from "@mdes/shared";
+import type { ImportBatch, IndicatorListItem, RegSearchHit } from "@mdes/shared";
 import {
   buildPublicSearchUrl,
   mapObservationHitToSuggestion,
@@ -181,5 +181,148 @@ describe("全站搜索结果页路由契约与后台范围索引", () => {
     const statRes = queryAllPublicGrouped("联影医疗研发投入");
     const statItems = statRes.groups.find((g) => g.scope === "/statistics")?.items ?? [];
     expect(statItems.some((i) => i.subpageHref === "/statistics/STAT-ENT-UIH-RD-RATIO")).toBe(true);
+  });
+
+  it("queryAllPublicGrouped 在合并服务端 reg_hits 时保持权威产品型号置顶，紧随其后展示 reg_hits 再展示静态注册兜底行", () => {
+    const mriRegHits: RegSearchHit[] = [
+      {
+        id: "innov:2022-CQZ2200057",
+        kind: "innovation",
+        title: "磁共振成像系统",
+        subtitle: "上海联影医疗科技股份有限公司 · 已获批",
+        code: "国械注准20223061141",
+        region: "上海",
+        stage: "approved",
+        href: "/regulation/registrations?tab=innovation&id=innov%3A2022-CQZ2200057",
+        source_label: "国家药监局（NMPA）",
+      },
+      {
+        id: "priority:CQZ2400150",
+        kind: "priority",
+        title: "磁共振成像系统（Spin MRI）",
+        subtitle: "鑫高益医疗设备股份有限公司 · 已获批",
+        code: "国械注准20253060346",
+        region: "浙江",
+        stage: "approved",
+        href: "/regulation/registrations?tab=priority&id=priority%3ACQZ2400150",
+        source_label: "国家药监局器审中心（CMDE）",
+      },
+      {
+        id: "innov:2025-mri-sample-3",
+        kind: "innovation",
+        title: "超高场磁共振成像系统",
+        subtitle: "示例医疗 · 审评中",
+        code: "CQZ2500001",
+        region: "上海",
+        stage: "under_review",
+        href: "/regulation/registrations?tab=innovation&id=innov%3A2025-mri-sample-3",
+        source_label: "国家药监局器审中心（CMDE）",
+      },
+      {
+        id: "06971576830336",
+        kind: "udi",
+        title: "磁共振成像系统（uMR Jupiter）",
+        subtitle: "上海联影医疗科技股份有限公司 · 国械注准20223061141",
+        code: "06971576830336",
+        href: "/products/umr-jupiter",
+        source_label: "国家药监局 UDID",
+      },
+      {
+        id: "06971576830268",
+        kind: "udi",
+        title: "磁共振成像系统（uMR 880）",
+        subtitle: "上海联影医疗科技股份有限公司 · 国械注准20213060700",
+        code: "06971576830268",
+        href: "/products/umr-880",
+        source_label: "国家药监局 UDID",
+      },
+      {
+        id: "06938964322125",
+        kind: "udi",
+        title: "超导磁共振成像系统（i_Vision 1.5T）",
+        subtitle: "北京万东医疗科技股份有限公司 · 国械注准20223060064",
+        code: "06938964322125",
+        href: "/products?channel=udi&q=06938964322125",
+        source_label: "国家药监局 UDID",
+      },
+      {
+        id: "06970167442248",
+        kind: "udi",
+        title: "磁共振成像系统（NeuMR Luna）",
+        subtitle: "东软医疗系统股份有限公司 · 国械注准20253062737",
+        code: "06970167442248",
+        href: "/products?channel=udi&q=06970167442248",
+        source_label: "国家药监局 UDID",
+      },
+      {
+        id: "04056869039176",
+        kind: "udi",
+        title: "磁共振成像系统（MAGNETOM Vida）",
+        subtitle: "西门子医疗 · 国械注进20193060345",
+        code: "04056869039176",
+        href: "/products?channel=udi&q=04056869039176",
+        source_label: "国家药监局 UDID",
+      },
+    ];
+
+    // 1) 搜索「磁共振」合并 8 条 reg_hits 后：权威产品型号 uMR Jupiter & uMR 880 保持前 2 位（留在全部结果前 8 条内），
+    //    随后第 3..8 位紧接展示 reg_hits，静态注册兜底行排在 reg_hits 之后
+    const mriGrouped = queryAllPublicGrouped("磁共振", null, null, mriRegHits);
+    const mriProducts = mriGrouped.groups.find((g) => g.scope === "/products")?.items ?? [];
+    expect(mriProducts[0]?.id).toBe("mdl-umr-jupiter");
+    expect(mriProducts[0]?.title).toContain("磁共振成像系统 · uMR Jupiter");
+    expect(mriProducts[1]?.id).toBe("mdl-umr-880");
+    expect(mriProducts[1]?.title).toContain("磁共振成像系统 · uMR 880");
+    expect(mriProducts.slice(0, 8).some((i) => i.title.includes("磁共振成像系统 · uMR Jupiter"))).toBe(true);
+    expect(mriProducts.slice(2, 8).every((i) => i.id.startsWith("reg-hit-"))).toBe(true);
+
+    const lastRegIdx = mriProducts.reduce((acc, item, idx) => (item.id.startsWith("reg-hit-") ? idx : acc), -1);
+    const firstStaticFallbackIdx = mriProducts.findIndex(
+      (item) => item.scopeLabel !== "产品型号" && !item.id.startsWith("reg-hit-"),
+    );
+    expect(lastRegIdx).toBe(9);
+    if (firstStaticFallbackIdx !== -1) {
+      expect(firstStaticFallbackIdx).toBeGreaterThan(lastRegIdx);
+    }
+    expect(mriGrouped.total).toBe(mriGrouped.allGroups.reduce((sum, g) => sum + g.items.length, 0));
+
+    // 2) 搜索「uMR Jupiter」与精确 UDI「06971576830336」：权威型号置顶且 reg_hits 紧随其后（均在前 8 条内）
+    const jupiterGrouped = queryAllPublicGrouped("uMR Jupiter", null, null, [mriRegHits[0]!, mriRegHits[3]!]);
+    const jupiterProducts = jupiterGrouped.groups.find((g) => g.scope === "/products")?.items ?? [];
+    const jupiterModelCount = jupiterProducts.filter((i) => i.scopeLabel === "产品型号").length;
+    expect(jupiterModelCount).toBeGreaterThanOrEqual(1);
+    expect(jupiterProducts[0]?.id).toBe("mdl-umr-jupiter");
+    expect(jupiterProducts.slice(jupiterModelCount, jupiterModelCount + 2).map((i) => i.id)).toEqual([
+      "reg-hit-innov:2022-CQZ2200057",
+      "reg-hit-06971576830336",
+    ]);
+    expect(jupiterProducts.slice(0, 8).map((i) => i.id)).toEqual(
+      expect.arrayContaining(["mdl-umr-jupiter", "reg-hit-innov:2022-CQZ2200057", "reg-hit-06971576830336"]),
+    );
+
+    const udiGrouped = queryAllPublicGrouped("06971576830336", null, null, [mriRegHits[3]!]);
+    const udiProducts = udiGrouped.groups.find((g) => g.scope === "/products")?.items ?? [];
+    expect(udiProducts.slice(0, 2).map((i) => i.id)).toEqual(["mdl-umr-jupiter", "reg-hit-06971576830336"]);
+
+    // 3) 无对应产品型号的查询（如「脑机接口」「CQZ2400150」）：reg_hits 直接排在第 1 位
+    const bciHit: RegSearchHit = {
+      id: "innov:2026-CQZ2600324",
+      kind: "innovation",
+      title: "植入式脑机接口手部运动功能代偿系统",
+      subtitle: "博睿康医疗科技（上海）有限公司 · 已获批",
+      code: "国械注准20263120537",
+      region: "上海",
+      stage: "approved",
+      href: "/regulation/registrations?tab=innovation&id=innov%3A2026-CQZ2600324",
+      source_label: "国家药监局（NMPA）",
+    };
+    const bciProducts =
+      queryAllPublicGrouped("脑机接口", null, null, [bciHit]).groups.find((g) => g.scope === "/products")?.items ?? [];
+    expect(bciProducts[0]?.id).toBe("reg-hit-innov:2026-CQZ2600324");
+
+    const priorityProducts =
+      queryAllPublicGrouped("CQZ2400150", null, null, [mriRegHits[1]!]).groups.find((g) => g.scope === "/products")
+        ?.items ?? [];
+    expect(priorityProducts[0]?.id).toBe("reg-hit-priority:CQZ2400150");
   });
 });

@@ -1,0 +1,667 @@
+[
+  {
+    "doc_id": "doc:cmde-pub:innov-2026-19",
+    "doc_type": "cmde_publicity",
+    "title": "创新医疗器械特别审查申请审查结果公示（2026年第19号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
+    "source_sha256": "a611999b5dcb665b4b96b5fa7f808a942767e2bc4f57f74bce67f1b2bad41661",
+    "published_date": "2026-11-20",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "公示期 2026 年 11 月 20 日至 12 月 4 日，拟同意 4 个申请项目进入创新医疗器械特别审查程序，包括江苏霆升科技有限公司「心脏内超声成像系统」与杭州创心医学科技有限公司「三分支弓部介入覆膜支架系统」。",
+    "parsed_json": {
+      "batch_no": "2026年第19号",
+      "publicity_window": "2026-11-20 至 2026-12-04",
+      "included_products": [
+        "心脏内超声成像系统",
+        "三分支弓部介入覆膜支架系统"
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:innov-2026-18",
+    "doc_type": "cmde_publicity",
+    "title": "创新医疗器械特别审查申请审查结果公示（2026年第18号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
+    "source_sha256": "604ffc1fe7aa9dbc1c9790373513c00dacd0c27a20acb7ada1b7f4ac83f28d17",
+    "published_date": "2026-11-09",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "公示期 2026 年 11 月 9 日至 11 月 23 日，拟同意 7 个申请项目进入创新医疗器械特别审查程序，包括微创神通医疗科技（上海）有限公司「自膨式动脉瘤瘤内栓塞器」与杭州迪视医疗生物科技有限公司「显微外科手术系统」。",
+    "parsed_json": {
+      "batch_no": "2026年第18号",
+      "publicity_window": "2026-11-09 至 2026-11-23",
+      "included_products": [
+        "自膨式动脉瘤瘤内栓塞器",
+        "显微外科手术系统"
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:innov-2026-01",
+    "doc_type": "cmde_publicity",
+    "title": "创新医疗器械特别审查申请审查结果公示（2026年第1号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
+    "source_sha256": "1c23ff4271386a513cf6c478ef0c93f6ccc1fac6d45ce237f14b279983a40cd0",
+    "published_date": "2026-01-06",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "公示期 2026 年 1 月 6 日至 1 月 20 日，拟同意通用电气医疗系统（天津）有限公司申报的「磁共振成像系统」进入创新医疗器械特别审查程序。",
+    "parsed_json": {
+      "batch_no": "2026年第1号",
+      "publicity_window": "2026-01-06 至 2026-01-20",
+      "applicant": "通用电气医疗系统（天津）有限公司",
+      "product_name": "磁共振成像系统"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:innov-2025-08",
+    "doc_type": "cmde_publicity",
+    "title": "创新医疗器械特别审查申请审查结果公示（2025年第8号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
+    "source_sha256": "d0be35206c465a23b1e3e4323e03185ac6cb4b070634a6c325fa85a174ccb5c2",
+    "published_date": "2025-09-05",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "公示期 2025 年 9 月 5 日至 9 月 19 日，拟同意 8 个申请项目进入创新医疗器械特别审查程序，其中包括深圳迈瑞生物医疗电子股份有限公司申报的「麻醉系统」。",
+    "parsed_json": {
+      "batch_no": "2025年第8号",
+      "publicity_window": "2025-09-05 至 2025-09-19",
+      "applicant": "深圳迈瑞生物医疗电子股份有限公司",
+      "product_name": "麻醉系统"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2022-08-31-umr-jupiter",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准上海联影医疗科技股份有限公司「磁共振成像系统」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlm/index_11.html",
+    "source_sha256": "9c2548cbcfc3281a2f9e48253b1f09915f05cf6cfa23db2cee12402c7550f0e2",
+    "published_date": "2022-08-31",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局批准上海联影医疗科技股份有限公司生产的「磁共振成像系统」（国械注准20223061141）创新产品注册申请。该产品采用全身临床 5.0T 超导磁体与多通道射频并行发射控制，首次在超高场磁共振系统中将全身体激发线圈应用于临床扫描。",
+    "parsed_json": {
+      "reg_no": "国械注准20223061141",
+      "model_spec": "uMR Jupiter",
+      "field_strength": "5.0T",
+      "approval_date": "2022-08-31"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2022-01-27-toumai",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准上海微创医疗机器人（集团）股份有限公司「腹腔内窥镜手术系统」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20220127082740169.html",
+    "source_sha256": "00293ddd95c63774385b0452737f8a1d1f57f51edcc48d337fe115cc2b48f4aa",
+    "published_date": "2022-01-27",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局经审查，批准上海微创医疗机器人（集团）股份有限公司生产的「腹腔内窥镜手术系统」（图迈 MT-1000，国械注准20223010108）创新产品注册申请，由医生控制台、患者手术平台、图像平台及配套手术器械组成，用于泌尿外科腹腔镜手术操作。",
+    "parsed_json": {
+      "reg_no": "国械注准20223010108",
+      "model_spec": "图迈 MT-1000",
+      "approval_date": "2022-01-27"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2022-12-15-sonoscape-ivus",
+    "doc_type": "nmpa_approval_notice",
+    "title": "2022年12月15日医疗器械批准证明文件送达信息（深圳开立血管内超声诊断设备）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20221215152225132.html",
+    "source_sha256": "4734e2d72b7e8f8db0c85e6044646fa624660db561267c23f0bb780e4c36bac1",
+    "published_date": "2022-12-15",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局批准深圳开立生物医疗科技股份有限公司「血管内超声诊断设备」（国械注准20223061658）注册申请，由主机、导管控制器与打印机组成，与配套一次性使用血管内超声诊断导管联用，用于冠状动脉血管内病变超声成像检查。",
+    "parsed_json": {
+      "reg_no": "国械注准20223061658",
+      "applicant": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2022-12-15"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2023-08-16-zhongkejihua",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准武汉中科极化医疗科技有限公司「磁共振成像系统」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20230816170218120.html",
+    "source_sha256": "e99e4de3df0caf72fa9a30e1cd102bfcfb96a9883e61bcafcf4def75bc315b5e",
+    "published_date": "2023-08-16",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局批准武汉中科极化医疗科技有限公司生产的「磁共振成像系统」（国械注准20233061160）创新产品注册申请。该产品在常规磁共振基础上增加氙核成像功能，与医用氙气体发生器联用，实现无创无辐射的肺部气体通气与交换功能成像。",
+    "parsed_json": {
+      "reg_no": "国械注准20233061160",
+      "applicant": "武汉中科极化医疗科技有限公司",
+      "feature": "肺部氙核多核磁共振成像",
+      "approval_date": "2023-08-16"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2024-11-27-mindray-pai",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准深圳迈瑞生物医疗电子股份有限公司「超声诊断系统」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20241127152727186.html",
+    "source_sha256": "dbbb839b5d8f29a60aa68543b6824021f64c2a07100915cc80b87368776ebce8",
+    "published_date": "2024-11-27",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局批准深圳迈瑞生物医疗电子股份有限公司「超声诊断系统」（国械注准20243062383）创新产品注册申请。该产品为国内首个融合超声和光声成像技术的双模态成像产品，可在一个成像周期内同时显示超声组织结构图像与组织血氧光声图像。",
+    "parsed_json": {
+      "reg_no": "国械注准20243062383",
+      "applicant": "深圳迈瑞生物医疗电子股份有限公司",
+      "feature": "超声+光声双模态成像",
+      "approval_date": "2024-11-27"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2025-04-22-uigs-brain",
+    "doc_type": "nmpa_approval_notice",
+    "title": "2025年4月22日医疗器械批准证明文件送达信息（武汉联影智融神经外科手术导航定位系统）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20250422130402199.html",
+    "source_sha256": "c76647031b8796404ff07900e702799246f59ae781e2dc24f88e8ae5813aa6b1",
+    "published_date": "2025-04-22",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "受理号 CQZ2401132，武汉联影智融医疗科技有限公司「神经外科手术导航定位系统」（国械注准20253010802，型号 uIGS Brain 730 / uIGS Brain 750）完成技术审评并送达批准证明文件。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2401132",
+      "reg_no": "国械注准20253010802",
+      "models": [
+        "uIGS Brain 730",
+        "uIGS Brain 750"
+      ],
+      "approval_date": "2025-04-18"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2025-10-29-genlight-litt",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准杭州佳量医疗科技有限公司「磁共振监测半导体激光治疗设备」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20251029090941193.html",
+    "source_sha256": "c145955fc28a0272d97283f802742f5ceaa0b68df204f49b24b5ecddc5b2b3a4",
+    "published_date": "2025-10-29",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局批准杭州佳量医疗科技有限公司「磁共振监测半导体激光治疗设备」（国械注准20253012081，创新受理号 CQTS2300366）注册申请，配合一次性使用激光光纤套件与立体定向手术计划软件，用于药物难治性局灶性癫痫患者的微创激光热消融治疗。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2401139",
+      "innovation_no": "CQTS2300366",
+      "reg_no": "国械注准20253012081",
+      "review_date": "2025-10-13"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2025-11-05-siemens-prostate",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准上海西门子医疗器械有限公司「前列腺癌磁共振图像辅助检测软件」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zhuanti/zt2023/ypgzhlfzh/shypqxgg/ggjzcx/20251105163256191.html",
+    "source_sha256": "94cd9eb9f8679e36797d6494c0ef187622115e0f6ea2c8d4f2be98e0db3c6a72",
+    "published_date": "2025-11-05",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局批准上海西门子医疗器械有限公司「前列腺癌磁共振图像辅助检测软件」（国械注准20253212197，创新受理号 CQTS2300223）注册申请，采用深度学习算法对未治疗 40 岁及以上成人患者前列腺磁共振图像中的疑似前列腺腺癌病变进行辅助检测。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2401376",
+      "innovation_no": "CQTS2300223",
+      "reg_no": "国械注准20253212197",
+      "approval_date": "2025-11-05"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2026-03-13-boruikang-bci",
+    "doc_type": "nmpa_approval_notice",
+    "title": "国家药监局批准博睿康医疗科技（上海）有限公司「植入式脑机接口手部运动功能代偿系统」创新产品注册申请",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlm/20260313134742156.html",
+    "source_sha256": "ba9447b7fb74a2515056ad4af4f3e2cbee85dcd60dfd71a4fdac4ca5c7dd1eff",
+    "published_date": "2026-03-13",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "国家药监局于 2026 年 3 月 13 日批准博睿康医疗科技（上海）有限公司「植入式脑机接口手部运动功能代偿系统」（国械注准20263120537，创新编号 CQTS2400209）注册申请，采用硬脑膜外微创植入与无线供能通信技术，适用于颈段脊髓损伤所致四肢瘫患者手部抓握功能代偿。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2600324",
+      "innovation_no": "CQTS2400209",
+      "reg_no": "国械注准20263120537",
+      "approval_date": "2026-03-13"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-26",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第26号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "631396af6f87fe66f88af28a3e98a305082a9fe98c43873b7d12d3aa237abb1e",
+    "published_date": "2026-11-20",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 CSZ2600358（江苏美克医学技术有限公司「登革病毒NS1/基孔肯雅病毒抗原检测试剂盒（胶体金法）」）予以优先审批，理由：列入国家重点研发计划的医疗器械。",
+    "parsed_json": {
+      "batch_no": "2026年第26号",
+      "acceptance_nos": [
+        "CSZ2600358"
+      ],
+      "statutory_ground": "国家重点研发计划"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-25",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第25号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "37880fdb88ddc19b4748820621c64008a08567a5fcba43139c08568fb95743dd",
+    "published_date": "2026-11-16",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 CQZ2601913（烟台海灵健康科技有限公司「等离子体治疗仪」，国家重点研发计划）与受理号 CSZ2600353（丹娜（天津）生物科技股份有限公司「念珠菌核酸检测试剂盒（荧光PCR法）」，国家科技重大专项）予以优先审批。",
+    "parsed_json": {
+      "batch_no": "2026年第25号",
+      "acceptance_nos": [
+        "CQZ2601913",
+        "CSZ2600353"
+      ],
+      "statutory_grounds": [
+        "国家重点研发计划",
+        "国家科技重大专项"
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-24",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第24号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "256d5de8d67c78ddf3522f63d44ab42c70e908cc523954323ecd5edbb9fe3c52",
+    "published_date": "2026-11-09",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 JSZ2600047（文塔纳医疗系统公司「PTEN (SP218) 抗体试剂（免疫组织化学法）」）予以优先审批，理由：临床急需，且在我国尚无同品种产品获准注册的医疗器械。",
+    "parsed_json": {
+      "batch_no": "2026年第24号",
+      "acceptance_nos": [
+        "JSZ2600047"
+      ],
+      "statutory_ground": "临床急需且我国尚无同品种产品获准注册"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-23",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第23号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "6c99fd0be4ecf92ab04ba78c5fc522f028949e17e141bab85c6c9269ef5bbc00",
+    "published_date": "2026-10-19",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 JQZ2600273（法国手术器械股份有限公司 FCI「上睑下垂矫正系统」）予以优先审批，理由：临床急需，且在我国尚无同品种产品获准注册的医疗器械。",
+    "parsed_json": {
+      "batch_no": "2026年第23号",
+      "acceptance_nos": [
+        "JQZ2600273"
+      ],
+      "statutory_ground": "临床急需且我国尚无同品种产品获准注册"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-22",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第22号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "78c2bf816d778c945ea85b195348c6569cb8961cf1f74ce91d2540acebf96626",
+    "published_date": "2026-10-13",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 CQZ2601718（诺一迈尔（山东）医学科技有限公司「可降解子宫内膜修复膜」）予以优先审批，理由：列入国家重点研发计划的医疗器械。",
+    "parsed_json": {
+      "batch_no": "2026年第22号",
+      "acceptance_nos": [
+        "CQZ2601718"
+      ],
+      "statutory_ground": "国家重点研发计划"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-20",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第20号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "deaff7f74dbafe7399144d1d7d86990cc705ce9730410e744ad89b240107736d",
+    "published_date": "2026-09-24",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 CSZ2600278（广州燃石医学检验所有限公司「人循环肿瘤DNA多基因突变联合检测试剂盒（可逆末端终止测序法）」）予以优先审批，理由：诊断或者治疗恶性肿瘤，且具有明显临床优势。",
+    "parsed_json": {
+      "batch_no": "2026年第20号",
+      "acceptance_nos": [
+        "CSZ2600278"
+      ],
+      "statutory_ground": "诊断或者治疗恶性肿瘤且具有明显临床优势"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-18",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第18号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "45fd160790846a8abcdcba98f454486b1395645c6daa3aafa96ae3c170b8dee9",
+    "published_date": "2026-08-28",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 CQZ2601445（航天新长征医疗器械（北京）有限公司「一次性使用膜式氧合器套包」）予以优先审批，理由：列入《优先审批高端医疗器械目录（2025版）》的医疗器械。",
+    "parsed_json": {
+      "batch_no": "2026年第18号",
+      "acceptance_nos": [
+        "CQZ2601445"
+      ],
+      "statutory_ground": "优先审批高端医疗器械目录（2025版）"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pub:priority-2026-16",
+    "doc_type": "cmde_publicity",
+    "title": "医疗器械优先审批申请审核结果公示（2026年第16号）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
+    "source_sha256": "ceb4ac8119ca56536ed62a002518ea30dac4dfb8755bae084cb38388d4ce89e8",
+    "published_date": "2026-07-29",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "拟同意受理号 JQZ2600218（Glaukos Corporation「青光眼引流装置」）予以优先审批，理由：列入《优先审批高端医疗器械目录（2025版）》的医疗器械。",
+    "parsed_json": {
+      "batch_no": "2026年第16号",
+      "acceptance_nos": [
+        "JQZ2600218"
+      ],
+      "statutory_ground": "优先审批高端医疗器械目录（2025版）"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2026-07-21-flashdx",
+    "doc_type": "nmpa_approval_notice",
+    "title": "2026年7月21日医疗器械批准证明文件送达信息（深圳闪量全自动PCR分析系统）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260721162111136.html",
+    "source_sha256": "c87ebb7d7f7188e1897734da64aa9afe2bfbfd93712db97fae53733b604aa550",
+    "published_date": "2026-07-21",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "受理号 CQZ2502370，深圳闪量科技有限公司「全自动PCR分析系统」（国械注准20263221455）经优先审批通道（国家重点研发计划，2025年第14号公示）获批上市，批准日期 2026-07-16。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2502370",
+      "reg_no": "国械注准20263221455",
+      "approval_date": "2026-07-16",
+      "publicity_batch": "2025年第14号"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2025-01-26-kenvalve",
+    "doc_type": "nmpa_approval_notice",
+    "title": "2025年1月26日医疗器械批准证明文件送达信息（宁波健世经导管人工主动脉瓣膜系统）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20250126154610103.html",
+    "source_sha256": "8ded4f1b701fcc67c047e41500223829484dca95a8f8158c53d8a4d4ea91e471",
+    "published_date": "2025-01-26",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "受理号 CQZ2301813，宁波健世科技股份有限公司「经导管人工主动脉瓣膜系统」（国械注准20253130269）按照《医疗器械优先审批程序》审评通过并获准注册。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2301813",
+      "reg_no": "国械注准20253130269",
+      "approval_date": "2025-01-26"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa:2025-02-11-spin-mri",
+    "doc_type": "nmpa_approval_notice",
+    "title": "2025年2月11日医疗器械批准证明文件送达信息（鑫高益磁共振成像系统）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20250211134909199.html",
+    "source_sha256": "5c3b20f722af0b2cbc7963c56cace54c77b1013f0c1211eb9d0be7f70e106f3b",
+    "published_date": "2025-02-11",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "受理号 CQZ2400150，鑫高益医疗设备股份有限公司「磁共振成像系统（Spin MRI）」（国械注准20253060346）经国家重点研发计划优先审批通道，于 2025 年 2 月 7 日审评建议予以注册并于 2 月 11 日送达批准证明文件。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2400150",
+      "reg_no": "国械注准20253060346",
+      "review_completed_date": "2025-02-07",
+      "approval_date": "2025-02-11"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2200057",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：磁共振成像系统（CQZ2200057）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf",
+    "source_sha256": "30c23de374ab1dd2a67f15cddd57c57b3efe90acfb8c702442a1bb668bec5d88",
+    "published_date": "2022-08-26",
+    "page_count": 11,
+    "excerpt_page": "第 4 页 / 第 11 页",
+    "excerpt_text": "产品由超导磁体（5T）、梯度功率放大器、梯度线圈、射频功率放大器、射频线圈、检查床、谱仪、配电系统、对讲系统及生理信号门控单元组成；型号规格 uMR Jupiter；适用于体重大于 20 kg 患者的临床 MRI 诊断。该产品属于创新医疗器械（受理号 CQTS2100202），建议准予注册（2022-08-26）。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2200057",
+      "innovation_no": "CQTS2100202",
+      "models": [
+        "uMR Jupiter"
+      ],
+      "field_strength": "5.0T",
+      "conclusion": "建议准予注册",
+      "review_date": "2022-08-26"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2401132",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：神经外科手术导航定位系统（CQZ2401132）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1745732764934057787.pdf",
+    "source_sha256": "529644fa159074b357c8c646584d759fea802594c2f6c5a563c8ced4aed0037a",
+    "published_date": "2025-04-18",
+    "page_count": 11,
+    "excerpt_page": "第 4 页 / 第 11 页",
+    "excerpt_text": "产品由推车（含机械臂）、附件及工具、神经外科手术计划软件（uIGS CPS，R001）和远程协助软件（uRemote Assistance，R001）组成；型号规格 uIGS Brain 730、uIGS Brain 750；用于 4 岁及以上儿童和成人神经外科手术中手术器械的导航定位。综合评价意见：建议予以注册（2025-04-18）。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2401132",
+      "models": [
+        "uIGS Brain 730",
+        "uIGS Brain 750"
+      ],
+      "indication": "4岁及以上儿童和成人神经外科手术中手术器械导航定位",
+      "conclusion": "建议予以注册",
+      "review_date": "2025-04-18"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2401139",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：磁共振监测半导体激光治疗设备（CQZ2401139）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1761699311784055801.pdf",
+    "source_sha256": "4666bee8af19a20696c7d62148c929dc5c35a0a03a591655f7b250787efdca55",
+    "published_date": "2025-10-13",
+    "page_count": 14,
+    "excerpt_page": "第 4 页 / 第 14 页",
+    "excerpt_text": "磁共振监测半导体激光治疗设备由主机和配件组成，配合一次性使用激光光纤套件（CQZ2401133）与立体定向手术计划软件（CQZ2401136）用于药物难治性局灶性癫痫患者的局部病灶激光消融治疗。该产品为创新特别审批医疗器械（受理号 CQTS2300366），建议准予注册（2025-10-13）。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2401139",
+      "innovation_no": "CQTS2300366",
+      "related_acceptances": [
+        "CQZ2401133",
+        "CQZ2401136"
+      ],
+      "conclusion": "建议准予注册",
+      "review_date": "2025-10-13"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2401376",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：前列腺癌磁共振图像辅助检测软件（CQZ2401376）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1765243681648031434.pdf",
+    "source_sha256": "ced10b3454b25cfd83f452c7166e80982834fca1f7a5098d7d2c316fdeab0322",
+    "published_date": "2025-10-29",
+    "page_count": 8,
+    "excerpt_page": "第 4 页 / 第 8 页",
+    "excerpt_text": "型号规格 AI-Rad Companion Prostate MR，发布版本 VA11，功能模块包括确认模块、设置模块（含基于深度学习的前列腺配置），用于未治疗 40 岁及以上成人患者疑似前列腺腺癌病变辅助检测。该产品属于创新医疗器械（CQTS2300223），建议予以注册（2025-10-29）。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2401376",
+      "innovation_no": "CQTS2300223",
+      "model_spec": "AI-Rad Companion Prostate MR VA11",
+      "conclusion": "建议予以注册",
+      "review_date": "2025-10-29"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2600324",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：植入式脑机接口手部运动功能代偿系统（CQZ2600324）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1775031381651060289.pdf",
+    "source_sha256": "d4c08e03fd8f28a6d733834123b462a42897d0e84033398ae68a3fee03feab2a",
+    "published_date": "2026-03-09",
+    "page_count": 17,
+    "excerpt_page": "第 4 页 / 第 17 页",
+    "excerpt_text": "由脑机接口植入体、植入式脑电电极套件、脑电信号收发器、气动手套设备、脑电解码软件（1.0）等组成，适用于 18–60 岁 C2–C6 颈段脊髓损伤 A–C 级四肢瘫患者手部抓握功能代偿。创新编号 CQTS2400209，建议予以注册，并要求上市后随访不少于 2 年（2026-03-09）。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2600324",
+      "innovation_no": "CQTS2400209",
+      "post_market_followup_years": 2,
+      "conclusion": "建议予以注册",
+      "review_date": "2026-03-09"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2301813",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：经导管人工主动脉瓣膜系统（CQZ2301813）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1739166806951006084.pdf",
+    "source_sha256": "e6174e27fa2ca746150ac4f0d6ba410112c6851be045cef999a6b9f961b25e7c",
+    "published_date": "2025-01-24",
+    "page_count": 18,
+    "excerpt_page": "第 4 页 / 第 18 页",
+    "excerpt_text": "由瓣膜（JS/TAVI-23 至 33）和经心尖瓣膜输送系统（JS/TAPSS-25/27）组成，适用于不适合常规外科手术置换、年龄≥70 岁的重度主动脉瓣反流或合并狭窄患者。该产品属按照《医疗器械优先审批程序》审批项目，建议准予注册（2025-01-24）。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2301813",
+      "channel": "priority",
+      "models": [
+        "JS/TAVI-23",
+        "JS/TAVI-25",
+        "JS/TAVI-27",
+        "JS/TAVI-29",
+        "JS/TAVI-31",
+        "JS/TAVI-33"
+      ],
+      "conclusion": "建议准予注册",
+      "review_date": "2025-01-24"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:cmde-pdf:CQZ2502370",
+    "doc_type": "cmde_review_report_pdf",
+    "title": "医疗器械产品注册技术审评报告：全自动PCR分析系统（CQZ2502370）",
+    "source_org": "CMDE",
+    "source_url": "https://www.cmde.org.cn/directory/web/cmde/images/1795402178488013768.pdf",
+    "source_sha256": "cb2851ac8b25d6f99462f5858e51c13bba9d5265b6aa101ace6ac3f77e5d5898",
+    "published_date": "2026-07-16",
+    "page_count": 10,
+    "excerpt_page": "第 4 页 / 第 10 页",
+    "excerpt_text": "由控制模块、主机（4 个独立检测模块）和软件（V1）组成，型号 FlashDx sSPRT 4T/8T/12T/4S/8S/12S，基于实时荧光 PCR 检测原理与配套试剂联用，用于人体样本病原体核酸定性、定量检测。经综合评价认为临床获益大于风险。",
+    "parsed_json": {
+      "acceptance_no": "CQZ2502370",
+      "channel": "priority",
+      "models": [
+        "FlashDx sSPRT 4T",
+        "FlashDx sSPRT 8T",
+        "FlashDx sSPRT 12T",
+        "FlashDx sSPRT 4S",
+        "FlashDx sSPRT 8S",
+        "FlashDx sSPRT 12S"
+      ],
+      "conclusion": "获益大于风险"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-01T00:00:00.000Z"
+  }
+]

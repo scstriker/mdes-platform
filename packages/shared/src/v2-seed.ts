@@ -1042,16 +1042,11 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       ],
       udi_packages: [
         {
-          udi_di: "06971928370016",
-          package_level: "最小销售单元（主机成套系统）",
+          udi_di: "06971576830336",
+          package_level: "最小销售单元（主机成套系统，1 套）",
           quantity_per_pack: 1,
-          spec_note: "uMR Jupiter 5.0T 超导主机及标准梯度射频柜",
-        },
-        {
-          udi_di: "06971928370023",
-          package_level: "配置储运包装（含高密相控阵线圈套件）",
-          quantity_per_pack: 1,
-          spec_note: "专用防磁恒温运输包装组件",
+          spec_note: "uMR Jupiter 5.0T 超导磁共振成像系统（GS1 · UDID 2022-09-20 发布）",
+          source_url: "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
         },
       ],
       clinical_activations: [
@@ -1086,7 +1081,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     summary_fields: [
       { label: "制造商", value: "上海联影医疗科技股份有限公司", href: "/enterprises/united-imaging" },
       { label: "主磁场强度", value: "3.0 T 超导磁体", href: "https://global.united-imaging.com/zh-cn/product-service/products/mr" },
-      { label: "关联注册证", value: "国械注准20223061141（同证覆盖系列型号）", href: "/regulation/registrations?q=国械注准20223061141" },
+      { label: "关联注册证", value: "国械注准20213060700", href: "/regulation/registrations?q=国械注准20213060700" },
       { label: "患者孔径", value: "70 cm 大孔径" },
     ],
     detail: {
@@ -1097,7 +1092,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       composition: ["3.0 T 超导磁体", "高功率梯度系统", "全数字光射频接收系统", "70 cm 宽孔径检查床"],
       tech_route_slug: "ultra-high-field-5t-mri",
       tech_route_title: "高场与超高场超导磁共振成像技术",
-      cert_no: "国械注准20223061141",
+      cert_no: "国械注准20213060700",
       hs_codes: ["90181310", "90181390"],
       standard_code: "YY 9706.233-2021",
       parameters: [
@@ -1139,10 +1134,11 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       ],
       udi_packages: [
         {
-          udi_di: "06971928370108",
-          package_level: "最小销售单元（3.0T 主机系统）",
+          udi_di: "06971576830268",
+          package_level: "最小销售单元（主机成套系统，1 套）",
           quantity_per_pack: 1,
-          spec_note: "uMR 880 标准整机单元",
+          spec_note: "uMR 880 3.0T 超导磁共振成像系统（GS1 · UDID 2022-04-15 发布）",
+          source_url: "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683026820220404072036351",
         },
       ],
       clinical_activations: [],
@@ -1204,7 +1200,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       { label: "注册证编号", value: "国械注准20223061141" },
       { label: "器审受理号", value: "CQZ2200057", href: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4" },
       { label: "注册人", value: "上海联影医疗科技股份有限公司", href: "/enterprises/united-imaging" },
-      { label: "覆盖型号（2项）", value: "uMR Jupiter、uMR 880", href: "/products/umr-jupiter" },
+      { label: "覆盖型号（1项）", value: "uMR Jupiter", href: "/products/umr-jupiter" },
     ],
     detail: {
       record_type: "证书",
@@ -1216,8 +1212,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       review_report_page: "第 4 页",
       review_report_url: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4",
       covered_models: [
-        { slug: "umr-jupiter", label: "uMR Jupiter（5.0T 超导磁共振，含 2 条 UDI 包装层级）" },
-        { slug: "umr-880", label: "uMR 880（3.0T 超导磁共振，含 1 条 UDI 包装层级）" },
+        { slug: "umr-jupiter", label: "uMR Jupiter（5.0T 超导磁共振，UDI-DI 06971576830336）" },
       ],
       basis_links: [
         { label: "上海市创新产品推荐目录（第 33 项）", url: "https://sheitc.sh.gov.cn/ywl/20230510/135f9ef9fd94478da5ad5abf3ba50cca.html" },
@@ -1229,6 +1224,38 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     source_page: "审评报告第 4 页",
     source_url: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4",
     updated_at: "2026-11-26T00:00:00Z",
+  },
+  {
+    id: "reg-cert-20213060700",
+    kind: "registration",
+    slug: "nmpa-20213060700",
+    title: "磁共振成像系统（国械注准20213060700）",
+    subtitle: "境内第三类医疗器械注册证 · 注册人：上海联影医疗科技股份有限公司",
+    code: "国械注准20213060700",
+    region: "上海",
+    period: "2021",
+    category: "mri",
+    subkind: "reg",
+    tags: ["注册证", "第三类", "磁共振", "uMR 880"],
+    summary_fields: [
+      { label: "注册证编号", value: "国械注准20213060700" },
+      { label: "注册人", value: "上海联影医疗科技股份有限公司", href: "/enterprises/united-imaging" },
+      { label: "覆盖型号", value: "uMR 880", href: "/products/umr-880" },
+      { label: "UDI-DI", value: "06971576830268", href: "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683026820220404072036351" },
+    ],
+    detail: {
+      record_type: "证书",
+      channel: "reg",
+      status: "现行有效",
+      registrant: "上海联影医疗科技股份有限公司",
+      registrant_slug: "united-imaging",
+      covered_models: [
+        { slug: "umr-880", label: "uMR 880（3.0T 超导磁共振，UDI-DI 06971576830268）" },
+      ],
+    },
+    source_title: "国家药监局医疗器械唯一标识数据库（UDID）",
+    source_url: "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683026820220404072036351",
+    updated_at: "2026-12-01T00:00:00Z",
   },
   {
     id: "reg-priority-2024-01",
@@ -2039,7 +2066,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
 
 export const V2_SEED_ENTITY_RELATIONS: readonly EntityRelation[] = [
   { from_id: "reg-cert-20223061141", to_id: "mdl-umr-jupiter", rel_type: "covers_model", note: "注册证覆盖型号" },
-  { from_id: "reg-cert-20223061141", to_id: "mdl-umr-880", rel_type: "covers_model", note: "注册证覆盖同系列型号" },
+  { from_id: "reg-cert-20213060700", to_id: "mdl-umr-880", rel_type: "covers_model", note: "注册证覆盖型号" },
   { from_id: "mdl-umr-jupiter", to_id: "ent-united-imaging", rel_type: "manufactured_by", note: "制造商" },
   { from_id: "mdl-umr-880", to_id: "ent-united-imaging", rel_type: "manufactured_by", note: "制造商" },
   { from_id: "mdl-umr-jupiter", to_id: "deal-xjefy-2024-016", rel_type: "procured_in", note: "西安交大二附院公开采购" },

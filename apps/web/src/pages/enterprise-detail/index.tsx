@@ -2,21 +2,45 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { IconExternalLink } from "@tabler/icons-react";
 import {
+  REG_SEED_MRI_UDI,
+  REG_SEED_SOURCE_DOCS,
+  REG_SEED_SPECIAL_REVIEWS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type CatalogRecord,
+  type RegReviewStage,
+  type RegSpecialReviewListItem,
+  type RegUdiItem,
 } from "@mdes/shared";
 import {
   Breadcrumbs,
   Descriptions,
   EmptyState,
   SectionTitle,
+  Tag,
   TextLink,
+  type TagTone,
 } from "@/components/itei";
 import { StatisticFigure } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
-import { useCatalogDetail, useCatalogList, useStatisticDetail } from "@/lib/api/queries";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  useCatalogDetail,
+  useCatalogList,
+  useRegSpecialReviews,
+  useRegUdi,
+  useStatisticDetail,
+} from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
+
+const REG_STAGE_BADGE: Record<RegReviewStage, { label: string; tone: TagTone }> = {
+  publicized: { label: "公示中", tone: "warning" },
+  under_review: { label: "审评中", tone: "info" },
+  approved: { label: "已获批", tone: "success" },
+  withdrawn: { label: "已撤回", tone: "neutral" },
+};
+
+const SEED_REG_DOCS = new Map(REG_SEED_SOURCE_DOCS.map((d) => [d.doc_id, d]));
 
 type ProductLineSpec = {
   name: string;
@@ -117,6 +141,8 @@ export default function EnterpriseDetailPage() {
 
   const detailQuery = useCatalogDetail("enterprise", slug);
   const modelsQuery = useCatalogList({ kind: "model" });
+  const specialReviewsQuery = useRegSpecialReviews({ enterprise_slug: slug, limit: 50 }, Boolean(slug));
+  const udiQuery = useRegUdi({ enterprise_slug: slug, limit: 50 }, Boolean(slug));
 
   const isUnitedImaging = slug === "united-imaging";
   const uihSegmentsQuery = useStatisticDetail("STAT-ENT-UIH-SEGMENTS", undefined, isUnitedImaging);
@@ -134,6 +160,44 @@ export default function EnterpriseDetailPage() {
     const pool = modelsQuery.data?.items ?? V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "model");
     return pool.filter((m) => String(m.detail?.manufacturer_slug ?? "") === record.slug);
   }, [record, modelsQuery.data]);
+
+  const enterpriseReviews = useMemo<RegSpecialReviewListItem[]>(() => {
+    if (!record) return [];
+    if (specialReviewsQuery.data) return specialReviewsQuery.data.items;
+    return REG_SEED_SPECIAL_REVIEWS.filter((r) => r.enterprise_slug === record.slug).map((r) => {
+      const primary = SEED_REG_DOCS.get(r.primary_doc_id);
+      const report = r.review_report_doc_id ? SEED_REG_DOCS.get(r.review_report_doc_id) : undefined;
+      return {
+        ...r,
+        primary_doc_summary: {
+          doc_id: primary?.doc_id ?? r.primary_doc_id,
+          doc_type: primary?.doc_type ?? "cmde_publicity",
+          title: primary?.title ?? r.product_name,
+          source_org: primary?.source_org ?? "CMDE",
+          source_url: primary?.source_url ?? "https://www.cmde.org.cn/",
+          published_date: primary?.published_date ?? r.apply_or_publicity_date,
+        },
+        review_report_summary: report
+          ? {
+              doc_id: report.doc_id,
+              doc_type: report.doc_type,
+              title: report.title,
+              source_org: report.source_org,
+              source_url: report.source_url,
+              published_date: report.published_date,
+              page_count: report.page_count,
+              excerpt_page: report.excerpt_page,
+            }
+          : null,
+      };
+    });
+  }, [record, specialReviewsQuery.data]);
+
+  const enterpriseUdiItems = useMemo<RegUdiItem[]>(() => {
+    if (!record) return [];
+    if (udiQuery.data) return udiQuery.data.items;
+    return REG_SEED_MRI_UDI.filter((u) => u.enterprise_slug === record.slug);
+  }, [record, udiQuery.data]);
 
   const uihSegmentsStat = uihSegmentsQuery.data?.statistic ?? findSeedStat("STAT-ENT-UIH-SEGMENTS");
   const uihRdStat = uihRdQuery.data?.statistic ?? findSeedStat("STAT-ENT-UIH-RD-RATIO");
@@ -318,7 +382,140 @@ export default function EnterpriseDetailPage() {
           </p>
         )}
 
-        <div id="mod-innovation" className="scroll-mt-20">
+        <div id="mod-innovation" className="grid scroll-mt-20 gap-5">
+          {enterpriseReviews.length > 0 && (
+            <div className="grid gap-2.5" data-testid="enterprise-special-reviews">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="label text-brand-navy">
+                  创新与优先审批管线（{enterpriseReviews.length} 项）
+                </h3>
+                <TextLink to="/regulation/registrations" className="caption font-semibold">
+                  进入注册与准入库 →
+                </TextLink>
+              </div>
+              <ul className="divide-y divide-border border-y border-border">
+                {enterpriseReviews.map((rev) => {
+                  const stageInfo = REG_STAGE_BADGE[rev.review_stage];
+                  const channelLabel = rev.channel_type === "innovation" ? "创新审批" : "优先审批";
+                  return (
+                    <li
+                      key={rev.id}
+                      className="flex flex-wrap items-start justify-between gap-3 py-3"
+                    >
+                      <div className="grid min-w-0 flex-1 gap-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 caption text-ink-muted">
+                          <Tag size="sm" tone={stageInfo.tone}>
+                            {stageInfo.label}
+                          </Tag>
+                          <span>{channelLabel}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="code text-brand-navy">
+                            {rev.reg_no ?? rev.acceptance_or_batch_no}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {rev.review_stage === "approved" && rev.approval_date
+                              ? `获批 ${rev.approval_date}`
+                              : `公示 ${rev.apply_or_publicity_date}`}
+                          </span>
+                        </div>
+                        <TextLink
+                          to={`/regulation/registrations?tab=${rev.channel_type}&id=${encodeURIComponent(rev.id)}`}
+                          className="body-sm font-semibold text-brand-navy"
+                        >
+                          {rev.product_name}
+                        </TextLink>
+                        {rev.reason_or_highlight && (
+                          <p className="caption text-ink-muted">{rev.reason_or_highlight}</p>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 caption">
+                        {rev.review_report_summary && (
+                          <a
+                            href={rev.review_report_summary.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
+                          >
+                            <span>审评报告 PDF</span>
+                            <IconExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        )}
+                        <a
+                          href={rev.primary_doc_summary.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
+                        >
+                          <span>{rev.primary_doc_summary.source_org} 原件</span>
+                          <IconExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {enterpriseUdiItems.length > 0 && (
+            <div className="grid gap-2.5" data-testid="enterprise-udi-items">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="label text-brand-navy">
+                  磁共振 UDI-DI 标识明细（{enterpriseUdiItems.length} 条）
+                </h3>
+                <TextLink
+                  to={`/products?enterprise=${encodeURIComponent(record.slug)}&channel=udi`}
+                  className="caption font-semibold"
+                >
+                  查看全部产品与 UDI →
+                </TextLink>
+              </div>
+              <Table dense>
+                <TableCaption className="sr-only">{record.title}磁共振 UDI-DI 明细</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-40">UDI-DI</TableHead>
+                    <TableHead>规格型号</TableHead>
+                    <TableHead className="w-44">关联注册证号</TableHead>
+                    <TableHead className="w-28">发布日期</TableHead>
+                    <TableHead className="w-28">官方详情</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {enterpriseUdiItems.map((u) => (
+                    <TableRow key={u.udi_di}>
+                      <TableCell className="code font-semibold text-brand-navy">{u.udi_di}</TableCell>
+                      <TableCell>
+                        {u.model_slug ? (
+                          <TextLink to={`/products/${encodeURIComponent(u.model_slug)}`} className="font-semibold">
+                            {u.model_spec}
+                          </TextLink>
+                        ) : (
+                          <span className="font-semibold text-ink">{u.model_spec}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="code">{u.reg_no}</TableCell>
+                      <TableCell className="tabular-nums text-ink-muted">{u.publish_date ?? "—"}</TableCell>
+                      <TableCell>
+                        <a
+                          href={u.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+                        >
+                          <span>UDID 详情</span>
+                          <IconExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
           <Descriptions
             columns={2}
             items={[
@@ -327,17 +524,17 @@ export default function EnterpriseDetailPage() {
                 value:
                   record.slug === "united-imaging" ? (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <TextLink to="/regulation/registrations?q=国械注准20223061141" className="code font-semibold">
+                      <TextLink to="/regulation/registrations?q=国械注准20223061141&tab=cert" className="code font-semibold">
                         国械注准20223061141
                       </TextLink>
                       <span className="caption text-ink-muted">· 器审受理号 CQZ2200057</span>
                     </div>
                   ) : record.slug === "microport" ? (
-                    <TextLink to="/regulation/registrations?q=国械注准20223010108" className="code font-semibold">
+                    <TextLink to="/regulation/registrations?q=国械注准20223010108&tab=cert" className="code font-semibold">
                       国械注准20223010108（图迈腹腔内窥镜手术系统）
                     </TextLink>
                   ) : (
-                    <TextLink to={`/regulation/registrations?q=${encodeURIComponent(record.title)}`}>
+                    <TextLink to={`/regulation/registrations?q=${encodeURIComponent(record.title)}&tab=cert`}>
                       查询注册证记录
                     </TextLink>
                   ),

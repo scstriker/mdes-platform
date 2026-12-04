@@ -11,6 +11,7 @@ import EnterprisesPage from "../src/pages/enterprises";
 import { ENTERPRISE_POOL_ROWS } from "../src/pages/enterprises/data";
 import MarketsPage from "../src/pages/markets";
 import ProductsPage from "../src/pages/products";
+import RegistrationsQueryPage from "../src/pages/registrations";
 import StatisticsIndexPage from "../src/pages/statistics";
 
 afterEach(() => {
@@ -309,7 +310,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(compareText).toContain("3.0 T（超导磁体）");
     expect(compareText).toContain("CQZ2200057 第 4 页");
 
-    // 保留 ?channel=udi 展开 UDI-DI 包装层级
+    // 保留 ?channel=udi 展开真实磁共振 UDI-DI 包装层级，并展示全部 5 条真实磁共振 UDI-DI 与 UDID 官方直链
     const udiHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/products?channel=udi"]}>
@@ -319,7 +320,14 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(udiHtml).toContain("06971928370016");
+    expect(udiHtml).toContain("06971576830336");
+    expect(udiHtml).toContain("06971576830268");
+    expect(udiHtml).toContain("国械注准20213060700");
+    expect(udiHtml).toContain("06938964322125");
+    expect(udiHtml).toContain("06970167442248");
+    expect(udiHtml).toContain("04056869039176");
+    expect(udiHtml).toContain("udi.nmpa.gov.cn/showDetailCX.html");
+    expect(udiHtml).not.toContain("06971928370016");
 
     // 保留 ?channel=priority 旧书签跳转至注册与准入库，并保留原 q 参数
     const { container } = installInteractiveDomStub();
@@ -561,5 +569,50 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(text).toContain("18.99%");
     expect(html).toContain('role="img"');
     expect(html).toContain("<polyline");
+  });
+
+  it("RegistrationsQueryPage 设立创新审批与优先审批重点 Tab、严格分列公示/审评/获批统计并支持深链展开原件与审评报告 PDF", () => {
+    const qc = createTestQueryClient();
+    const innovHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="tab=innovation&id=innov:2022-CQZ2200057">
+          <MemoryRouter initialEntries={["/regulation/registrations?tab=innovation&id=innov%3A2022-CQZ2200057"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const innovText = stripTags(innovHtml);
+    expect(innovHtml).toMatch(/<h1[^>]*>注册与准入<\/h1>/);
+    expect(innovText).toContain("创新审批");
+    expect(innovText).toContain("优先审批");
+    expect(innovText).toContain("注册证书");
+    expect(innovText).toContain("审查指导原则");
+    expect(innovText).toContain("公示中");
+    expect(innovText).toContain("审评中");
+    expect(innovText).toContain("已获批");
+    expect(innovText).toContain("公示阶段与正式获批分开统计");
+    expect(innovHtml).toContain('data-testid="special-review-detail-innov:2022-CQZ2200057"');
+    expect(innovText).toContain("国械注准20223061141");
+    expect(innovText).toContain("06971576830336");
+    expect(innovText).toContain("CMDE《产品技术审评报告》PDF");
+    expect(innovHtml).toContain("udi.nmpa.gov.cn/showDetailCX.html");
+
+    // 优先审批 Tab + 深链展开 Spin MRI (CQZ2400150)
+    const priorityHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="tab=priority&id=priority:CQZ2400150">
+          <MemoryRouter initialEntries={["/regulation/registrations?tab=priority&id=priority%3ACQZ2400150"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const priorityText = stripTags(priorityHtml);
+    expect(priorityHtml).toMatch(/id="reg-tab-priority"[^>]*aria-selected="true"/);
+    expect(priorityHtml).toContain('data-testid="special-review-detail-priority:CQZ2400150"');
+    expect(priorityText).toContain("鑫高益医疗设备股份有限公司");
+    expect(priorityText).toContain("Spin MRI");
+    expect(priorityText).toContain("国械注准20253060346");
   });
 });
