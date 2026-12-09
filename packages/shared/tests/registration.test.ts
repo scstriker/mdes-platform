@@ -9,6 +9,8 @@ import {
   developerMessage,
   ERROR_CODES,
   errorBody,
+  extractProductImageFromDocs,
+  isRegListOrColumnUrl,
   normalizeRegNo,
   REG_ERROR_CODES,
   REG_SEED_MRI_UDI,
@@ -721,7 +723,29 @@ describe("TDD Seam 1 · Slice 5: 权威真实种子数据基线与磁盘 JSON �
       withdrawn: 0,
     });
     expect(summary.priority.with_review_report).toBeGreaterThanOrEqual(1);
+    expect(summary.regular.total).toBe(14);
+    expect(summary.regular.by_stage).toEqual({
+      publicized: 0,
+      under_review: 0,
+      approved: 14,
+      withdrawn: 0,
+    });
     expect(summary.review_report_pdf_total).toBeGreaterThanOrEqual(6);
+
+    // 核验列表页 URL 判定与产品真源图片提取
+    expect(isRegListOrColumnUrl("https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html")).toBe(true);
+    expect(isRegListOrColumnUrl("https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html")).toBe(true);
+    expect(isRegListOrColumnUrl("https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlm/20260313134742156.html")).toBe(false);
+    expect(isRegListOrColumnUrl("https://www.cmde.org.cn/directory/web/cmde/images/1775031381651060289.pdf")).toBe(false);
+
+    const docById = new Map(REG_SEED_SOURCE_DOCS.map((d) => [d.doc_id, d]));
+    expect(extractProductImageFromDocs("innov:2022-CQZ2200057", docById.get("doc:nmpa:2022-08-31-umr-jupiter"))?.url).toBe(
+      "/images/products/innov-umr-jupiter.png",
+    );
+    expect(extractProductImageFromDocs("innov:2026-19-tingsheng", docById.get("doc:cmde-pub:innov-2026-19"))?.url).toBe(
+      "/images/products/innov-tingsheng-4d-ice.png",
+    );
+    expect(extractProductImageFromDocs("innov:2026-19-chuangxin", docById.get("doc:cmde-pub:innov-2026-19"))).toBeNull();
 
     expect(summary.udi.total).toBe(5);
     expect(summary.udi.distinct_reg_nos).toBe(5);

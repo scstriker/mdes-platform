@@ -260,6 +260,9 @@ export function resolveActiveNavKey(pathname: string, search = ""): TopNavKey | 
   if (matchRoutePrefix(normalized, "/regulation/registrations")) {
     return resolveRegistrationTab(search) === "guideline" ? "policy" : "registration";
   }
+  if (matchRoutePrefix(normalized, "/regulation/certificates")) {
+    return "registration";
+  }
   if (matchRoutePrefix(normalized, "/products") || matchRoutePrefix(normalized, "/markets")) {
     return "product";
   }

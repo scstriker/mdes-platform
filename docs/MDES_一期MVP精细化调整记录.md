@@ -1,7 +1,7 @@
 # MDES 第一期 MVP 精细化调整记录
 
 > **分支**：`feat/v3-nav-and-trade-workspace`（基线提交 `2765636`）  
-> **数据环境**：本地独立 D1 副本 `apps/api/.wrangler/state-v3-local`（已导入 58 个月 / 139 期真实海关进出口数据与 31 份溯源文档 / 27 项特别审查 / 5 项 MRI UDI 真实数据；原始 `.wrangler/state/` 保持只读未改动）  
+> **数据环境**：本地独立 D1 副本 `apps/api/.wrangler/state-v3-local`（已导入 58 个月 / 139 期真实海关进出口数据与 45 份溯源文档 / 41 项三通道注册审批样本〔常规 14 / 创新 15 / 优先 12〕/ 5 项 MRI UDI 真实数据；原始 `.wrangler/state/` 保持只读未改动）  
 > **交互与记录协议**：逐条结合浏览器 **Inspect element to comment** + Vite HMR（`http://127.0.0.1:5174/`）实时调优；每条独立编号入账，每个阶段全部确认并通过 `npm test` + `npm run build` 后合并 1 次方向级 Git Commit，四阶段完成后统一跑全量 `npm run e2e` 与双主题/双端截图终验。  
 > **一期 MVP 代码边界**：顶栏与入口按一期 MVP 精简/重组，底层非一期页面与路由代码完整保留不硬删；偏离既有架构决定的变更同步补记于 [ADR-008-v3-navigation-and-trade-workspace.md](decisions/ADR-008-v3-navigation-and-trade-workspace.md)。  
 > **顶层信息设计铁律（已写入 `CLAUDE.md` 首位）**：禁止通用 SaaS / AI 仪表盘式的断言 KPI 卡片（「顶部小字 + 中间大字 + 旁挂单位 + 底部小同比」多风格堆叠）；核心数据统一采用政务统计公报 / 智库出版物表达（完整公报导读句 + 几何对比条或三线核算表），去工程黑话、不重复单位、清晰表达指标间运算关系。
@@ -12,8 +12,8 @@
 
 | 阶段 | 方向与路由 | 编号前缀 | 已登记条数 | 当前状态 | 方向收口门禁（`npm test` + `build`） | 所属方向 Commit SHA |
 | --- | --- | --- | --- | --- | --- | --- |
-| 阶段 1 | 进出口贸易（`/trade`） | `MVP-TRD-NN` | 27 | 已完成 | `npm test` 全绿 + `npm run build` 通过 | 阶段 1 收口提交（已落盘） |
-| 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 0 | 待开始 | 待执行 | — |
+| 阶段 1 | 进出口贸易（`/trade`） | `MVP-TRD-NN` | 27 | 已完成 | `npm test` 全绿 + `npm run build` 通过 | `0703e6a` |
+| 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 14 | 已完成 | `npm test`（329/329）+ `npm run build` + 实机核验通过 | 阶段 2 收口提交（已落盘） |
 | 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 0 | 待开始 | 待执行 | — |
 | 阶段 4 | Banner、搜索等其他（顶栏 / 抽屉 / 搜索 / 页脚） | `MVP-BNR-NN` / `MVP-SRCH-NN` | 0 | 待开始 | 待执行 | — |
 
@@ -366,7 +366,180 @@
 
 ## 三、阶段 2：注册准入（`/regulation/registrations` · `MVP-REG-NN`）
 
-_待阶段 1 收口后开始…_
+### `MVP-REG-01`　重构整页为对齐 `/trade` 范式的通栏交替工作台（单行刊头 + 统一 L1 通道切换与导出菜单）
+
+- **所属页面与位置**：`/regulation/registrations` 顶部页头（`PageHead`）、通道切换栏（`[role="tablist"]`）及整页通栏布局
+- **修改意图**：对齐阶段 1 沉淀的《MDES 智库与部委监测工作台设计范式》，消除单白底平铺、32px 旧标题落差、外跳文字链「三类首次注册趋势 →」及下划线式旧页签，建立全站统一的白/浅灰通栏交替节奏与两档控件高度（L1 `h-8 / 32px`、L2 `h-7 / 28px`）。
+- **改前状态**：无导语 32px 标题带底灰线 + 右上角外跳链接 + 下划线式 4 页签（仅前两项带计数）。
+- **改后方案**：
+  - 启用 `PageHead` 单行紧凑刊头（`28px` `title-page-compact` + 竖线紧跟 15px 短导语「国家药监局特别审查与技术审评报告深度解析」，去底边灰线）；
+  - 页头右侧收敛为 L1 统一细框 **`导出 ▾`** 下拉菜单（按研究员交付物命名：下载专题分析简报 / 下载当前查询结果表 / 下载本通道分层统计表，支持 `Escape` 回焦与失焦关闭）；
+  - 四通道改用 L1 细框分段切换（主通道 `创新审批 / 优先审批` 与辅助目录 `注册证书 / 审查指导原则` 以竖线分组），切至目录页签时自动收起不适配的通道概览与研判栏目，清爽呈现目录检索。
+- **涉及文件**：`apps/web/src/pages/registrations/index.tsx`、`apps/web/src/pages/registrations/reg-export.ts`
+- **验收状态**：已落地并过静态/单测门禁（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-02`　彻底移除 4 格断言式 KPI 卡片，改用官方量词公报整句与双轨物理隔离状态条
+
+- **所属页面与位置**：`/regulation/registrations` 首屏审评阶段统计区（`section[aria-label="审评阶段分列统计"]`）
+- **修改意图**：严格落实 `CLAUDE.md`「反 AI Slop / 禁止断言式 KPI 卡片」硬约束，并吸收 NMPA 2022–2025 年报与 FDA CDRH 调研规范：在量词与视觉上彻底隔离“正式批准上市（个）”与“在途进入通道（项）”，杜绝跨期伪转化率误读。
+- **改前状态**：4 格 `StageStatButton` 混排四档字号，将互斥阶段（公示中/审评中/已获批）与子集（附审评报告）平铺并列。
+- **改后方案**：
+  - 删除 `StageStatButton` 断言卡片，改用 `border-t-2 border-t-brand-navy` 核心公报区：一句完整政务公报导读（严格以「个」计量已批准上市、以「项」计量审评中与公示中，同步交代涉及企业数、覆盖省市/进口急需数与非全国全量口径）；
+  - 下接**双轨物理隔离状态条**（左轨深蓝「已获批上市 · X 个 · 附审评报告 Y 份」，中隔竖线，右轨天蓝「审评中 · A 项」+ 浅灰框「公示中 · B 项」），点击任意色块自动按阶段筛选并展开、滚动至下方明细台账。
+- **涉及文件**：`apps/web/src/pages/registrations/index.tsx`
+- **验收状态**：已由 `MVP-REG-09`（风格 2 政务双通道对照三线表）取代
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-03`　新增栏目「01 通道态势概览」：复刻 NMPA 年报专报体与顶刊三线分层统计表
+
+- **所属页面与位置**：`/regulation/registrations` 栏目 01（`#reg-overview`，浅灰底通栏）
+- **修改意图**：跳出对进出口横条图的机械照搬，结合 27 项深度解析样本特性及三路权威调研（NMPA 年报、券商研报、*JAMA* Table 1），避免小样本强画大柱图或混口径误算审评周期，为部委领导与智库研究员提供专属原生概览。
+- **改前状态**：无独立概览栏目，页面直接从 4 格 KPI 跳入高密度长列表。
+- **改后方案**：
+  - 采用 `01` 45° 斜切深蓝序号块 + `20px` 品牌蓝章头（无灰副文、无章头底线），双卡并排：
+    - **左卡（标志性获批成果与最新在审动向）**：按主流技术领域代表性优先精选 4 个附审评报告的已获批首创品种（覆盖医学影像 5.0T 磁共振、脑机接口、手术机器人等）及最新 3 项公示/在审前瞻品种，点击直接定位并展开下方台账对应行；
+    - **右卡（通道样本分层统计表）**：支持 L2 `h-7` 切换「按技术领域 / 按省市与来源」，以出版物三线核算表同列 `阶段分布微条 / 企业(家) / 已获批(个) / 审评中(项) / 公示中(项) / 附报告` 与去重企业合计行，点击任意行联动筛选并展开下方台账，底栏支持「下载统计表」。
+- **涉及文件**：`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/src/pages/registrations/index.tsx`
+- **验收状态**：已落地并过静态/单测门禁（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-04`　重构栏目「02 深度解析明细台账」：默认折叠、6 列纯三线表行内展开并彻底去工程黑话
+
+- **所属页面与位置**：`/regulation/registrations` 栏目 02（`#reg-ledger`，白底通栏）
+- **修改意图**：解决旧版每行把产品名写成 20px `<h2>`、堆叠彩色胶囊与厚灰条致一屏仅见 5–6 条的碎片化问题，同时对齐 `/trade` 栏目 03 默认折叠策略，并彻底清除界面内 SHA-256 哈希与英文技术缩写。
+- **改前状态**：常驻展开的高噪卡片列表，行内混露 `CMDE 原件`、`CMDE《产品技术审评报告》PDF`、`UDID 官方详情` 及 16 位 SHA-256 哈希串。
+- **改后方案**：
+  - 栏目 `02` 默认折叠收起（右置 L1 `展开查询 / 收起查询` 按钮），遇 URL 筛选/定位参数（`?q=`/`?stage=`/`?id=` 等）、`#reg-ledger` 锚点或顶部/栏目 01 联动点击时自动展开；
+  - 改为极简 **6 列纯三线表**（`当前阶段 | 产品名称与核心技术突破[优先通道为纳入方向] | 技术领域 | 申报企业与地区 | 关键日期与证号 | 报告与详情`），使用直角微色块替代彩色胶囊、保留防 N+1 行内原地展开详情（超过 20 条自动启用 `10 / 20 / 50` 分页）；
+  - 展开详情区移除 SHA-256 校验串（静默保留于导出底稿），全量翻译为自然政务称谓（`国家药监局`、`国家药监局器审中心`、`国家药监局器审中心《产品技术审评报告》`、`国家药监局唯一标识档案`）。
+- **涉及文件**：`apps/web/src/pages/registrations/index.tsx`、`apps/web/tests/core-query-pages-minimal.test.tsx`
+- **验收状态**：已落地并过静态/单测门禁（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-05`　修复搜索框中文输入法（IME）闪空、年度下拉过窄折行与多参数连发防跳顶
+
+- **所属页面与位置**：`/regulation/registrations` 筛选栏（创新/优先页签及目录页签）与 URL 查询状态同步逻辑
+- **修改意图**：根治旧版 `onChange` 直写 `nuqs` 致中文拼音组合态闪空/高频请求、连续 9–11 次独立 `setXxxParam` 连发及「申请年度 / 获批年度」仅占 `md:col-span-1` 极窄截断问题。
+- **改前状态**：11 个独立 `useQueryState` 逐个调用；输入框无 `compositionstart/compositionend` 护栏；6 控件硬塞单行 12 栅格。
+- **改后方案**：
+  - 收敛为单个 `useQueryStates(..., { shallow: false, history: "replace", scroll: false })`，切页签/重置/联动均单次原子提交且禁止滚回页顶；
+  - 关键词框引入 `localQuery` + `isComposingRef` / `nativeEvent.isComposing` 护栏 + 180ms 防抖（回车及选词完毕立即提交）；
+  - 筛选栏重构为两行自适应栅格（第一行关键词 + 阶段 + 领域 + 省市来源；第二行宽幅 `w-40 / w-36` 申请年与获批年 + 附审评报告复选框 + 命中计数与重置按钮），全部对齐 `h-8 (32px)`。
+- **涉及文件**：`apps/web/src/pages/registrations/index.tsx`
+- **验收状态**：已落地并过静态/单测门禁（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-06`　新增栏目「03 通道态势研判」：公报体四要点精排卡与一键下载简报
+
+- **所属页面与位置**：`/regulation/registrations` 栏目 03（`#reg-analysis`，浅灰底通栏）
+- **修改意图**：对齐 `/trade` 栏目 04 范式，为部委领导与智库研究员提供可直接引用的四要点平实总结及纯文本/可打印专题简报下载。
+- **改前状态**：无通道级综合文字研判与简报导出能力。
+- **改后方案**：
+  - 新增 `buildRegBriefing` 纯函数（`reg-briefing.ts`），基于当前通道完整真实样本实时生成四条要点（一、通道推进格局；二、重点技术赛道/临床导向；三、区域与主体分布；四、审评报告与溯源），严守「个/项」官方量词与重点加粗；
+  - 章头右侧配备 L1 统一细框 **`下载简报 ▾`** 下拉菜单，支持一键下载「文字版研判摘要（纯文本，方便粘贴进 Word/公文稿）」与「专题分析简报（可打印存 PDF）」。
+- **涉及文件**：`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/src/pages/registrations/reg-export.ts`、`apps/web/src/pages/registrations/index.tsx`
+- **验收状态**：已落地并过静态/单测门禁（栏目序号随 `MVP-REG-07` 演进为 `02`）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-07`　采用方式 B 表单型 Master-Detail 架构：去文字墙，改用紧凑分面切片 + 固定行高纯三线名录表 + 右侧滑出审评档案抽屉
+
+- **所属页面与位置**：`/regulation/registrations` 栏目 `01 审评名录与档案核查`（`#reg-ledger`）、右侧抽屉（`[data-testid="reg-dossier-drawer"]`）及栏目 `02 通道态势研判`
+- **修改意图**：实机目视反馈原栏目 `01`「标志性获批成果与最新在审动向」单条塞入 3 行字（长描述 + 工商全称 + 证号 + 受理号）导致字数太多、焦点不突出，且与下方折叠台账存在列表信息重复。经调研 NN/g、GOV.UK、IBM Carbon 及 FDA/医药魔方/丁香园 Insight 监管名录范式后，升级为表单型终极形态 Master-Detail。
+- **改前状态**：栏目 `01` 左右双卡（左侧 7 条密集文字 + 右侧统计表）+ 栏目 `02` 折叠台账 + 栏目 `03` 态势研判，单条详情采用行内手风琴展开。
+- **改后方案**：
+  - **合并去重，白/浅灰/白通栏更干练**：取消容易形成文字墙的“精选文字卡”与重复列表，页面收敛为顶部白底（刊头 + 四通道 + 公报整句与双轨物理隔离状态条）→ 浅灰底 **`01 审评名录与档案核查`** → 白底 **`02 通道态势研判`**；
+  - **顶部紧凑分面切片条 + 固定 `h-11` 行高 7 列纯三线名录表**：支持一键切「按技术领域切片 / 按省市来源切片」，计数按钮直接兼作结构分布概览；主表只保留高扫视密度字段（阶段 / 产品名称[突出核心短定语 + `审评报告` 微标] / 技术领域 / 企业简称[悬停显全称] / 地区来源 / 关键日期 / 查看档案），将 17 位证号、受理号、企业工商全称与长段技术说明彻底下沉至抽屉；
+  - **新增右侧非阻塞「审评档案抽屉」（`reg-dossier-drawer.tsx`）**：点击任意行或 URL `?id=` 深链滑出右侧抽屉，采用 GOV.UK Summary List 键值对清单（含注册证号一键复制）+ 核心技术突破/优先纳入方向 + 官方原件摘录 + 《产品技术审评报告》摘录 + 关联医疗器械唯一标识；支持键盘 `↑ / ↓` 连续步进翻阅（主表高亮同步跟随）与 `Escape` 关闭，仅对当前唯一选中项发 1 次详情请求，彻底杜绝 N+1 并发风暴。
+- **涉及文件**：`apps/web/src/pages/registrations/reg-dossier-drawer.tsx`、`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/src/pages/registrations/index.tsx`、`apps/web/tests/reg-portal-and-demo.test.tsx`、`apps/web/tests/ref-query-pages-minimal.test.tsx`
+- **验收状态**：已落地并过静态/单测门禁（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-08`　维度纯化与路由拆分：`/regulation/registrations` 聚焦特别审查与优先审批，拆出注册证书与审查指导原则独立专页
+
+- **所属页面与位置**：`/regulation/registrations`（特别审查与优先审批）、新增独立路由 `/regulation/certificates`（医疗器械注册证书）与 `/policies/guidelines`（注册审查指导原则）
+- **修改意图**：实机批注指出「创新审批、优先审批」属同一维度的国家药监局特殊审批通道，而「注册证书」（全量常规与创新证照目录）与「审查指导原则」（监管技术文件）属于完全不同维度，不应强塞在同一页签栏并列展示。
+- **改前状态**：`/regulation/registrations` 顶部并列 4 枚页签（创新审批 / 优先审批 ｜ 注册证书 / 审查指导原则），概念混维。
+- **改后方案**：
+  - 将注册证书与审查指导原则抽离为独立可复用视图 `reg-directory-view.tsx`，并注册独立专页入口 `certificates.tsx`（`/regulation/certificates`）与 `guidelines.tsx`（`/policies/guidelines`）；
+  - 在 `nav.ts` 中补齐 `resolveActiveNavKey` 归属（`/regulation/certificates` 归属 `注册准入`，`/policies/guidelines` 归属 `政策监管`），顶栏大菜单结构留待阶段 4 统一收口；
+  - 保留历史书签与全站旧链零破坏兼容：访问 `/regulation/registrations?tab=cert`、`?tab=guideline`、`?channel=reg`、`?id=reg-gd-*` 时自动切至对应独立目录视图。
+- **涉及文件**：`apps/web/src/pages/registrations/reg-directory-view.tsx`、`apps/web/src/pages/registrations/certificates.tsx`、`apps/web/src/pages/registrations/guidelines.tsx`、`apps/web/src/pages/registrations/index.tsx`、`apps/web/src/app/router.tsx`、`apps/web/src/app/nav.ts`、`apps/web/tests/v3-redirects-and-anchors.test.tsx`、`apps/web/tests/reg-portal-and-demo.test.tsx`、`apps/web/tests/nav-and-shell-v3.test.tsx`
+- **验收状态**：已落地并过静态/单测门禁（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 2 收口提交
+
+### `MVP-REG-09`　采用风格 2 政务公文版首屏：刊头改名「特别审查与优先审批」，以双通道制度与进展对照三线表取代 AI 风格色条
+
+- **所属页面与位置**：`/regulation/registrations` 顶部白底首屏与栏目 `01` 节头
+- **修改意图**：实机批注指出原首屏公报与双轨状态条存在五种样式混排、缺乏对「创新审批」与「优先审批」法定定位的交代，且行文偏产品说明书/AI Slop 风格，不像面向公务员与部委领导的政务公报。经本地实景对比 3 套政务风格后拍板采用 **风格 2** 并将刊头更名为 **「特别审查与优先审批」**。
+- **改前状态**：刊头为「注册与准入」，下方堆叠「本平台已深度解析…」长公报段 + 全宽双轨深蓝/天蓝粗色条 + 重复口径声明 + 四通道页签。
+- **改后方案**：
+  - 刊头主标题改为 **`特别审查与优先审批`**（副题：`国家药监局两大特殊审批通道进展与技术审评报告解析`），路由标题同步更新；
+  - 彻底砍掉粗色条、五档字号混排与重复的顶部双通道按钮，严格收敛为 2 档字号（正文/表体 + 表头/表注）：一句政务总起 + **双通道制度与进展对照三线表**（同表并列「创新审批」「优先审批」的法定适用范围及 `已批准上市（个）/ 附审评报告（份）/ 审评中（项）/ 公示中（项）`）；点行直接切换通道、点任意数字直接联动筛选下方名录，表尾仅保留 1 条精炼样本与分列口径表注；
+  - 将 L1 `创新审批 / 优先审批` 通道切换按钮自然下沉至 `01 审评名录与档案核查` 节头右侧（与顶部对照表双向同步），将 `按技术领域 / 按省市来源` 维度切换内嵌于分面计数条右侧，同时精简 `02 通道态势研判` 导语去除产品说明腔。
+- **涉及文件**：`apps/web/src/pages/registrations/index.tsx`、`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/tests/core-query-pages-minimal.test.tsx`
+- **验收状态**：已升级纳入 `MVP-REG-10`（三通道医疗器械注册准入工作台）
+- **所属方向 Commit SHA**：阶段 2 收口提交
+
+### `MVP-REG-10`　三通道统一工作台与极简去噪重构（常规 / 创新 / 优先 + 全部视角）
+
+- **所属页面与位置**：`/regulation/registrations` 全页刊头、顶部对照三线表与栏目 `01` 名录区
+- **修改意图**：实机批注与 `/grill-me` 研判指出仅保留创新/优先两大特殊通道会割裂部委领导对国家药监局注册制度的完整认知，需纳入常规第三类医疗器械注册并补齐「全部」混排视角；同时彻底清除啰嗦副题、样本免责长注、表尾操作教学提示及搜索腔文案。
+- **改前状态**：主标题「特别审查与优先审批」、22 字长副题、两行对照表下方附长段 `reg-scope-notice`、章头「审评名录与档案核查」仅含两枚通道按钮、计数显示「命中 XX 条」、末列表头「审评档案」、表尾保留整行操作指引。
+- **改后方案**：
+  - 刊头升级为 **`医疗器械注册准入`** + 18 字精简副题 **`国家药监局注册审批进展与技术审评监测`**（路由标题同步更新）；
+  - 顶部三线对照表扩展为 **常规注册 / 创新审批 / 优先审批** 三通道（常规通道不虚造审评/公示数，对应列诚实显示 `—`），彻底删除表底 `reg-scope-notice`；
+  - 栏目 `01` 章头精简为 **`注册审批名录`**，右侧 L1 通道切换升级为 **`全部 ｜ 常规注册 ｜ 创新审批 ｜ 优先审批`** 四档（默认「全部」并在混排行内展示紧凑通道微标）；优化分面切片顶行左右锚定防止换行错位；
+  - 筛选计数改为 **`共 XX 条`**，末列表头改为 **`详细`**（行操作文案收敛为 `详细 / 收起`），彻底移除表尾教学提示（仅超 10 条时展示简洁右对齐分页）；原 `/regulation/certificates` 保留路由兼容。
+- **涉及文件**：`apps/web/src/pages/registrations/index.tsx`、`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/src/pages/registrations/reg-export.ts`、`apps/web/src/lib/registrations/tab-resolver.ts`、`apps/web/src/app/router.tsx`
+- **验收状态**：已实机目视确认并通过全量单测与构建
+- **所属方向 Commit SHA**：阶段 2 收口提交
+
+### `MVP-REG-11`　扩充 14 条跨领域真实常规第三类医疗器械注册证并打通全栈三通道契约
+
+- **所属页面与位置**：`data/registrations/{source_docs,special_reviews}.json`、`@mdes/shared`、`@mdes/api`（`/api/registrations/*`、`/api/search`、`scripts/sync-reg-to-d1.mjs`）及 `demo-api.ts`
+- **修改意图**：使常规注册通道达到与创新（15 条）、优先（12 条）量级相当的跨临床领域真实样本覆盖，并全栈打通 `regular` 通道查询、FTS5 检索、统计聚合与离线同步幂等重放。
+- **改前状态**：`REG_CHANNEL_TYPES` 仅支持 `innovation | priority`，常规证照仅存于 `v2-seed` 与 `mri_udi.json`（5 条且集中于磁共振）。
+- **改后方案**：
+  - 扩展共享契约支持 `channel_type: "regular"`（`v3_seq: "01"`、`indicator_id: "REG-012" | "REG-013"`、`doc_type: "nmpa_reg_cert"`）及 `RegSummaryResponse.regular`；同步放开 API、FTS5 检索、全局搜索徽标与 `scripts/sync-reg-to-d1.mjs` 对 `regular` 的完整支持；
+  - 在原有 4 条真实常规 MRI 证照（`uMR 880`、万东 `i_Vision 1.5T`、`NeuMR Luna`、西门子 `MAGNETOM Vida`）基础上，新增核验 **10 条跨领域常规三类注册证**（联影 `uCT Orion Extra`、迈瑞 `Resona I9`、迈瑞 `BeneHeart S1/S2` AED、微创 `Firehawk` 冠脉支架、美敦力 `Azure MRI` 起搏器、开立 `EU-10` 超声内镜、华大智造 `DNBSEQ-E25` 基因测序仪、爱康膝关节假体组件、爱博诺德 `A1ULP` 人工晶状体、联影 `uRT-linac 306` 直线加速器），全部 14 条均通过 11 位证号规范化、日期核验与真实 SHA-256 摘要校验。
+- **涉及文件**：`data/registrations/source_docs.json`、`data/registrations/special_reviews.json`、`packages/shared/src/registration.ts`、`apps/api/src/reg-store.ts`、`apps/api/src/routes/registrations.ts`、`apps/web/src/demo/demo-api.ts`、`apps/web/src/lib/search/search-index.ts`、`apps/web/src/lib/search/identifier-matcher.ts`、`apps/web/src/pages/search/index.tsx`、`scripts/sync-reg-to-d1.mjs`
+- **验收状态**：已通过 `@mdes/shared`（75/75）、`@mdes/api`（108/108，含 EXPLAIN QUERY PLAN 与二次重放幂等测试）及本地 D1 实机接口验收
+- **所属方向 Commit SHA**：阶段 2 收口提交
+
+### `MVP-REG-12`　修复「查看官方原件」跳首页问题并建立列表页链接诚实降级护栏
+
+- **所属页面与位置**：`data/registrations/source_docs.json` 与右侧审评档案抽屉（`reg-dossier-drawer.tsx`）
+- **修改意图**：实机批注反馈点击部分创新公示的「查看官方原件」直接跳回器审中心首页。经核查，原因为 4 份创新公示旧链接指向失效路径 `/xwdt/shpgzgg/cxgz/index.html` 且 12 份 CMDE 公示因官网反爬策略未被公开索引单篇 URL，而前端一律展示为「查看官方原件」。
+- **改前状态**：创新公示指向失效路径 `/cxgz/index.html`，联影 5.0T 主公告指向 `index_11.html`，抽屉所有外链统一硬编码「查看官方原件」。
+- **改后方案**：
+  - 将 4 份创新公示修正为 CMDE 现行官方创新公示栏目路径 `https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html`，将 `doc:nmpa:2022-08-31-umr-jupiter` 升级为 NMPA 所属中国食品药品国际交流中心（CCFDIE）精确文章页并在 `parsed_json` 留存 NMPA 官方汇总目录地址；
+  - 在 `@mdes/shared` 新增 `isRegListOrColumnUrl` 与前端 `formatRegDocLinkLabel`：精确文章/PDF/UDID 链接展示「查看官方原件」，官网栏目列表页自动降级为「器审中心公示栏目」/「国家药监局专栏」并附单行批号核查说明，杜绝误导。
+- **涉及文件**：`data/registrations/source_docs.json`、`packages/shared/src/registration.ts`、`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/src/pages/registrations/reg-dossier-drawer.tsx`
+- **验收状态**：已实机核验 `innov:2026-19-chuangxin` 与 `innov:2022-CQZ2200057` 链接文案与跳转地址无误
+- **所属方向 Commit SHA**：阶段 2 收口提交
+
+### `MVP-REG-13`　抽屉底部全量真源「产品实拍图」采集托管与宁缺毋滥风控落地
+
+- **所属页面与位置**：右侧审评档案抽屉底部（`reg-dossier-drawer.tsx`）及 `apps/web/public/images/products/`
+- **修改意图**：面向部委领导与智库研究员直观认知高端医疗器械实体形态，按分级真源原则在档案抽屉底部附产品真实图片，严守图物一致、可溯源与宁缺毋滥底线。
+- **改前状态**：档案抽屉仅含文字键值对、原件摘录与 UDI 链接，缺少直观产品实物图。
+- **改后方案**：
+  - 先核查全部 7 份 CMDE《产品技术审评报告》PDF（经 PyMuPDF 确认均为纯文本无内嵌图），再按二级真源从申报企业官网产品页与权威官方发布逐一核验采集并目视把关，共为 **32 / 41 款产品**（创新 12/15、优先 7/12、常规 13/14）落地本地静态托管实拍图（`apps/web/public/images/products/{innov,pri,reg}-*`），通过 `parsed_json.product_image` / `product_images` 与 `extractProductImageFromDocs` 零迁移注入 API 与离线 Demo 响应；
+  - 抽屉底部仅当存在经核验的 `product_image` 时渲染 `产品实拍图` 区块（附型号、图注、图片来源与来源页链接）；对尚未公开外观的 9 款在审/公示新品严格不渲染占位框或通用网图。
+- **涉及文件**：`apps/web/public/images/products/*`（32 张核验实拍图）、`packages/shared/src/registration.ts`、`apps/api/src/routes/registrations.ts`、`apps/web/src/demo/demo-api.ts`、`apps/web/src/pages/registrations/reg-dossier-drawer.tsx`
+- **验收状态**：已实机核验有图项（`uMR 880`、`uCT Orion Extra`）高清渲染且无图项（`三分支弓部介入覆膜支架系统`）严格留白
+- **所属方向 Commit SHA**：阶段 2 收口提交
+
+### `MVP-REG-14`　阶段 2 全量门禁收口（329 项单测 + 三端生产构建 + 实机视觉复核）
+
+- **所属页面与位置**：全仓 `@mdes/shared`、`@mdes/api`、`@mdes/web`
+- **修改意图**：完成阶段 2 全部 14 项改造收口，同步更新单测覆盖三通道、真源配图、列表页诚实降级与样式红线检查，并合并为一次干净的阶段 2 方向级 Git Commit。
+- **改前状态**：阶段 2 `MVP-REG-01`..`09` 处于未提交工作区状态。
+- **改后方案**：补齐共享/后端/前端/同步脚本单测，运行全仓库 `npm test`（75 + 108 + 146 = 329 项全绿）与 `npm run build`（三端全通过），实机核验并修复长品名行通道微标折行微瑕，落盘阶段 2 收口提交。
+- **涉及文件**：`packages/shared/tests/registration.test.ts`、`apps/api/tests/reg-api.test.ts`、`apps/api/tests/reg-sync.test.ts`、`apps/web/tests/core-query-pages-minimal.test.tsx`、`apps/web/tests/reg-portal-and-demo.test.tsx`、`apps/web/tests/nav-and-shell-v3.test.tsx`、`docs/MDES_一期MVP精细化调整记录.md`
+- **验收状态**：已通过全部门禁并落盘提交
+- **所属方向 Commit SHA**：阶段 2 收口提交
 
 ---
 

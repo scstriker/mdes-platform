@@ -356,7 +356,7 @@ export async function generateRegSyncStatements(bundle) {
   if (reviewFtsEntries.length > 0) {
     const ids = reviewFtsEntries.map((e) => sqlLiteral(e.entry_id)).join(", ");
     statements.push(
-      `DELETE FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority') AND entry_id IN (${ids})`,
+      `DELETE FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority', 'regular') AND entry_id IN (${ids})`,
     );
     for (const e of reviewFtsEntries) {
       const vals = [
@@ -489,12 +489,14 @@ export async function runRegSync(opts) {
       special_reviews: bundle.special_reviews.length,
       innovation: bundle.stats.innovation.total,
       priority: bundle.stats.priority.total,
+      regular: bundle.stats.regular.total,
       udi_items: bundle.udi_items.length,
       review_report_pdf_total: bundle.stats.review_report_pdf_total,
     },
     stage_breakdown: {
       innovation: bundle.stats.innovation.by_stage,
       priority: bundle.stats.priority.by_stage,
+      regular: bundle.stats.regular.by_stage,
     },
     sql: {
       statementCount: sql.statementCount,

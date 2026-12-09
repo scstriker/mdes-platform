@@ -380,7 +380,7 @@ export function buildUpsertRegBundleStatements(
       db
         .prepare(
           `DELETE FROM reg_search_fts
-           WHERE entry_kind IN ('innovation', 'priority')
+           WHERE entry_kind IN ('innovation', 'priority', 'regular')
              AND entry_id IN (SELECT value FROM json_each(?1))`,
         )
         .bind(JSON.stringify(ftsEntries.map((e) => e.entry_id))),
@@ -798,7 +798,7 @@ export function prepareRegSearchStatements(
                   u.model_slug AS udi_model_slug,
                   bm25(reg_search_fts, 0.0, 0.0, 0.0, 10.0, 15.0, 6.0, 4.0, 2.0, 5.0) AS score
            FROM reg_search_fts f
-           LEFT JOIN reg_special_review r ON f.entry_kind IN ('innovation', 'priority') AND r.id = f.entry_id
+           LEFT JOIN reg_special_review r ON f.entry_kind IN ('innovation', 'priority', 'regular') AND r.id = f.entry_id
            LEFT JOIN reg_source_document d ON d.doc_id = r.primary_doc_id
            LEFT JOIN reg_udi_item u ON f.entry_kind = 'udi' AND u.udi_di = f.entry_id
            WHERE reg_search_fts MATCH ?1
@@ -917,7 +917,7 @@ export function prepareRegSearchStatements(
               model_slug: f.udi_model_slug,
             });
           } else if (
-            (f.entry_kind === "innovation" || f.entry_kind === "priority") &&
+            (f.entry_kind === "innovation" || f.entry_kind === "priority" || f.entry_kind === "regular") &&
             f.rev_product_name &&
             f.rev_applicant_name &&
             f.rev_stage &&

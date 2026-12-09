@@ -69,7 +69,7 @@ function findUdiModelInCatalog(
 }
 
 function matchesRegHitAcceptance(hit: RegSearchHit, upperCode: string): boolean {
-  if (hit.kind !== "innovation" && hit.kind !== "priority") return false;
+  if (hit.kind !== "innovation" && hit.kind !== "priority" && hit.kind !== "regular") return false;
   if (hit.code.trim().toUpperCase() === upperCode) return true;
   const upperId = hit.id.toUpperCase();
   return upperId === upperCode || upperId.endsWith(`:${upperCode}`) || upperId.endsWith(`-${upperCode}`);
@@ -222,7 +222,12 @@ export function matchStrictIdentifier(
       return {
         kind: "acceptance_no",
         canonicalCode: upper,
-        badge: reviewHit.kind === "priority" ? "优先审批直达" : "创新审批直达",
+        badge:
+          reviewHit.kind === "priority"
+            ? "优先审批直达"
+            : reviewHit.kind === "regular"
+              ? "常规注册直达"
+              : "创新审批直达",
         title: reviewHit.title,
         subtitle: `${upper} · ${reviewHit.subtitle}`,
         scope: "/regulation/registrations",
@@ -251,14 +256,19 @@ export function matchStrictIdentifier(
 
     const reviewHit = regHits.find(
       (h) =>
-        (h.kind === "innovation" || h.kind === "priority") &&
+        (h.kind === "innovation" || h.kind === "priority" || h.kind === "regular") &&
         normalizeAliasKey(h.code) === canonicalNorm,
     );
     if (reviewHit) {
       return {
         kind: "reg_no",
         canonicalCode: canonical,
-        badge: reviewHit.kind === "priority" ? "优先审批注册证" : "创新审批注册证",
+        badge:
+          reviewHit.kind === "priority"
+            ? "优先审批注册证"
+            : reviewHit.kind === "regular"
+              ? "常规注册证"
+              : "创新审批注册证",
         title: reviewHit.title,
         subtitle: `${canonical} · ${reviewHit.subtitle}`,
         scope: "/regulation/registrations",

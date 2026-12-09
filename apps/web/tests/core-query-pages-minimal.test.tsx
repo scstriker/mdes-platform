@@ -12,6 +12,8 @@ import { ENTERPRISE_POOL_ROWS } from "../src/pages/enterprises/data";
 import MarketsPage from "../src/pages/markets";
 import ProductsPage from "../src/pages/products";
 import RegistrationsQueryPage from "../src/pages/registrations";
+import RegistrationCertificatesPage from "../src/pages/registrations/certificates";
+import RegistrationGuidelinesPage from "../src/pages/registrations/guidelines";
 import StatisticsIndexPage from "../src/pages/statistics";
 
 afterEach(() => {
@@ -571,7 +573,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(html).toContain("<polyline");
   });
 
-  it("RegistrationsQueryPage 设立创新审批与优先审批重点 Tab、严格分列公示/审评/获批统计并支持深链展开原件与审评报告 PDF", () => {
+  it("RegistrationsQueryPage 升级为三通道医疗器械注册准入工作台、支持全部/常规/创新/优先切换、真源产品图与列表页诚实降级", () => {
     const qc = createTestQueryClient();
     const innovHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -583,20 +585,60 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
       </QueryClientProvider>,
     );
     const innovText = stripTags(innovHtml);
-    expect(innovHtml).toMatch(/<h1[^>]*>注册与准入<\/h1>/);
+    expect(innovHtml).toMatch(/<h1[^>]*>医疗器械注册准入<\/h1>/);
+    expect(innovHtml).toContain('data-testid="reg-channel-compare-table"');
+    expect(innovHtml).not.toContain('data-testid="reg-scope-notice"');
+    expect(innovHtml).not.toContain('id="reg-tab-cert"');
+    expect(innovHtml).not.toContain('id="reg-tab-guideline"');
+    expect(innovHtml).toContain('id="reg-tab-all"');
+    expect(innovHtml).toContain('id="reg-tab-regular"');
+    expect(innovText).toContain("常规注册");
     expect(innovText).toContain("创新审批");
     expect(innovText).toContain("优先审批");
-    expect(innovText).toContain("注册证书");
-    expect(innovText).toContain("审查指导原则");
+    expect(innovText).toContain("注册审批名录");
+    expect(innovText).toContain("共 15 条");
+    expect(innovText).toContain("具核心发明专利");
+    expect(innovText).toContain("临床急需无同品种");
     expect(innovText).toContain("公示中");
     expect(innovText).toContain("审评中");
-    expect(innovText).toContain("已获批");
-    expect(innovText).toContain("公示阶段与正式获批分开统计");
+    expect(innovText).toContain("已批准上市");
     expect(innovHtml).toContain('data-testid="special-review-detail-innov:2022-CQZ2200057"');
+    expect(innovHtml).toContain('data-testid="reg-dossier-product-image"');
+    expect(innovHtml).toContain("/images/products/innov-umr-jupiter.png");
+    expect(innovText).toContain("查看官方原件");
     expect(innovText).toContain("国械注准20223061141");
     expect(innovText).toContain("06971576830336");
-    expect(innovText).toContain("CMDE《产品技术审评报告》PDF");
+    expect(innovText).toContain("国家药监局器审中心《产品技术审评报告》");
     expect(innovHtml).toContain("udi.nmpa.gov.cn/showDetailCX.html");
+
+    // 列表页链接诚实降级 + 无外观实拍图新品不渲染占位框（宁缺毋滥）
+    const pubHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="tab=innovation&id=innov:2026-19-chuangxin">
+          <MemoryRouter initialEntries={["/regulation/registrations?tab=innovation&id=innov%3A2026-19-chuangxin"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const pubText = stripTags(pubHtml);
+    expect(pubText).toContain("器审中心公示栏目");
+    expect(pubHtml).toContain("https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html");
+    expect(pubHtml).not.toContain('data-testid="reg-dossier-product-image"');
+
+    // 常规注册通道 + 真源产品图
+    const regularHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="tab=regular&id=regular:国械注准20213060700">
+          <MemoryRouter initialEntries={["/regulation/registrations?tab=regular&id=regular%3A%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620213060700"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(regularHtml).toMatch(/id="reg-tab-regular"[^>]*aria-selected="true"/);
+    expect(regularHtml).toContain('data-testid="reg-dossier-product-image"');
+    expect(regularHtml).toContain("/images/products/reg-umr-880.png");
 
     // 优先审批 Tab + 深链展开 Spin MRI (CQZ2400150)
     const priorityHtml = renderToStaticMarkup(
@@ -611,8 +653,34 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     const priorityText = stripTags(priorityHtml);
     expect(priorityHtml).toMatch(/id="reg-tab-priority"[^>]*aria-selected="true"/);
     expect(priorityHtml).toContain('data-testid="special-review-detail-priority:CQZ2400150"');
+    expect(priorityHtml).toContain("/images/products/pri-spin-mri.jpg");
     expect(priorityText).toContain("鑫高益医疗设备股份有限公司");
     expect(priorityText).toContain("Spin MRI");
     expect(priorityText).toContain("国械注准20253060346");
+
+    // 独立专页：注册证书 (/regulation/certificates) 与 注册审查指导原则 (/policies/guidelines)
+    const certPageHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="">
+          <MemoryRouter initialEntries={["/regulation/certificates"]}>
+            <RegistrationCertificatesPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(certPageHtml).toMatch(/<h1[^>]*>医疗器械注册证书<\/h1>/);
+    expect(certPageHtml).toContain('data-testid="reg-row-reg-cert-20223061141"');
+
+    const guidePageHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="">
+          <MemoryRouter initialEntries={["/policies/guidelines"]}>
+            <RegistrationGuidelinesPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(guidePageHtml).toMatch(/<h1[^>]*>注册审查指导原则<\/h1>/);
+    expect(guidePageHtml).toContain('data-testid="reg-row-reg-gd-mri-2024"');
   });
 });

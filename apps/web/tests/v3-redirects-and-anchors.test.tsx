@@ -421,7 +421,9 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
         </NuqsTestingAdapter>
       </QueryClientProvider>,
     );
-    expect(gdHtml).toMatch(/id="reg-tab-guideline"[^>]*aria-selected="true"/);
+    expect(gdHtml).toContain('data-testid="reg-directory-view"');
+    expect(gdHtml).toContain('data-mode="guideline"');
+    expect(gdHtml).toMatch(/<h1[^>]*>注册审查指导原则<\/h1>/);
     const focusedGdRow = gdHtml.match(/<li[^>]*data-testid="reg-row-reg-gd-mri-2024"[^>]*>/)?.[0] ?? "";
     const otherGdRow = gdHtml.match(/<li[^>]*data-testid="reg-row-reg-gd-robot-2023"[^>]*>/)?.[0] ?? "";
     expect(focusedGdRow).toContain("border-l-brand-navy");
@@ -474,7 +476,8 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
           </NuqsTestingAdapter>
         </QueryClientProvider>,
       );
-      expect(gdWithChannelHtml).toMatch(/id="reg-tab-guideline"[^>]*aria-selected="true"/);
+      expect(gdWithChannelHtml).toContain('data-testid="reg-directory-view"');
+      expect(gdWithChannelHtml).toContain('data-mode="guideline"');
       expect(gdWithChannelHtml).toContain('data-testid="reg-row-reg-gd-mri-2024"');
 
       // 4. ?tab=cert&channel=reg：显式 tab=cert 时不误过滤创新证书 reg-cert-20223061141
@@ -537,9 +540,9 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
       expect(latest!.searchParams.get("channel")).toBeNull();
       expect(latest!.searchParams.get("subkind")).toBeNull();
       expect(latest!.searchParams.get("q")).toBeNull();
-      // 留在注册证书页签，同时可见常规与创新注册证
-      const certTab = container.findAll((n) => n.getAttribute("id") === "reg-tab-cert")[0];
-      expect(certTab?.getAttribute("aria-selected")).toBe("true");
+      // 留在注册证书独立视图，同时可见常规与创新注册证
+      const certView = container.findAll((n) => n.getAttribute("data-testid") === "reg-directory-view")[0];
+      expect(certView?.getAttribute("data-mode")).toBe("cert");
       expect(container.findAll((n) => n.getAttribute("data-testid") === "reg-row-reg-cert-20223061141")).toHaveLength(1);
       expect(container.findAll((n) => n.getAttribute("data-testid") === "reg-row-reg-cert-20213060700")).toHaveLength(1);
 

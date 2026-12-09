@@ -65,8 +65,16 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const uihRes = await h.request("/api/registrations/special-reviews?enterprise_slug=united-imaging");
     expect(uihRes.status).toBe(200);
     const uihBody = (await uihRes.json()) as RegSpecialReviewListResponse;
-    expect(uihBody.total).toBe(1);
-    expect(uihBody.items[0]?.id).toBe("innov:2022-CQZ2200057");
+    expect(uihBody.total).toBe(4);
+    expect(uihBody.items.some((i) => i.id === "innov:2022-CQZ2200057")).toBe(true);
+    expect(uihBody.items.some((i) => i.id === "regular:国械注准20213060700")).toBe(true);
+
+    // 常规通道筛选：14 条跨领域真实第三类注册证均为已获批
+    const regRes = await h.request("/api/registrations/special-reviews?channel=regular");
+    expect(regRes.status).toBe(200);
+    const regBody = (await regRes.json()) as RegSpecialReviewListResponse;
+    expect(regBody.total).toBe(14);
+    expect(regBody.items.every((i) => i.channel_type === "regular" && i.review_stage === "approved")).toBe(true);
 
     const pdfRes = await h.request("/api/registrations/special-reviews?has_review_report=true");
     expect(pdfRes.status).toBe(200);
@@ -77,7 +85,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const noPdfRes = await h.request("/api/registrations/special-reviews?has_review_report=0");
     expect(noPdfRes.status).toBe(200);
     const noPdfBody = (await noPdfRes.json()) as RegSpecialReviewListResponse;
-    expect(noPdfBody.total).toBe(20);
+    expect(noPdfBody.total).toBe(34);
     expect(noPdfBody.items.every((i) => i.review_report_summary === null)).toBe(true);
 
     const qBciRes = await h.request(`/api/registrations/special-reviews?q=${encodeURIComponent("脑机接口")}`);
@@ -118,6 +126,16 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const priorityApprovalSum = summary.priority.by_approval_year.reduce((acc, row) => acc + row.count, 0);
     expect(priorityApprovalSum).toBe(3);
 
+    expect(summary.regular.total).toBe(14);
+    expect(summary.regular.by_stage).toEqual({
+      publicized: 0,
+      under_review: 0,
+      approved: 14,
+      withdrawn: 0,
+    });
+    const regularApprovalSum = summary.regular.by_approval_year.reduce((acc, row) => acc + row.count, 0);
+    expect(regularApprovalSum).toBe(14);
+
     expect(summary.review_report_pdf_total).toBe(7);
     expect(summary.udi.total).toBe(5);
     expect(summary.udi.distinct_reg_nos).toBe(5);
@@ -139,6 +157,33 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(detail.review_report_doc?.excerpt_page).toBeTruthy();
     expect(detail.linked_udi).toHaveLength(1);
     expect(detail.linked_udi[0]?.udi_di).toBe("06971576830336");
+    expect(detail.product_image?.url).toBe("/images/products/innov-umr-jupiter.png");
+
+    // 共用公示文档按条目精确区分有图与无图（霆升有图、创心无图严格返回 null）
+    const tingshengRes = await h.request(
+      `/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-tingsheng")}`,
+    );
+    expect(tingshengRes.status).toBe(200);
+    const tingshengDetail = (await tingshengRes.json()) as RegSpecialReviewDetail;
+    expect(tingshengDetail.product_image?.url).toBe("/images/products/innov-tingsheng-4d-ice.png");
+
+    const chuangxinRes = await h.request(
+      `/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-chuangxin")}`,
+    );
+    expect(chuangxinRes.status).toBe(200);
+    const chuangxinDetail = (await chuangxinRes.json()) as RegSpecialReviewDetail;
+    expect(chuangxinDetail.product_image).toBeNull();
+
+    // 常规通道详情同步返回产品真源图与关联 UDI
+    const regularRes = await h.request(
+      `/api/registrations/special-reviews/${encodeURIComponent("regular:国械注准20213060700")}`,
+    );
+    expect(regularRes.status).toBe(200);
+    const regularDetail = (await regularRes.json()) as RegSpecialReviewDetail;
+    expect(regularDetail.item.channel_type).toBe("regular");
+    expect(regularDetail.product_image?.url).toBe("/images/products/reg-umr-880.png");
+    expect(regularDetail.linked_udi).toHaveLength(1);
+    expect(regularDetail.linked_udi[0]?.udi_di).toBe("06971576830268");
 
     // 未知 ID -> 404 NOT_FOUND
     const missRes = await h.request("/api/registrations/special-reviews/innov:does-not-exist");

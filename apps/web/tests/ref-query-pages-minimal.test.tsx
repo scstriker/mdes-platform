@@ -109,10 +109,22 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(regHtml).toContain("<h1");
     expect(regText).not.toContain("V3 指标");
     expect(regText).not.toContain("快捷核验样本");
-    expect(regText).toContain("国械注准20223061141");
-    expect(regText).toContain("CQZ2200057");
-    expect(regText).toContain("uMR Jupiter");
+    expect(regText).toContain("5.0T 全身临床超导磁共振成像系统");
     expect(regText).toContain("优先审批");
+
+    const regDrawerHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcReg}>
+        <NuqsTestingAdapter searchParams="id=innov:2022-CQZ2200057">
+          <MemoryRouter initialEntries={["/regulation/registrations?id=innov%3A2022-CQZ2200057"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const regDrawerText = stripTags(regDrawerHtml);
+    expect(regDrawerText).toContain("国械注准20223061141");
+    expect(regDrawerText).toContain("CQZ2200057");
+    expect(regDrawerText).toContain("uMR Jupiter");
 
     // Institutions (including unknown ?subkind fallback -> inst-tab-all)
     const instSeed = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "institution");

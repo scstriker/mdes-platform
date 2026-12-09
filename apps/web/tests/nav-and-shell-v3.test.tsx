@@ -446,7 +446,8 @@ describe("resolveRegistrationTab（共享注册页签解析）", () => {
     expect(resolveRegistrationTab("?tab=cert&q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620223061141")).toBe("cert");
   });
 
-  it("支持全部 id 前缀推断：priority:/reg-priority-/reg-cert-/cert-/gd-/reg-gd-/innov:", () => {
+  it("支持全部 id 前缀推断：regular:/priority:/reg-priority-/reg-cert-/cert-/gd-/reg-gd-/innov:", () => {
+    expect(resolveRegistrationTab("?id=regular:国械注准20213060700")).toBe("regular");
     expect(resolveRegistrationTab("?id=priority:CQZ2400150")).toBe("priority");
     expect(resolveRegistrationTab("?id=reg-priority-spin-mri")).toBe("priority");
     expect(resolveRegistrationTab("?id=reg-cert-umr-jupiter")).toBe("cert");
@@ -458,9 +459,11 @@ describe("resolveRegistrationTab（共享注册页签解析）", () => {
     // 显式参数仍高于 id 前缀
     expect(resolveRegistrationTab("?tab=cert&id=reg-gd-mri-2024")).toBe("cert");
     expect(resolveRegistrationTab("?subkind=guideline&id=priority:CQZ2400150")).toBe("guideline");
+    expect(resolveRegistrationTab("?tab=regular")).toBe("regular");
+    expect(resolveRegistrationTab("?tab=all")).toBe("all");
   });
 
-  it("支持 q 注册证号回退与默认 innovation，接受 URLSearchParams", () => {
+  it("支持 q 注册证号回退与默认 all（全部三通道），接受 URLSearchParams", () => {
     const opts = {
       isValidRegNo: (q: string) => q.startsWith("国械注准"),
       hasInnovationSeedMatch: (q: string) => q === "国械注准20223061141",
@@ -468,13 +471,13 @@ describe("resolveRegistrationTab（共享注册页签解析）", () => {
 
     // 有效注册证号且不在创新审批种子中 -> cert
     expect(resolveRegistrationTab(new URLSearchParams({ q: "国械注准20233060001" }), opts)).toBe("cert");
-    // 有效注册证号但在创新审批种子中 -> innovation
-    expect(resolveRegistrationTab(new URLSearchParams({ q: "国械注准20223061141" }), opts)).toBe("innovation");
-    // 普通关键词 -> innovation
-    expect(resolveRegistrationTab("?q=磁共振", opts)).toBe("innovation");
-    // 无 opts 或空查询 -> innovation
-    expect(resolveRegistrationTab("?q=国械注准20233060001")).toBe("innovation");
-    expect(resolveRegistrationTab("")).toBe("innovation");
+    // 有效注册证号但在创新审批种子中 -> all（可在全部三通道直接命中）
+    expect(resolveRegistrationTab(new URLSearchParams({ q: "国械注准20223061141" }), opts)).toBe("all");
+    // 普通关键词 -> all
+    expect(resolveRegistrationTab("?q=磁共振", opts)).toBe("all");
+    // 无 opts 或空查询 -> all
+    expect(resolveRegistrationTab("?q=国械注准20233060001")).toBe("all");
+    expect(resolveRegistrationTab("")).toBe("all");
   });
 });
 
@@ -552,6 +555,9 @@ describe("V3.0 八槽顶栏导航定义与 resolveActiveNavKey", () => {
     expect(resolveActiveNavKey("/regulation/registrations", "?subkind=guideline")).toBe("policy");
     expect(resolveActiveNavKey("/regulation/registrations", "?id=gd-01")).toBe("policy");
     expect(resolveActiveNavKey("/regulation/registrations", "?id=reg-gd-mri-2024")).toBe("policy");
+    // 独立专页路由：注册证书归 registration，注册审查指导原则归 policy
+    expect(resolveActiveNavKey("/regulation/certificates", "")).toBe("registration");
+    expect(resolveActiveNavKey("/policies/guidelines", "")).toBe("policy");
 
     // 其他六域与报告口径
     expect(resolveActiveNavKey("/products", "")).toBe("product");

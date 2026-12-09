@@ -11,6 +11,7 @@ import {
   computeStatisticContentHash,
   detectCatalogAliasCorrection,
   errorBody,
+  extractProductImageFromDocs,
   formatTradeStatisticVersion,
   LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
   LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
@@ -1384,6 +1385,7 @@ async function handle(
       primary_doc: primaryDoc,
       review_report_doc: reportDoc,
       linked_udi: linkedUdi,
+      product_image: extractProductImageFromDocs(review.id, primaryDoc, reportDoc),
     };
     return json(detailResp);
   }

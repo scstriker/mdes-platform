@@ -189,6 +189,7 @@ export default function GlobalSearchPage() {
     if (item.subpageHref?.startsWith("/reports/")) return "阅读报告正文";
     if (item.subpageHref?.startsWith("/regulation/registrations?tab=innovation")) return "查看创新审批";
     if (item.subpageHref?.startsWith("/regulation/registrations?tab=priority")) return "查看优先审批";
+    if (item.subpageHref?.startsWith("/regulation/registrations?tab=regular")) return "查看常规注册";
     if (item.subpageHref?.startsWith("/regulation/registrations?tab=guideline")) return "查看审查指导原则";
     if (item.subpageHref?.startsWith("/regulation/registrations")) return "查看注册与准入";
     if (item.subpageHref?.startsWith("/institutions")) return "查看机构名录";

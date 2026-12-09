@@ -592,11 +592,12 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
           </NuqsTestingAdapter>
         </QueryClientProvider>,
       );
-      expect(regHtml).toMatch(/id="reg-tab-cert"[^>]*aria-selected="true"/);
+      expect(regHtml).toContain('data-testid="reg-directory-view"');
+      expect(regHtml).toContain('data-mode="cert"');
       expect(regHtml).toContain('data-testid="reg-row-reg-cert-20213060700"');
     }
 
-    // 3. 空查询 /regulation/registrations 仍默认落到创新审批页签
+    // 3. 空查询 /regulation/registrations 默认落到「全部」三通道视图
     const defaultHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <NuqsTestingAdapter searchParams="">
@@ -606,7 +607,7 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
         </NuqsTestingAdapter>
       </QueryClientProvider>,
     );
-    expect(defaultHtml).toMatch(/id="reg-tab-innovation"[^>]*aria-selected="true"/);
+    expect(defaultHtml).toMatch(/id="reg-tab-all"[^>]*aria-selected="true"/);
 
     // 4. 自动展开或 id 定位展开的条目点击「收起详情」可正常收起，再次点击「展开详情」可恢复展开
     vi.stubGlobal("fetch", demoFetch);
@@ -632,30 +633,27 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       container.findAll((n) => n.getAttribute("data-testid") === "special-review-row-innov:2022-CQZ2200057")[0]!;
     const getToggleBtn = () =>
       getRow().findAll((n) => n.tagName === "BUTTON" && n.getAttribute("aria-expanded") !== null)[0]!;
+    const getDetailInDrawer = () =>
+      container.findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057");
 
     expect(getRow()).toBeDefined();
-    expect(
-      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
-    ).toBe(1);
+    expect(container.findAll((n) => n.getAttribute("data-testid") === "reg-dossier-drawer")).toHaveLength(1);
+    expect(getDetailInDrawer().length).toBe(1);
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
-    expect(getToggleBtn().getAllText()).toContain("收起详情");
+    expect(getToggleBtn().getAllText()).toContain("收起");
 
     await act(async () => {
       getToggleBtn().dispatchEvent({ type: "click", bubbles: true });
     });
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("false");
-    expect(getToggleBtn().getAllText()).toContain("展开详情");
-    expect(
-      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
-    ).toBe(0);
+    expect(getToggleBtn().getAllText()).toContain("详细");
+    expect(getDetailInDrawer().length).toBe(0);
 
     await act(async () => {
       getToggleBtn().dispatchEvent({ type: "click", bubbles: true });
     });
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
-    expect(
-      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
-    ).toBe(1);
+    expect(getDetailInDrawer().length).toBe(1);
 
     await act(async () => {
       root.unmount();
@@ -933,7 +931,24 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       const expandedDetails = container.findAll((n) =>
         (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
       );
-      expect(expandedDetails).toHaveLength(2);
+      // 方式 B 采用右侧单档案抽屉：无 ?id 时保持主表清爽不自动弹抽屉，避免遮挡与多余详情请求
+      expect(expandedDetails).toHaveLength(0);
+      const firstRow = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-row-"),
+      )[0];
+      expect(firstRow).toBeDefined();
+      const firstRowBtn = firstRow!.findAll(
+        (n) => n.tagName === "BUTTON" && n.getAttribute("aria-expanded") === "false",
+      )[0];
+      expect(firstRowBtn).toBeDefined();
+      await act(async () => {
+        firstRowBtn!.dispatchEvent({ type: "click", bubbles: true });
+        await new Promise((r) => setTimeout(r, 200));
+      });
+      const openedDetails = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
+      );
+      expect(openedDetails).toHaveLength(1);
 
       await act(async () => {
         root.unmount();

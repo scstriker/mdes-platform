@@ -1,4 +1,4 @@
-export type RegTabKey = "innovation" | "priority" | "cert" | "guideline";
+export type RegTabKey = "all" | "regular" | "innovation" | "priority" | "cert" | "guideline";
 
 export type ResolveRegistrationTabOptions = {
   hasInnovationSeedMatch?: (regNo: string) => boolean;
@@ -7,6 +7,8 @@ export type ResolveRegistrationTabOptions = {
 
 export function normalizeRegTabToken(raw: string | null | undefined): RegTabKey | null {
   const v = raw?.trim().toLowerCase() ?? "";
+  if (v === "all") return "all";
+  if (v === "regular") return "regular";
   if (v === "priority") return "priority";
   if (v === "innovation" || v === "innov") return "innovation";
   if (v === "cert" || v === "reg") return "cert";
@@ -16,7 +18,7 @@ export function normalizeRegTabToken(raw: string | null | undefined): RegTabKey 
 
 /**
  * 共享注册页签解析（供 pages/registrations/index.tsx 与 app/nav.ts 共用）。
- * 优先级：tab > subkind > channel > id 前缀 > q 注册证号回退 > 默认 innovation。
+ * 优先级：tab > subkind > channel > id 前缀 > q 注册证号回退 > 默认 all（全部三通道）。
  */
 export function resolveRegistrationTab(
   search: string | URLSearchParams,
@@ -31,18 +33,19 @@ export function resolveRegistrationTab(
     normalizeRegTabToken(sp.get("channel"));
   if (explicit) return explicit;
 
-  // 2. id 前缀推断（补齐 v2-seed 的 reg-gd-*、reg-priority-*、cert-* 与 innov:*）
+  // 2. id 前缀推断（补齐 regular:*、v2-seed 的 reg-gd-*、reg-priority-*、cert-* 与 innov:*）
   const id = sp.get("id")?.trim() ?? "";
+  if (id.startsWith("regular:")) return "regular";
   if (id.startsWith("priority:") || id.startsWith("reg-priority-")) return "priority";
   if (id.startsWith("reg-cert-") || id.startsWith("cert-")) return "cert";
   if (id.startsWith("gd-") || id.startsWith("reg-gd-")) return "guideline";
   if (id.startsWith("innov:")) return "innovation";
 
-  // 3. 注册证号回退（仅区分 innovation vs cert，不影响顶栏归属）
+  // 3. 注册证号回退（兼容无 tab 历史证书深链，不影响顶栏归属）
   const q = sp.get("q")?.trim() ?? "";
   if (q && opts?.isValidRegNo?.(q) && !opts.hasInnovationSeedMatch?.(q)) {
     return "cert";
   }
 
-  return "innovation";
+  return "all";
 }

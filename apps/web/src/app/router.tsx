@@ -172,9 +172,11 @@ export const appRoutes: RouteObject[] = [
           // 七大权威资料查询页
           { path: "statistics", lazy: page(() => import("@/pages/statistics")), handle: { title: "统计成果库" } satisfies RouteHandle },
           { path: "statistics/:id", lazy: page(() => import("@/pages/statistic-detail")), handle: { title: "单项统计工作台" } satisfies RouteHandle },
-          { path: "regulation/registrations", lazy: page(() => import("@/pages/registrations")), handle: { title: "注册与准入" } satisfies RouteHandle },
+          { path: "regulation/registrations", lazy: page(() => import("@/pages/registrations")), handle: { title: "医疗器械注册准入" } satisfies RouteHandle },
+          { path: "regulation/certificates", lazy: page(() => import("@/pages/registrations/certificates")), handle: { title: "医疗器械注册证书" } satisfies RouteHandle },
           { path: "institutions", lazy: page(() => import("@/pages/institutions")), handle: { title: "机构名录" } satisfies RouteHandle },
           { path: "policies", lazy: page(() => import("@/pages/policies")), handle: { title: "产业政策" } satisfies RouteHandle },
+          { path: "policies/guidelines", lazy: page(() => import("@/pages/registrations/guidelines")), handle: { title: "注册审查指导原则" } satisfies RouteHandle },
           { path: "standards", lazy: page(() => import("@/pages/standards")), handle: { title: "技术标准" } satisfies RouteHandle },
           { path: "sources", lazy: page(() => import("@/pages/sources")), handle: { title: "官方来源" } satisfies RouteHandle },
           { path: "system", lazy: page(() => import("@/pages/system")), handle: { title: "指标与口径" } satisfies RouteHandle },

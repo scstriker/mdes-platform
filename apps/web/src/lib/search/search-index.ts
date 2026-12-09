@@ -255,7 +255,13 @@ export function mapRegSearchHitToSuggestion(hit: RegSearchHit, rawQuery: string)
     ? "/products"
     : "/regulation/registrations";
   const badge =
-    hit.kind === "innovation" ? "创新审批" : hit.kind === "priority" ? "优先审批" : "磁共振 UDI";
+    hit.kind === "innovation"
+      ? "创新审批"
+      : hit.kind === "priority"
+        ? "优先审批"
+        : hit.kind === "regular"
+          ? "常规注册"
+          : "磁共振 UDI";
   const scopeLabel = isUdi ? "产品与 UDI" : "注册准入";
   const itemId = `reg-hit-${hit.id}`;
 
