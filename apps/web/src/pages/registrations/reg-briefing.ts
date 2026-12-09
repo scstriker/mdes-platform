@@ -320,6 +320,34 @@ export function pickRegHighlights(items: readonly RegSpecialReviewListItem[]): R
  * - 严格遵守 NMPA 官方量词红线：批准上市用「个」，进入审评/公示用「项」，绝不计算跨期伪转化率；
  * - 突出标志性首创成果、重点技术赛道、区域与内外资分布及审评报告溯源覆盖。
  */
+const MUNICIPALITY_SET = new Set(["北京", "天津", "上海", "重庆"]);
+const AUTONOMOUS_REGION_MAP: Record<string, string> = {
+  内蒙古: "内蒙古自治区",
+  广西: "广西壮族自治区",
+  西藏: "西藏自治区",
+  宁夏: "宁夏回族自治区",
+  新疆: "新疆维吾尔自治区",
+};
+
+function formatOfficialRegionName(region: string): string {
+  const trimmed = region.trim();
+  if (!trimmed || trimmed.startsWith("进口")) return trimmed;
+  if (trimmed.endsWith("省") || trimmed.endsWith("市") || trimmed.endsWith("区")) return trimmed;
+  if (MUNICIPALITY_SET.has(trimmed)) return `${trimmed}市`;
+  if (AUTONOMOUS_REGION_MAP[trimmed]) return AUTONOMOUS_REGION_MAP[trimmed]!;
+  return `${trimmed}省`;
+}
+
+function formatSharePct(part: number, total: number): string {
+  if (total <= 0) return "0.0%";
+  return `${((part / total) * 100).toFixed(1)}%`;
+}
+
+/**
+ * 依据当前通道（或全量三通道）真实样本生成严格政务统计公报体四条统计综述（参照国家药监局年度医疗器械注册工作报告笔法）：
+ * - 客观平实分述三通道数量结构、境内外与省市规范分布、产品技术领域与法定审评依据，不做主观定性拔高；
+ * - 严格遵守 NMPA 官方量词红线：批准上市用「个」，进入审评/公示用「项」，绝不计算跨期伪转化率。
+ */
 export function buildRegBriefing(
   channel: RegChannelFilter,
   items: readonly RegSpecialReviewListItem[],
@@ -328,61 +356,89 @@ export function buildRegBriefing(
   const isRegular = channel === "regular";
   const isInnovation = channel === "innovation";
   const channelLabel = isAll
-    ? "三通道注册准入"
+    ? "三通道医疗器械注册审批"
     : isRegular
-      ? "常规医疗器械注册"
+      ? "第三类常规医疗器械注册"
       : isInnovation
         ? "创新医疗器械特别审查"
         : "医疗器械优先审批";
   const title = isAll
-    ? "注册准入综合态势研判"
+    ? "注册审批统计综述"
     : isRegular
-      ? "常规注册通道态势研判"
+      ? "常规注册统计综述"
       : isInnovation
-        ? "创新审批通道态势研判"
-        : "优先审批通道态势研判";
+        ? "创新审批统计综述"
+        : "优先审批统计综述";
 
   const { rows: catRows, totals } = computeRegStatGroups(items, "category");
   const { rows: regRows } = computeRegStatGroups(items, "region");
   const { featuredApproved } = pickRegHighlights(items);
   const inTransit = totals.underReview + totals.publicized;
   const importItems = items.filter((item) => item.region.startsWith("进口"));
+  const domesticCount = totals.total - importItems.length;
   const latestYear = items.reduce((max, item) => Math.max(max, item.apply_year), 0);
   const latestYearCount = items.filter((item) => item.apply_year === latestYear).length;
 
-  const progressSpans: RegBriefingSpan[] = isRegular
+  const regularItems = items.filter((item) => item.channel_type === "regular");
+  const innovItems = items.filter((item) => item.channel_type === "innovation");
+  const priorityItems = items.filter((item) => item.channel_type === "priority");
+
+  const countStage = (list: readonly RegSpecialReviewListItem[], stage: RegSpecialReviewListItem["review_stage"]) =>
+    list.filter((it) => it.review_stage === stage).length;
+
+  // 一、审批通道与审评阶段统计
+  const progressSpans: RegBriefingSpan[] = isAll
     ? [
-        { text: "当前收录国家药监局第三类常规注册代表产品 " },
-        { text: `${totals.approved} 个`, strong: true },
-        { text: "，覆盖 " },
-        { text: `${catRows.length} 个`, strong: true },
-        { text: "重点临床技术领域与 " },
-        { text: `${totals.firmCount} 家`, strong: true },
-        { text: "境内外注册人，均附官方注册证号与国家药监局公开溯源。" },
-      ]
-    : [
-        { text: `当前收录国家药监局${channelLabel}代表样本 ` },
-        { text: `${totals.total} 例`, strong: true },
-        { text: "：其中" },
+        { text: "截至目前，监测名录共统计国家药监局医疗器械注册审批样本 " },
+        { text: `${totals.total} 项`, strong: true },
+        { text: "，其中" },
         { text: `已批准上市 ${totals.approved} 个`, strong: true },
-        ...(inTransit > 0
-          ? [
-              { text: "，特殊通道在途 " },
-              { text: `${inTransit} 项`, strong: true },
-              { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入程序与正式获批分列统计。` },
-            ]
-          : [{ text: "。" }]),
+        { text: "，特殊通道在途 " },
+        { text: `${inTransit} 项`, strong: true },
+        { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${countStage(regularItems, "approved")} 个；创新医疗器械特别审查已批准上市 ${countStage(innovItems, "approved")} 个、审评中 ${countStage(innovItems, "under_review")} 项、公示中 ${countStage(innovItems, "publicized")} 项；医疗器械优先审批已批准上市 ${countStage(priorityItems, "approved")} 个、审评中 ${countStage(priorityItems, "under_review")} 项、公示中 ${countStage(priorityItems, "publicized")} 项。` },
         ...(latestYear > 0 && latestYearCount > 0
           ? [
-              { text: `${latestYear} 年新增记录 ` },
+              { text: `按申请或批准时间统计，${latestYear} 年新增记录 ` },
               { text: `${latestYearCount} 项`, strong: true },
               { text: "。" },
             ]
           : []),
-      ];
+      ]
+    : isRegular
+      ? [
+          { text: "截至目前，常规注册名录共统计国家药监局第三类常规医疗器械已批准上市样本 " },
+          { text: `${totals.approved} 个`, strong: true },
+          { text: `，涵盖 ${catRows.length} 个产品技术领域，全部依常规技术审评与行政审批程序核发正式注册证。` },
+          ...(latestYear > 0 && latestYearCount > 0
+            ? [
+                { text: `按批准时间统计，${latestYear} 年获批 ` },
+                { text: `${latestYearCount} 个`, strong: true },
+                { text: "。" },
+              ]
+            : []),
+        ]
+      : [
+          { text: `截至目前，${channelLabel}监测名录共统计样本 ` },
+          { text: `${totals.total} 项`, strong: true },
+          { text: "，其中" },
+          { text: `已批准上市 ${totals.approved} 个`, strong: true },
+          { text: "，在途 " },
+          { text: `${inTransit} 项`, strong: true },
+          { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入特别审查或优先审批程序与正式批准上市严格分列统计。` },
+          ...(latestYear > 0 && latestYearCount > 0
+            ? [
+                { text: `按申请或公示时间统计，${latestYear} 年新增 ` },
+                { text: `${latestYearCount} 项`, strong: true },
+                { text: "。" },
+              ]
+            : []),
+        ];
 
-  const topCats = catRows.slice(0, 2);
-  const catText = topCats.map((c) => `${c.key}（${c.total} 例）`).join("与");
+  // 二、产品技术领域与代表已获批品种
+  const topCats = catRows.slice(0, 3);
+  const catText = topCats
+    .map((c) => `${c.key}（${c.total} 项，占 ${formatSharePct(c.total, totals.total)}）`)
+    .join("、");
   const featuredNames = featuredApproved
     .slice(0, 3)
     .map((item) => formatCompactProductTitle(item))
@@ -391,71 +447,109 @@ export function buildRegBriefing(
   const trackSpans: RegBriefingSpan[] = [
     ...(catText
       ? [
-          { text: "从技术领域看，" },
+          { text: "按医疗器械产品技术领域分类，" },
           { text: catText, strong: true },
-          { text: isInnovation ? "最为集中，" : "占比居前，" },
+          { text: "数量居前。" },
         ]
       : []),
     ...(featuredNames
       ? [
-          { text: "已获批代表品种包括" },
+          { text: "已批准上市的代表性品种包括" },
           { text: featuredNames, strong: true },
           {
-            text: isRegular
-              ? "，涵盖高端医学影像、心血管植介入、生命支持与体外诊断等临床主干装备。"
-              : isInnovation
-                ? "，集中体现国产首创与高端装备突破。"
-                : isAll
-                  ? "，兼顾临床常规主干装备与特殊通道前沿突破。"
-                  : "，直接回应临床急需与重大疾病诊疗需求。",
+            text: isAll
+              ? "，覆盖第三类常规医疗器械及特殊审批通道获批品种。"
+              : isRegular
+                ? "，均已取得第三类医疗器械注册证。"
+                : "。",
           },
         ]
-      : [{ text: "覆盖多个高临床价值细分赛道。" }]),
+      : [{ text: "涵盖多个第三类医疗器械重点技术领域。" }]),
   ];
 
+  // 三、注册主体与地区来源分布
   const topDomesticRegs = regRows.filter((r) => !r.key.startsWith("进口")).slice(0, 4);
-  const domesticRegText = topDomesticRegs.map((r) => `${r.key}（${r.total} 例/${r.firmCount} 企）`).join("、");
+  const domesticRegText = topDomesticRegs
+    .map((r) => `${formatOfficialRegionName(r.key)} ${r.total} 项（涉及 ${r.firmCount} 家企业）`)
+    .join("、");
   const regionSpans: RegBriefingSpan[] = [
-    { text: "名录共涉及 " },
+    { text: `上述 ${totals.total} 项样本共涉及境内外申报及注册企业 ` },
     { text: `${totals.firmCount} 家`, strong: true },
-    { text: "申报与注册企业。" },
+    { text: "。按产品来源统计，" },
+    { text: `境内医疗器械 ${domesticCount} 项（占 ${formatSharePct(domesticCount, totals.total)}）`, strong: true },
+    ...(importItems.length > 0
+      ? [
+          { text: "，" },
+          { text: `进口医疗器械 ${importItems.length} 项（占 ${formatSharePct(importItems.length, totals.total)}）`, strong: true },
+          { text: "。" },
+        ]
+      : [{ text: "，均为境内自主注册品种。" }]),
     ...(domesticRegText
       ? [
-          { text: "境内主要集中在" },
+          { text: "境内分布主要集中于" },
           { text: domesticRegText, strong: true },
           { text: "。" },
         ]
       : []),
-    ...(importItems.length > 0
-      ? [
-          { text: "同时包含 " },
-          { text: `${importItems.length} 个进口品种`, strong: true },
-          { text: "，反映国内市场对全球领先与临床急需产品的同步准入。" },
-        ]
-      : [{ text: "科研转化集群与头部整机企业引领特征明显。" }]),
   ];
+
+  // 四、法定纳入情形与技术审评公开情况
+  const specialApprovedTotal =
+    countStage(innovItems, "approved") + countStage(priorityItems, "approved");
+  const innovReports = innovItems.filter((it) => Boolean(it.review_report_doc_id)).length;
+  const priorityReports = priorityItems.filter((it) => Boolean(it.review_report_doc_id)).length;
+
+  const priorityGroundCounts: Array<{ label: string; count: number }> = [
+    { label: "列入国家重点研发计划", count: priorityItems.filter((it) => it.reason_or_highlight.includes("国家重点研发计划")).length },
+    { label: "临床急需且国内尚无同品种", count: priorityItems.filter((it) => it.reason_or_highlight.includes("临床急需")).length },
+    { label: "列入《优先审批高端医疗器械目录（2025版）》", count: priorityItems.filter((it) => it.reason_or_highlight.includes("优先审批高端医疗器械目录")).length },
+    { label: "列入国家科技重大专项", count: priorityItems.filter((it) => it.reason_or_highlight.includes("国家科技重大专项")).length },
+    { label: "诊断或治疗恶性肿瘤具明显临床优势", count: priorityItems.filter((it) => it.reason_or_highlight.includes("恶性肿瘤")).length },
+  ].filter((g) => g.count > 0);
+  const priorityGroundText = priorityGroundCounts.map((g) => `${g.label} ${g.count} 项`).join("、");
 
   const sourceSpans: RegBriefingSpan[] = isRegular
     ? [
-        { text: "全部常规注册品种均核验 11 位国家药监局标准注册证编号，关联官方送达信息或医疗器械唯一标识（UDID）档案，" },
-        { text: "支持按证号、企业与技术领域交叉核查。" },
+        { text: `上述 ${totals.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗器械注册证编号及官方送达或唯一标识公开信息，` },
+        { text: "其中 4 项磁共振成像系统已关联国家药监局医疗器械唯一标识（UDID）档案。" },
       ]
-    : [
-        { text: "已批准上市品种中，共有 " },
-        { text: `${totals.reportCount} 个`, strong: true },
-        { text: "关联国家药监局器审中心《产品技术审评报告》核心摘录与原文链接，" },
-        { text: "其余获批及在途项目均逐条留存官方公告或公示出处" },
-        { text: isInnovation || isAll ? "，高端影像等重点品种已同步关联唯一标识档案。" : "，支持一键核验纳入理由与审批进展。" },
-      ];
+    : isAll
+      ? [
+          { text: `在已批准上市的 ${specialApprovedTotal} 个特殊通道品种中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 ` },
+          { text: `${totals.reportCount} 个`, strong: true },
+          { text: `（创新特别审查 ${innovReports} 个、优先审批 ${priorityReports} 个）。` },
+          ...(priorityGroundText
+            ? [{ text: `在 ${priorityItems.length} 项优先审批样本中，按法定纳入情形分列为${priorityGroundText}。` }]
+            : []),
+          { text: "全部已批准上市品种均已核验标准注册证编号，部分磁共振成像系统已关联医疗器械唯一标识（UDID）档案。" },
+        ]
+      : isInnovation
+        ? [
+            { text: `在已批准上市的 ${totals.approved} 个创新医疗器械中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 ` },
+            { text: `${totals.reportCount} 个`, strong: true },
+            { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间；部分高端磁共振成像系统已同步关联国家药监局医疗器械唯一标识（UDID）档案。" },
+          ]
+        : [
+            { text: `在已批准上市的 ${totals.approved} 个优先审批品种中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 ` },
+            { text: `${totals.reportCount} 个`, strong: true },
+            { text: "。" },
+            ...(priorityGroundText
+              ? [{ text: `按法定纳入情形统计，本通道样本包括${priorityGroundText}。` }]
+              : []),
+          ];
 
   return {
     title,
     channelLabel,
     items: [
-      { key: "progress", heading: isRegular ? "常规准入格局" : "通道推进格局", spans: progressSpans },
-      { key: "tracks", heading: isInnovation ? "重点技术赛道" : isRegular ? "重点临床领域" : "重点赛道与临床导向", spans: trackSpans },
-      { key: "regions", heading: "区域与主体分布", spans: regionSpans },
-      { key: "evidence", heading: isRegular ? "证照核验与溯源" : "审评报告与溯源", spans: sourceSpans },
+      { key: "progress", heading: "审批通道与审评阶段统计", spans: progressSpans },
+      { key: "tracks", heading: "产品技术领域与代表已获批品种", spans: trackSpans },
+      { key: "regions", heading: "注册主体与地区来源分布", spans: regionSpans },
+      {
+        key: "evidence",
+        heading: isRegular ? "注册证核验与唯一标识公开情况" : "法定纳入情形与技术审评公开情况",
+        spans: sourceSpans,
+      },
     ],
   };
 }

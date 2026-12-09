@@ -191,7 +191,7 @@ export function exportRegReportHtml(
   <h1>${escapeHtml(briefing.title)}</h1>
   <div class="meta">通道口径：${escapeHtml(briefing.channelLabel)} ｜ ${escapeHtml(scopeNotice)}</div>
 
-  <h2>一、核心态势研判</h2>
+  <h2>一、注册审批统计综述</h2>
   ${briefing.items
     .map(
       (item, idx) =>

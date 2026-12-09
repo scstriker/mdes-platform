@@ -13,7 +13,7 @@
 | 阶段 | 方向与路由 | 编号前缀 | 已登记条数 | 当前状态 | 方向收口门禁（`npm test` + `build`） | 所属方向 Commit SHA |
 | --- | --- | --- | --- | --- | --- | --- |
 | 阶段 1 | 进出口贸易（`/trade`） | `MVP-TRD-NN` | 27 | 已完成 | `npm test` 全绿 + `npm run build` 通过 | `0703e6a` |
-| 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 14 | 已完成 | `npm test`（329/329）+ `npm run build` + 实机核验通过 | 阶段 2 收口提交（已落盘） |
+| 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 15 | 已完成 | `npm test` + `npm run build` + 实机核验通过 | `e30ae7f` + `MVP-REG-15` |
 | 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 0 | 待开始 | 待执行 | — |
 | 阶段 4 | Banner、搜索等其他（顶栏 / 抽屉 / 搜索 / 页脚） | `MVP-BNR-NN` / `MVP-SRCH-NN` | 0 | 待开始 | 待执行 | — |
 
@@ -539,7 +539,20 @@
 - **改后方案**：补齐共享/后端/前端/同步脚本单测，运行全仓库 `npm test`（75 + 108 + 146 = 329 项全绿）与 `npm run build`（三端全通过），实机核验并修复长品名行通道微标折行微瑕，落盘阶段 2 收口提交。
 - **涉及文件**：`packages/shared/tests/registration.test.ts`、`apps/api/tests/reg-api.test.ts`、`apps/api/tests/reg-sync.test.ts`、`apps/web/tests/core-query-pages-minimal.test.tsx`、`apps/web/tests/reg-portal-and-demo.test.tsx`、`apps/web/tests/nav-and-shell-v3.test.tsx`、`docs/MDES_一期MVP精细化调整记录.md`
 - **验收状态**：已通过全部门禁并落盘提交
-- **所属方向 Commit SHA**：阶段 2 收口提交
+- **所属方向 Commit SHA**：`e30ae7f`
+
+### `MVP-REG-15`　政务统计公报体综述、法规「使用范围」阐述与导出菜单精简公文化
+
+- **所属页面与位置**：`/regulation/registrations` 顶部对照表表头与三行范围阐述、栏目 `02` 统计综述、页头「导出」及栏目 `02`「下载简报」下拉菜单
+- **修改意图**：实机批注与 `/grill-me` 研判指出表头需改为「使用范围」且三行范围描述过简漏项；栏目 `02` 原文存在创投词（赛道）、斜杠简写（9例/6企）、系统自白腔与主观定性结尾；两处导出下拉菜单说明偏口语且前后不一致。
+- **改前状态**：表头「法定适用范围」配电报式短句；栏目 `02` 标题「通道态势研判」且四段正文偏汇总自白；导出与简报菜单含「可直接打印或另存 PDF / Excel 可打开 / 筛选命中」等工具腔表述。
+- **改后方案**：
+  - 顶部三通道对照表第 2 列表头改为 **`使用范围`**，三行按《医疗器械注册与备案管理办法》《创新医疗器械特别审查程序》《医疗器械优先审批程序》原文完整规范阐述；
+  - 栏目 `02` 更名为 **`注册审批统计综述`**，按严格政务统计公报体动态生成四条综述（审批通道与审评阶段分列统计、产品技术领域占比与代表已获批品种、境内外占比与省市全称分布、法定纳入情形与审评报告/UDID 公开情况），彻底去除「赛道」、斜杠简写与主观拔高语；
+  - 统一并精简页头「导出 ▾」与栏目 `02`「下载简报 ▾」菜单文案，明示专业文件格式（`可打印 HTML 简报`、`UTF-8 CSV 表格`、`TXT 纯文本`）。
+- **涉及文件**：`apps/web/src/pages/registrations/reg-briefing.ts`、`apps/web/src/pages/registrations/index.tsx`、`apps/web/src/pages/registrations/reg-export.ts`、`apps/web/tests/core-query-pages-minimal.test.tsx`、`docs/MDES_一期MVP精细化调整记录.md`
+- **验收状态**：已通过测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 2 补正提交
 
 ---
 

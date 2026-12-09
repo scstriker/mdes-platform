@@ -595,13 +595,16 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(innovText).toContain("常规注册");
     expect(innovText).toContain("创新审批");
     expect(innovText).toContain("优先审批");
+    expect(innovText).toContain("使用范围");
     expect(innovText).toContain("注册审批名录");
+    expect(innovText).toContain("注册审批统计综述");
     expect(innovText).toContain("共 15 条");
-    expect(innovText).toContain("具核心发明专利");
-    expect(innovText).toContain("临床急需无同品种");
+    expect(innovText).toContain("拥有核心技术中国发明专利");
+    expect(innovText).toContain("临床急需且国内尚无同品种获准注册");
     expect(innovText).toContain("公示中");
     expect(innovText).toContain("审评中");
     expect(innovText).toContain("已批准上市");
+    expect(innovText).not.toContain("重点赛道");
     expect(innovHtml).toContain('data-testid="special-review-detail-innov:2022-CQZ2200057"');
     expect(innovHtml).toContain('data-testid="reg-dossier-product-image"');
     expect(innovHtml).toContain("/images/products/innov-umr-jupiter.png");

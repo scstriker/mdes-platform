@@ -75,19 +75,21 @@ const CHANNEL_SPECS: readonly {
   {
     key: "regular",
     label: "常规注册",
-    statutoryScope: "按第三类医疗器械常规技术审评与注册程序核发正式注册证",
+    statutoryScope: "适用于依常规技术审评与行政审批程序申请注册的境内外第三类医疗器械。",
     hasSpecialStages: false,
   },
   {
     key: "innovation",
     label: "创新审批",
-    statutoryScope: "具核心发明专利、国内首创且国际领先、具显著临床应用价值",
+    statutoryScope:
+      "适用于拥有核心技术中国发明专利、主要工作原理或者作用机理为国内首创、技术水平国际领先且具有显著临床应用价值的医疗器械。",
     hasSpecialStages: true,
   },
   {
     key: "priority",
     label: "优先审批",
-    statutoryScope: "临床急需无同品种、罕见病/肿瘤/儿童老年病或国家科技重大专项",
+    statutoryScope:
+      "适用于诊断或者治疗罕见病、恶性肿瘤且具明显临床优势，诊断或者治疗老年人特有和多发疾病、专用于儿童，临床急需且国内尚无同品种获准注册，以及列入国家科技重大专项或国家重点研发计划的医疗器械。",
     hasSpecialStages: true,
   },
 ];
@@ -817,7 +819,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           <span className="min-w-0 flex-1">
                             <span className="block body-sm font-semibold text-ink">下载专题分析简报</span>
                             <span className="mt-0.5 block caption text-ink-muted">
-                              含通道研判要点、分层统计表与全量清单，可直接打印或另存 PDF
+                              含统计综述、汇总表与完整名录（可打印 HTML 简报）
                             </span>
                           </span>
                         </button>
@@ -838,11 +840,11 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                             className="mt-0.5 shrink-0 text-brand-navy"
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block body-sm font-semibold text-ink">下载当前查询结果表</span>
+                            <span className="block body-sm font-semibold text-ink">下载当前查询名录明细表</span>
                             <span className="mt-0.5 block caption text-ink-muted">
                               {hasSpecialQueryFilter
-                                ? `当前「${activeChannelLabel}」筛选命中 ${formatNumber(specialItems.length)} 条记录（Excel 可打开）`
-                                : `当前「${activeChannelLabel}」全部 ${formatNumber(specialItems.length)} 条记录（Excel 可打开）`}
+                                ? `当前筛选注册审批名录，共 ${formatNumber(specialItems.length)} 条（UTF-8 CSV 表格）`
+                                : `当前「${activeChannelLabel}」注册审批名录，共 ${formatNumber(specialItems.length)} 条（UTF-8 CSV 表格）`}
                             </span>
                           </span>
                         </button>
@@ -863,9 +865,9 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                             className="mt-0.5 shrink-0 text-brand-navy"
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block body-sm font-semibold text-ink">下载本通道分层统计表</span>
+                            <span className="block body-sm font-semibold text-ink">下载分层汇总统计表</span>
                             <span className="mt-0.5 block caption text-ink-muted">
-                              按「{facetDim === "region" ? "省市与来源" : "技术领域"}」汇总企业数、已获批与在途项
+                              按「{facetDim === "region" ? "省市与来源" : "技术领域"}」汇总企业、获批与在途数（UTF-8 CSV 表格）
                             </span>
                           </span>
                         </button>
@@ -895,7 +897,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       审批通道
                     </th>
                     <th scope="col" className="px-3 py-2 text-left">
-                      法定适用范围
+                      使用范围
                     </th>
                     <th scope="col" className="w-32 px-3 py-2 text-right whitespace-nowrap">
                       已批准上市（个）
@@ -1586,7 +1588,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                 02
               </span>
               <h2 id="reg-analysis-heading" className="title-header text-brand-navy">
-                通道态势研判
+                注册审批统计综述
               </h2>
             </div>
 
@@ -1633,9 +1635,9 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       >
                         <IconFileText size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
                         <span className="min-w-0 flex-1">
-                          <span className="block body-sm font-semibold text-ink">下载研判纯文本</span>
+                          <span className="block body-sm font-semibold text-ink">下载统计综述文本稿</span>
                           <span className="mt-0.5 block caption text-ink-muted">
-                            四要点公报文本，便于直接引用或粘贴撰写报告
+                            分条统计公报正文，供报告摘编（TXT 纯文本）
                           </span>
                         </span>
                       </button>
@@ -1653,7 +1655,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                         <span className="min-w-0 flex-1">
                           <span className="block body-sm font-semibold text-ink">下载专题分析简报</span>
                           <span className="mt-0.5 block caption text-ink-muted">
-                            含分层统计表、代表品种与全量清单，可打印存 PDF
+                            含统计综述、汇总表与完整名录（可打印 HTML 简报）
                           </span>
                         </span>
                       </button>
