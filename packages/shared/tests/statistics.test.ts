@@ -145,7 +145,7 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
 
     const brief = formatStatisticCitation(uihStat, "brief", "https://mdes.example.org");
-    expect(brief).toContain("上海联影医疗科技股份有限公司《2022–2025 年年度报告及招股说明书（研发投入情况表与主要财务指标）》");
+    expect(brief).toContain("上海联影医疗科技股份有限公司《2022—2025 年年度报告及招股说明书》");
     expect(brief).toContain("版本 2026.12.1");
     expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
   });

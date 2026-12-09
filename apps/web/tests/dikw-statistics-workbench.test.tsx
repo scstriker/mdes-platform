@@ -265,6 +265,9 @@ function installInteractiveDomStub() {
       const owner = this.ownerDocument as { activeElement: StubNode | null } | null;
       if (owner) owner.activeElement = this;
     }
+    getBoundingClientRect() {
+      return { left: 144, right: 480, top: 260, bottom: 288, width: 336, height: 28 };
+    }
     contains(other: StubNode | null): boolean {
       if (!other) return false;
       if (other === this) return true;
@@ -342,6 +345,11 @@ function installInteractiveDomStub() {
 
   const win = {
     document: doc,
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
     Node: StubNode,
     Element: StubNode,
     HTMLElement: StubNode,
@@ -436,8 +444,18 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
       expect(text).toContain(label);
     }
     expect(html).toContain("<table");
-    expect(text).toContain("成果名称与数据来源");
-    expect(text).toContain("溯源指标");
+    expect(text).toContain("成果名称");
+    expect(text).toContain("成果类型");
+    expect(text).toContain("主要数据");
+    expect(text).toContain("所属领域");
+    expect(text).toContain("发布版本");
+    expect(text).toContain("统计报表");
+    expect(text).not.toContain("成果名称与数据来源");
+    expect(text).not.toContain("核心读数");
+    expect(text).not.toContain("溯源指标");
+    expect(text).not.toContain("统计对照表");
+    expect(text).not.toContain("09–16");
+    expect(text).toContain("企业机构");
     expect(html).toContain('href="/system/38"');
     expect(html).toContain('href="/system/01"');
     expect(text).not.toContain("DIKW");
@@ -456,13 +474,20 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
 
     const poolStat = buildEnterprisePoolOutput();
     const previewHtml = renderToStaticMarkup(
-      <StatisticHoverPreviewCard
-        item={toStatisticListItem(poolStat, poolStat.version)}
-        liveStat={poolStat}
-        position={{ left: 320, top: 120 }}
-      />,
+      <MemoryRouter>
+        <StatisticHoverPreviewCard
+          item={toStatisticListItem(poolStat, poolStat.version)}
+          liveStat={poolStat}
+          position={{ left: 320, top: 120 }}
+          onClose={() => {}}
+        />
+      </MemoryRouter>,
     );
-    expect(previewHtml).toContain('data-testid="stat-hover-preview"');
+    const asideTag = previewHtml.match(/<aside[^>]*data-testid="stat-hover-preview"[^>]*>/)?.[0] ?? "";
+    expect(asideTag).toContain('data-testid="stat-hover-preview"');
+    expect(asideTag).not.toContain("pointer-events-none");
+    expect(previewHtml).toContain('aria-label="关闭预览"');
+    expect(previewHtml).toContain("查看详情 →");
     expect(previewHtml).toContain('data-testid="enterprise-top10-map"');
     expect(previewHtml).toContain("100 家");
     expect(previewHtml).toContain("139 家");
@@ -511,20 +536,41 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(chartHtml).not.toContain("container-itei");
     expect(chartHtml).toContain('data-slot="figure-canvas"');
     expect(chartHtml).toContain('data-testid="stat-indicator-traceability"');
-    expect(chartHtml).toContain("统计口径与说明");
-    expect(chartHtml).toContain("被深度报告引用：");
+    expect(chartHtml).toContain("关联信息");
+    expect(chartHtml).toContain("统计说明");
+    expect(chartHtml).toContain("所属领域：");
+    expect(chartHtml).toContain("对应指标：");
+    expect(chartHtml).toContain("引用报告：");
+    expect(chartHtml).toContain("统计口径：");
+    expect(chartHtml).toContain("使用提示：");
+    expect(chartHtml).not.toContain("指标溯源");
+    expect(chartHtml).not.toContain("所属指标簇");
+    expect(chartHtml).not.toContain("对应 V3.0 指标");
+    expect(chartHtml).not.toContain("被深度报告引用");
+    expect(chartHtml).not.toContain("覆盖范围：");
+    expect(chartHtml).not.toContain("统计口径与说明");
     expect(chartHtml).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
     expect(chartHtml).not.toContain("企业档案（uih）");
     expect(chartHtml).not.toContain("复制供 AI 使用");
 
-    // 2. briefing（4 列细线数字带「当月主要指标」，零复述导语）
+    // 1b. 出口增速页：校验页尾不重复渲染首个主明细入口、不含工程/内规泄露词
+    const growthStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-GROWTH-MEDTECH-YOY")!;
+    const growthHtml = renderDetail(growthStat);
+    expect(growthHtml).toContain("关联信息");
+    expect(growthHtml).toContain("统计说明");
+    expect(growthHtml).not.toContain("更多明细：");
+    expect(growthHtml).not.toContain("进入进出口贸易工作台");
+    expect(growthHtml).not.toContain("严禁将正负增长渲染为证券涨跌红绿色");
+    expect(growthHtml).not.toContain("月度实采归档台账");
+
+    // 2. briefing（4 列细线数字带，零复述导语与重复统计期间）
     const briefDetailRes = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING");
     const briefDetail = (await briefDetailRes.json()) as StatisticDetailResponse;
     const briefHtml = renderDetail(briefDetail.statistic);
     const briefText = stripTags(briefHtml);
     expect(briefHtml).not.toContain("container-itei");
     expect(briefText).toContain("监测简报");
-    expect(briefText).toContain("当月主要指标");
+    expect(briefHtml).toContain('aria-label="当月主要指标"');
     expect(briefText).not.toContain("当期运行核心核算");
     expect(briefText).toContain("导出与引文");
     expect(briefText).not.toContain("暂未被第三层深度专题报告锁版引用");
@@ -552,7 +598,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(galleryText).toContain("32 款");
     expect(galleryHtml).toContain("/images/products/");
 
-    // 5. specification（机型图/名/证号直嵌 thead、无主机型/对照机型、带仅看差异项）
+    // 5. specification（机型图/名/获批日直嵌 thead 且不重复证号、无主机型/对照机型、带仅看差异项）
     const specStat = buildMriSpecificationOutput();
     const specHtml = renderDetail(specStat);
     const specText = stripTags(specHtml);
@@ -568,11 +614,12 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(theadMatch).not.toBeNull();
     expect(theadMatch![0]).toContain("uMR Jupiter");
     expect(theadMatch![0]).toContain("uMR 880");
-    expect(theadMatch![0]).toContain("国械注准20223061141");
-    expect(theadMatch![0]).toContain("国械注准20213060700");
+    expect(theadMatch![0]).not.toContain("国械注准20223061141");
+    expect(specText).toContain("国械注准20223061141");
 
-    // 6. enterprise_pool（无深色底板、带标识/名录双视图与展开其余按钮）
-    const poolHtml = renderDetail(buildEnterprisePoolOutput());
+    // 6. enterprise_pool（极简页头零导语复述、标识格仅留 Logo+单行简称、无深色底板、带标识/名录双视图）
+    const poolStat = buildEnterprisePoolOutput();
+    const poolHtml = renderDetail(poolStat);
     const poolText = stripTags(poolHtml);
     expect(poolHtml).not.toContain("container-itei");
     expect(poolText).toContain("企业名录");
@@ -582,6 +629,9 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(poolText).toContain("名录");
     expect(poolText).toContain("展开其余");
     expect(poolHtml).toContain("/images/enterprises/");
+    expect(poolText).not.toContain(poolStat.insight);
+    expect(poolText).not.toContain("#001");
+    expect(poolText).not.toContain("爱尔兰/美国");
     expect(poolText).not.toContain("深色底板");
     expect(poolText).not.toContain("浅色底板");
 
@@ -679,5 +729,169 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     await act(async () => {
       root.unmount();
     });
+  });
+
+  it("悬停预览浮窗交互：移出名称 350ms 宽限期内移入浮窗持续驻留，点击关闭按钮立即收起", async () => {
+    const { container } = installInteractiveDomStub();
+    const listPage: StatisticListPage = {
+      items: V2_SEED_STATISTICS.map((s) => toStatisticListItem(s, s.version)),
+      total: V2_SEED_STATISTICS.length,
+      limit: 50,
+      offset: 0,
+    };
+    const poolStat = buildEnterprisePoolOutput();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    qc.setQueryData(
+      queryKeys.statistics({
+        q: undefined,
+        form: undefined,
+        cluster: undefined,
+        v3_seq: undefined,
+        topic: undefined,
+        entity: undefined,
+        limit: 50,
+      }),
+      listPage,
+    );
+    qc.setQueryData(queryKeys.statisticDetail(poolStat.statistic_id, undefined), {
+      statistic: poolStat,
+      latest_version: poolStat.version,
+      is_historical_version: false,
+      related: [],
+      cited_by_reports: [],
+    });
+    const root = createRoot(container as unknown as HTMLElement);
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <NuqsTestingAdapter searchParams="">
+            <MemoryRouter initialEntries={["/statistics"]}>
+              <StatisticsIndexPage />
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+    });
+
+    const targetLink = container.findAll(
+      (n) => n.tagName === "A" && n.getAttribute("href") === "/statistics/STAT-ENT-BENCHMARK-POOL",
+    )[0]!;
+    expect(targetLink).toBeDefined();
+
+    // focusin 触发 React onFocus，立即展示预览浮窗
+    await act(async () => {
+      targetLink.dispatchEvent({ type: "focusin", bubbles: true });
+    });
+    const preview = container.findAll((n) => n.getAttribute("data-testid") === "stat-hover-preview")[0]!;
+    expect(preview).toBeDefined();
+
+    // 模拟移出链接后在 350ms 内移入浮窗：120ms 后移入浮窗，再过 400ms 浮窗仍驻留
+    await act(async () => {
+      targetLink.dispatchEvent({ type: "mouseout", bubbles: true });
+      await new Promise((r) => setTimeout(r, 120));
+      preview.dispatchEvent({ type: "mouseover", bubbles: true });
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    expect(container.findAll((n) => n.getAttribute("data-testid") === "stat-hover-preview")).toHaveLength(1);
+
+    // 点击右上角关闭按钮立即收起
+    const closeBtn = container.findAll((n) => n.getAttribute("aria-label") === "关闭预览")[0]!;
+    expect(closeBtn).toBeDefined();
+    await act(async () => {
+      closeBtn.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(container.findAll((n) => n.getAttribute("data-testid") === "stat-hover-preview")).toHaveLength(0);
+
+    await act(async () => {
+      root.unmount();
+    });
+    qc.clear();
+  });
+
+  it("版本选择器交互：详情页标题区展开切换历史版本且页尾无重复版本排，列表页第 5 列区分多版本下拉与单版本纯文本", async () => {
+    const { container } = installInteractiveDomStub();
+    const listRes = await demoFetch("/api/statistics");
+    const listData = (await listRes.json()) as StatisticListPage;
+
+    // 确认 demo-api 列表接口直接附带 versions 清单（多版本成果 >= 2，单版本成果 === 1）
+    const growthItem = listData.items.find((it) => it.statistic_id === "STAT-GROWTH-MEDTECH-YOY");
+    const poolItem = listData.items.find((it) => it.statistic_id === "STAT-ENT-BENCHMARK-POOL");
+    expect(growthItem?.versions?.length).toBeGreaterThanOrEqual(2);
+    expect(poolItem?.versions?.length).toBe(1);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    qc.setQueryData(
+      queryKeys.statistics({
+        q: undefined,
+        form: undefined,
+        cluster: undefined,
+        v3_seq: undefined,
+        topic: undefined,
+        entity: undefined,
+        limit: 50,
+      }),
+      listData,
+    );
+    const root = createRoot(container as unknown as HTMLElement);
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <NuqsTestingAdapter searchParams="">
+            <MemoryRouter initialEntries={["/statistics"]}>
+              <StatisticsIndexPage />
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+    });
+
+    const growthRow = container.findAll((n) => n.getAttribute("data-testid") === "stat-row-STAT-GROWTH-MEDTECH-YOY")[0]!;
+    const poolRow = container.findAll((n) => n.getAttribute("data-testid") === "stat-row-STAT-ENT-BENCHMARK-POOL")[0]!;
+    expect(growthRow.findAll((n) => n.getAttribute("data-testid") === "btn-row-version-picker")).toHaveLength(1);
+    expect(poolRow.findAll((n) => n.getAttribute("data-testid") === "btn-row-version-picker")).toHaveLength(0);
+    expect(poolRow.findAll((n) => n.getAttribute("data-testid") === "stat-version-single")).toHaveLength(1);
+
+    // 详情页：多版本在标题右侧渲染 h-8 版本选择器，点击展开列出历史版本，页尾不再重复出现「发布版本：」
+    const growthStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-GROWTH-MEDTECH-YOY")!;
+    const detailQc = buildDetailQueryClient(growthStat);
+    detailQc.setQueryData(queryKeys.statisticVersions(growthStat.statistic_id), {
+      statistic_id: growthStat.statistic_id,
+      latest_version: growthStat.version,
+      items: growthItem!.versions!,
+    });
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider key="detail-version" client={detailQc}>
+          <NuqsTestingAdapter searchParams="view=table">
+            <MemoryRouter initialEntries={[`/statistics/${growthStat.statistic_id}?view=table`]}>
+              <Routes>
+                <Route path="/statistics/:id" element={<StatisticDetailPage />} />
+              </Routes>
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+    });
+
+    expect(container.getAllText()).not.toContain("发布版本：");
+    const headerPicker = container.findAll((n) => n.getAttribute("data-testid") === "btn-stat-version-picker")[0]!;
+    expect(headerPicker).toBeDefined();
+    expect(headerPicker.getAllText()).toContain("现行");
+
+    await act(async () => {
+      headerPicker.dispatchEvent({ type: "click", bubbles: true });
+    });
+    const menu = container.findAll((n) => n.getAttribute("data-slot") === "stat-version-menu")[0]!;
+    expect(menu).toBeDefined();
+    expect(menu.getAllText()).toContain("历史");
+
+    await act(async () => {
+      root.unmount();
+    });
+    qc.clear();
+    detailQc.clear();
   });
 });

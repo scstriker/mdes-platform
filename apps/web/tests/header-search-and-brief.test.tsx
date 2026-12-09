@@ -1064,12 +1064,12 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(uihHtml).not.toContain("复制供 AI 使用");
     expect(uihHtml).not.toContain("4-Sheet");
 
-    // 5. 底部 2 列出版物尾注保留 sec-sources、年报页码与版本切换 aria-pressed，无「红线 1」编号
-    expect(uihHtml).toContain("统计口径与说明");
+    // 5. 底部 2 列出版物尾注保留 sec-sources 与年报页码（无「红线 1」编号），单版本在页头静默展示日期
+    expect(uihHtml).toContain("统计说明");
     expect(uihHtml).toContain('aria-labelledby="sec-sources"');
     expect(uihHtml).toContain("2025年报第14–15/87页");
-    expect(uihHtml).toContain('aria-label="版本切换"');
-    expect(uihHtml).toContain('aria-pressed="true"');
+    expect(uihHtml).toContain('data-testid="stat-version-single"');
+    expect(uihHtml).toContain('aria-label="发布版本"');
     expect(uihHtml).not.toContain("红线 1");
 
     // 6. 精简「相关统计成果」（无报告引用时不渲染空盒自白）

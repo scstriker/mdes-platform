@@ -105,60 +105,53 @@ export function EnterprisePoolRenderer({ statistic }: { statistic: Statistic }) 
     const hasValidLogo = Boolean(entry.logo_url) && !failedLogos[entry.id];
     const displayTitle = entry.sub_name ? `${entry.name}（${entry.sub_name}）` : entry.name;
     const primaryName = entry.sub_name || entry.name;
-    const secondaryName = entry.sub_name && entry.sub_name !== entry.name ? entry.name : null;
+    const hoverTip = `${entry.rank_or_ticker} · ${displayTitle} · ${entry.region}`;
 
     return (
       <article
         key={entry.id}
-        className="flex min-w-0 flex-col justify-between gap-3 border-r border-b border-border bg-surface p-4 transition-colors duration-150 hover:bg-surface-sunken"
+        title={hoverTip}
+        className="flex min-w-0 flex-col items-center justify-between gap-3 border-r border-b border-border bg-surface px-4 py-5 transition-colors duration-150 hover:bg-surface-sunken"
       >
-        <div className="flex items-center justify-between gap-2 caption tabular-nums text-ink-muted">
-          <span className="truncate font-semibold">{entry.rank_or_ticker}</span>
-          <span className="truncate">{entry.region}</span>
-        </div>
-
         <a
           href={entry.website_url}
           target="_blank"
           rel="noopener noreferrer"
           title={`访问 ${displayTitle} 官网`}
-          className="flex h-12 items-center justify-center focus-ring"
+          className="flex h-12 w-full items-center justify-center focus-ring"
         >
           {hasValidLogo ? (
             <img
               src={entry.logo_url}
-              alt={`${displayTitle} 标识`}
+              alt={primaryName}
               loading="lazy"
               onError={() => setFailedLogos((prev) => ({ ...prev, [entry.id]: true }))}
               className="max-h-10 max-w-full object-contain"
             />
           ) : (
-            <span className="line-clamp-2 text-center caption font-semibold text-brand-navy">{entry.name}</span>
+            <span className="line-clamp-2 text-center caption font-semibold text-brand-navy">{primaryName}</span>
           )}
         </a>
 
-        <div className="grid min-w-0 gap-0.5">
-          {entry.enterprise_slug ? (
-            <Link
-              to={`/enterprises/${encodeURIComponent(entry.enterprise_slug)}`}
-              title={displayTitle}
-              className="truncate body-sm font-semibold text-link hover:underline focus-ring"
-            >
-              {primaryName}
-            </Link>
-          ) : (
-            <a
-              href={entry.website_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={displayTitle}
-              className="truncate body-sm font-semibold text-ink hover:text-brand-navy hover:underline focus-ring"
-            >
-              {primaryName}
-            </a>
-          )}
-          {secondaryName && <span className="truncate caption text-ink-muted">{secondaryName}</span>}
-        </div>
+        {entry.enterprise_slug ? (
+          <Link
+            to={`/enterprises/${encodeURIComponent(entry.enterprise_slug)}`}
+            title={hoverTip}
+            className="max-w-full truncate caption font-semibold text-link hover:underline focus-ring"
+          >
+            {primaryName}
+          </Link>
+        ) : (
+          <a
+            href={entry.website_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={hoverTip}
+            className="max-w-full truncate caption text-ink-muted hover:text-brand-navy hover:underline focus-ring"
+          >
+            {primaryName}
+          </a>
+        )}
       </article>
     );
   };

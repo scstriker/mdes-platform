@@ -822,7 +822,47 @@
   - **真源升版与 Vite 热更新根治**：4 项派生统计严格遵守 P2-7 不可变契约递增版本至 `2026.12.2`（同步专题报告 `pinned_statistics` 并清理本地隔离库旧草稿 `2026.12.1`），`vite.config.ts` 增加 `@mdes/shared` 源码 alias；`copy-cleanliness.test.ts` 新增 13 项禁用词与月度简报同比句式门禁；详情页动态设置 `document.title = "{成果标题} · ITEI 医疗器械产业数据平台"`。
 - **涉及文件**：`packages/shared/src/{statistics,derived-outputs,v2-seed}.ts`、`packages/shared/tests/{copy-cleanliness,dikw-outputs,statistics}.test.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/web/vite.config.ts`、`apps/web/src/app/router.tsx`、`apps/web/src/content/issue.ts`、`apps/web/src/components/layout/statista-figure.tsx`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistic-detail/output-renderers/*`、`apps/web/tests/{dikw-statistics-workbench,header-search-and-brief,demo-api-and-report-lock}.test.tsx`
 - **验收状态**：已通过全仓 `npm test`（shared 84 / api 119 / web 165，含 `style-rules.test.ts` 13/13 与 `copy-cleanliness.test.ts` 8/8）、`npm run build`、`build:demo`（18.23 MB）及 1440×900 实机 6 页逐项核验（0 控制台报错、0 HTTP 4xx/5xx、全页齐平 `144.5px`），待用户目视确认后收口提交
-- **所属方向 Commit SHA**：待阶段 4 收口提交
+- **所属方向 Commit SHA**：`0976754`
+
+### `MVP-STAT-12`　成果库四字类型名正式化、目录表极致去噪与 HoverCard 悬停驻留交互升级
+
+- **所属页面与位置**：`/statistics` 列表页（[statistics/index.tsx](../apps/web/src/pages/statistics/index.tsx)）、悬停预览浮窗（[hover-preview-card.tsx](../apps/web/src/pages/statistics/hover-preview-card.tsx)）、共享类型定义（[statistics.ts](../packages/shared/src/statistics.ts)）及首页「ITEI 研判」（[issue.ts](../apps/web/src/content/issue.ts)）
+- **修改意图**：彻底解决用户实机圈选的 8 处不正式/拗口/晦涩措辞与行内无效灰字，以及鼠标移向悬停预览浮窗时立即消失的问题。
+- **改前状态**：筛选按钮含 5 字模糊词「统计对照表」；四列表头为「成果名称与数据来源 | 形态 | 核心读数 | 溯源指标」；第 1 列标题下带小字来源行、第 3 列读数下带浅灰年份行、第 4 列带晦涩编号 `09–16 企业与机构`；浮窗设了 `pointer-events-none` 且离开链接 0ms 即关，无法移入驻留查看。
+- **改后方案**：
+  - **四字正式命名全库同步**：`STATISTIC_OUTPUT_FORM_LABEL.matrix_table` 改为 `统计报表`（与 `监测简报 / 统计图表 / 统计报表 / 产品图鉴 / 技术规格 / 企业名录` 全部 4 字齐平），并在 `copy-cleanliness.test.ts` 增加 4 字长度断言，同步推广至 `/statistics`、`/statistics/:id` 面包屑与首页 `issue.ts`；
+  - **目录表极致去噪**：四列表头正式化为 `成果名称 | 成果类型 | 主要数据 | 所属领域`；删除第 1 列标题下方小字来源行与第 3 列浅色年份行；第 4 列简化为对齐顶栏的纯中文领域名（`企业机构`、`注册准入`、`市场流通`、`产品`等，无 `09–16` 编号）；
+  - **行业标准 HoverCard 悬停驻留**：移出名称保留 `350ms` 过渡宽限期，移除浮窗 `pointer-events-none` 并在鼠标移入浮窗后持续驻留；浮窗标题与右下角「查看详情 →」均可点击直达，右上角附带极简 `×` 关闭键（`aria-label="关闭预览"`），移出浮窗 350ms 或按 `Esc`/滚动页面自动收起；
+  - **全 6 类二级详情页彻底根治“不塞满不罢休”**：详情页页头统一精简为 2 行（面包屑 + 唯一明细入口；标题 + 导出与引文），彻底删除所有复述导语与重复抄写的 `统计期间 / 覆盖范围` 行；企业名录 `标识` 格删去 `#001`、国家地区与重复英文名，仅留居中 Logo + 1 行简称；产品图鉴每格仅留实拍图 + 产品名 + 企业名；MRI 规格 `<thead>` 删除与第 1 行重复的注册证号；月度简报删除数字带上方与大标题重复的 `统计期间` 行。
+- **涉及文件**：`packages/shared/src/statistics.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`apps/web/src/content/issue.ts`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistics/hover-preview-card.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistic-detail/output-renderers/*`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/core-query-pages-minimal.test.tsx`
+- **验收状态**：已通过全仓测试（shared 84 / api 119 / web 166，含 `style-rules.test.ts` 13/13）、`npm run build`、`build:demo`（18.23 MB）及 1440×900 实机复测（全 4 页抽查 0 报错、2 行极简页头、极简 Logo 格实拍验收）
+- **所属方向 Commit SHA**：待用户确认提交
+
+### `MVP-STAT-13`　智能版本选择器前置至详情页标题行与成果库第 5 列「发布版本」（零 N+1 列表附带版本清单）
+
+- **所属页面与位置**：共享类型（[statistics.ts](../packages/shared/src/statistics.ts)）、后端列表接口（[routes/statistics.ts](../apps/api/src/routes/statistics.ts)）、离线演示接口（[demo-api.ts](../apps/web/src/demo/demo-api.ts)）、智能版本选择器组件（[statistic-version-picker.tsx](../apps/web/src/components/layout/statistic-version-picker.tsx)）、详情页（[statistic-detail/index.tsx](../apps/web/src/pages/statistic-detail/index.tsx)）及成果库列表页（[statistics/index.tsx](../apps/web/src/pages/statistics/index.tsx)）
+- **修改意图**：解决历史版本切换入口深埋于详情页页尾不易察觉、成果库目录页无法直选历史版本的问题；遵循 UK ONS / GOV.UK / 美联储 ALFRED / NN/g 对稀疏发布日的最佳实践，采用智能版本下拉列表替代空日历翻页。
+- **改前状态**：版本切换按钮排藏在详情页页尾「统计口径与说明」最后一行；成果库列表页仅有 4 列，不展示发布版本也无法直切历史版。
+- **改后方案**：
+  - **接口零 N+1 附带版本清单**：`StatisticListItem` 新增轻量 `versions?: StatisticVersionEntry[]` 字段，后端 `GET /api/statistics` 单次批量查询 `statistic_version` 并合并海关派生版本，离线 `demo-api` 完全同构；
+  - **详情页标题行前置 + 页尾去重**：将 `h-8` `StatisticVersionPicker` 置于标题行右侧紧贴「导出与引文」左侧（多版本展示 `2026-12-09（现行）▾` / `2026-10-20（历史）▾`，展开倒序列出全部真实版本，超 8 版自动按年份分组；单版本静默展示纯日期不画假箭头）；彻底删除页尾重复的旧版按钮排；
+  - **成果库列表页新增第 5 列「发布版本」**：五列表头为 `成果名称 | 成果类型 | 主要数据 | 所属领域 | 发布版本`，多版本行渲染轻量行内下拉触发（选中即直达 `/statistics/:id?v=...`），单版本行纯文本静默显示日期；表格容器改为 `overflow-x-auto md:overflow-visible` 避免桌面端行内下拉弹层被裁切。
+- **涉及文件**：`packages/shared/src/statistics.ts`、`apps/api/src/routes/statistics.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/web/src/demo/demo-api.ts`、`apps/web/src/components/layout/statistic-version-picker.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/header-search-and-brief.test.tsx`
+- **验收状态**：已通过全仓测试（shared 84 / api 119 / web 167，含 `style-rules.test.ts` 13/13）、`npm run build`、`build:demo`（18.24 MB）及 1440×900 实机双页联调（详情页标题区与列表页第 5 列历史版本直切 `?v=` 零裁切、0 控制台/网络报错）
+- **所属方向 Commit SHA**：待用户确认提交
+
+### `MVP-STAT-14`　详情页页尾「关联信息 / 统计说明」政务公报体精简与全库开发期/数仓黑话清零
+
+- **所属页面与位置**：详情页页尾附注带（[statistic-detail/index.tsx](../apps/web/src/pages/statistic-detail/index.tsx)）、动态海关统计适配与共享种子（[statistics.ts](../packages/shared/src/statistics.ts)、[v2-seed.ts](../packages/shared/src/v2-seed.ts)）及文案洁净度门禁（[copy-cleanliness.test.ts](../packages/shared/tests/copy-cleanliness.test.ts)）
+- **修改意图**：彻底根治详情页底部「指标溯源 / 统计口径与说明」暴露计算机工程黑话（`指标溯源 / 所属指标簇 / 对应 V3.0 指标 / 被深度报告引用 / 工作台`）、重复抄写页头主明细链接与 `覆盖范围`、以及向读者泄露开发内规与数仓术语（`严禁将正负增长渲染为证券涨跌红绿色`、`月度实采归档台账`、`实采对账`、`实采快照`）的问题。
+- **改前状态**：页尾左列为「指标溯源」并堆砌 `所属指标簇：六、进出口贸易`、`对应 V3.0 指标：`、`被深度报告引用：` 与重复的 `明细查询：进入进出口贸易工作台...`；右列为「统计口径与说明」且多出一行重复的 `覆盖范围：`，同时在 4 项基线统计与 2 篇专题正文中残留数仓内部术语及前端配色开发规范原文。
+- **改后方案**：
+  - **左列精简为「关联信息」**：标签全面政务公报化为 `所属领域：`（去除 `六、` 序号前缀）、`对应指标：`（去除 `V3.0`）、`引用报告：`、`相关企业与产品：`；仅当存在 2 条及以上明细入口时才以 `更多明细：` 渲染 `workbenchDrills.slice(1)`，彻底消除与页头第 1 行主明细入口的重复；
+  - **右列精简为「统计说明」**：彻底移除重复的 `覆盖范围：` 一行，精简为 `数据来源：` / `统计口径：` / `使用提示：` 三行（有口径调整时追加 `口径调整`）；
+  - **全库公报体文案与门禁加严**：全面重写 `STAT-GROWTH-MEDTECH-YOY`、`STAT-TRD-OVERALL-ANNUAL`、`STAT-TRD-PARTNER-CR3`、`STAT-TRD-MRI-HS8`、`STAT-ENT-UIH-RD-RATIO` 及两篇深度专题中残留的内规/数仓文案，`copy-cleanliness.test.ts` 新增 4 项禁用词强门禁，并刷新本地隔离库 `.wrangler/state-v3-local` 的 `STAT-ENT-UIH-RD-RATIO@2026.12.1`（保留全部历史版本）。
+- **涉及文件**：`apps/web/src/pages/statistic-detail/index.tsx`、`packages/shared/src/statistics.ts`、`packages/shared/src/v2-seed.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`packages/shared/tests/statistics.test.ts`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/header-search-and-brief.test.tsx`
+- **验收状态**：已通过全仓测试（shared 84 / api 119 / web 167，含 `style-rules.test.ts` 13/13 与 `copy-cleanliness.test.ts` 8/8）、`npm run build`、`build:demo`（18.24 MB）及 1440×900 实机三页（`STAT-GROWTH-MEDTECH-YOY` / `STAT-ENT-UIH-RD-RATIO` / `STAT-TRD-PARTNER-CR3`）抽查核验（0 报错）
+- **所属方向 Commit SHA**：待用户确认提交
 
 ---
 

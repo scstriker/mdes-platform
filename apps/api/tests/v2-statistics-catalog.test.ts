@@ -93,6 +93,14 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(body.is_historical_version).toBe(false);
     expect(body.statistic.summary_kpi.headline_value).toBe("18.99");
     expect(body.statistic.summary_kpi.period).toBe("2025 年");
+
+    // GET /api/statistics 列表接口同步附带轻量 versions 清单（供目录页直切历史版本，零 N+1 请求）
+    const listRes = await h.request("/api/statistics?limit=50");
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as StatisticListPage;
+    const uihListItem = listBody.items.find((it) => it.statistic_id === "STAT-ENT-UIH-RD-RATIO");
+    expect(uihListItem?.versions?.length).toBeGreaterThanOrEqual(2);
+    expect(uihListItem?.versions?.[0]?.version).toBe("2026.12.1");
     const idx2022 = body.statistic.dataset.periods.indexOf("2022");
     expect(body.statistic.dataset.series[0]?.values[idx2022]).toBe(15.87);
     const idx2025 = body.statistic.dataset.periods.indexOf("2025");

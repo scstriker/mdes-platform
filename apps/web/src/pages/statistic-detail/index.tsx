@@ -43,6 +43,7 @@ import {
 } from "@tabler/icons-react";
 import { Breadcrumbs, EmptyState, Notice, Tag, TextLink } from "@/components/itei";
 import { QueryError } from "@/components/layout/query-error";
+import { StatisticVersionPicker } from "@/components/layout/statistic-version-picker";
 import { StatisticFigure, type StatisticFigureMode } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -99,8 +100,6 @@ const PRODUCT_MODEL_DISPLAY_NAMES: Record<string, string> = {
   "umr-880": "联影 uMR 880（3.0T 超导磁共振）",
   "toumai-mt1000": "图迈 MT-1000（四臂腔镜手术机器人）",
 };
-
-const FORMS_WITH_HEADER_INSIGHT = new Set<StatisticOutputForm>(["chart", "enterprise_pool", "product_gallery"]);
 
 function formatEntityEnterpriseName(slug: string): string {
   return ENTERPRISE_DISPLAY_NAMES[slug.toLowerCase()] ?? "关联企业档案";
@@ -477,7 +476,6 @@ export default function StatisticDetailPage() {
   const outputForm: StatisticOutputForm = stat.output_form ?? "chart";
   const isChartForm = outputForm === "chart";
   const formLabel = STATISTIC_OUTPUT_FORM_LABEL[outputForm];
-  const showHeaderInsight = FORMS_WITH_HEADER_INSIGHT.has(outputForm) && Boolean(stat.insight);
 
   const projected = projectStatisticView(stat, viewState);
   const origin = typeof window !== "undefined" ? window.location.origin : "https://mdes-web.pages.dev";
@@ -489,11 +487,6 @@ export default function StatisticDetailPage() {
       published_at: stat.published_at,
     },
   ];
-  const versionDateCounts = new Map<string, number>();
-  for (const ver of versions) {
-    const day = ver.published_at.slice(0, 10);
-    versionDateCounts.set(day, (versionDateCounts.get(day) ?? 0) + 1);
-  }
 
   const v3Indicators = stat.indicator_refs.v3_seqs
     .map((seq) => SYSTEM_INDICATORS.find((ind) => ind.seq === seq))
@@ -1009,15 +1002,25 @@ export default function StatisticDetailPage() {
 
   return (
     <div className="w-full bg-surface">
-      {/* 1. 白底页头带：精简面包屑 + 标题与原生 WAI-ARIA Disclosure「导出与引文」+ 按需导语 + 单行静谧元信息 */}
+      {/* 1. 极简白底页头带：仅留面包屑 + 唯一明细入口、标题 + 导出与引文（彻底杜绝复述导语与口径重复抄写） */}
       <section className="border-b border-border bg-surface">
-        <div className="mx-auto grid w-full max-w-content gap-3 px-4 py-6 md:px-8 md:py-7">
-          <Breadcrumbs
-            items={[
-              { label: "统计成果库", href: "/statistics" },
-              { label: formLabel },
-            ]}
-          />
+        <div className="mx-auto grid w-full max-w-content gap-3 px-4 py-5 md:px-8 md:py-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Breadcrumbs
+              items={[
+                { label: "统计成果库", href: "/statistics" },
+                { label: formLabel },
+              ]}
+            />
+            {workbenchDrills[0] && (
+              <Link
+                to={workbenchDrills[0].href}
+                className="shrink-0 caption font-semibold text-link hover:underline focus-ring"
+              >
+                {workbenchDrills[0].label} →
+              </Link>
+            )}
+          </div>
 
           {isRetiredArchive && (
             <Notice
@@ -1051,12 +1054,21 @@ export default function StatisticDetailPage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <h1 className="min-w-0 flex-1 title-page text-ink">{projected.title}</h1>
 
-              <div
-                ref={exportContainerRef}
-                onKeyDown={handleExportContainerKeyDown}
-                onBlur={handleExportContainerBlur}
-                className="relative shrink-0"
-              >
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <StatisticVersionPicker
+                  versions={versions}
+                  currentVersion={stat.version}
+                  latestVersion={latestVersion}
+                  variant="header"
+                  onSelectVersion={(ver, isLatest) => void setVParam(isLatest ? null : ver)}
+                />
+
+                <div
+                  ref={exportContainerRef}
+                  onKeyDown={handleExportContainerKeyDown}
+                  onBlur={handleExportContainerBlur}
+                  className="relative shrink-0"
+                >
                 <button
                   ref={exportTriggerRef}
                   type="button"
@@ -1144,6 +1156,7 @@ export default function StatisticDetailPage() {
                   </div>
                 )}
               </div>
+              </div>
             </div>
 
             {isChartForm && (
@@ -1152,28 +1165,6 @@ export default function StatisticDetailPage() {
                 <span className="body-sm text-ink-muted">{headline.metaText}</span>
               </div>
             )}
-
-            {showHeaderInsight && <p className="max-w-3xl body text-ink-muted">{stat.insight}</p>}
-
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pt-0.5 caption text-ink-muted">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-                <span>统计期间：{stat.coverage.time_span}</span>
-                {stat.coverage.sample_scope && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{stat.coverage.sample_scope}</span>
-                  </>
-                )}
-              </div>
-              {workbenchDrills[0] && (
-                <Link
-                  to={workbenchDrills[0].href}
-                  className="shrink-0 font-semibold text-link hover:underline focus-ring"
-                >
-                  {workbenchDrills[0].label} →
-                </Link>
-              )}
-            </div>
 
             <span role="status" aria-live="polite" className="sr-only">
               {copyMessage ?? ""}
@@ -1187,24 +1178,24 @@ export default function StatisticDetailPage() {
         <div className="mx-auto w-full max-w-content px-4 py-7 md:px-8 md:py-9">{renderMainContent()}</div>
       </section>
 
-      {/* 3. 统一页尾溯源带：静谧双列键值对（无外框卡片） */}
+      {/* 3. 统一页尾附注带：静谧双列键值对（无外框卡片） */}
       <section id="sec-traceability" className="border-t border-border bg-surface-sunken">
         <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8">
           <div className="grid gap-8 md:grid-cols-2">
-            {/* 左列：指标溯源 */}
+            {/* 左列：关联信息 */}
             <div data-testid="stat-indicator-traceability" className="grid content-start gap-3">
-              <h2 className="border-b border-border pb-2 body-sm font-bold text-brand-navy">指标溯源</h2>
+              <h2 className="border-b border-border pb-2 body-sm font-bold text-brand-navy">关联信息</h2>
               <ul className="grid gap-2.5 body-sm text-ink-muted">
                 {primaryClusterLabel && (
                   <li>
-                    <strong className="font-semibold text-ink">所属指标簇：</strong>
-                    {primaryClusterLabel}
+                    <strong className="font-semibold text-ink">所属领域：</strong>
+                    {primaryClusterLabel.replace(/^[一二三四五六]、/, "")}
                   </li>
                 )}
 
                 {v3Indicators.length > 0 && (
                   <li className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                    <strong className="font-semibold text-ink">对应 V3.0 指标：</strong>
+                    <strong className="font-semibold text-ink">对应指标：</strong>
                     {v3Indicators.map((ind, idx) => (
                       <span key={ind.seq}>
                         {idx > 0 && "、"}
@@ -1218,7 +1209,7 @@ export default function StatisticDetailPage() {
 
                 {citedByReports.length > 0 && (
                   <li className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-                    <strong className="font-semibold text-ink">被深度报告引用：</strong>
+                    <strong className="font-semibold text-ink">引用报告：</strong>
                     {citedByReports.map((rep, idx) => (
                       <span key={`${rep.slug}-${rep.pinned_version ?? idx}`}>
                         {idx > 0 && "、"}
@@ -1233,10 +1224,10 @@ export default function StatisticDetailPage() {
                   </li>
                 )}
 
-                {workbenchDrills.length > 0 && (
+                {workbenchDrills.length > 1 && (
                   <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <strong className="font-semibold text-ink">明细查询：</strong>
-                    {workbenchDrills.map((drill) => (
+                    <strong className="font-semibold text-ink">更多明细：</strong>
+                    {workbenchDrills.slice(1).map((drill) => (
                       <Link
                         key={drill.href}
                         to={drill.href}
@@ -1250,7 +1241,7 @@ export default function StatisticDetailPage() {
 
                 {hasEntityLinks && (
                   <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <strong className="font-semibold text-ink">关联档案：</strong>
+                    <strong className="font-semibold text-ink">相关企业与产品：</strong>
                     {stat.entity_refs.enterprises?.map((entSlug) => (
                       <TextLink key={entSlug} to={`/enterprises/${encodeURIComponent(entSlug)}`} className="body-sm">
                         {formatEntityEnterpriseName(entSlug)}
@@ -1274,10 +1265,10 @@ export default function StatisticDetailPage() {
               </ul>
             </div>
 
-            {/* 右列：统计口径与说明 */}
+            {/* 右列：统计说明 */}
             <div aria-labelledby="sec-sources" className="grid content-start gap-3">
               <h2 id="sec-sources" className="border-b border-border pb-2 body-sm font-bold text-brand-navy">
-                统计口径与说明
+                统计说明
               </h2>
               <ul className="grid gap-2.5 body-sm text-ink-muted">
                 {stat.sources.map((src, idx) => (
@@ -1303,13 +1294,8 @@ export default function StatisticDetailPage() {
                 ))}
 
                 <li>
-                  <strong className="font-semibold text-ink">口径说明：</strong>
+                  <strong className="font-semibold text-ink">统计口径：</strong>
                   {stat.methodology.definition}
-                </li>
-
-                <li>
-                  <strong className="font-semibold text-ink">覆盖范围：</strong>
-                  {stat.coverage.time_span} · {stat.coverage.geographic_scope} · {stat.coverage.sample_scope}
                 </li>
 
                 {stat.methodology.methodology_breaks.map((brk) => (
@@ -1324,39 +1310,8 @@ export default function StatisticDetailPage() {
 
                 {stat.methodology.prohibited_inferences.length > 0 && (
                   <li>
-                    <strong className="font-semibold text-ink">注意事项：</strong>
+                    <strong className="font-semibold text-ink">使用提示：</strong>
                     {stat.methodology.prohibited_inferences.join(" ")}
-                  </li>
-                )}
-
-                {versions.length > 0 && (
-                  <li className="flex flex-wrap items-center gap-1.5" role="group" aria-label="版本切换">
-                    <strong className="font-semibold text-ink">发布版本：</strong>
-                    {versions.map((ver) => {
-                      const isSelected = ver.version === stat.version;
-                      const isLatest = ver.version === latestVersion;
-                      const day = ver.published_at.slice(0, 10);
-                      const hasSameDayConflict = (versionDateCounts.get(day) ?? 0) > 1;
-                      const label = hasSameDayConflict
-                        ? `${day}（${ver.version}${isLatest ? " · 现行" : ""}）`
-                        : `${day}${isLatest ? "（现行）" : ""}`;
-                      return (
-                        <button
-                          key={ver.version}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => void setVParam(isLatest ? null : ver.version)}
-                          className={cn(
-                            "h-6 cursor-pointer rounded-sm border px-2 caption tabular-nums transition-colors focus-ring",
-                            isSelected
-                              ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                              : "border-border-strong bg-surface text-ink hover:border-brand-navy",
-                          )}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
                   </li>
                 )}
               </ul>

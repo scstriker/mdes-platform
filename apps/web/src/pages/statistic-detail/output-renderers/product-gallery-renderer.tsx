@@ -232,11 +232,6 @@ export function ProductGalleryRenderer({ statistic }: { statistic: Statistic }) 
                 </div>
 
                 <div className="flex flex-1 flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-2 caption text-ink-muted">
-                    <span className="font-semibold text-brand-navy">{item.channel_label}</span>
-                    <span>{item.stage_label}</span>
-                  </div>
-
                   <Link
                     to={item.drill_href}
                     className="inline-flex items-start justify-between gap-1 body-sm font-semibold text-ink hover:text-brand-navy hover:underline focus-ring"
@@ -246,7 +241,6 @@ export function ProductGalleryRenderer({ statistic }: { statistic: Statistic }) 
                   </Link>
 
                   <div className="truncate caption text-ink-muted">{item.enterprise_name}</div>
-                  {item.reg_no && <div className="truncate caption tabular-nums text-ink-muted">{item.reg_no}</div>}
                 </div>
               </article>
             );

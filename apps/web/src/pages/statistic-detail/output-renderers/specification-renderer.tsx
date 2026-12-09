@@ -79,7 +79,6 @@ function ModelHeaderCell({ model }: { model: SpecModelHeaderData }) {
           <span className="truncate">{model.code}</span>
           <IconArrowUpRight size={14} aria-hidden="true" className="shrink-0" />
         </Link>
-        <span className="truncate caption tabular-nums text-ink-muted">{model.reg_no}</span>
         <span className="truncate caption tabular-nums text-ink-muted">{model.approval_date} 获批</span>
       </div>
     </div>

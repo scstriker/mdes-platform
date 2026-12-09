@@ -1041,7 +1041,27 @@ async function handle(
       ),
     ];
     const allItems = mergedStats
-      .map((s) => toStatisticListItem(s, s.version))
+      .map((s) => {
+        const base = toStatisticListItem(s, s.version);
+        const vMap = statVersionsById.get(s.statistic_id);
+        const rawVersions: StatisticVersionEntry[] = vMap
+          ? [...vMap.values()].map((v) => ({
+              version: v.version,
+              content_hash: v.content_hash,
+              published_at: v.published_at,
+            }))
+          : listDemoAdaptedTradeStatisticVersions(s);
+        const versions = rawVersions
+          .slice()
+          .sort((a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version));
+        return {
+          ...base,
+          versions:
+            versions.length > 0
+              ? versions
+              : [{ version: s.version, content_hash: s.content_hash, published_at: s.published_at }],
+        };
+      })
       .filter((item) => {
         if (form && (item.output_form ?? "chart") !== form) return false;
         if (cluster && !statMatchesCluster(item.v3_seqs, cluster)) return false;

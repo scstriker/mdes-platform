@@ -50,6 +50,10 @@ const FORBIDDEN_PROSE_TERMS = [
   "第一层注册准入台账",
   "NMPA-UDID",
   "CMDE 公开审评概要",
+  "严禁将正负增长渲染为证券涨跌红绿色",
+  "月度实采归档台账",
+  "实采对账",
+  "实采快照",
 ] as const;
 
 const SAMPLE_RELEASE_ID = "20bd2985-1111-2222-3333-444455556666";
@@ -633,11 +637,12 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     }
   });
 
-  it("成果形态标签、月度简报公报体同比副注与 4 项派生统计 2026.12.2 版本契约", () => {
-    expect(STATISTIC_OUTPUT_FORM_LABEL.matrix_table).toBe("统计对照表");
+  it("成果类型标签、月度简报公报体同比副注与 4 项派生统计 2026.12.2 版本契约", () => {
+    expect(STATISTIC_OUTPUT_FORM_LABEL.matrix_table).toBe("统计报表");
     for (const label of Object.values(STATISTIC_OUTPUT_FORM_LABEL)) {
+      expect(label.length, `成果类型标签 "${label}" 应为四字正式称谓`).toBe(4);
       for (const term of FORBIDDEN_PROSE_TERMS) {
-        expect(label, `成果形态标签 "${label}" 不应包含禁用词 "${term}"`).not.toContain(term);
+        expect(label, `成果类型标签 "${label}" 不应包含禁用词 "${term}"`).not.toContain(term);
       }
     }
 

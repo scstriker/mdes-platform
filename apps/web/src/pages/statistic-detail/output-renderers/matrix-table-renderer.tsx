@@ -216,7 +216,7 @@ export function MatrixTableRenderer({ statistic }: { statistic: Statistic }) {
   const secondaryTables = payload.tables.slice(1);
 
   return (
-    <div aria-label="统计对照表" className="grid gap-7">
+    <div aria-label="统计报表" className="grid gap-7">
       {hasMultipleTables && (
         <div
           role="tablist"

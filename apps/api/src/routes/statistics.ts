@@ -534,7 +534,7 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
     const limit = intParam(c.req.query("limit"), STAT_LIMIT_DEFAULT, { min: 1, max: STAT_LIMIT_MAX });
     const offset = intParam(c.req.query("offset"), 0, { min: 0 });
 
-    const [defRes, adaptedTrade, liveReg] = await Promise.all([
+    const [defRes, verRes, adaptedTrade, liveReg] = await Promise.all([
       db
         .prepare(
           `SELECT s.*,
@@ -546,15 +546,60 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
            ORDER BY s.published_at DESC, s.statistic_id ASC`,
         )
         .all<StatisticDefRow>(),
+      db
+        .prepare(
+          `SELECT statistic_id, version, content_hash, published_at
+           FROM statistic_version
+           ORDER BY published_at DESC, version DESC`,
+        )
+        .all<StatisticVersionEntry & { statistic_id: string }>(),
       loadAdaptedTradeStatistics(db),
       loadLiveRegDerivedStatistics(db),
     ]);
+
+    const versionsById = new Map<string, StatisticVersionEntry[]>();
+    for (const row of verRes.results) {
+      if (RETIRED_STAT_SET.has(row.statistic_id)) continue;
+      const list = versionsById.get(row.statistic_id) ?? [];
+      list.push({
+        version: row.version,
+        content_hash: row.content_hash,
+        published_at: row.published_at,
+      });
+      versionsById.set(row.statistic_id, list);
+    }
+
+    const adaptedVersionEntries = await Promise.all(
+      adaptedTrade.map(async (s) => [s.statistic_id, await listAdaptedTradeStatisticVersions(db, s)] as const),
+    );
+    const adaptedVersionsById = new Map<string, StatisticVersionEntry[]>(adaptedVersionEntries);
+
+    const mergeVersions = (item: StatisticListItem, extra?: StatisticVersionEntry[]): StatisticVersionEntry[] => {
+      const seen = new Map<string, StatisticVersionEntry>();
+      seen.set(item.version, {
+        version: item.version,
+        content_hash: item.content_hash,
+        published_at: item.published_at,
+      });
+      for (const entry of [...(versionsById.get(item.statistic_id) ?? []), ...(extra ?? [])]) {
+        if (!seen.has(entry.version)) {
+          seen.set(entry.version, entry);
+        }
+      }
+      return [...seen.values()].sort(
+        (a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version),
+      );
+    };
 
     // 合并顺序：DB 中活跃条目（剔除已清退原型）+ 海关/注册实时派生条目（若存在实时派生则覆盖对应基础种子）
     const byId = new Map<string, StatisticListItem>();
     for (const row of defRes.results) {
       if (RETIRED_STAT_SET.has(row.statistic_id)) continue;
-      byId.set(row.statistic_id, mapStatisticDefRow(row));
+      const mapped = mapStatisticDefRow(row);
+      byId.set(row.statistic_id, {
+        ...mapped,
+        versions: mergeVersions(mapped),
+      });
     }
     for (const derived of [...liveReg, ...adaptedTrade]) {
       const existing = byId.get(derived.statistic_id);
@@ -567,7 +612,11 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
       ) {
         continue;
       }
-      byId.set(derived.statistic_id, toStatisticListItem(derived, derived.version));
+      const mapped = toStatisticListItem(derived, derived.version);
+      byId.set(derived.statistic_id, {
+        ...mapped,
+        versions: mergeVersions(mapped, adaptedVersionsById.get(derived.statistic_id)),
+      });
     }
 
     const filterSpec = { tokens, topic, v3Seq, form, cluster, entity, hasForecast, hasBreak };

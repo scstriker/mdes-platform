@@ -47,7 +47,7 @@ export const STATISTIC_OUTPUT_FORM_LABEL: Record<StatisticOutputForm, string> = 
   briefing: "监测简报",
   product_gallery: "产品图鉴",
   specification: "技术规格",
-  matrix_table: "统计对照表",
+  matrix_table: "统计报表",
   enterprise_pool: "企业名录",
 };
 
@@ -380,6 +380,8 @@ export type StatisticListItem = {
   source_org: string;
   has_forecast: boolean;
   has_methodology_break: boolean;
+  /** 可选轻量版本清单（按发布时间倒序），供成果库目录页直接切换历史版本 */
+  versions?: StatisticVersionEntry[];
 };
 
 export type StatisticVersionEntry = {
@@ -1260,7 +1262,7 @@ export function adaptTradeSnapshotToStatistics(
       methodology: {
         definition: isLegacyR1
           ? "按中国海关统计在线查询平台 8 位商品编码（164 项医疗器械相关税号）美元值汇总。"
-          : "按中国海关统计数据在线查询平台 164 项 8 位医疗器械海关税号美元金额汇总。",
+          : "按 164 项 8 位医疗器械海关税号汇总进出口美元总额。",
         methodology_breaks: [
           {
             effective_period: "2023",
@@ -1537,7 +1539,7 @@ export function adaptTradeCategoryCr3Statistic(
     entity_refs: { regions: ["CN"] },
     topic_tags: ["trade", "supply_chain"],
     title: "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名",
-    subtitle: `${periodLabel}实采快照自动计算 · 覆盖官方 11 大海关品类 · 单位：%`,
+    subtitle: `${periodLabel} · 官方 11 大医疗器械海关品类 · 单位：%`,
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: (topRegular?.importConcentration?.cr3 ?? 0).toFixed(2),
@@ -1550,7 +1552,7 @@ export function adaptTradeCategoryCr3Statistic(
     provenance_tier: "live_derived",
     workbench_drill: [
       {
-        label: "进入进出口贸易工作台按品类核查伙伴分布",
+        label: "查看各品类贸易伙伴明细",
         href: `/trade?period=${encodeURIComponent(snap.period)}`,
         cluster_label: "六、进出口贸易",
       },
@@ -1583,19 +1585,19 @@ export function adaptTradeCategoryCr3Statistic(
       reference_lines: [{ value: 70, label: "70% 高集中度参考线", tone: "warning" }],
     },
     methodology: {
-      definition: "基于 164 项 8 位海关税号按 11 大官方品类聚合进口伙伴国（地区）数据，计算前三大伙伴进口额占该品类进口总额比例。",
+      definition: "按 11 大官方医疗器械海关品类汇总进口额，计算前三大贸易伙伴合计占比。",
       formula: "CR3 = 前三大贸易伙伴进口额之和 ÷ 该品类进口总额 × 100%",
       methodology_breaks: [],
       prohibited_inferences: [
-        "海关原产国集中度反映跨境产地分布，不等同于外资跨国厂商在华本土化工厂的供应占比。",
-        "进口额低于 0.1 亿美元的小基数品类集中度波动较大，解读时须同步查看同期进口规模分母列。",
+        "海关原产国集中度反映跨境产地分布，不等同于外资厂商在华本土化供应占比。",
+        "进口额低于 0.1 亿美元的小基数品类波动较大，建议结合同期进口额综合判断。",
       ],
     },
     sources: [
       {
         organization: "中华人民共和国海关总署",
-        document_title: "中国海关统计数据在线查询平台（11 大品类伙伴分组实采快照）",
-        page_or_section: `${periodLabel}集中度统计`,
+        document_title: "中国海关统计数据在线查询平台（11 大品类贸易伙伴）",
+        page_or_section: periodLabel,
         source_url: "http://stats.customs.gov.cn/",
       },
     ],
@@ -1645,8 +1647,8 @@ export function adaptTradeMriHs8Statistic(
 
   const insightParts = [
     row2022 && row2024
-      ? `海关实采对账显示，2022 至 2023 年成套核磁共振装置（90181310）进口额高于专用零件（90181390）；自 2024 年起结构发生反转，当年零件进口额（${(row2024.partsUsd / 1e6).toFixed(2)} 百万美元）首次超过成套装置（${(row2024.completeUsd / 1e6).toFixed(2)} 百万美元）`
-      : "海关实采对账显示，磁共振核心专用零件进口占比持续高于整机",
+      ? `据海关统计，2022 至 2023 年成套核磁共振装置（90181310）进口额高于专用零件（90181390）；自 2024 年起结构发生反转，当年零件进口额（${(row2024.partsUsd / 1e6).toFixed(2)} 百万美元）首次超过成套装置（${(row2024.completeUsd / 1e6).toFixed(2)} 百万美元）`
+      : "据海关统计，磁共振核心专用零件进口占比持续高于整机",
     `${formatStatPeriodLabel(latestFull.period)}成套装置与零件合计进口 ${latestFullTotalM} 百万美元，其中零件占比升至 ${latestFullPartsShare}%`,
   ];
   if (latestPartial) {
@@ -1664,7 +1666,7 @@ export function adaptTradeMriHs8Statistic(
     entity_refs: { product_categories: ["mri"], hs_codes: ["90181310", "90181390"] },
     topic_tags: ["trade", "imaging", "supply_chain"],
     title: "中国磁共振成像装置整机与零件年度进口金额对比",
-    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（专用零件）全量实采对账 · 单位：百万美元",
+    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元",
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: latestFullTotalM,
@@ -1678,7 +1680,7 @@ export function adaptTradeMriHs8Statistic(
     provenance_tier: "live_derived",
     workbench_drill: [
       {
-        label: "进入进出口贸易工作台核查 901813 磁共振税号",
+        label: "查看 901813 磁共振税号明细",
         href: "/trade?q=901813",
         cluster_label: "六、进出口贸易",
       },
@@ -1718,9 +1720,9 @@ export function adaptTradeMriHs8Statistic(
       metric_modes: [
         {
           key: "absolute",
-          label: "绝对额（百万美元）",
+          label: "进口金额（百万美元）",
           title_override: "中国磁共振成像装置整机与零件年度进口金额对比",
-          subtitle_override: "8 位海关税号 90181310 与 90181390 实采对账 · 单位：百万美元",
+          subtitle_override: "8 位海关税号 90181310 与 90181390 · 单位：百万美元",
           unit: "百万美元",
         },
         {
@@ -1733,17 +1735,17 @@ export function adaptTradeMriHs8Statistic(
       ],
     },
     methodology: {
-      definition: "直接汇总海关实采库 8 位税号 90181310（核磁共振成像成套装置）与 90181390（核磁共振成像装置零件）年度及年内累计进口美元报关额。",
+      definition: "汇总 8 位海关税号 90181310（成套装置）与 90181390（专用零件）年度及年内累计进口额。",
       methodology_breaks: [],
       prohibited_inferences: [
-        "海关税号 90181310 不区分场强（1.5T、3.0T、5.0T）与具体品牌，场强与型号分析须结合药监注册证与公开招采记录。",
-        "年内累计期间非完整年度，严禁与完整年度直接作全年同比比较。",
+        "税号 90181310 不区分场强与品牌，场强与型号分析需结合药监注册及招采信息。",
+        "年内累计期间非完整年度，不宜与完整年度直接作全年同比。",
       ],
     },
     sources: [
       {
         organization: "中华人民共和国海关总署",
-        document_title: "中国海关统计数据在线查询平台（90181310 / 90181390 实采对账）",
+        document_title: "中国海关统计数据在线查询平台（税号 90181310 / 90181390）",
         page_or_section: `${formatStatPeriodLabel(periods[0] ?? "2022")}至 ${formatStatPeriodLabel(periods[periods.length - 1] ?? "2026-YTD-10")}`,
         source_url: "http://stats.customs.gov.cn/",
       },
@@ -1792,7 +1794,7 @@ export function adaptTradeExportYoyStatistic(
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
     title: "中国医疗器械海关出口额年度同比增速走势",
-    subtitle: "按同口径适用 8 位海关税号计算的完整年度出口同比增速 · 零基线对照 · 单位：%",
+    subtitle: "完整年度同口径医疗器械海关出口额同比增速 · 单位：%",
     insight,
     summary_kpi: {
       headline_value: latestSigned,
@@ -1807,7 +1809,7 @@ export function adaptTradeExportYoyStatistic(
     provenance_tier: "live_derived",
     workbench_drill: [
       {
-        label: "进入进出口贸易工作台查看各品类出口增速",
+        label: "查看各品类出口增速明细",
         href: "/trade",
         cluster_label: "六、进出口贸易",
       },
@@ -1834,25 +1836,23 @@ export function adaptTradeExportYoyStatistic(
       reference_lines: [{ value: 0, label: "零增长基准线", tone: "info" }],
     },
     methodology: {
-      definition: "按相邻完整年度同口径适用医疗器械 8 位海关税号汇总出口美元值计算年度同比增长率。",
-      formula: "年度出口增速 =（当年同口径出口额 − 上年同口径出口额）÷ 上年同口径出口额 × 100%",
+      definition: "按 164 项 8 位医疗器械海关税号汇总完整年度出口额，计算同比增速。",
+      formula: "年度出口增速 =（当年出口额 − 上年出口额）÷ 上年出口额 × 100%",
       methodology_breaks: [],
-      prohibited_inferences: [
-        "严禁将正负增长渲染为证券涨跌红绿色；出口增速波动需拆解高值设备与常规耗材结构观察。",
-      ],
+      prohibited_inferences: ["分析出口增速波动时，建议区分高值设备与常规耗材结构观察。"],
     },
     sources: [
       {
         organization: "中华人民共和国海关总署",
-        document_title: "中国海关医疗器械月度实采归档台账（同口径年度出口增速核算）",
-        page_or_section: `${periods[0] ?? "2023"}–${periods[periods.length - 1] ?? "2025"} 年度核验`,
+        document_title: "中国海关统计数据在线查询平台（医疗器械年度出口）",
+        page_or_section: `${periods[0] ?? "2023"}—${periods[periods.length - 1] ?? "2025"} 年`,
         source_url: "http://stats.customs.gov.cn/",
       },
     ],
     coverage: {
-      time_span: `${periods[0] ?? "2023"}–${periods[periods.length - 1] ?? "2025"} 年`,
+      time_span: `${periods[0] ?? "2023"}—${periods[periods.length - 1] ?? "2025"} 年`,
       geographic_scope: "中国大陆关境",
-      sample_scope: "中国海关适用医疗器械 8 位税号同口径全量出口记录",
+      sample_scope: "164 项 8 位医疗器械海关税号",
     },
     related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-PARTNER-CR3"],
   };

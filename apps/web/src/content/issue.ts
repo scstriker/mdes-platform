@@ -234,7 +234,7 @@ export function buildHomepageInsights(
     insight2,
     {
       id: "ins-reg-structure",
-      domainTag: "统计对照表",
+      domainTag: "统计报表",
       title: `三通道注册审批实采记录 ${regTotal} 项涉及 ${firmCount} 家企业，${topRegCatPhrase}`,
       href: "/statistics/STAT-REG-CHANNELS-MATRIX",
     },

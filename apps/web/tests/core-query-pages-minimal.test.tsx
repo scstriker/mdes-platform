@@ -558,7 +558,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(text).not.toContain("打开统计工作台");
     expect(text).not.toContain("复制引用");
 
-    // 逐行核验：四列齐平三线表（成果名称与来源 | 形态 | 核心读数 | 溯源指标），零圆点徽章
+    // 逐行核验：四列齐平三线表（成果名称 | 成果类型 | 主要数据 | 所属领域），零圆点徽章
     const rows = html.match(/<tr[^>]*data-testid="stat-row-[^"]+"[\s\S]*?<\/tr>/g) ?? [];
     expect(rows.length).toBe(V2_SEED_STATISTICS.length);
     for (const rowHtml of rows) {
@@ -566,10 +566,10 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
       expect(rowHtml).not.toContain("rounded-pill");
     }
 
-    // 具体内容核验（联影研发占比 + 溯源链接）
+    // 具体内容核验（联影研发占比 + 简明所属领域链接）
     expect(text).toContain("上海联影医疗研发投入总额占营业收入比例变化");
-    expect(text).toContain("上海联影医疗科技股份有限公司");
     expect(text).toContain("18.99%");
+    expect(text).toContain("企业机构");
     expect(html).toContain('href="/system/09"');
   });
 

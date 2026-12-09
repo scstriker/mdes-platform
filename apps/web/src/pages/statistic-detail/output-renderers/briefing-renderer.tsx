@@ -129,33 +129,29 @@ export function BriefingRenderer({ statistic }: { statistic: Statistic }) {
   return (
     <div aria-label="监测简报正文" className="grid gap-8">
       {payload.summary_metrics.length > 0 && (
-        <div className="grid gap-2.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="body-sm font-bold text-brand-navy">当月主要指标</h2>
-            <span className="caption tabular-nums text-ink-muted">统计期间：{payload.period_label}</span>
-          </div>
-
-          <dl className="grid grid-cols-2 border-t-2 border-t-ink border-b border-border md:grid-cols-4">
-            {payload.summary_metrics.map((metric, idx) => (
-              <div
-                key={metric.label}
-                className={cn(
-                  "grid content-start gap-1 py-4 pr-4",
-                  idx % 2 === 1 && "border-l border-border pl-4",
-                  idx >= 2 && "border-t border-border md:border-t-0",
-                  idx > 0 && "md:border-l md:border-border md:pl-5",
-                )}
-              >
-                <dt className="caption text-ink-muted">{metric.label}</dt>
-                <dd className="title-nav tabular-nums text-brand-navy">
-                  {metric.value}
-                  {metric.unit && <span className="ml-1 body-sm font-normal text-ink-muted">{metric.unit}</span>}
-                </dd>
-                {metric.note && <dd className="caption text-ink-muted">{metric.note}</dd>}
-              </div>
-            ))}
-          </dl>
-        </div>
+        <dl
+          aria-label="当月主要指标"
+          className="grid grid-cols-2 border-t-2 border-t-ink border-b border-border md:grid-cols-4"
+        >
+          {payload.summary_metrics.map((metric, idx) => (
+            <div
+              key={metric.label}
+              className={cn(
+                "grid content-start gap-1 py-4 pr-4",
+                idx % 2 === 1 && "border-l border-border pl-4",
+                idx >= 2 && "border-t border-border md:border-t-0",
+                idx > 0 && "md:border-l md:border-border md:pl-5",
+              )}
+            >
+              <dt className="caption text-ink-muted">{metric.label}</dt>
+              <dd className="title-nav tabular-nums text-brand-navy">
+                {metric.value}
+                {metric.unit && <span className="ml-1 body-sm font-normal text-ink-muted">{metric.unit}</span>}
+              </dd>
+              {metric.note && <dd className="caption text-ink-muted">{metric.note}</dd>}
+            </div>
+          ))}
+        </dl>
       )}
 
       <div className="grid max-w-3xl gap-7">

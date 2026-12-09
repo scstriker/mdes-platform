@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { parseAsString, useQueryState } from "nuqs";
 import { IconRotate, IconSearch } from "@tabler/icons-react";
 import {
-  formatStatPeriodLabel,
   STATISTIC_OUTPUT_FORM_LABEL,
   type StatisticListItem,
   type StatisticOutputForm,
 } from "@mdes/shared";
 import { EmptyState } from "@/components/itei";
+import { StatisticVersionPicker } from "@/components/layout/statistic-version-picker";
 import { Button } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/input";
 import { LEVEL1_SECTIONS, SYSTEM_INDICATORS } from "@/content/system-v3";
@@ -27,7 +27,15 @@ const FORM_OPTIONS: readonly { value: "" | StatisticOutputForm; label: string }[
 ];
 
 const V3_INDICATOR_BY_SEQ = new Map(SYSTEM_INDICATORS.map((ind) => [ind.seq, ind]));
-const LEVEL1_BY_NAME = new Map(LEVEL1_SECTIONS.map((sec) => [sec.name, sec]));
+
+const SHORT_DOMAIN_MAP: Readonly<Record<string, string>> = {
+  审评注册与上市准入: "注册准入",
+  产品: "产品",
+  企业与机构: "企业机构",
+  政策与监管: "政策监管",
+  知识产权与标准: "知产标准",
+  市场与流通: "市场流通",
+};
 
 function formatKpiLine(value: string, unit: string): string {
   const cleanVal = value.replace(/,/g, "");
@@ -36,37 +44,24 @@ function formatKpiLine(value: string, unit: string): string {
   return `${cleanVal} ${unit}`;
 }
 
-function simplifySourceOrg(raw: string): string {
-  if (raw.includes("Medical Design")) return "MDO 榜单 · 沪深北及港交所";
-  if (raw.includes("国家药监局") && raw.includes("器审中心")) return "国家药监局 · 器审中心";
-  if (raw.includes("NMPA") && raw.includes("CMDE")) return "国家药监局 · 注册人官图";
-  return raw;
-}
-
 function formatShortClusterLabel(level1Name: string): string {
-  return level1Name.replace(/^[一二三四五六]、/, "");
+  const stripped = level1Name.replace(/^[一二三四五六]、/, "");
+  return SHORT_DOMAIN_MAP[stripped] ?? stripped;
 }
 
-function formatCompactTraceLabel(v3Seqs: readonly string[]): { text: string; href: string } | null {
-  const indicators = v3Seqs
+function formatCompactDomainLink(v3Seqs: readonly string[]): { text: string; href: string } | null {
+  const first = v3Seqs
     .map((seq) => V3_INDICATOR_BY_SEQ.get(seq))
-    .filter((ind): ind is NonNullable<typeof ind> => Boolean(ind));
-  if (indicators.length === 0) return null;
-  const first = indicators[0]!;
-  const seqSummary =
-    indicators.length === 1
-      ? first.seq
-      : indicators.length === 2
-        ? `${indicators[0]!.seq} / ${indicators[1]!.seq}`
-        : `${indicators[0]!.seq}–${indicators[indicators.length - 1]!.seq}`;
-  const shortDomain = formatShortClusterLabel(first.level1);
+    .find((ind): ind is NonNullable<typeof ind> => Boolean(ind));
+  if (!first) return null;
   return {
-    text: `${seqSummary} ${shortDomain}`,
+    text: formatShortClusterLabel(first.level1),
     href: `/system/${first.seq}`,
   };
 }
 
 export default function StatisticsIndexPage() {
+  const navigate = useNavigate();
   const [q, setQ] = useQueryState("q", parseAsString.withDefault("").withOptions({ scroll: false }));
   const [form, setForm] = useQueryState("form", parseAsString.withDefault("").withOptions({ scroll: false }));
   const [cluster, setCluster] = useQueryState("cluster", parseAsString.withDefault("").withOptions({ scroll: false }));
@@ -104,9 +99,10 @@ export default function StatisticsIndexPage() {
   const total = listQuery.data?.total ?? 0;
   const hasFilters = Boolean(q || activeForm || cluster || v3Seq || topic || entity);
 
-  // 悬停预览状态（130ms 防误触延迟 + 自动避让视口边界 + 详情预热）
+  // 行业标准 HoverCard 驻留交互（120ms 防误触开启 + 350ms 移出宽限 + 移入浮窗持续驻留 + Esc/滚动即关）
   const [hovered, setHovered] = useState<{ item: StatisticListItem; left: number; top: number } | null>(null);
-  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const hoveredDetailQuery = useStatisticDetail(
     hovered?.item.statistic_id ?? "",
@@ -114,53 +110,90 @@ export default function StatisticsIndexPage() {
     Boolean(hovered?.item.statistic_id),
   );
 
-  const clearHover = useCallback(() => {
-    if (hoverTimerRef.current) {
-      clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
+  const cancelHoverTimers = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
     }
-    setHovered(null);
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
   }, []);
 
-  const scheduleHover = useCallback((item: StatisticListItem, anchor: HTMLElement, immediate = false) => {
-    if (hoverTimerRef.current) {
-      clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-    const computeAndShow = () => {
-      if (typeof window === "undefined") return;
-      const rect = anchor.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const estW = Math.min(512, vw - 32);
-      const estH = 380;
-      let left = Math.min(rect.right + 18, vw - estW - 16);
-      if (left < rect.left + 120 && vw > estW + 40) {
-        left = Math.max(16, vw - estW - 24);
-      }
-      let top = rect.top - 16;
-      if (top + estH > vh - 16) {
-        top = Math.max(64, vh - estH - 16);
-      }
-      if (top < 64) top = 64;
-      setHovered({ item, left: Math.round(left), top: Math.round(top) });
-    };
-    if (immediate) {
-      computeAndShow();
-    } else {
-      hoverTimerRef.current = setTimeout(computeAndShow, 130);
+  const closeHoverNow = useCallback(() => {
+    cancelHoverTimers();
+    setHovered(null);
+  }, [cancelHoverTimers]);
+
+  const cancelCloseHover = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
     }
   }, []);
+
+  const scheduleCloseHover = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setHovered(null);
+    }, 350);
+  }, []);
+
+  const scheduleHover = useCallback(
+    (item: StatisticListItem, anchor: HTMLElement, immediate = false) => {
+      cancelHoverTimers();
+      const computeAndShow = () => {
+        if (typeof window === "undefined") return;
+        const rect = anchor.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const estW = Math.min(512, vw - 32);
+        const estH = 380;
+        let left = Math.min(rect.right + 12, vw - estW - 16);
+        if (left < rect.left + 120 && vw > estW + 40) {
+          left = Math.max(16, vw - estW - 24);
+        }
+        let top = rect.top - 16;
+        if (top + estH > vh - 16) {
+          top = Math.max(64, vh - estH - 16);
+        }
+        if (top < 64) top = 64;
+        setHovered({ item, left: Math.round(left), top: Math.round(top) });
+      };
+      if (immediate) {
+        computeAndShow();
+      } else {
+        openTimerRef.current = setTimeout(() => {
+          openTimerRef.current = null;
+          computeAndShow();
+        }, 120);
+      }
+    },
+    [cancelHoverTimers],
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onScroll = () => clearHover();
+    const onScroll = () => closeHoverNow();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeHoverNow();
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("scroll", onScroll);
-      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+      window.removeEventListener("keydown", onKeyDown);
+      cancelHoverTimers();
     };
-  }, [clearHover]);
+  }, [cancelHoverTimers, closeHoverNow]);
 
   function resetAll() {
     setInputText("");
@@ -196,11 +229,11 @@ export default function StatisticsIndexPage() {
         </div>
       </section>
 
-      {/* 浅灰单行筛选带：形态切换 + 检索 + 领域 */}
+      {/* 浅灰单行筛选带：类型切换 + 检索 + 领域 */}
       <section aria-label="成果筛选" className="border-t border-border bg-surface-sunken">
         <div className="mx-auto w-full max-w-content px-4 py-3.5 md:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="按成果形态筛选">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="按成果类型筛选">
               {FORM_OPTIONS.map((opt) => {
                 const active = activeForm === opt.value;
                 return (
@@ -295,7 +328,7 @@ export default function StatisticsIndexPage() {
           ) : items.length === 0 ? (
             <EmptyState
               title="未找到匹配的统计成果"
-              description="请尝试放宽关键词或切换成果形态与业务领域筛选条件。"
+              description="请尝试放宽关键词或切换成果类型与业务领域筛选条件。"
               action={
                 hasFilters ? (
                   <Button variant="secondary" size="sm" onClick={resetAll} className="h-8 rounded-sm">
@@ -305,22 +338,25 @@ export default function StatisticsIndexPage() {
               }
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto md:overflow-visible">
               <table className="w-full border-collapse border-t-2 border-t-brand-navy border-b border-border-strong body-sm">
                 <caption className="sr-only">医疗器械统计成果目录（共 {total} 项）</caption>
                 <thead>
                   <tr className="border-b border-border bg-surface-sunken caption font-bold text-brand-navy">
                     <th scope="col" className="px-3 py-2.5 text-left">
-                      成果名称与数据来源
+                      成果名称
+                    </th>
+                    <th scope="col" className="w-24 px-3 py-2.5 text-left whitespace-nowrap">
+                      成果类型
+                    </th>
+                    <th scope="col" className="w-40 px-3 py-2.5 text-right whitespace-nowrap">
+                      主要数据
                     </th>
                     <th scope="col" className="w-28 px-3 py-2.5 text-left whitespace-nowrap">
-                      形态
+                      所属领域
                     </th>
-                    <th scope="col" className="w-44 px-3 py-2.5 text-right whitespace-nowrap">
-                      核心读数
-                    </th>
-                    <th scope="col" className="w-44 px-3 py-2.5 text-left whitespace-nowrap">
-                      溯源指标
+                    <th scope="col" className="w-36 px-3 py-2.5 text-right whitespace-nowrap">
+                      发布版本
                     </th>
                   </tr>
                 </thead>
@@ -330,15 +366,17 @@ export default function StatisticsIndexPage() {
                     const itemForm = item.output_form ?? "chart";
                     const formLabel = STATISTIC_OUTPUT_FORM_LABEL[itemForm] ?? "统计图表";
                     const kpiLine = formatKpiLine(item.summary_kpi.headline_value, item.summary_kpi.unit);
-                    const periodText = formatStatPeriodLabel(item.summary_kpi.period);
-                    const firstInd = item.v3_seqs
-                      .map((seq) => V3_INDICATOR_BY_SEQ.get(seq))
-                      .find((ind): ind is NonNullable<typeof ind> => Boolean(ind));
-                    const clusterName = firstInd
-                      ? formatShortClusterLabel(LEVEL1_BY_NAME.get(firstInd.level1)?.name ?? firstInd.level1)
-                      : "";
-                    const sourceLine = [simplifySourceOrg(item.source_org), clusterName].filter(Boolean).join(" · ");
-                    const traceInfo = formatCompactTraceLabel(item.v3_seqs);
+                    const domainLink = formatCompactDomainLink(item.v3_seqs);
+                    const rowVersions =
+                      item.versions && item.versions.length > 0
+                        ? item.versions
+                        : [
+                            {
+                              version: item.version,
+                              content_hash: item.content_hash,
+                              published_at: item.published_at,
+                            },
+                          ];
                     const isPreviewing = hovered?.item.statistic_id === item.statistic_id;
 
                     return (
@@ -354,34 +392,48 @@ export default function StatisticsIndexPage() {
                           <Link
                             to={detailHref}
                             onMouseEnter={(e) => scheduleHover(item, e.currentTarget)}
-                            onMouseLeave={clearHover}
+                            onMouseLeave={scheduleCloseHover}
                             onFocus={(e) => scheduleHover(item, e.currentTarget, true)}
-                            onBlur={clearHover}
-                            onClick={clearHover}
+                            onBlur={scheduleCloseHover}
+                            onClick={closeHoverNow}
                             className="inline-block body font-semibold text-ink transition-colors hover:text-brand-navy hover:underline focus-ring"
                           >
                             {item.title}
                           </Link>
-                          {sourceLine && <div className="mt-0.5 caption text-ink-muted">{sourceLine}</div>}
                         </td>
 
                         <td className="px-3 py-3.5 align-middle body-sm text-ink-muted whitespace-nowrap">
                           {formLabel}
                         </td>
 
-                        <td className="px-3 py-3.5 text-right align-middle tabular-nums whitespace-nowrap">
-                          <div className="body-sm font-bold text-brand-navy">{kpiLine}</div>
-                          <div className="mt-0.5 caption text-ink-muted">{periodText}</div>
+                        <td className="px-3 py-3.5 text-right align-middle body-sm font-bold text-brand-navy tabular-nums whitespace-nowrap">
+                          {kpiLine}
                         </td>
 
-                        <td className="px-3 py-3.5 align-middle caption whitespace-nowrap">
-                          {traceInfo ? (
-                            <Link to={traceInfo.href} className="text-link hover:underline focus-ring">
-                              {traceInfo.text}
+                        <td className="px-3 py-3.5 align-middle body-sm whitespace-nowrap">
+                          {domainLink ? (
+                            <Link to={domainLink.href} className="text-link hover:underline focus-ring">
+                              {domainLink.text}
                             </Link>
                           ) : (
                             <span className="text-ink-muted">—</span>
                           )}
+                        </td>
+
+                        <td className="px-3 py-3.5 text-right align-middle whitespace-nowrap">
+                          <StatisticVersionPicker
+                            versions={rowVersions}
+                            currentVersion={item.version}
+                            latestVersion={item.latest_version}
+                            labelPrefix={item.title}
+                            variant="inline"
+                            onSelectVersion={(ver, isLatest) => {
+                              closeHoverNow();
+                              navigate(
+                                isLatest ? detailHref : `${detailHref}?v=${encodeURIComponent(ver)}`,
+                              );
+                            }}
+                          />
                         </td>
                       </tr>
                     );
@@ -393,12 +445,16 @@ export default function StatisticsIndexPage() {
         </div>
       </section>
 
-      {/* 悬停实景可视化预览浮窗 */}
+      {/* 悬停实景可视化预览浮窗（支持移入驻留、点击跳转与右上角关闭） */}
       {hovered && (
         <StatisticHoverPreviewCard
           item={hovered.item}
           liveStat={hoveredDetailQuery.data?.statistic}
+          detailHref={`/statistics/${encodeURIComponent(hovered.item.statistic_id)}`}
           position={{ left: hovered.left, top: hovered.top }}
+          onMouseEnter={cancelCloseHover}
+          onMouseLeave={scheduleCloseHover}
+          onClose={closeHoverNow}
         />
       )}
     </div>
