@@ -3390,6 +3390,7 @@ function buildPeriodSnapshot(ctx: {
         else pExp += val;
       }
     }
+    const pTot = pImp !== null && pExp !== null ? pImp + pExp : null;
     return {
       period: tm,
       importUsd: scaledToUsdNumber(mImp),
@@ -3397,6 +3398,7 @@ function buildPeriodSnapshot(ctx: {
       balanceUsd: scaledToUsdNumber(mExp - mImp),
       importYoyPct: computeYoyPct(mCompImp, pImp),
       exportYoyPct: computeYoyPct(mCompExp, pExp),
+      totalYoyPct: computeYoyPct(mCompImp + mCompExp, pTot),
       isPartial: false,
     };
   });

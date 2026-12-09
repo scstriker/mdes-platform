@@ -24,12 +24,14 @@ import {
   hasUsableSameWindowTrend,
   type StructureRankingDimension,
   type TrendGranularity,
+  type TrendGrowthMetric,
 } from "./trade-chart-options";
 
 export type TradeReportExportOptions = {
   flow?: TradeFlow;
   rankingDimension?: StructureRankingDimension;
   trendMode?: TrendGranularity;
+  growthMetric?: TrendGrowthMetric;
   startYear?: number;
   endYear?: number;
   theme?: ChartTheme;
@@ -92,7 +94,16 @@ export async function renderTradeReportChartsFromSnapshot(
   const flowTotalUsd = flow === "export" ? snap.totals.exportUsd : snap.totals.importUsd;
 
   return {
-    trendSvg: renderSvg(buildTrendChartOption(theme, snap, { trendMode, startYear, endYear }), 520, 380),
+    trendSvg: renderSvg(
+      buildTrendChartOption(theme, snap, {
+        trendMode,
+        startYear,
+        endYear,
+        growthMetric: options.growthMetric,
+      }),
+      520,
+      380,
+    ),
     categorySvg: renderSvg(buildCategoryShareBarOption(theme, snap.categories, flow, flowTotalUsd), 520, 340),
     rankingSvg: renderSvg(buildStructureRankingOption(theme, snap, rankingDimension, flow), 520, 340),
     cr3Svg: renderSvg(buildCr3ChartOption(theme, snap.categories, flow), 520, 340),

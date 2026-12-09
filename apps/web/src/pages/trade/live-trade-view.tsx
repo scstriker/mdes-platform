@@ -1007,6 +1007,7 @@ export function LiveTradeView({
                                 flow: selectedFlow,
                                 rankingDimension: rankingDim,
                                 trendMode: effectiveTrendMode,
+                                growthMetric,
                                 startYear,
                                 endYear,
                               });
@@ -1659,6 +1660,7 @@ export function LiveTradeView({
                             flow: selectedFlow,
                             rankingDimension: rankingDim,
                             trendMode: effectiveTrendMode,
+                            growthMetric,
                             startYear,
                             endYear,
                           });

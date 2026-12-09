@@ -987,4 +987,15 @@ describe("TDD Seam 1 · Slice 5: 权威真实种子数据基线与磁盘 JSON �
     expect(legacySearch.reg_hits).toBeUndefined();
     expect(withRegHits.reg_hits).toHaveLength(1);
   });
+
+  it("PR #9 P2-2：所有标注为 NMPA/CMDE/NMPA-UDID 的官方原件 URL 必须指向监管官网域名，严禁误标厂商官网", () => {
+    const officialHostSuffixes = ["nmpa.gov.cn", "cmde.org.cn", "ccfdie.org"];
+    for (const doc of REG_SEED_SOURCE_DOCS) {
+      if (doc.source_org === "NMPA" || doc.source_org === "CMDE" || doc.source_org === "NMPA-UDID") {
+        const host = new URL(doc.source_url).hostname.toLowerCase();
+        const isOfficial = officialHostSuffixes.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+        expect(isOfficial, `${doc.doc_id} 标注为 ${doc.source_org} 但指向非监管域名 ${doc.source_url}`).toBe(true);
+      }
+    }
+  });
 });

@@ -7,26 +7,49 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist-demo");
-let html = readFileSync(path.join(dir, "index.html"), "utf8");
-const read = (ref) => readFileSync(path.join(dir, ref.replace(/^\//, "")), "utf8");
+const DEFAULT_DIST_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist-demo");
 
-function inlinePublicProductImages(code) {
-  return code.replace(/\/images\/products\/([a-z0-9-]+\.png)/g, (full, filename) => {
-    const filePath = path.join(dir, "images", "products", filename);
+const IMAGE_MIME_BY_EXT = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+};
+
+export function inlinePublicProductImages(code, baseDir = DEFAULT_DIST_DIR) {
+  return code.replace(/\/images\/products\/([a-z0-9_-]+\.(png|jpe?g|webp))/gi, (full, filename, ext) => {
+    const filePath = path.join(baseDir, "images", "products", filename);
     if (!existsSync(filePath)) return full;
+    const mime = IMAGE_MIME_BY_EXT[String(ext).toLowerCase()] ?? "application/octet-stream";
     const b64 = readFileSync(filePath).toString("base64");
-    return `data:image/png;base64,${b64}`;
+    return `data:${mime};base64,${b64}`;
   });
 }
 
-html = html.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, src) => {
-  const code = inlinePublicProductImages(read(src)).replace(/<\/script/gi, "<\\/script");
-  return `<script type="module">${code}</script>`;
-});
-html = html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, href) => `<style>${read(href)}</style>`);
-if (/src="\/assets|href="\/assets/.test(html)) throw new Error("仍有未内联的资源");
+export function buildInlineDemo(distDir = DEFAULT_DIST_DIR) {
+  let html = readFileSync(path.join(distDir, "index.html"), "utf8");
+  const read = (ref) => readFileSync(path.join(distDir, ref.replace(/^\//, "")), "utf8");
 
-const out = path.join(dir, "mdes-demo.html");
-writeFileSync(out, html);
-console.log(`${path.relative(process.cwd(), out)}（${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MB）`);
+  html = html.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, src) => {
+    const code = inlinePublicProductImages(read(src), distDir).replace(/<\/script/gi, "<\\/script");
+    return `<script type="module">${code}</script>`;
+  });
+  html = html.replace(
+    /<link rel="stylesheet" crossorigin href="([^"]+)">/g,
+    (_, href) => `<style>${read(href)}</style>`,
+  );
+  if (/src="\/assets|href="\/assets/.test(html)) throw new Error("仍有未内联的资源");
+
+  const out = path.join(distDir, "mdes-demo.html");
+  writeFileSync(out, html);
+  return out;
+}
+
+const isDirectCli =
+  typeof process.argv[1] === "string" && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectCli) {
+  const out = buildInlineDemo(DEFAULT_DIST_DIR);
+  const bytes = readFileSync(out).byteLength;
+  console.log(`${path.relative(process.cwd(), out)}（${(bytes / 1024 / 1024).toFixed(2)} MB）`);
+}

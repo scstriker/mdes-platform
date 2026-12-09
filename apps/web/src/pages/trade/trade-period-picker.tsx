@@ -182,7 +182,7 @@ export function TradePeriodPicker({ currentPeriod, availablePeriods, onSelect }:
         ref={triggerRef}
         type="button"
         data-testid="btn-trade-period-picker"
-        aria-label="选择已发布统计期间"
+        aria-label={`选择已发布统计期间：${formatTradePeriodLabel(currentPeriod)}`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}

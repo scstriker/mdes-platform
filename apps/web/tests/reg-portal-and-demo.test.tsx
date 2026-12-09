@@ -581,21 +581,44 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     );
     expect(entHtml).toContain('href="/regulation/registrations?q=国械注准20223061141&amp;tab=cert"');
 
-    // 2. 显式 ?q=国械注准20213060700&tab=cert 与无 tab 遗留链接 ?q=国械注准20213060700 均落到注册证书页签并命中记录
-    for (const sp of ["q=国械注准20213060700&tab=cert", "q=国械注准20213060700"]) {
-      const regHtml = renderToStaticMarkup(
-        <QueryClientProvider client={qc}>
-          <NuqsTestingAdapter searchParams={sp}>
-            <MemoryRouter initialEntries={[`/regulation/registrations?${sp}`]}>
-              <RegistrationsQueryPage />
-            </MemoryRouter>
-          </NuqsTestingAdapter>
-        </QueryClientProvider>,
-      );
-      expect(regHtml).toContain('data-testid="reg-directory-view"');
-      expect(regHtml).toContain('data-mode="cert"');
-      expect(regHtml).toContain('data-testid="reg-row-reg-cert-20213060700"');
-    }
+    // 2. 显式 ?q=国械注准20213060700&tab=cert 落到注册证书页签并命中记录；
+    //    无 tab 遗留链接若已纳入三通道名录（如 国械注准20213060700）留在三通道工作台，未纳入者回落至注册证书页签
+    const explicitCertHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="q=国械注准20213060700&tab=cert">
+          <MemoryRouter initialEntries={["/regulation/registrations?q=国械注准20213060700&tab=cert"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(explicitCertHtml).toContain('data-testid="reg-directory-view"');
+    expect(explicitCertHtml).toContain('data-mode="cert"');
+    expect(explicitCertHtml).toContain('data-testid="reg-row-reg-cert-20213060700"');
+
+    const regularInWorkspaceHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="q=国械注准20213060700">
+          <MemoryRouter initialEntries={["/regulation/registrations?q=国械注准20213060700"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(regularInWorkspaceHtml).toContain('data-testid="reg-channel-compare-table"');
+    expect(regularInWorkspaceHtml).toContain("磁共振成像系统");
+
+    const legacyUnmatchedCertHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="q=国械注准20233060001">
+          <MemoryRouter initialEntries={["/regulation/registrations?q=国械注准20233060001"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(legacyUnmatchedCertHtml).toContain('data-testid="reg-directory-view"');
+    expect(legacyUnmatchedCertHtml).toContain('data-mode="cert"');
 
     // 3. 空查询 /regulation/registrations 默认落到「全部」三通道视图
     const defaultHtml = renderToStaticMarkup(

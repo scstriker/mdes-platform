@@ -117,7 +117,7 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
     await expect(page).toHaveURL(/\/admin\/observations\?indicator_id=TRD-001$/);
   });
 
-  test("3. 首页左卡右文轮播可点击切换、三段式核心指标与双栏研判、旧锚点重定向及页眉搜索闭环", async ({
+  test("3. 首页左卡右文轮播可点击切换、六大指标簇实景橱窗与双栏研判、旧锚点重定向及页眉搜索闭环", async ({
     page,
   }) => {
     await page.goto("/");
@@ -131,57 +131,58 @@ test.describe("前端重构专项验收：部委智库门户、同轴范围搜�
     );
     await page.waitForLoadState("networkidle");
 
-    // 点击第 2 枚缩略图，右侧标题、摘要与链接即时切换
+    // 点击第 2 枚缩略图（第 2 期零部件供应链报告），右侧标题、摘要与链接即时切换
     const thumbRail = carousel.getByRole("group", { name: "焦点缩略图切换" });
     await expect(thumbRail.locator("button")).toHaveCount(4);
-    await thumbRail.getByRole("button", { name: /第 2 帧：创新器械专题/ }).click();
-    await expect(h1).toContainText("创新医疗器械审评提速");
-    await expect(carousel).toContainText("56 件");
-    await expect(carousel.getByRole("link", { name: /查看精选已获批案例/ })).toHaveAttribute(
+    await thumbRail.getByRole("button", { name: /第 2 帧：第 2 期零部件供应链报告/ }).click();
+    await expect(h1).toContainText("中国医疗装备关键零部件进口集中度与供应链韧性评估（2026 年第 2 期）");
+    await expect(carousel.getByRole("link", { name: /查看报告详情/ })).toHaveAttribute(
       "href",
-      "/regulation/registrations?tab=innovation&stage=approved",
+      "/reports/mdes-2026q2-customs-supply-chain-briefing",
     );
 
-    // 点击右箭头切换至第 3 帧（ECharts 注册趋势图），验证右侧标题、链接与图表渲染
+    // 点击右箭头切换至第 3 帧（5.0T 超导磁共振专题），验证右侧标题与链接
     await carousel.getByRole("button", { name: "下一帧" }).click();
-    await expect(h1).toContainText("第三类医疗器械首次注册国产占比连续五年攀升至 78.7%");
-    await expect(carousel.getByRole("link", { name: /查看注册趋势统计/ })).toHaveAttribute(
+    await expect(h1).toContainText("5.0T 超导磁共振技术原理与全流程临床监测专题");
+    await expect(carousel.getByRole("link", { name: /查看深度专题/ })).toHaveAttribute(
       "href",
-      "/statistics/STAT-REG-CLASS3-TREND?v=2026.09.1",
+      "/reports/mdes-topic-5t-mri-clinical-chain",
     );
-    await expect(carousel.getByText("国产三类首次注册占比（2021—2026 年前三季度）")).toBeVisible();
-    const regChartSvg = carousel.locator('div[role="img"] svg');
-    await expect(regChartSvg).toBeVisible();
-    await expect(regChartSvg).toContainText("境内首次注册");
-    await expect(regChartSvg).toContainText("78.7%");
 
-    // 点击第 4 枚分页指示按钮切换至海关进出口走势，并校验折线图渲染
+    // 点击第 4 枚分页指示按钮切换至医疗设备更新政策专题
     const pagination = carousel.getByRole("group", { name: "轮播分页指示" });
-    await pagination.getByRole("button", { name: /切换到第 4 帧：海关进出口走势/ }).click();
-    await expect(h1).toContainText("医疗器械贸易顺差稳步扩大");
-    await expect(carousel.getByRole("link", { name: /进入进出口贸易库/ })).toHaveAttribute("href", "/trade");
-    await expect(carousel.getByText("医疗器械季度海关进出口走势（2025—2026 年）")).toBeVisible();
-    const tradeChartSvg = carousel.locator('div[role="img"] svg');
-    await expect(tradeChartSvg).toBeVisible();
-    await expect(tradeChartSvg).toContainText("器械出口额");
-    await expect(tradeChartSvg).toContainText("器械进口额");
+    await pagination.getByRole("button", { name: /切换到第 4 帧：医疗设备更新政策专题/ }).click();
+    await expect(h1).toContainText("医疗卫生装备大规模设备更新与重点攻关任务政策专题");
+    await expect(carousel.getByRole("link", { name: /查看政策专题/ })).toHaveAttribute(
+      "href",
+      "/reports/mdes-topic-equipment-renewal-policy",
+    );
 
-    // 校验第 2 段 4 项核心监测指标与第 3 段「ITEI 研判」「权威发布」双栏
-    const kpiBand = page.locator('section[aria-label="核心监测指标"]');
-    await expect(kpiBand.locator("a")).toHaveCount(4);
-    await expect(kpiBand).toContainText("三类首次注册");
-    await expect(kpiBand).toContainText("2,402");
-    await expect(kpiBand).toContainText("获批创新器械");
-    await expect(kpiBand).toContainText("56");
-    await expect(kpiBand).toContainText("器械出口额");
-    await expect(kpiBand).toContainText("312.6");
+    // 校验第 2 段 V3.0 六大指标簇实景橱窗（可切换「一、注册准入」与「六、进出口贸易」）
+    const clusterBand = page.locator('section[aria-label="核心指标簇监测"]');
+    await expect(clusterBand).toBeVisible();
+    const clusterTabs = clusterBand.getByRole("tablist", { name: "指标簇切换" });
+    await expect(clusterTabs.getByRole("tab")).toHaveCount(6);
+    await clusterTabs.getByRole("tab", { name: /一、注册准入/ }).click();
+    await expect(clusterBand).toContainText("常规注册");
+    await expect(clusterBand).toContainText("创新审批");
+    await expect(clusterBand.getByRole("link", { name: /进入注册准入工作台/ })).toHaveAttribute(
+      "href",
+      "/regulation/registrations",
+    );
+    await clusterTabs.getByRole("tab", { name: /六、进出口贸易/ }).click();
+    await expect(clusterBand.getByRole("link", { name: /进入进出口贸易工作台/ })).toHaveAttribute(
+      "href",
+      "/trade",
+    );
 
+    // 校验第 3 段「ITEI 研判」「权威发布」双栏
     const dualBand = page.locator('section[aria-label="研判观点与权威发布"]');
     await expect(dualBand.getByRole("heading", { level: 2, name: "ITEI 研判" })).toBeVisible();
     await expect(dualBand.getByRole("heading", { level: 2, name: "权威发布" })).toBeVisible();
     await expect(dualBand.locator("ul > li")).toHaveCount(5);
-    await expect(dualBand).toContainText("苏粤京沪");
-    await expect(dualBand).toContainText("62.4%");
+    await expect(dualBand).toContainText("三通道注册审批核验样本");
+    await expect(dualBand).toContainText("海关货物出口额");
     await expect(dualBand.getByRole("link", { name: /中国高端医学影像装备运行监测与磁共振产业链专题报告/ })).toHaveAttribute(
       "href",
       "/reports/mdes-2026q3-high-end-imaging-report",

@@ -202,24 +202,26 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     await expect(unpub).toContainText("所选统计期间「2024」尚未齐备发布");
     await unpub.getByRole("button", { name: "查看 2024-01" }).click();
 
-    // (b) 贸易专题 /trade?period=2024-01：首屏默认 hs 税号表、无 aria-busy 阻塞、展开 <details> 验 releaseId、离屏 4-SVG 与图卡溯源导出
+    // (b) 贸易专题 /trade?period=2024-01：首屏公报总览（2 位小数亿美元）、展开全量海关明细查 90181100、离屏 4-SVG 与图卡溯源导出
     await expect(page).toHaveURL(/\/trade\?period=2024-01/);
     const metaBar = page.getByTestId("trade-release-meta");
-    await expect(metaBar).toContainText("2024-01");
+    await expect(metaBar).toContainText("2024年01月");
     await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
 
     const kpiStrip = page.getByLabel("进出口贸易核心指标");
-    await expect(kpiStrip).toContainText("1.1010");
-    await expect(kpiStrip).toContainText("0.8972");
-    await expect(kpiStrip).toContainText("0.2038");
-    await expect(kpiStrip).toContainText("+0.6935");
+    await expect(kpiStrip).toContainText("1.10");
+    await expect(kpiStrip).toContainText("0.90");
+    await expect(kpiStrip).toContainText("0.20");
+    await expect(kpiStrip).toContainText("0.69");
 
-    // 默认激活 8 位海关税号页签，且品类结构页签可用
-    await expect(page.getByRole("tab", { name: "8 位海关税号", selected: true })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "医疗器械品类结构", exact: true })).toBeVisible();
-    await expect(page.locator("main table")).toContainText("90181100");
-    // 首屏未滚动至图表区时，视口懒加载占位不置 aria-busy 且 ECharts 尚未初始化
-    await expect(page.locator('#trade-figures [data-slot="figure-canvas"] svg')).toHaveCount(0);
+    // 栏目 03 全量海关明细默认折叠，展开后默认激活「商品税号」页签并展示 90181100
+    const queryToggle = page.getByTestId("btn-trade-query-toggle");
+    await expect(queryToggle).toHaveAttribute("aria-expanded", "false");
+    await queryToggle.click();
+    await expect(queryToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("tab", { name: /商品税号/, selected: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /贸易伙伴/ })).toBeVisible();
+    await expect(page.locator("#trade-query-panel table")).toContainText("90181100");
     await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
 
     // 未滚动至图表区前，通过统一「导出」菜单离屏生成含全部 4 张矢量 SVG 的 A4 分析报告
@@ -256,12 +258,13 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     // 164 项税号分页前全量导出（远超每页 12 条）
     expect(filteredCsvText.trim().split(/\r?\n/).length).toBeGreaterThan(150);
 
-    // 滚动至四维图表区，验证视口懒加载初始化、11 大类横向条形图、态势研判及搜索期间零卸载/零重复 echarts.init
+    // 滚动至四维图表区，验证视口懒加载初始化、大类横向条形图、态势研判及搜索期间零卸载/零重复 echarts.init
     const categoryFig = page.locator("#fig-trade-category-share");
     await categoryFig.scrollIntoViewIfNeeded();
     await expect(page.locator("#fig-trade-category-donut")).toHaveCount(0);
-    await expect(categoryFig).toContainText("11 大类");
+    await expect(categoryFig).toContainText("医疗器械大类");
     await expect(categoryFig.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
+    await page.locator("#fig-trade-trend").scrollIntoViewIfNeeded();
     await expect(page.locator("#fig-trade-trend").locator('[data-slot="figure-canvas"] svg')).toBeVisible();
     await page.locator("#fig-trade-structure-ranking").scrollIntoViewIfNeeded();
     await expect(page.locator("#fig-trade-structure-ranking").locator('[data-slot="figure-canvas"] svg')).toBeVisible();
@@ -271,7 +274,7 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
 
     // 标记已初始化的 SVG 节点，验证输入与清空筛选词期间图表保持挂载且不触发重复 echarts.init
     await page.evaluate(() => {
-      document.querySelectorAll('#trade-figures [data-slot="figure-canvas"] svg').forEach((el, idx) => {
+      document.querySelectorAll('#fig-trade-trend [data-slot="figure-canvas"] svg').forEach((el, idx) => {
         el.setAttribute("data-e2e-chart-instance", `init-${idx}`);
       });
     });
@@ -293,35 +296,28 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     await trendFig.getByRole("button", { name: "下载" }).click();
     const [csvDownload] = await Promise.all([
       page.waitForEvent("download"),
-      trendFig.getByRole("button", { name: /导出数据\(CSV\)/ }).click(),
+      trendFig.getByRole("button", { name: /下载本图统计数据/ }).click(),
     ]);
     const exportedCsv = fs.readFileSync((await csvDownload.path())!, "utf8");
     expect(exportedCsv.startsWith("\uFEFF")).toBe(true);
     expect(exportedCsv.slice(1).includes("\uFEFF")).toBe(false);
     expect(exportedCsv).toContain(`# 发布版本=${publishedReleaseId}`);
     expect(exportedCsv).toContain("2024-01");
+    expect(exportedCsv).toContain("1.1010");
     expect(exportedCsv).toContain("0.8972");
     expect(exportedCsv).toContain("0.2038");
-    expect(exportedCsv).toContain("89723246");
-    expect(exportedCsv).toContain("20375226");
 
     await trendFig.getByRole("button", { name: "下载" }).click();
     const [svgDownload] = await Promise.all([
       page.waitForEvent("download"),
-      trendFig.getByRole("button", { name: /导出图卡\(SVG\)/ }).click(),
+      trendFig.getByRole("button", { name: /下载出版矢量图/ }).click(),
     ]);
     const exportedSvg = fs.readFileSync((await svgDownload.path())!, "utf8");
     expect(exportedSvg).toContain(publishedReleaseId);
     expect(exportedSvg).toContain("2024-01");
 
-    // 默认折叠溯源区：展开 <details id="trade-source"> 核验字典版本与 releaseId
-    const sourceDetails = page.locator("#trade-source");
-    await sourceDetails.scrollIntoViewIfNeeded();
-    await expect(sourceDetails).not.toHaveAttribute("open", "");
-    await sourceDetails.locator("summary").click();
-    await expect(sourceDetails).toHaveAttribute("open", "");
-    await expect(sourceDetails).toContainText("202601");
-    await expect(sourceDetails).toContainText(publishedReleaseId);
+    // 校验研判区正常呈现数据来源声明
+    await expect(page.getByTestId("trade-narrative-summary")).toContainText("中国海关");
 
     // (c) 38 号指标详情页 /system/38?period=2024-01 展示相同 releaseId 与相同金额
     await page.goto("/system/38?period=2024-01");
@@ -345,8 +341,8 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     await expect(page.locator("main")).toContainText(publishedReleaseId);
     await page.getByRole("link", { name: /进入进出口贸易深入筛选/ }).click();
     await expect(page).toHaveURL(/\/trade\?.*q=90181100.*#trade-query/);
-    await expect(page.locator("main table")).toContainText("90181100");
-    await expect(page.locator("main table")).toContainText("191,363,479 台");
+    await expect(page.locator("#trade-query-panel table")).toContainText("90181100");
+    await expect(page.locator("#trade-query-panel table")).toContainText("心电图记录仪");
   });
 
   test("3. 发布后实况视图无障碍检查（浅色 / 深色）：/trade、/system/38 与 38号海关向导均无 WCAG 2.1 AA 违规，390px 税号卡内展开零溢出", async ({
@@ -370,18 +366,15 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
       }
     }
 
-    // 校验实时发布态 /trade 在 390px 窄屏下税号卡内展开详情且零横向溢出
+    // 校验实时发布态 /trade 在 390px 窄屏下展开税号明细且零横向溢出
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/trade?period=2024-01");
     await expect(page.getByTestId("trade-release-meta")).toBeVisible();
-    const detailBtn = page.getByRole("button", { name: /查看税号 90181100/ });
-    await expect(detailBtn).toBeVisible();
-    const mobileDetailId = await detailBtn.getAttribute("aria-controls");
-    expect(mobileDetailId).toMatch(/-mobile-detail-90181100$/);
-    await detailBtn.click();
-    const detailPanel = page.locator(`#${mobileDetailId}`);
-    await expect(detailPanel).toBeVisible();
-    await expect(detailPanel).toContainText("前三位进口来源");
+    await page.getByTestId("btn-trade-query-toggle").click();
+    const queryPanel = page.locator("#trade-query-panel");
+    await expect(queryPanel).toBeVisible();
+    await expect(queryPanel).toContainText("90181100");
+    await expect(queryPanel).toContainText("心电图记录仪");
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });

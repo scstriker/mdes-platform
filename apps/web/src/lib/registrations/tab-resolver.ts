@@ -1,6 +1,9 @@
 export type RegTabKey = "all" | "regular" | "innovation" | "priority" | "cert" | "guideline";
 
 export type ResolveRegistrationTabOptions = {
+  /** 校验三通道（常规 / 创新 / 优先）注册审批名录中是否存在该证号 */
+  hasReviewMatch?: (regNo: string) => boolean;
+  /** @deprecated 兼容旧调用方，等价于 hasReviewMatch */
   hasInnovationSeedMatch?: (regNo: string) => boolean;
   isValidRegNo?: (q: string) => boolean;
 };
@@ -43,7 +46,8 @@ export function resolveRegistrationTab(
 
   // 3. 注册证号回退（兼容无 tab 历史证书深链，不影响顶栏归属）
   const q = sp.get("q")?.trim() ?? "";
-  if (q && opts?.isValidRegNo?.(q) && !opts.hasInnovationSeedMatch?.(q)) {
+  const matchedInWorkspace = Boolean(opts?.hasReviewMatch?.(q) || opts?.hasInnovationSeedMatch?.(q));
+  if (q && opts?.isValidRegNo?.(q) && !matchedInWorkspace) {
     return "cert";
   }
 

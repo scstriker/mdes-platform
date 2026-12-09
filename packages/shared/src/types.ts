@@ -204,6 +204,8 @@ export type TradeTrendPoint = {
   balanceUsd: number;
   importYoyPct: number | null;
   exportYoyPct: number | null;
+  /** 按同组可比 HS8 税号计算的月度进出口总额同比（旧快照缺省时为 undefined） */
+  totalYoyPct?: number | null;
   isPartial: boolean;
 };
 

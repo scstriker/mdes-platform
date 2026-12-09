@@ -36,7 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useRegSpecialReviews, useRegSummary } from "@/lib/api";
+import { api, useRegSpecialReviews, useRegSummary, type RegSpecialReviewQuery } from "@/lib/api";
 import { resolveRegistrationTab, type RegTabKey } from "@/lib/registrations/tab-resolver";
 import { cn } from "@/lib/utils";
 import {
@@ -286,6 +286,34 @@ function parsePositivePage(raw: string): number {
   return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
 }
 
+const EXPORT_FETCH_PAGE_SIZE = 200;
+const EXPORT_MAX_PAGES = 100;
+
+async function fetchAllRegSpecialReviews(
+  query: Omit<RegSpecialReviewQuery, "limit" | "offset">,
+  fallback: readonly RegSpecialReviewListItem[],
+): Promise<RegSpecialReviewListItem[]> {
+  try {
+    const collected: RegSpecialReviewListItem[] = [];
+    let offset = 0;
+    for (let page = 0; page < EXPORT_MAX_PAGES; page += 1) {
+      const resp = await api.regSpecialReviews({
+        ...query,
+        limit: EXPORT_FETCH_PAGE_SIZE,
+        offset,
+      });
+      collected.push(...resp.items);
+      if (collected.length >= resp.total || resp.items.length === 0) {
+        break;
+      }
+      offset += resp.items.length;
+    }
+    return collected;
+  } catch {
+    return [...fallback];
+  }
+}
+
 function stageDotClass(stage: RegReviewStage): string {
   switch (stage) {
     case "approved":
@@ -316,7 +344,7 @@ export default function RegistrationsQueryPage() {
     if (routingParams.q) sp.set("q", routingParams.q);
     return resolveRegistrationTab(sp, {
       isValidRegNo: (val) => normalizeRegNo(val).ok,
-      hasInnovationSeedMatch: (val) => buildSeedReviewListItems({ channel: "innovation", q: val }).length > 0,
+      hasReviewMatch: (val) => buildSeedReviewListItems({ channel: "all", q: val }).length > 0,
     });
   }, [routingParams.tab, routingParams.subkind, routingParams.channel, routingParams.id, routingParams.q]);
 
@@ -384,9 +412,14 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
         debounceTimerRef.current = null;
       }
       const trimmed = nextRaw.trim();
-      void setParams({ q: trimmed ? nextRaw : null, page: null });
+      const preserveAllTab = activeChannel === "all" && !tabParam && Boolean(trimmed);
+      void setParams({
+        ...(preserveAllTab ? { tab: "all" } : {}),
+        q: trimmed ? nextRaw : null,
+        page: null,
+      });
     },
-    [setParams],
+    [activeChannel, tabParam, setParams],
   );
 
   const handleQueryInputChange = useCallback(
@@ -398,12 +431,17 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
         void setParams({ q: null, page: null });
         return;
       }
+      const preserveAllTab = activeChannel === "all" && !tabParam;
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
-        void setParams({ q: nextValue, page: null });
+        void setParams({
+          ...(preserveAllTab ? { tab: "all" } : {}),
+          q: nextValue,
+          page: null,
+        });
       }, 180);
     },
-    [setParams],
+    [activeChannel, tabParam, setParams],
   );
 
   // 顶部「导出」与栏目 02「下载简报」下拉菜单
@@ -772,6 +810,70 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
     { key: "priority", label: "优先审批", count: summary.priority.total },
   ];
 
+  const handleExportChannelReport = useCallback(async () => {
+    setExportOpen(false);
+    setBriefingMenuOpen(false);
+    const data = channelAllQuery.data;
+    if (!data || data.items.length >= data.total) {
+      exportRegReportHtml(activeChannel, allChannelItems, scopeNotice);
+      return;
+    }
+    const allRows = await fetchAllRegSpecialReviews({ channel: apiChannelParam }, allChannelItems);
+    exportRegReportHtml(activeChannel, allRows, scopeNotice);
+  }, [activeChannel, allChannelItems, apiChannelParam, channelAllQuery.data, scopeNotice]);
+
+  const handleExportFilteredCsv = useCallback(async () => {
+    setExportOpen(false);
+    const listData = listSpecialQuery.data;
+    if (!listData) {
+      exportRegItemsCsv(activeChannelLabel, seedSpecialMatches, scopeNotice, hasSpecialQueryFilter);
+      return;
+    }
+    if (
+      !hasSpecialQueryFilter &&
+      channelAllQuery.data &&
+      channelAllQuery.data.items.length >= channelAllQuery.data.total
+    ) {
+      exportRegItemsCsv(activeChannelLabel, channelAllQuery.data.items, scopeNotice, false);
+      return;
+    }
+    if (currentOffset === 0 && listData.items.length >= listData.total) {
+      exportRegItemsCsv(activeChannelLabel, listData.items, scopeNotice, hasSpecialQueryFilter);
+      return;
+    }
+    const allRows = await fetchAllRegSpecialReviews(
+      {
+        channel: apiChannelParam,
+        stage: stageFilter,
+        category: categoryParam || undefined,
+        region: regionParam || undefined,
+        apply_year: applyYearFilter,
+        approval_year: approvalYearFilter,
+        has_review_report: hasReportOnly ? true : undefined,
+        q: q.trim() || undefined,
+      },
+      specialItems,
+    );
+    exportRegItemsCsv(activeChannelLabel, allRows, scopeNotice, hasSpecialQueryFilter);
+  }, [
+    activeChannelLabel,
+    apiChannelParam,
+    applyYearFilter,
+    approvalYearFilter,
+    categoryParam,
+    channelAllQuery.data,
+    currentOffset,
+    hasReportOnly,
+    hasSpecialQueryFilter,
+    listSpecialQuery.data,
+    q,
+    regionParam,
+    scopeNotice,
+    seedSpecialMatches,
+    specialItems,
+    stageFilter,
+  ]);
+
   return (
     <div className="w-full">
       {/* 顶部白底区：单行紧凑刊头 + 三通道注册审批制度与进展对照三线表 */}
@@ -821,8 +923,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           type="button"
                           data-testid="btn-export-reg-report"
                           onClick={() => {
-                            setExportOpen(false);
-                            exportRegReportHtml(activeChannel, allChannelItems, scopeNotice);
+                            void handleExportChannelReport();
                           }}
                           className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                         >
@@ -840,11 +941,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           type="button"
                           data-testid="btn-export-reg-items-csv"
                           onClick={() => {
-                            setExportOpen(false);
-                            const exportRows = !hasSpecialQueryFilter && allChannelItems.length >= specialItems.length
-                              ? allChannelItems
-                              : specialItems;
-                            exportRegItemsCsv(activeChannelLabel, exportRows, scopeNotice, hasSpecialQueryFilter);
+                            void handleExportFilteredCsv();
                           }}
                           className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                         >
@@ -1668,8 +1765,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       <button
                         type="button"
                         onClick={() => {
-                          setBriefingMenuOpen(false);
-                          exportRegReportHtml(activeChannel, allChannelItems, scopeNotice);
+                          void handleExportChannelReport();
                         }}
                         className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                       >

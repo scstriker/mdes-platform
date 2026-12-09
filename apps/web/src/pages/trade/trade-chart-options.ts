@@ -110,6 +110,7 @@ export function buildMonthlyTrendWithGrowth(
               balanceUsd: snap.totals.balanceUsd,
               importYoyPct: snap.totals.importYoyPct,
               exportYoyPct: snap.totals.exportYoyPct,
+              totalYoyPct: snap.totals.totalYoyPct,
               isPartial: false,
             },
           ]
@@ -123,9 +124,13 @@ export function buildMonthlyTrendWithGrowth(
     const isConsecutive = currYm !== null && prevYm !== null && currYm - prevYm === 1;
 
     const totalYoyPct =
-      pt.period === snap.period && snap.totals.totalYoyPct !== null
-        ? snap.totals.totalYoyPct
-        : deriveTotalYoyPct(pt.exportUsd, pt.importUsd, pt.exportYoyPct, pt.importYoyPct);
+      pt.totalYoyPct !== undefined
+        ? typeof pt.totalYoyPct === "number" && Number.isFinite(pt.totalYoyPct)
+          ? pt.totalYoyPct
+          : null
+        : pt.period === snap.period && snap.totals.totalYoyPct !== null
+          ? snap.totals.totalYoyPct
+          : deriveTotalYoyPct(pt.exportUsd, pt.importUsd, pt.exportYoyPct, pt.importYoyPct);
 
     return {
       period: pt.period,
