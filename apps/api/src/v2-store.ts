@@ -748,18 +748,31 @@ export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
         statistic_id: s.statistic_id,
         version: s.version,
       }));
-      const missing = await db
-        .prepare(
-          `SELECT COUNT(*) AS cnt
-           FROM json_each(?1) j
-           LEFT JOIN statistic_version v
-             ON v.statistic_id = json_extract(j.value, '$.statistic_id')
-            AND v.version = json_extract(j.value, '$.version')
-           WHERE v.version IS NULL`,
-        )
-        .bind(JSON.stringify(expectedVersions))
-        .first<{ cnt: number }>();
-      if (!missing || missing.cnt > 0) {
+      const expectedCatalogIds = V2_SEED_CATALOG_RECORDS.map((r) => r.id);
+      const [missingStats, missingCatalog] = await Promise.all([
+        db
+          .prepare(
+            `SELECT COUNT(*) AS cnt
+             FROM json_each(?1) j
+             LEFT JOIN statistic_version v
+               ON v.statistic_id = json_extract(j.value, '$.statistic_id')
+              AND v.version = json_extract(j.value, '$.version')
+             WHERE v.version IS NULL`,
+          )
+          .bind(JSON.stringify(expectedVersions))
+          .first<{ cnt: number }>(),
+        db
+          .prepare(
+            `SELECT COUNT(*) AS cnt
+             FROM json_each(?1) j
+             LEFT JOIN catalog_record c
+               ON c.id = j.value
+             WHERE c.id IS NULL`,
+          )
+          .bind(JSON.stringify(expectedCatalogIds))
+          .first<{ cnt: number }>(),
+      ]);
+      if (!missingStats || missingStats.cnt > 0 || !missingCatalog || missingCatalog.cnt > 0) {
         await seedV2PortalData(db);
       }
     })().catch((err) => {

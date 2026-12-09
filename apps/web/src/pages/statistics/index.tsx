@@ -30,6 +30,8 @@ const V3_SEQ_OPTIONS = SYSTEM_INDICATORS.map((ind) => ({
   label: `${ind.seq} ${ind.name}`,
 }));
 
+const INDICATOR_BY_SEQ = new Map(SYSTEM_INDICATORS.map((ind) => [ind.seq, ind]));
+
 function formatStatListKpi(headlineValue: string, unit: string): string {
   if (headlineValue.endsWith("%")) return headlineValue;
   if (unit === "%") return `${headlineValue}%`;
@@ -202,6 +204,10 @@ export default function StatisticsLibraryPage() {
               .filter(Boolean)
               .join(" · ");
 
+            const traceableIndicators = (item.v3_seqs ?? [])
+              .map((seq) => INDICATOR_BY_SEQ.get(seq))
+              .filter((ind): ind is NonNullable<typeof ind> => Boolean(ind));
+
             return (
               <li
                 key={item.statistic_id}
@@ -220,6 +226,30 @@ export default function StatisticsLibraryPage() {
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 caption text-ink-muted">
                     <span>{metaText}</span>
+                    {traceableIndicators.length > 0 && (
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span aria-hidden="true">·</span>
+                        <span>指标回溯：</span>
+                        {traceableIndicators.map((ind, idx) => (
+                          <span key={ind.seq} className="inline-flex items-center gap-1">
+                            {idx > 0 && <span aria-hidden="true">/</span>}
+                            <Link
+                              to={ind.subpageHref}
+                              className="text-ink hover:text-brand-navy hover:underline focus-ring"
+                            >
+                              {ind.level1}
+                            </Link>
+                            <span aria-hidden="true">›</span>
+                            <Link
+                              to={`/system/${ind.seq}`}
+                              className="text-link hover:underline focus-ring"
+                            >
+                              {ind.seq} {ind.name}
+                            </Link>
+                          </span>
+                        ))}
+                      </span>
+                    )}
                     {item.has_methodology_break ? (
                       <Tag size="sm" tone="warning">
                         含口径断点

@@ -520,6 +520,39 @@ export default function StatisticDetailPage() {
         </div>
 
         <p className="body text-ink">{stat.insight}</p>
+
+        {v3Indicators.length > 0 && (
+          <div
+            data-testid="stat-indicator-traceability"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border pt-3 caption text-ink-muted"
+          >
+            <span className="font-semibold text-brand-navy">指标回溯：</span>
+            {v3Indicators.map((ind, idx) => (
+              <span key={ind.seq} className="inline-flex flex-wrap items-center gap-1">
+                {idx > 0 && (
+                  <span aria-hidden="true" className="mr-1 text-border-strong">
+                    ｜
+                  </span>
+                )}
+                <Link
+                  to={ind.subpageHref}
+                  className="font-semibold text-ink transition-colors hover:text-brand-navy hover:underline focus-ring"
+                >
+                  {ind.level1}
+                </Link>
+                <span aria-hidden="true" className="text-ink-muted">
+                  ›
+                </span>
+                <Link
+                  to={`/system/${ind.seq}`}
+                  className="text-link transition-colors hover:underline focus-ring"
+                >
+                  {ind.seq} {ind.name}
+                </Link>
+              </span>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* 3 & 4. 工具栏与纯画布/数据表（紧凑分组，避免状态提示导致画布跳动） */}

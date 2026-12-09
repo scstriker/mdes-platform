@@ -14,7 +14,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 阶段 1 | 进出口贸易（`/trade`） | `MVP-TRD-NN` | 27 | 已完成 | `npm test` 全绿 + `npm run build` 通过 | `0703e6a` |
 | 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 15 | 已完成 | `npm test` + `npm run build` + 实机核验通过 | `e30ae7f` + `MVP-REG-15` |
-| 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 0 | 待开始 | 待执行 | — |
+| 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 9 | 已完成 | `npm test` 全绿 + `npm run build` + 实机核验通过 | 阶段 3 收口提交 |
 | 阶段 4 | Banner、搜索等其他（顶栏 / 抽屉 / 搜索 / 页脚） | `MVP-BNR-NN` / `MVP-SRCH-NN` | 0 | 待开始 | 待执行 | — |
 
 ---
@@ -558,7 +558,116 @@
 
 ## 四、阶段 3：首页（`/` · `MVP-HOME-NN`）
 
-_待阶段 2 收口后开始…_
+### `MVP-HOME-01`　全页清除模拟与虚构数字，轮播与研判全面直连真实海关及三通道注册样本
+
+- **所属页面与位置**：`/` 内容模型（[issue.ts](../apps/web/src/content/issue.ts)）与首屏第 1 段焦点图文轮播（[hero-carousel.tsx](../apps/web/src/components/layout/hero-carousel.tsx)）
+- **修改意图**：落实阶段 3「零虚构数据、平实政务公报语气、轮播架构保留但替换真实内容」共识，彻底消灭旧版硬编码模拟数（季度贸易 `312.6 / 268.4` 亿美元、三类注册 `2,402 件 / 78.7%`、创新 `56 件 / 73 件`、苏粤京沪 `62.4%` 及「4 大类 CR3>70%」），避免首页与 `/trade`、`/regulation/registrations` 真源打架。
+- **改前状态**：`HeroCarousel` 与 `ISSUE` 完全静态写死旧模拟数，且第 2 帧用「件」量词将模拟数 `56 件` 链向 41 项三通道样本页。
+- **改后方案**：
+  - 保留现有 7:5 轮播骨架、缩略图轨道、左右切换与分页控制不变；
+  - `buildHeroSlides` 与 `buildHomepageInsights` 实时接收 `useTradeOverview()` 与 `useRegSummary()` / `useRegSpecialReviews()` 真源数据：第 2 帧实时呈现三通道 41 项核验进展（严守已获批用「个」、在途用「项」、审评报告用「份」），第 3 帧改绘三通道真实阶段对比柱图，第 4 帧改绘 `2022—2025` 完整年度海关进出口真实折线图（1 位小数点标不加千分位）；离线/空库态诚实提示未导入快照，绝不回退模拟数。
+- **涉及文件**：`apps/web/src/content/issue.ts`、`apps/web/src/components/layout/hero-carousel.tsx`、`apps/web/src/pages/overview/index.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-02`　彻底废除第 2 段 4 格 AI Slop KPI 卡片，重构为 V3.0 六大指标簇联动 7:5 左图右文实景橱窗
+
+- **所属页面与位置**：`/` 第 2 段核心监测区（新建 [cluster-showcase.tsx](../apps/web/src/pages/overview/cluster-showcase.tsx)）
+- **修改意图**：根治旧版 4 格「大数字 + 旁挂单位 + 箭头同比 + Sparkline」AI Slop 卡片造成的多字体混排与过度精简含义不清，同时以醒目的图文并茂形式关联 V3.0 六大一级指标簇并保持全页 7:5 纵轴对齐。
+- **改前状态**：4 列平铺断言式 KPI 卡片（`numeral-lg` + `Sparkline` + `ArrowIcon`），塞入 5 种字号样式且数字全为模拟数。
+- **改后方案**：
+  - 白底通栏 `border-t-2 border-t-brand-navy` 内置单行 V3.0 六大指标簇切换条（`一、注册准入` 至 `六、进出口贸易`），默认激活 **`六、进出口贸易`**；
+  - **`六、进出口贸易`**：左 7 列实时绘制本年度（`2026年1—10月`）中国海关月度进出口真实折线图（1 位小数点标、悬停显示 2 位小数总额/出口/进口/顺差），右 5 列为一段平实客观的政务统计公报话与 `/trade` 直达入口；
+  - **`一、注册准入`**：左 7 列呈现精简三通道对照三线表（常规/创新/优先 × 已获批个/附报告份/审评中项/公示中项，不适用列示 `—`）+ 3 款本地核验获批装备实拍图（5.0T `uMR Jupiter`、博睿康植入式脑机接口、微创图迈 `MT-1000`，点击直达对应右侧审评档案抽屉），右 5 列为一段平实政务公报话与 `/regulation/registrations` 直达入口；
+  - **其余 4 个指标簇**（产品、企业机构、政策监管、知产标准）：点击后诚实展示「正在建设」与对应指标规划范围及基础目录轻链，绝不编造假数。
+- **涉及文件**：`apps/web/src/pages/overview/cluster-showcase.tsx`、`apps/web/src/pages/overview/index.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-03`　重构第 3 段 7:5 双栏（ITEI 研判 ｜ 权威发布）消除多字体混排与断言式语气
+
+- **所属页面与位置**：`/` 第 3 段双栏（[overview/index.tsx](../apps/web/src/pages/overview/index.tsx)）
+- **修改意图**：响应实机批注「权威发布卡片排版混乱、禁止多种字体混合排版」，去除叠字封面小图、红蓝圆点与彩色胶囊混排，并确保研判与报告摘要语言客观平实。
+- **改前状态**：左栏混排红/蓝方块 + `Tag` 胶囊 + 截断链接；右栏 `ReportCoverThumb` 叠字封面图旁混排粗蓝期次、灰点、灰日期、蓝标题、灰截断正文共 4–5 种视觉样式，且第 2 期摘要引用模拟「四大品类 CR3>70%」。
+- **改后方案**：
+  - 左栏 `ITEI 研判` 收敛为 2 档字号（左侧固定宽 `13px` 品牌蓝领域简标 + 右侧 `15px` 平实事实链接），5 条内容实时对齐海关与三通道真实样本；
+  - 右栏 `权威发布` 移除叠字封面小图与顶部杂乱元信息行，每篇报告仅保留 2 档字号：`15px` 报告标题 + `13px` `YYYY-MM-DD · 客观精炼摘要`（剔除模拟 CR3 断言），视觉整齐克制。
+- **涉及文件**：`apps/web/src/pages/overview/index.tsx`、`apps/web/src/content/issue.ts`、`apps/web/tests/research-pages-minimal.test.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-04`　首屏轮播彻底与 Band 2 去重，重编为「2 篇权威发布 + 2 个深度专题」并清理封面叠字层级
+
+- **所属页面与位置**：`/` 首屏第 1 段焦点图文轮播（[issue.ts](../apps/web/src/content/issue.ts)、[hero-carousel.tsx](../apps/web/src/components/layout/hero-carousel.tsx)）
+- **修改意图**：响应实机批注（第 3 帧三通道柱图与下方重复应换权威发布、第 4 帧海关折线图应换专题内容、封面顶部 `ITEI · 期号 · 日期` 行非必须且外框排版杂乱），使首屏与 Band 2 监测区职责彻底分离。
+- **改前状态**：第 2/3/4 帧与 Band 2 注册准入及进出口贸易数据高度重叠；深蓝几何底图上再套一层半透明方框，内堆顶部期号行 + 主标题 + 亮蓝短线 + 机构落款 4 层样式。
+- **改后方案**：
+  - 4 帧全面重编为 **2 篇权威发布 + 2 个深度专题**：帧 1 第 3 期磁共振产业链报告、帧 2 第 2 期关键零部件供应链评估报告、帧 3 `5.0T` 超导磁共振（`uMR Jupiter`）全链路监测专题、帧 4 国发〔2024〕7 号医疗设备更新与重点攻关政策专题；
+  - 封面采用极简方案 A：彻底移除半透明方框、顶部期号行与亮蓝装饰短线；几何封面帧（帧 1/2/4）直接在左侧深蓝留白区排「两行纯白主标题 + 机构落款」两层；临床实景图帧（帧 3）保持纯图零叠字。
+- **涉及文件**：`apps/web/src/content/issue.ts`、`apps/web/src/components/layout/hero-carousel.tsx`、`apps/web/src/pages/overview/index.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-05`　Band 2 六大数据簇状态标签极简化为「已上线 / 正在建设」
+
+- **所属页面与位置**：`/` 第 2 段顶部六大指标簇切换条（[cluster-showcase.tsx](../apps/web/src/pages/overview/cluster-showcase.tsx)）
+- **修改意图**：响应实机批注「`三通道实采`、`海关月度实采` 无意义」，消除内部采数术语，使 6 个标签状态一目了然。
+- **改前状态**：已上线两簇标注内部工程词「三通道实采」「海关月度实采」。
+- **改后方案**：已上线的「一、注册准入」与「六、进出口贸易」统一标 **`已上线`**，其余四个规划指标簇保持 **`正在建设`**，六格对齐清爽无噪音。
+- **涉及文件**：`apps/web/src/pages/overview/cluster-showcase.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-06`　Band 2「一、注册准入」左侧去臃肿，实现三通道表格行联动无框实拍图与平滑动效
+
+- **所属页面与位置**：`/` 第 2 段「一、注册准入」面板左侧 7 列（[cluster-showcase.tsx](../apps/web/src/pages/overview/cluster-showcase.tsx)、[itei-utilities.css](../apps/web/src/styles/itei-utilities.css)）
+- **修改意图**：响应实机批注「左侧太臃肿，考虑使用动画效果」「去掉 `创新已获批 · 上海联影` 副字，点击表格中创新/优先/常规行联动展示对应通道 3 款实拍图 + 名称」。
+- **改前状态**：表格固定显示创新通道 3 张带外边框与灰底大盒子（`h-24`）的卡片，卡片底部含两行字（产品名 + `创新已获批 · 企业名`），总高度远超右侧正文。
+- **改后方案**：
+  - 保留上方完整三线表不撕裂，三行（常规注册 / 创新审批 / 优先审批）均支持点击选中高亮（左侧 2px 藏青指示线 + 浅灰行底，默认选中创新审批）；
+  - 下方改为无边框、无灰底盒的矮版 3 列图条（白底 `h-16` 实拍图 + 单行 13px 产品名，彻底删除通道与企业副字），三条通道分别联动展示 3 款本地核验已获批实拍品种（常规：`uMR 880` / `Resona I9` / 基因测序仪；创新：`uMR Jupiter` / 博睿康脑机接口 / 图迈 `MT-1000`；优先：全自动 PCR / `Spin MRI` / 经导管主动脉瓣膜）；
+  - 在 `itei-utilities.css` 新增克制的 180ms 淡入轻上滑动效 `@utility animate-panel-reveal`（遵循 `prefers-reduced-motion` 全局降级），整体高度压齐右侧 5 列正文与贸易折线图。
+- **涉及文件**：`apps/web/src/pages/overview/cluster-showcase.tsx`、`apps/web/src/styles/itei-utilities.css`、`apps/web/tests/research-pages-minimal.test.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-07`　首屏 4 帧视觉封面全量统一为「左深蓝标题封面 + 右实景主题图」并收紧文案细节
+
+- **所属页面与位置**：`/` 首屏 4 帧轮播（[issue.ts](../apps/web/src/content/issue.ts)、[hero-carousel.tsx](../apps/web/src/components/layout/hero-carousel.tsx)）与 Band 2 标签/贸易导语（[cluster-showcase.tsx](../apps/web/src/pages/overview/cluster-showcase.tsx)）
+- **修改意图**：响应实机 5 条细调批注——帧 1、帧 2 抽象几何图缺具象配图、帧 3 临床实景图缺少统一标题封面、帧 4 封面标题过长断词、Band 2 第 5 簇改名「五、知识产权」、贸易导语开头精简为「依据中国海关医疗器械税号统计」。
+- **改前状态**：帧 1/2 为纯几何背景，帧 3 为全幅白灰实景无标题封面，帧 4 `title-section` 24px 在半幅深蓝区折成 4 行断词；Band 2 第 5 簇显示「五、知产标准」，贸易导语写「依据中国海关 164 项 8 位医疗器械税号月度统计」。
+- **改后方案**：
+  - 新生成并压缩 3 张 `960×540` WebP 统一对开建筑实景封面图（`hero-report-q3-mri.webp` 磁共振研发实景、`hero-report-q2-supply.webp` 球管/超导线圈/光学传感器洁净实验室实景、`hero-topic-5t-mri.webp` 三甲医院磁共振检查室实景），与 `hero-medtech-focus.webp` 构成全套 4 帧一致的「左 50% 深蓝墙面 + 右 50% 主题实景」视觉体系；
+  - 四帧左侧统一用 `title-sub`（20px）精炼两行标题（每行 8–10 字，绝不拆词断行）+ 机构落款两层排版；
+  - Band 2 第 5 簇更名为 **`五、知识产权`**；进出口贸易导语开头及图底来源精简为 **`依据中国海关医疗器械税号统计`** / **`数据来源：中国海关医疗器械税号统计`**。
+- **涉及文件**：`apps/web/src/assets/visuals/hero-report-q3-mri.webp`、`hero-report-q2-supply.webp`、`hero-topic-5t-mri.webp`、`apps/web/src/content/issue.ts`、`apps/web/src/components/layout/hero-carousel.tsx`、`apps/web/src/pages/overview/cluster-showcase.tsx`、`apps/web/tests/research-pages-minimal.test.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-08`　Band 2「一、注册准入」左侧去表格化：顶部 3 通道分段切换条 + 下方纯白底大幅通透实拍图
+
+- **所属页面与位置**：`/` 第 2 段「一、注册准入」面板左侧 7 列（[cluster-showcase.tsx](../apps/web/src/pages/overview/cluster-showcase.tsx)）
+- **修改意图**：响应实机批注「在纵向分布上，图片要大、表格要少甚至不要表格，只需要能表现出常规注册 14、创新审批 9、优先审批 3 即可；同时要有明显可点击的地方切换图片」。
+- **改前状态**：左侧上部 5 列 4 行统计表占去一半高度，将下方 3 张产品图压缩至 `64px` 矮图，且表格行点击交互提示不够直觉。
+- **改后方案**：
+  - 彻底移除左侧统计表，顶部改用单行（`36px` 高）3 等分直角分段切换条（`常规注册 14 个` ｜ `创新审批 9 个` ｜ `优先审批 3 个`，激活项采用深蓝实底白字强高亮，点击交互一目了然）；
+  - 下方采用全白底无外框通透展台，将 80% 以上纵向高度留给 3 列大尺幅实拍器械图（图高由 `64px` 放大至 `176px`）+ 单行 `14px` 产品名称，点击顶部三枚通道按钮即触发 `180ms` 平滑淡入切换。
+- **涉及文件**：`apps/web/src/pages/overview/cluster-showcase.tsx`、`apps/web/tests/research-pages-minimal.test.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
+
+### `MVP-HOME-09`　理顺整站三层跳转架构（指标库 → 统计成果简报 → 权威发布专题）并补齐统计成果指标簇回溯栏
+
+- **所属页面与位置**：`/` 首屏轮播与 Band 3 双栏（[issue.ts](../apps/web/src/content/issue.ts)、[overview/index.tsx](../apps/web/src/pages/overview/index.tsx)）、共享研究报告库（[v2-seed.ts](../packages/shared/src/v2-seed.ts)）、后端目录增量补种（[v2-store.ts](../apps/api/src/v2-store.ts)）及统计成果库（[statistics/index.tsx](../apps/web/src/pages/statistics/index.tsx)、[statistic-detail/index.tsx](../apps/web/src/pages/statistic-detail/index.tsx)）
+- **修改意图**：落实「第一层指标库 → 第二层 ITEI 研判（统计成果库自动简报）→ 第三层权威发布（深入调研的研究报告与专题）」三层信息架构，解决原先首屏帧 3/4 误跳第一层、ITEI 研判右上角误跳第三层 `/reports`、以及统计成果简报缺少常显指标簇回溯链路的问题。
+- **改前状态**：首屏帧 3 跳 `/products/umr-jupiter`、帧 4 跳 `/policies`；`ITEI 研判` 右上角跳 `/reports#fig-reports-briefings` 且 5 条多直跳第一层工作台；`/statistics/:id` 的 V3.0 指标关联折叠在页底 `<details>` 中且未直连所属指标簇。
+- **改后方案**：
+  - **第三层（权威发布）**：由独立撰稿子代理在 `v2-seed.ts` 新增 2 篇真实可核验深度专题报告（`mdes-topic-5t-mri-clinical-chain`、`mdes-topic-equipment-renewal-policy`，每章均精确锁定已存在版本统计快照并向下关联实体/政策/标准）；首屏 4 帧全部指向 `/reports/:slug`；首页右栏「权威发布」展示全部 4 篇深度报告与专题（单行精炼摘要对齐左栏 5 条高度）；后端 `ensureV2SeededOnce` 同步新增目录缺失检测以确保本地库自动增量入库；
+  - **第二层（ITEI 研判 = 统计成果库）**：首页左栏「ITEI 研判」右上角改称 **`进入统计成果库 »`**（`/statistics`），5 条全部严格指向 `/statistics/:id` 单项统计成果页（`STAT-TRD-OVERALL-ANNUAL`、`STAT-GROWTH-MEDTECH-YOY`、`STAT-REG-CLASS3-TREND`、`STAT-MKT-MRI-PROCUREMENT`、`STAT-ENT-IMAGING-BENCHMARK`），不再跨层直跳第一层；
+  - **指标簇与具体指标回溯**：在 `/statistics/:id` 页头核心结论下方及 `/statistics` 列表行内新增常显 **`指标回溯`** 链路（`指标簇工作台链接 › 具体指标序号与名称 /system/:seq`），完整闭合「权威发布 → 统计成果简报 → 指标簇具体指标」三层溯源链路。
+- **涉及文件**：`packages/shared/src/v2-seed.ts`、`apps/api/src/v2-store.ts`、`apps/web/src/content/issue.ts`、`apps/web/src/pages/overview/index.tsx`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/tests/research-pages-minimal.test.tsx`
+- **验收状态**：已通过全仓库测试、构建与实机全链路核验
+- **所属方向 Commit SHA**：阶段 3 收口提交
 
 ---
 

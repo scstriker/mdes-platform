@@ -118,6 +118,22 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* 克制的数据面板/代表品种切换淡入微动效（180ms，遵循 prefers-reduced-motion 全局降级） */
+@keyframes itei-panel-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-panel-reveal {
+  animation: itei-panel-reveal 180ms ease-out both;
+}
+
 /* 窄屏内容区给底部 TabBar 让位：TabBar 高 56px + 安全区 */
 @utility pb-tabbar {
   padding-bottom: calc(var(--header-height) + env(safe-area-inset-bottom));
