@@ -4,6 +4,8 @@ import {
   normalizeAliasKey,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_IDS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
@@ -11,6 +13,8 @@ import {
   type CatalogRecord,
   type Statistic,
   type StatisticListItem,
+  type StatisticOutputForm,
+  type StatisticProvenanceTier,
   type UnifiedSearchHit,
 } from "@mdes/shared";
 import { parseJson } from "./db";
@@ -233,7 +237,8 @@ export function seedV2Statements(): string[] {
   const catalogFtsEntries: FtsEntryInput[] = [];
   const statFtsEntries: Array<{ stat: Statistic; fts: FtsEntryInput }> = [];
 
-  for (const stat of V2_SEED_STATISTICS) {
+  const retiredIdSet = new Set(V2_RETIRED_STATISTIC_IDS);
+  for (const stat of [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS]) {
     const item = toStatisticListItem(stat, stat.version);
     const payloadStr = JSON.stringify(stat);
     const statDefValues = [
@@ -273,8 +278,14 @@ export function seedV2Statements(): string[] {
         `WHERE (excluded.published_at > statistic_def.published_at OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)) ` +
         `AND EXISTS (SELECT 1 FROM statistic_version sv WHERE sv.statistic_id = excluded.statistic_id AND sv.version = excluded.latest_version AND sv.content_hash = excluded.latest_hash)`,
     );
-    statFtsEntries.push({ stat, fts: statisticToFtsEntry(stat) });
+    if (!retiredIdSet.has(stat.statistic_id)) {
+      statFtsEntries.push({ stat, fts: statisticToFtsEntry(stat) });
+    }
   }
+
+  out.push(
+    `DELETE FROM search_fts WHERE entry_group = 'statistics' AND entry_id IN (${V2_RETIRED_STATISTIC_IDS.map((id) => sqlLit(id)).join(", ")})`,
+  );
 
   for (const hist of V2_HISTORICAL_STATISTIC_VERSIONS) {
     out.push(
@@ -383,13 +394,17 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
   const catalogFtsEntries: FtsEntryInput[] = [];
   const statFtsPayload: Array<FtsEntryInput & { version: string; content_hash: string }> = [];
 
-  const statDefPayload = V2_SEED_STATISTICS.map((stat) => {
+  const retiredIdSet = new Set(V2_RETIRED_STATISTIC_IDS);
+  const allSeedDefs = [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS];
+  const statDefPayload = allSeedDefs.map((stat) => {
     const item = toStatisticListItem(stat, stat.version);
-    statFtsPayload.push({
-      ...statisticToFtsEntry(stat),
-      version: stat.version,
-      content_hash: stat.content_hash,
-    });
+    if (!retiredIdSet.has(stat.statistic_id)) {
+      statFtsPayload.push({
+        ...statisticToFtsEntry(stat),
+        version: stat.version,
+        content_hash: stat.content_hash,
+      });
+    }
     return {
       statistic_id: stat.statistic_id,
       slug: stat.slug,
@@ -411,7 +426,11 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
     };
   });
 
-  const statVersionsPayload = [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS].map((stat) => ({
+  const statVersionsPayload = [
+    ...V2_SEED_STATISTICS,
+    ...V2_HISTORICAL_STATISTIC_VERSIONS,
+    ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+  ].map((stat) => ({
     statistic_id: stat.statistic_id,
     version: stat.version,
     content_hash: stat.content_hash,
@@ -645,7 +664,12 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
          FROM json_each(?1)`,
       )
       .bind(JSON.stringify(catalogFtsEntries)),
-    // 5. 统计项的 search_fts 仅针对实际由当前种子胜出的 statistic_def 行刷新，绝不覆盖管理端已发布统计
+    // 5. 清除已退库原型统计的全局检索词条，并仅刷新当前活跃种子胜出的 statistic_def 检索词条
+    db
+      .prepare(
+        "DELETE FROM search_fts WHERE entry_group = 'statistics' AND entry_id IN (SELECT value FROM json_each(?1))",
+      )
+      .bind(JSON.stringify(V2_RETIRED_STATISTIC_IDS)),
     db
       .prepare(
         `DELETE FROM search_fts
@@ -751,7 +775,11 @@ export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
   let pending = seededDbs.get(key);
   if (!pending) {
     pending = (async () => {
-      const expectedVersions = [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS].map((s) => ({
+      const expectedVersions = [
+        ...V2_SEED_STATISTICS,
+        ...V2_HISTORICAL_STATISTIC_VERSIONS,
+        ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+      ].map((s) => ({
         statistic_id: s.statistic_id,
         version: s.version,
       }));
@@ -900,6 +928,8 @@ export type StatisticDefRow = {
   subtitle: string;
   insight: string;
   template_type: StatisticListItem["template_type"];
+  output_form?: StatisticOutputForm | null;
+  provenance_tier?: StatisticProvenanceTier | null;
   topic_tags_json: string;
   v3_seqs_json: string;
   entity_refs_json: string;
@@ -925,6 +955,8 @@ export function mapStatisticDefRow(row: StatisticDefRow): StatisticListItem {
     subtitle: row.subtitle,
     insight: row.insight,
     template_type: row.template_type,
+    output_form: row.output_form ?? "chart",
+    provenance_tier: row.provenance_tier ?? "verified_filing",
     topic_tags: parseJson<string[]>(row.topic_tags_json, []),
     v3_seqs: parseJson<string[]>(row.v3_seqs_json, []),
     entity_refs: parseJson<Statistic["entity_refs"]>(row.entity_refs_json, {}),

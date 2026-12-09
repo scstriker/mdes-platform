@@ -199,18 +199,18 @@ export function buildHomepageInsights(
       ? `${topRegCats[0]![0]}（${topRegCats[0]![1]} 项）与${topRegCats[1]![0]}（${topRegCats[1]![1]} 项）数量居前`
       : "覆盖医学影像、体外诊断等多个第三类器械领域";
 
-  // 第二层（ITEI 研判）全部严格指向 /statistics/:id 单项统计成果页，并由成果页提供可回溯至第一层指标簇与具体指标的链路
+  // DIKW 第二层（ITEI 研判 · 成果库）5 条严格一一对齐五类真实多形态成果页
   const insight1: HomepageInsight = latestFullYear
     ? {
         id: "ins-trade-annual",
-        domainTag: "进出口",
+        domainTag: "统计图表",
         title: `${latestFullYear.year} 年全年医疗器械进出口总额 ${formatYi2(latestFullYear.totalUsd)} 亿美元，出口 ${formatYi2(latestFullYear.exportUsd)} 亿美元、进口 ${formatYi2(latestFullYear.importUsd)} 亿美元`,
         href: "/statistics/STAT-TRD-OVERALL-ANNUAL",
       }
     : {
         id: "ins-trade-mri",
-        domainTag: "进出口",
-        title: "2024 年海关磁共振成像装置整机进口 2.63 亿美元，专用零件进口 3.12 亿美元",
+        domainTag: "统计图表",
+        title: "2024 年起海关磁共振专用零件进口额（3.12 亿美元）反超成套整机（2.63 亿美元）",
         href: "/statistics/STAT-TRD-MRI-HS8",
       };
 
@@ -218,13 +218,13 @@ export function buildHomepageInsights(
     tradeSnap && topCat
       ? {
           id: "ins-trade-latest",
-          domainTag: "月度监测",
+          domainTag: "监测简报",
           title: `${formatTradePeriodLabel(tradeSnap.period)}医疗器械进出口 ${formatYi2(tradeSnap.totals.totalUsd)} 亿美元，${topCat.category}${/[A-Za-z0-9]$/.test(topCat.category) ? " " : ""}合计 ${formatYi2(topCat.importUsd + topCat.exportUsd)} 亿美元居首位`,
-          href: "/statistics/STAT-GROWTH-MEDTECH-YOY",
+          href: "/statistics/STAT-TRD-MONTHLY-BRIEFING",
         }
       : {
           id: "ins-trade-yoy",
-          domainTag: "年度走势",
+          domainTag: "统计图表",
           title: "2022 至 2025 年中国海关医疗器械出口额年度变动情况及基数背景说明",
           href: "/statistics/STAT-GROWTH-MEDTECH-YOY",
         };
@@ -234,21 +234,21 @@ export function buildHomepageInsights(
     insight2,
     {
       id: "ins-reg-structure",
-      domainTag: "注册准入",
-      title: `三通道注册审批核验样本 ${regTotal} 项涉及 ${firmCount} 家企业，${topRegCatPhrase}`,
-      href: "/statistics/STAT-REG-CLASS3-TREND",
+      domainTag: "结构化表单",
+      title: `三通道注册审批实采记录 ${regTotal} 项涉及 ${firmCount} 家企业，${topRegCatPhrase}`,
+      href: "/statistics/STAT-REG-CHANNELS-MATRIX",
     },
     {
       id: "ins-innov-model",
-      domainTag: "创新获批",
-      title: `5.0 T 超导磁共振 ${UMR_JUPITER_MODEL.code ?? "uMR Jupiter"} 已取得第三类注册证，并有公立医院公开采购与临床启用记录`,
-      href: "/statistics/STAT-MKT-MRI-PROCUREMENT",
+      domainTag: "技术规格",
+      title: `5.0 T 超导磁共振 ${UMR_JUPITER_MODEL.code ?? "uMR Jupiter"} 与 3.0 T uMR 880 核心规格、UDI 与注册准入对照`,
+      href: "/statistics/STAT-PRD-5T-MRI-SPEC",
     },
     {
-      id: "ins-scope-note",
-      domainTag: "口径说明",
-      title: "海关货物出口额与上市企业合并年报境外营业收入的统计口径差异说明",
-      href: "/statistics/STAT-ENT-IMAGING-BENCHMARK",
+      id: "ins-ent-pool",
+      domainTag: "企业名录",
+      title: "医疗器械标杆企业池（全球 Medtech Big 100 与 A股/港股 175 家上市企业）官网无损 Logo 画廊",
+      href: "/statistics/STAT-ENT-BENCHMARK-POOL",
     },
   ] as const;
 }

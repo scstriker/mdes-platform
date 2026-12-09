@@ -10,15 +10,21 @@ import {
   parseTradeStatisticVersion,
   projectStatisticView,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type Statistic,
   type TradeOverviewPublished,
 } from "../src";
 
+const ALL_FIXTURE_STATISTICS: readonly Statistic[] = [
+  ...V2_SEED_STATISTICS,
+  ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+];
+
 describe("projectStatisticView 单一事实源投影", () => {
   it("支持列式年度同比计算（yoy_growth），并在 non_comparable 口径断点处跳过强算同比", () => {
-    const regStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
+    const regStat = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
     // 构造含 non_comparable 2024 断点的统计对象
     const withHardBreak: Statistic = {
       ...regStat,
@@ -70,7 +76,7 @@ describe("projectStatisticView 单一事实源投影", () => {
   });
 
   it("超过 5 条序列时强制执行 Top 5 绘制上限，未绘制序列完整保留于 tableRows 并标注「未画出」", () => {
-    const base = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
+    const base = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
     const sevenSeriesStat: Statistic = {
       ...base,
       dataset: {
@@ -103,7 +109,7 @@ describe("projectStatisticView 单一事实源投影", () => {
   });
 
   it("准确格式化预测值 F 与估算值 E 的冻结预测时点（forecast_as_of）及分母列", () => {
-    const mriMkt = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+    const mriMkt = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
     const proj = projectStatisticView(mriMkt);
     const row2024 = proj.tableRows.find((r) => r.period === "2024")!;
     const row2025 = proj.tableRows.find((r) => r.period === "2025")!;
@@ -116,7 +122,7 @@ describe("projectStatisticView 单一事实源投影", () => {
     expect(row2026.status).toBe("F");
     expect(row2026.status_label).toBe("预测值（截至 2025-12 预测）");
 
-    const density = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-DENSITY-PER100")!;
+    const density = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-REG-DENSITY-PER100")!;
     const densityProj = projectStatisticView(density);
     const bjRow = densityProj.tableRows.find((r) => r.period === "北京")!;
     expect(bjRow.denominator_text).toBe("980 家");
@@ -129,23 +135,23 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
   it("生成 gbt7714、apa7、brief 三种带 ?v= 版本锁定的标准引文", () => {
     const gbt = formatStatisticCitation(uihStat, "gbt7714", "https://mdes.example.org", "2026-11-27");
     expect(gbt).toContain("[DB/OL]");
-    expect(gbt).toContain("版本 2026.06.1");
+    expect(gbt).toContain("版本 2026.12.1");
     expect(gbt).toContain("[2026-11-27]");
-    expect(gbt).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
+    expect(gbt).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
 
     const apa = formatStatisticCitation(uihStat, "apa7", "https://mdes.example.org");
     expect(apa).toContain("ITEI. (2026).");
-    expect(apa).toContain("[Statistic, Version 2026.06.1]");
-    expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
+    expect(apa).toContain("[Statistic, Version 2026.12.1]");
+    expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
 
     const brief = formatStatisticCitation(uihStat, "brief", "https://mdes.example.org");
-    expect(brief).toContain("上海联影医疗科技股份有限公司《2025 年年度报告（研发投入情况表）》（正文第 87 页）");
-    expect(brief).toContain("版本 2026.06.1");
-    expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
+    expect(brief).toContain("上海联影医疗科技股份有限公司《2022–2025 年年度报告及招股说明书（研发投入情况表与主要财务指标）》");
+    expect(brief).toContain("版本 2026.12.1");
+    expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
   });
 
   it("生成完整结构化 Copy for AI Markdown（含口径变更章节、来源定位与全部禁止推断红线）", () => {
-    const mriMkt = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+    const mriMkt = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
     const md = buildCopyForAiMarkdown(mriMkt, {}, "https://mdes.example.org");
 
     expect(md).toContain("# 中国医用磁共振成像设备市场规模与预测（含历史预测对照）");
@@ -243,7 +249,7 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     const latestStat = adaptTradeSnapshotToStatistics(sampleSnap)[0]!;
     expect(latestStat.version).toBe("2026-10.20bd2985.r2");
     expect(latestStat.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
-    expect(latestStat.sources[0]?.document_title).toBe("海关统计数据在线查询平台（发布版本 20bd2985）");
+    expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（医疗器械 164 项 8 位税号实采归档）");
     expect(latestStat.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
     expect(latestStat.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
     expect(latestStat.content_hash).not.toBe(`trd-annual-${sampleSnap.releaseId}`);
@@ -255,10 +261,12 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     expect(computeStatisticContentHash(latestStat)).toBe(expectedNodeHash);
     expect(latestStat.content_hash).toBe(expectedNodeHash);
 
-    // 任意正文变更必须自动产生不同 content_hash（防止强 ETag 陈旧复用）
+    // 任意底层实采数据变更必须自动产生不同 content_hash（防止强 ETag 陈旧复用）
     const mutatedSnap: TradeOverviewPublished = {
       ...sampleSnap,
-      narrativeSummary: { ...sampleSnap.narrativeSummary, multiYearParagraph: "修订后的多年度走势说明" },
+      annualTrend: sampleSnap.annualTrend.map((row, idx) =>
+        idx === 0 ? { ...row, totalUsd: row.totalUsd + 1_000_000_000 } : row,
+      ),
     };
     const mutatedStat = adaptTradeSnapshotToStatistics(mutatedSnap)[0]!;
     expect(mutatedStat.content_hash).not.toBe(latestStat.content_hash);

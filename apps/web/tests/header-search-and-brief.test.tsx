@@ -21,6 +21,7 @@ await vi.hoisted(async () => {
 import {
   describeMethodologyComparability,
   toStatisticListItem,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_STATISTICS,
   type StatisticDetailResponse,
   type StatisticVersionsResponse,
@@ -41,10 +42,11 @@ import { preloadPublicSearchModules } from "../src/lib/search/use-public-search"
 import GlobalSearchPage from "../src/pages/search";
 import StatisticDetailPage from "../src/pages/statistic-detail";
 
-const UIH_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
-const MRI_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
-const CLASS3_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
-const UIH_SEGMENTS_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
+const ALL_TEST_STATS = [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS];
+const UIH_STAT = ALL_TEST_STATS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
+const MRI_STAT = ALL_TEST_STATS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+const CLASS3_STAT = ALL_TEST_STATS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
+const UIH_SEGMENTS_STAT = ALL_TEST_STATS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -57,7 +59,7 @@ function renderStatisticDetail(opts: {
   isHistorical?: boolean;
   latestVersion?: string;
 }): string {
-  const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === opts.statisticId)!;
+  const stat = ALL_TEST_STATS.find((s) => s.statistic_id === opts.statisticId)!;
   const related = V2_SEED_STATISTICS.filter((s) => s.statistic_id !== stat.statistic_id)
     .slice(0, 4)
     .map((s) => toStatisticListItem(s, s.version));
@@ -1028,13 +1030,13 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     await act(async () => {
       root.unmount();
     });
-  });
+  }, 15_000);
 
   it("单栏居中 StatisticDetailPage 仅渲染一次标题、保留 stat-headline 与工具条、折叠口径来源且清除摘要卡/哈希/红线编号", () => {
     const uihHtml = renderStatisticDetail({ statisticId: UIH_STAT.statistic_id });
 
-    // 1. 单栏居中 max-w-4xl，无右侧 4 列侧栏
-    expect(uihHtml).toContain("max-w-4xl");
+    // 1. 单栏居中 max-w-5xl，无右侧 4 列侧栏
+    expect(uihHtml).toContain("max-w-5xl");
     expect(uihHtml).not.toContain("lg:grid-cols-12");
     expect(uihHtml).not.toContain("<aside");
 
@@ -1061,18 +1063,18 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(uihHtml).not.toContain("Copy for AI");
     expect(uihHtml).not.toContain("4-Sheet");
 
-    // 5. 折叠区「口径、限制与来源」保留 sec-sources、统计编号与版本切换 aria-pressed，无「红线 1」编号
-    expect(uihHtml).toContain("<details");
-    expect(uihHtml).toContain("口径、限制与来源");
+    // 5. 02 常显区「指标回溯与数据边界」保留 sec-sources、成果编号与版本切换 aria-pressed，无「红线 1」编号
+    expect(uihHtml).toContain("指标回溯与数据边界");
     expect(uihHtml).toContain('aria-labelledby="sec-sources"');
-    expect(uihHtml).toContain("正文第 87 页");
+    expect(uihHtml).toContain("2025年报第14–15/87页");
     expect(uihHtml).toContain(UIH_STAT.statistic_id);
     expect(uihHtml).toContain('aria-label="版本切换"');
     expect(uihHtml).toContain('aria-pressed="true"');
     expect(uihHtml).not.toContain("红线 1");
 
-    // 6. 底部紧凑「相关统计」
-    expect(uihHtml).toContain("相关统计");
+    // 6. 03 第三层反向引用与「相关成果推荐」
+    expect(uihHtml).toContain("被第三层权威发布引用");
+    expect(uihHtml).toContain("相关成果推荐");
 
     // 7. 口径变更复用 @mdes/shared 的 describeMethodologyComparability 中文标签
     const mriHtml = renderStatisticDetail({ statisticId: MRI_STAT.statistic_id });

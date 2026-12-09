@@ -835,14 +835,14 @@ export function StatisticFigure({
           <div
             role="group"
             aria-label="图表与数据表视图切换"
-            className="inline-flex shrink-0 border border-border bg-surface-sunken p-0.5"
+            className="inline-flex h-7 shrink-0 overflow-hidden rounded-sm border border-border-strong bg-surface"
           >
             <button
               type="button"
               aria-pressed={effectiveMode === "chart"}
               onClick={() => setMode("chart")}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                "inline-flex h-full cursor-pointer items-center gap-1 px-2.5 caption font-semibold transition-colors focus-ring",
                 effectiveMode === "chart" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
               )}
             >
@@ -854,7 +854,7 @@ export function StatisticFigure({
               aria-pressed={effectiveMode === "table"}
               onClick={() => setMode("table")}
               className={cn(
-                "inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                "inline-flex h-full cursor-pointer items-center gap-1 border-l border-border px-2.5 caption font-semibold transition-colors focus-ring",
                 effectiveMode === "table" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
               )}
             >
@@ -907,35 +907,35 @@ export function StatisticFigure({
                 {exportBusy !== null ? "生成中…" : "下载"}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-52">
+            <DropdownMenuContent align="end" className="min-w-56">
               <DropdownMenuItem onSelect={() => void handleExportPng()}>
                 <IconPhoto size={15} />
-                下载高清图片
+                下载高清图片 · PNG 栅格图
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportSvg("publication")}>
                 <IconDownload size={15} />
-                下载出版矢量图（含标题来源）
+                下载出版图卡 · SVG 矢量图
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportSvg("bare")}>
                 <IconDownload size={15} />
-                下载纯图表矢量图
+                下载纯图表 · SVG 矢量图
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={handleExportCsv}>
                 <IconFileSpreadsheet size={15} />
-                下载本图统计数据
+                下载本图数据 · UTF-8 CSV 表格
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportXlsx()}>
                 <IconFileSpreadsheet size={15} />
-                下载 Excel 工作簿
+                下载多表底稿 · Excel 工作簿
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void handleExportPptx()}>
                 <IconPresentation size={15} />
-                下载可编辑幻灯片
+                下载汇报页面 · 可编辑幻灯片
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={handleExportJson}>
                 <IconFileCode size={15} />
-                下载结构化数据底稿
+                下载完整快照 · JSON 结构文件
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

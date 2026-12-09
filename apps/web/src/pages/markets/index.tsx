@@ -397,8 +397,8 @@ export default function MarketsPage() {
         className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-5 body-sm"
       >
         <span className="caption font-semibold text-ink-muted">相关统计与贸易查询</span>
-        <TextLink to="/statistics/STAT-MKT-MRI-PROCUREMENT" className="font-semibold">
-          全国医用磁共振市场规模统计
+        <TextLink to="/statistics/STAT-TRD-MRI-HS8" className="font-semibold">
+          磁共振成像装置双税号进出口趋势
         </TextLink>
         <span aria-hidden="true" className="text-ink-muted">
           ·

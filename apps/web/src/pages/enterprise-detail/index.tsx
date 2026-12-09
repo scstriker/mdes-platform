@@ -5,6 +5,7 @@ import {
   REG_SEED_MRI_UDI,
   REG_SEED_SOURCE_DOCS,
   REG_SEED_SPECIAL_REVIEWS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type CatalogRecord,
@@ -105,7 +106,10 @@ export function resolveEnterpriseHashTarget(hash: string): EnterpriseHashTarget 
 }
 
 function findSeedStat(id: string) {
-  return V2_SEED_STATISTICS.find((s) => s.statistic_id === id)!;
+  return (
+    V2_SEED_STATISTICS.find((s) => s.statistic_id === id) ??
+    V2_RETIRED_STATISTIC_SNAPSHOTS.find((s) => s.statistic_id === id)!
+  );
 }
 
 /**
@@ -147,7 +151,7 @@ export default function EnterpriseDetailPage() {
   const isUnitedImaging = slug === "united-imaging";
   const uihSegmentsQuery = useStatisticDetail("STAT-ENT-UIH-SEGMENTS", undefined, isUnitedImaging);
   const uihRdQuery = useStatisticDetail("STAT-ENT-UIH-RD-RATIO", undefined, isUnitedImaging);
-  const benchmarkQuery = useStatisticDetail("STAT-ENT-IMAGING-BENCHMARK");
+  const benchmarkQuery = useStatisticDetail("STAT-ENT-BENCHMARK-POOL");
 
   const record = useMemo<CatalogRecord | undefined>(() => {
     if (detailQuery.data?.record) return detailQuery.data.record;
@@ -201,7 +205,7 @@ export default function EnterpriseDetailPage() {
 
   const uihSegmentsStat = uihSegmentsQuery.data?.statistic ?? findSeedStat("STAT-ENT-UIH-SEGMENTS");
   const uihRdStat = uihRdQuery.data?.statistic ?? findSeedStat("STAT-ENT-UIH-RD-RATIO");
-  const benchmarkStat = benchmarkQuery.data?.statistic ?? findSeedStat("STAT-ENT-IMAGING-BENCHMARK");
+  const benchmarkStat = benchmarkQuery.data?.statistic ?? findSeedStat("STAT-ENT-BENCHMARK-POOL");
 
   if (!record) {
     return (
@@ -694,8 +698,8 @@ export default function EnterpriseDetailPage() {
                 <span className="font-semibold text-ink">{record.source_title}</span>
                 <span className="caption text-ink-muted">证券交易所年度报告公开披露文件</span>
               </div>
-              <TextLink to="/statistics/STAT-ENT-IMAGING-BENCHMARK" className="shrink-0 body-sm font-semibold">
-                同业对标统计
+              <TextLink to="/statistics/STAT-ENT-BENCHMARK-POOL" className="shrink-0 body-sm font-semibold">
+                标杆企业池画廊
               </TextLink>
             </li>
           )}

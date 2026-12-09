@@ -516,8 +516,8 @@ describe("V3.0 八槽顶栏导航定义与 resolveActiveNavKey", () => {
       ["官方年报与来源", "/sources"],
       ["国家与行业标准", "/standards"],
       ["技术路线与前沿文献", "/technologies"],
-      ["研究报告", "/reports"],
-      ["统计成果库", "/statistics"],
+      ["ITEI 研判 · 成果库", "/statistics"],
+      ["权威发布 · 深度报告", "/reports"],
       ["V3.0 指标与口径", "/system"],
     ]);
 
@@ -618,8 +618,8 @@ describe("V3.0 八槽顶栏导航定义与 resolveActiveNavKey", () => {
       "/standards",
       "/technologies",
       "/trade",
-      "/reports",
       "/statistics",
+      "/reports",
       "/system",
       "/admin",
     ]);

@@ -113,6 +113,8 @@ export const api = {
         q: params.q,
         topic: params.topic,
         v3_seq: params.v3_seq,
+        form: params.form,
+        cluster: params.cluster,
         entity: params.entity,
         has_forecast: params.has_forecast === undefined ? undefined : params.has_forecast ? "1" : "0",
         has_break: params.has_break === undefined ? undefined : params.has_break ? "1" : "0",

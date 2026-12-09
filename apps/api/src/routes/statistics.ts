@@ -1,18 +1,28 @@
 import type { Hono } from "hono";
 import {
+  adaptTradeCategoryCr3Statistic,
+  adaptTradeExportYoyStatistic,
+  adaptTradeMonthlyBriefing,
   adaptTradeSnapshotToStatistics,
+  buildRegChannelsMatrixOutput,
+  buildRegProductGalleryOutput,
   formatTradeStatisticVersion,
   LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
   LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
   matchesQuery,
   normalizeTradeOverviewSnapshot,
   parseTradeStatisticVersion,
+  statMatchesCluster,
   tokenizeQuery,
   toStatisticListItem,
+  V2_RETIRED_STATISTIC_IDS,
+  type RegSpecialReview,
   type Statistic,
+  type StatisticCitedByReport,
   type StatisticDetailResponse,
   type StatisticListItem,
   type StatisticListPage,
+  type StatisticOutputForm,
   type StatisticVersionEntry,
   type StatisticVersionsResponse,
   type TradeOverviewPublished,
@@ -40,17 +50,35 @@ function parseOptionalBool(raw: string | undefined): boolean | null {
   return null;
 }
 
+const RETIRED_STAT_SET = new Set<string>(V2_RETIRED_STATISTIC_IDS);
+const VALID_OUTPUT_FORMS = new Set<StatisticOutputForm>([
+  "chart",
+  "briefing",
+  "product_gallery",
+  "specification",
+  "matrix_table",
+  "enterprise_pool",
+]);
+
 function statisticItemMatchesFilters(
   item: StatisticListItem,
   filters: {
     tokens: string[];
     topic: string | null;
     v3Seq: string | null;
+    form: StatisticOutputForm | null;
+    cluster: string | null;
     entity: string | null;
     hasForecast: boolean | null;
     hasBreak: boolean | null;
   },
 ): boolean {
+  if (filters.form && (item.output_form ?? "chart") !== filters.form) {
+    return false;
+  }
+  if (filters.cluster && !statMatchesCluster(item.v3_seqs, filters.cluster)) {
+    return false;
+  }
   if (filters.topic && !item.topic_tags.some((t) => t.toLowerCase() === filters.topic!.toLowerCase())) {
     return false;
   }
@@ -100,25 +128,137 @@ async function loadAdaptedTradeStatistics(
   db: D1Database,
   dictVersion = DEFAULT_DICT_VERSION,
 ): Promise<Statistic[]> {
-  const row = await db
-    .prepare(
-      `SELECT tcs.payload_json, tcs.available_periods_json,
-              COALESCE(tr.created_at, tcs.updated_at) AS published_at
-       FROM trade_current_snapshot tcs
-       LEFT JOIN trade_release tr ON tr.release_id = tcs.release_id
-       WHERE tcs.dict_version = ?1 AND tcs.is_latest_month = 1
-       LIMIT 1`,
-    )
-    .bind(dictVersion)
-    .first<{ payload_json: string; available_periods_json: string; published_at: string | null }>();
+  const [latestMonthRes, latestYtdRes] = await db.batch<{
+    payload_json: string;
+    available_periods_json: string;
+    published_at: string | null;
+  }>([
+    db
+      .prepare(
+        `SELECT tcs.payload_json, tcs.available_periods_json,
+                COALESCE(tr.created_at, tcs.updated_at) AS published_at
+         FROM trade_current_snapshot tcs
+         LEFT JOIN trade_release tr ON tr.release_id = tcs.release_id
+         WHERE tcs.dict_version = ?1 AND tcs.is_latest_month = 1
+         LIMIT 1`,
+      )
+      .bind(dictVersion),
+    db
+      .prepare(
+        `SELECT tcs.payload_json, tcs.available_periods_json,
+                COALESCE(tr.created_at, tcs.updated_at) AS published_at
+         FROM trade_current_snapshot tcs
+         LEFT JOIN trade_release tr ON tr.release_id = tcs.release_id
+         WHERE tcs.dict_version = ?1 AND tcs.period LIKE '%-YTD-%'
+         ORDER BY tcs.period DESC
+         LIMIT 1`,
+      )
+      .bind(dictVersion),
+  ]);
+  const row = latestMonthRes?.results[0];
   if (!row) return [];
   const snap = JSON.parse(row.payload_json) as TradeOverviewPublished;
   snap.availablePeriods = JSON.parse(row.available_periods_json) as string[];
-  return adaptTradeSnapshotToStatistics(
-    normalizeTradeOverviewSnapshot(snap),
-    LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-    { publishedAt: row.published_at },
-  );
+  const normalized = normalizeTradeOverviewSnapshot(snap);
+  const adapted: Statistic[] = [
+    ...adaptTradeSnapshotToStatistics(normalized, LATEST_TRADE_STATISTIC_ADAPTER_REVISION, {
+      publishedAt: row.published_at,
+    }),
+    adaptTradeMonthlyBriefing(normalized, { publishedAt: row.published_at }),
+  ];
+
+  // 若有完整年度同比序列，实时派生出口同比增速（仅当包含至少 2 个完整年度同比点时覆盖静态基线）
+  if (normalized.annualTrend.filter((p) => !p.isPartial && p.exportYoyPct !== null).length >= 2) {
+    adapted.push(adaptTradeExportYoyStatistic(normalized, { publishedAt: row.published_at }));
+  }
+
+  // 若有累计期快照且含 11 大品类，实时派生 CR3 排名
+  const ytdRow = latestYtdRes?.results[0];
+  if (ytdRow) {
+    const ytdSnap = JSON.parse(ytdRow.payload_json) as TradeOverviewPublished;
+    ytdSnap.availablePeriods = JSON.parse(ytdRow.available_periods_json) as string[];
+    const normalizedYtd = normalizeTradeOverviewSnapshot(ytdSnap);
+    if (normalizedYtd.categories.length > 0) {
+      adapted.push(adaptTradeCategoryCr3Statistic(normalizedYtd, { publishedAt: ytdRow.published_at }));
+    }
+  }
+  return adapted;
+}
+
+async function loadLiveRegDerivedStatistics(db: D1Database): Promise<Statistic[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, channel_type, product_name, product_category, applicant_name, region,
+                review_stage, reg_no, apply_or_publicity_date, approval_date,
+                primary_doc_id, review_report_doc_id
+         FROM reg_special_review`,
+      )
+      .all<
+        Pick<
+          RegSpecialReview,
+          | "id"
+          | "channel_type"
+          | "product_name"
+          | "product_category"
+          | "applicant_name"
+          | "region"
+          | "review_stage"
+          | "reg_no"
+          | "apply_or_publicity_date"
+          | "approval_date"
+          | "primary_doc_id"
+          | "review_report_doc_id"
+        >
+      >();
+    if (!results || results.length === 0) return [];
+    return [buildRegChannelsMatrixOutput(undefined, results), buildRegProductGalleryOutput(results)];
+  } catch {
+    return [];
+  }
+}
+
+async function findCitedByReports(db: D1Database, statisticId: string): Promise<StatisticCitedByReport[]> {
+  try {
+    const { results } = await db
+      .prepare(`SELECT slug, title, detail_json FROM catalog_record WHERE kind = 'report' ORDER BY updated_at DESC`)
+      .all<{ slug: string; title: string; detail_json: string }>();
+    const cited: StatisticCitedByReport[] = [];
+    for (const row of results) {
+      if (!row.detail_json || !row.detail_json.includes(statisticId)) continue;
+      try {
+        const detail = JSON.parse(row.detail_json) as {
+          issue_label?: string;
+          chapters?: Array<{ pinned_statistics?: Array<{ statistic_id: string; version?: string }> }>;
+        };
+        let pinnedVersion: string | undefined;
+        let matched = false;
+        for (const ch of detail.chapters ?? []) {
+          for (const pin of ch.pinned_statistics ?? []) {
+            if (pin.statistic_id === statisticId) {
+              matched = true;
+              pinnedVersion = pin.version;
+              break;
+            }
+          }
+          if (matched) break;
+        }
+        if (matched) {
+          cited.push({
+            slug: row.slug,
+            title: row.title,
+            ...(detail.issue_label ? { issue_label: detail.issue_label } : {}),
+            ...(pinnedVersion ? { pinned_version: pinnedVersion } : {}),
+          });
+        }
+      } catch {
+        // ignore malformed json
+      }
+    }
+    return cited;
+  } catch {
+    return [];
+  }
 }
 
 async function loadHistoricalAdaptedTradeStatistics(
@@ -384,99 +524,56 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
     const tokens = tokenizeQuery(rawQ);
     const topic = textParam(c.req.query("topic"));
     const v3Seq = textParam(c.req.query("v3_seq"));
+    const rawForm = textParam(c.req.query("form"));
+    const form: StatisticOutputForm | null =
+      rawForm && VALID_OUTPUT_FORMS.has(rawForm as StatisticOutputForm) ? (rawForm as StatisticOutputForm) : null;
+    const cluster = textParam(c.req.query("cluster"));
     const entity = textParam(c.req.query("entity"));
     const hasForecast = parseOptionalBool(c.req.query("has_forecast"));
     const hasBreak = parseOptionalBool(c.req.query("has_break"));
     const limit = intParam(c.req.query("limit"), STAT_LIMIT_DEFAULT, { min: 1, max: STAT_LIMIT_MAX });
     const offset = intParam(c.req.query("offset"), 0, { min: 0 });
 
-    const clauses: string[] = [];
-    const bindings: unknown[] = [];
-
-    for (const tk of tokens) {
-      clauses.push(
-        `instr(lower(s.statistic_id || ' ' || s.slug || ' ' || s.title || ' ' || s.subtitle || ' ' || s.insight || ' ' || s.source_org || ' ' || s.topic_tags_json || ' ' || s.v3_seqs_json || ' ' || s.entity_refs_json), ?) > 0`,
-      );
-      bindings.push(tk);
-    }
-    if (topic) {
-      clauses.push(`EXISTS (SELECT 1 FROM json_each(s.topic_tags_json) WHERE lower(CAST(value AS TEXT)) = lower(?))`);
-      bindings.push(topic);
-    }
-    if (v3Seq) {
-      const padded = /^\d+$/.test(v3Seq) ? v3Seq.padStart(2, "0") : v3Seq;
-      clauses.push(
-        `EXISTS (SELECT 1 FROM json_each(s.v3_seqs_json) WHERE lower(CAST(value AS TEXT)) IN (lower(?), lower(?)))`,
-      );
-      bindings.push(v3Seq, padded);
-    }
-    if (entity) {
-      clauses.push(
-        `EXISTS (SELECT 1 FROM json_each(s.entity_refs_json) grp, json_each(grp.value) item WHERE lower(CAST(item.value AS TEXT)) = lower(?))`,
-      );
-      bindings.push(entity);
-    }
-    if (hasForecast !== null) {
-      clauses.push("s.has_forecast = ?");
-      bindings.push(hasForecast ? 1 : 0);
-    }
-    if (hasBreak !== null) {
-      clauses.push("s.has_methodology_break = ?");
-      bindings.push(hasBreak ? 1 : 0);
-    }
-
-    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-    const defStmt =
-      bindings.length > 0
-        ? db
-            .prepare(`SELECT * FROM statistic_def s ${whereSql} ORDER BY s.published_at DESC, s.statistic_id ASC`)
-            .bind(...bindings)
-        : db.prepare(`SELECT * FROM statistic_def s ORDER BY s.published_at DESC, s.statistic_id ASC`);
-
-    const tradeSnapStmt = db
-      .prepare(
-        `SELECT tcs.payload_json, tcs.available_periods_json,
-                COALESCE(tr.created_at, tcs.updated_at) AS published_at
-         FROM trade_current_snapshot tcs
-         LEFT JOIN trade_release tr ON tr.release_id = tcs.release_id
-         WHERE tcs.dict_version = ?1 AND tcs.is_latest_month = 1
-         LIMIT 1`,
-      )
-      .bind(DEFAULT_DICT_VERSION);
-    const shadowedIdsStmt = db.prepare("SELECT statistic_id, slug FROM statistic_def");
-
-    const [defRes, tradeRes, shadowedRes] = await db.batch<Record<string, unknown>>([
-      defStmt,
-      tradeSnapStmt,
-      shadowedIdsStmt,
+    const [defRes, adaptedTrade, liveReg] = await Promise.all([
+      db
+        .prepare(
+          `SELECT s.*,
+                  json_extract(sv.payload_json, '$.output_form') AS output_form,
+                  json_extract(sv.payload_json, '$.provenance_tier') AS provenance_tier
+           FROM statistic_def s
+           LEFT JOIN statistic_version sv
+             ON sv.statistic_id = s.statistic_id AND sv.version = s.latest_version
+           ORDER BY s.published_at DESC, s.statistic_id ASC`,
+        )
+        .all<StatisticDefRow>(),
+      loadAdaptedTradeStatistics(db),
+      loadLiveRegDerivedStatistics(db),
     ]);
 
-    const items = (defRes.results as unknown as StatisticDefRow[]).map(mapStatisticDefRow);
-    const shadowedIds = new Set(
-      (shadowedRes.results as Array<{ statistic_id: string; slug: string }>).flatMap((r) => [r.statistic_id, r.slug]),
-    );
-
-    const tradeRow = tradeRes.results[0] as
-      | { payload_json: string; available_periods_json: string; published_at: string | null }
-      | undefined;
-    if (tradeRow) {
-      const snap = JSON.parse(tradeRow.payload_json) as TradeOverviewPublished;
-      snap.availablePeriods = JSON.parse(tradeRow.available_periods_json) as string[];
-      for (const adapted of adaptTradeSnapshotToStatistics(
-        normalizeTradeOverviewSnapshot(snap),
-        LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-        { publishedAt: tradeRow.published_at },
-      )) {
-        if (shadowedIds.has(adapted.statistic_id) || shadowedIds.has(adapted.slug)) continue;
-        const listItem = toStatisticListItem(adapted, adapted.version);
-        if (statisticItemMatchesFilters(listItem, { tokens, topic, v3Seq, entity, hasForecast, hasBreak })) {
-          items.push(listItem);
-        }
-      }
-      items.sort(
-        (a, b) => b.published_at.localeCompare(a.published_at) || a.statistic_id.localeCompare(b.statistic_id),
-      );
+    // 合并顺序：DB 中活跃条目（剔除已清退原型）+ 海关/注册实时派生条目（若存在实时派生则覆盖对应基础种子）
+    const byId = new Map<string, StatisticListItem>();
+    for (const row of defRes.results) {
+      if (RETIRED_STAT_SET.has(row.statistic_id)) continue;
+      byId.set(row.statistic_id, mapStatisticDefRow(row));
     }
+    for (const derived of [...liveReg, ...adaptedTrade]) {
+      const existing = byId.get(derived.statistic_id);
+      // 保留管理端显式发布的更高自定义版本，不覆盖人工发布的统计
+      if (
+        existing &&
+        derived.statistic_id !== "STAT-TRD-OVERALL-ANNUAL" &&
+        derived.statistic_id !== "STAT-TRD-MONTHLY-BRIEFING" &&
+        existing.published_at > derived.published_at
+      ) {
+        continue;
+      }
+      byId.set(derived.statistic_id, toStatisticListItem(derived, derived.version));
+    }
+
+    const filterSpec = { tokens, topic, v3Seq, form, cluster, entity, hasForecast, hasBreak };
+    const items = [...byId.values()]
+      .filter((item) => statisticItemMatchesFilters(item, filterSpec))
+      .sort((a, b) => b.published_at.localeCompare(a.published_at) || a.statistic_id.localeCompare(b.statistic_id));
 
     const page: StatisticListPage = {
       items: items.slice(offset, offset + limit),
@@ -600,16 +697,26 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
       let related: StatisticListItem[] = [];
       if (targetAdapted.related_statistic_ids.length > 0) {
         const { results } = await db
-          .prepare("SELECT * FROM statistic_def WHERE statistic_id IN (SELECT value FROM json_each(?1))")
+          .prepare(
+            `SELECT s.*,
+                    json_extract(sv.payload_json, '$.output_form') AS output_form,
+                    json_extract(sv.payload_json, '$.provenance_tier') AS provenance_tier
+             FROM statistic_def s
+             LEFT JOIN statistic_version sv
+               ON sv.statistic_id = s.statistic_id AND sv.version = s.latest_version
+             WHERE s.statistic_id IN (SELECT value FROM json_each(?1))`,
+          )
           .bind(JSON.stringify(targetAdapted.related_statistic_ids))
           .all<StatisticDefRow>();
-        related = results.map(mapStatisticDefRow);
+        related = results.filter((r) => !RETIRED_STAT_SET.has(r.statistic_id)).map(mapStatisticDefRow);
       }
+      const citedByReports = await findCitedByReports(db, targetAdapted.statistic_id);
       const detail: StatisticDetailResponse = {
         statistic: targetAdapted,
         latest_version: latestVer,
         is_historical_version: isHistoricalTrade,
         related,
+        cited_by_reports: citedByReports,
       };
       return new Response(JSON.stringify(detail), {
         status: 200,
@@ -619,6 +726,66 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
           "Cache-Control": cacheControl,
         },
       });
+    }
+
+    // 对未指定历史版本的活跃实时派生统计，优先返回由实时业务库重算的最新对象
+    if (!requestedVersion && !RETIRED_STAT_SET.has(def.statistic_id)) {
+      const liveList =
+        def.statistic_id.startsWith("STAT-TRD-") || def.statistic_id === "STAT-GROWTH-MEDTECH-YOY"
+          ? await loadAdaptedTradeStatistics(db)
+          : def.statistic_id.startsWith("STAT-REG-")
+            ? await loadLiveRegDerivedStatistics(db)
+            : [];
+      const liveMatch = liveList.find((s) => s.statistic_id === def.statistic_id);
+      if (liveMatch) {
+        const etag = `"${liveMatch.content_hash}"`;
+        const cacheControl = "public, max-age=60";
+        if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+          return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": cacheControl } });
+        }
+        if (rawMode) {
+          return new Response(JSON.stringify(liveMatch), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              ETag: etag,
+              "Cache-Control": cacheControl,
+            },
+          });
+        }
+        let related: StatisticListItem[] = [];
+        if (liveMatch.related_statistic_ids.length > 0) {
+          const { results } = await db
+            .prepare(
+              `SELECT s.*,
+                      json_extract(sv.payload_json, '$.output_form') AS output_form,
+                      json_extract(sv.payload_json, '$.provenance_tier') AS provenance_tier
+               FROM statistic_def s
+               LEFT JOIN statistic_version sv
+                 ON sv.statistic_id = s.statistic_id AND sv.version = s.latest_version
+               WHERE s.statistic_id IN (SELECT value FROM json_each(?1))`,
+            )
+            .bind(JSON.stringify(liveMatch.related_statistic_ids))
+            .all<StatisticDefRow>();
+          related = results.filter((r) => !RETIRED_STAT_SET.has(r.statistic_id)).map(mapStatisticDefRow);
+        }
+        const citedByReports = await findCitedByReports(db, liveMatch.statistic_id);
+        const detail: StatisticDetailResponse = {
+          statistic: liveMatch,
+          latest_version: liveMatch.version,
+          is_historical_version: false,
+          related,
+          cited_by_reports: citedByReports,
+        };
+        return new Response(JSON.stringify(detail), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            ETag: etag,
+            "Cache-Control": cacheControl,
+          },
+        });
+      }
     }
 
     const targetVersion = requestedVersion ?? def.latest_version;
@@ -678,18 +845,29 @@ export function statisticsRoutes(app: Hono<AppEnv>) {
     let related: StatisticListItem[] = [];
     if (relatedIds.length > 0) {
       const { results } = await db
-        .prepare("SELECT * FROM statistic_def WHERE statistic_id IN (SELECT value FROM json_each(?1))")
+        .prepare(
+          `SELECT s.*,
+                  json_extract(sv.payload_json, '$.output_form') AS output_form,
+                  json_extract(sv.payload_json, '$.provenance_tier') AS provenance_tier
+           FROM statistic_def s
+           LEFT JOIN statistic_version sv
+             ON sv.statistic_id = s.statistic_id AND sv.version = s.latest_version
+           WHERE s.statistic_id IN (SELECT value FROM json_each(?1))`,
+        )
         .bind(JSON.stringify(relatedIds))
         .all<StatisticDefRow>();
-      const byId = new Map(results.map((r) => [r.statistic_id, mapStatisticDefRow(r)]));
+      const byId = new Map(
+        results.filter((r) => !RETIRED_STAT_SET.has(r.statistic_id)).map((r) => [r.statistic_id, mapStatisticDefRow(r)]),
+      );
       related = relatedIds
         .map((rid) => byId.get(rid))
         .filter((x): x is StatisticListItem => Boolean(x));
     }
 
-    // 默认详情读路径同样免除对 payload_json（含大型列式 dataset）的 JSON.parse / JSON.stringify，直接零拷贝拼装外层信封
+    const citedByReports = await findCitedByReports(db, def.statistic_id);
     const isHistorical = verRow.version !== def.latest_version;
-    const rawEnvelope = `{"statistic":${verRow.payload_json},"latest_version":${JSON.stringify(def.latest_version)},"is_historical_version":${isHistorical},"related":${JSON.stringify(related)}}`;
+    const isRetiredArchive = RETIRED_STAT_SET.has(def.statistic_id);
+    const rawEnvelope = `{"statistic":${verRow.payload_json},"latest_version":${JSON.stringify(def.latest_version)},"is_historical_version":${isHistorical},"is_retired_archive":${isRetiredArchive},"related":${JSON.stringify(related)},"cited_by_reports":${JSON.stringify(citedByReports)}}`;
 
     return new Response(rawEnvelope, {
       status: 200,

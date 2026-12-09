@@ -30,6 +30,181 @@ export type TemplateType =
   | "share_composition"
   | "multi_entity_benchmark";
 
+/**
+ * DIKW 第二层「ITEI 研判 · 成果库」六大标准信息成果形态：
+ * 一切由第一层指标簇数据自动派生或经权威核验汇编的可复用信息对象。
+ */
+export type StatisticOutputForm =
+  | "chart"
+  | "briefing"
+  | "product_gallery"
+  | "specification"
+  | "matrix_table"
+  | "enterprise_pool";
+
+export const STATISTIC_OUTPUT_FORM_LABEL: Record<StatisticOutputForm, string> = {
+  chart: "统计图表",
+  briefing: "监测简报",
+  product_gallery: "产品图鉴",
+  specification: "技术规格",
+  matrix_table: "结构化表单",
+  enterprise_pool: "企业名录",
+};
+
+export type StatisticProvenanceTier = "live_derived" | "verified_filing";
+
+export const STATISTIC_PROVENANCE_LABEL: Record<StatisticProvenanceTier, string> = {
+  live_derived: "指标库自动生成",
+  verified_filing: "公开年报与名录核验",
+};
+
+export type StatisticBriefingScope = "single_cluster" | "cross_cluster";
+
+export type StatisticWorkbenchDrill = {
+  label: string;
+  href: string;
+  cluster_label?: string;
+};
+
+export type StatisticBriefingMetric = {
+  label: string;
+  value: string;
+  unit?: string;
+  note?: string;
+};
+
+export type StatisticBriefingSection = {
+  heading: string;
+  paragraphs: string[];
+  metrics?: StatisticBriefingMetric[];
+};
+
+export type StatisticProductGalleryItem = {
+  id: string;
+  product_name: string;
+  model_spec?: string;
+  enterprise_name: string;
+  channel_type: "innovation" | "priority" | "regular";
+  channel_label: string;
+  stage_label: string;
+  product_category: string;
+  region: string;
+  reg_no?: string | null;
+  image_url: string;
+  image_caption: string;
+  source_label: string;
+  drill_href: string;
+};
+
+export type StatisticSpecificationRow = {
+  param: string;
+  primary_value: string;
+  compare_value?: string;
+  standard_ref?: string;
+  note?: string;
+};
+
+export type StatisticSpecificationGroup = {
+  group_title: string;
+  rows: StatisticSpecificationRow[];
+};
+
+export type StatisticMatrixColumn = {
+  key: string;
+  label: string;
+  align?: "left" | "right";
+};
+
+export type StatisticMatrixTableBlock = {
+  id: string;
+  title: string;
+  caption?: string;
+  columns: StatisticMatrixColumn[];
+  rows: (Record<string, string | number | null> & { _drill_href?: string })[];
+};
+
+export type StatisticEnterprisePoolGroup = {
+  key: "big100" | "a_share" | "hk_share";
+  title: string;
+  subtitle: string;
+  count: number;
+};
+
+export type StatisticEnterprisePoolEntry = {
+  id: string;
+  group: "big100" | "a_share" | "hk_share";
+  rank_or_ticker: string;
+  name: string;
+  sub_name?: string;
+  region: string;
+  market_label: string;
+  exchange?: string;
+  domain: string;
+  revenue_usd_100m?: number;
+  website_url: string;
+  logo_url?: string;
+  enterprise_slug?: string;
+};
+
+export type StatisticArtifactPayload =
+  | {
+      kind: "briefing";
+      scope: StatisticBriefingScope;
+      period_label: string;
+      summary_metrics: StatisticBriefingMetric[];
+      sections: StatisticBriefingSection[];
+      linked_statistic_ids?: string[];
+    }
+  | {
+      kind: "product_gallery";
+      total_count: number;
+      channel_counts: { innovation: number; priority: number; regular: number };
+      items: StatisticProductGalleryItem[];
+    }
+  | {
+      kind: "specification";
+      primary_model: {
+        name: string;
+        code: string;
+        enterprise_name: string;
+        reg_no: string;
+        channel_label: string;
+        approval_date: string;
+        image_url: string;
+        drill_href: string;
+      };
+      compare_model?: {
+        name: string;
+        code: string;
+        enterprise_name: string;
+        reg_no: string;
+        channel_label: string;
+        approval_date: string;
+        image_url: string;
+        drill_href: string;
+      };
+      spec_groups: StatisticSpecificationGroup[];
+      standards: { code: string; title: string; href: string }[];
+    }
+  | {
+      kind: "matrix_table";
+      summary_metrics: StatisticBriefingMetric[];
+      tables: StatisticMatrixTableBlock[];
+    }
+  | {
+      kind: "enterprise_pool";
+      total_count: number;
+      groups: StatisticEnterprisePoolGroup[];
+      items: StatisticEnterprisePoolEntry[];
+    };
+
+export type StatisticCitedByReport = {
+  slug: string;
+  title: string;
+  issue_label?: string;
+  pinned_version?: string;
+};
+
 export type MetricModeKey = "absolute" | "yoy_growth" | "share_pct";
 
 export type MethodologyBreak = {
@@ -175,6 +350,14 @@ export type Statistic = {
     limitations?: string;
   };
   related_statistic_ids: string[];
+  /** DIKW 第二层成果形态（缺省视为 "chart"） */
+  output_form?: StatisticOutputForm;
+  /** 真源生成方式（指标库实时派生 / 公开年报与名录核验） */
+  provenance_tier?: StatisticProvenanceTier;
+  /** 带筛选条件精准回溯第一层指标簇工作台的入口 */
+  workbench_drill?: StatisticWorkbenchDrill[];
+  /** 非图表类成果的结构化渲染载荷 */
+  artifact_payload?: StatisticArtifactPayload;
 };
 
 export type StatisticListItem = {
@@ -188,6 +371,8 @@ export type StatisticListItem = {
   subtitle: string;
   insight: string;
   template_type: TemplateType;
+  output_form?: StatisticOutputForm;
+  provenance_tier?: StatisticProvenanceTier;
   topic_tags: string[];
   v3_seqs: string[];
   entity_refs: Statistic["entity_refs"];
@@ -213,13 +398,17 @@ export type StatisticDetailResponse = {
   statistic: Statistic;
   latest_version: string;
   is_historical_version: boolean;
+  is_retired_archive?: boolean;
   related: StatisticListItem[];
+  cited_by_reports?: StatisticCitedByReport[];
 };
 
 export type StatisticListQuery = {
   q?: string;
   topic?: string;
   v3_seq?: string;
+  form?: StatisticOutputForm;
+  cluster?: string;
   entity?: string;
   has_forecast?: boolean;
   has_break?: boolean;
@@ -310,13 +499,49 @@ export function describeObsStatus(status: ObsStatus, forecastAsOf?: string | nul
   }
 }
 
+/**
+ * 全站无千分位逗号数值格式化（严守部委公报体与 tabular-nums 规范）。
+ */
 export function formatStatNumber(value: number | null, unit: string): string {
   if (value === null || !Number.isFinite(value)) return "—";
-  const decimals = unit.includes("%") || unit.includes("百分点") || unit.includes("亿") ? 2 : Number.isInteger(value) ? 0 : 2;
-  return value.toLocaleString("zh-CN", {
-    minimumFractionDigits: Number.isInteger(value) && decimals === 0 ? 0 : Math.min(decimals, 2),
-    maximumFractionDigits: 2,
-  });
+  const wantsTwoDecimals =
+    unit.includes("%") || unit.includes("百分点") || unit.includes("亿") || unit.includes("百万");
+  if (!wantsTwoDecimals && Number.isInteger(value)) {
+    return String(value);
+  }
+  return value.toFixed(2);
+}
+
+/**
+ * 将统计期间工程码转换为中文自然公报期间文案（杜绝前端裸露 2026-YTD-10 / 2026Q1-Q3 / 2026-10）。
+ */
+export function formatStatPeriodLabel(period: string): string {
+  const raw = period.trim();
+  const ytdMatch = /^(\d{4})-YTD-(\d{2})$/i.exec(raw);
+  if (ytdMatch) {
+    const year = ytdMatch[1]!;
+    const month = Number(ytdMatch[2]!);
+    return `${year} 年 1–${month} 月`;
+  }
+  const monthMatch = /^(\d{4})-(\d{2})$/.exec(raw);
+  if (monthMatch) {
+    const year = monthMatch[1]!;
+    const month = Number(monthMatch[2]!);
+    return `${year} 年 ${month} 月`;
+  }
+  const qRangeMatch = /^(\d{4})Q1-Q3$/i.exec(raw);
+  if (qRangeMatch) {
+    return `${qRangeMatch[1]} 年前三季度`;
+  }
+  const qMatch = /^(\d{4})Q([1-4])$/i.exec(raw);
+  if (qMatch) {
+    const qNames: Record<string, string> = { "1": "一", "2": "二", "3": "三", "4": "四" };
+    return `${qMatch[1]} 年${qNames[qMatch[2]!] ?? qMatch[2]}季度`;
+  }
+  if (/^\d{4}$/.test(raw)) {
+    return `${raw} 年`;
+  }
+  return raw;
 }
 
 export function resolveAllowedChartType(stat: Statistic, requested?: ChartTypeId): ChartTypeId {
@@ -527,6 +752,8 @@ export function toStatisticListItem(stat: Statistic, latestVersion = stat.versio
     subtitle: stat.subtitle,
     insight: stat.insight,
     template_type: stat.template_type,
+    output_form: stat.output_form ?? "chart",
+    provenance_tier: stat.provenance_tier ?? "verified_filing",
     topic_tags: stat.topic_tags,
     v3_seqs: stat.indicator_refs.v3_seqs,
     entity_refs: stat.entity_refs,
@@ -849,6 +1076,35 @@ export function adaptTradeSnapshotToStatistics(
   if (snap.annualTrend.length > 0) {
     const periods = snap.annualTrend.map((p) => p.period);
     const statuses: ObsStatus[] = snap.annualTrend.map((p) => (p.isPartial ? "P" : "A"));
+    const fullYears = snap.annualTrend.filter((p) => !p.isPartial);
+    const latestFullYear = fullYears[fullYears.length - 1] ?? snap.annualTrend[snap.annualTrend.length - 1]!;
+    const latestPartial = snap.annualTrend.find((p) => p.isPartial) ?? null;
+
+    const r2Insight = (() => {
+      const firstFull = fullYears[0];
+      const latestFull = latestFullYear;
+      const parts: string[] = [];
+      if (firstFull && latestFull && firstFull.year !== latestFull.year) {
+        parts.push(
+          `${firstFull.year} 至 ${latestFull.year} 年，我国医疗器械海关进出口总额由 ${(firstFull.totalUsd / 1e8).toFixed(2)} 亿美元变动至 ${(latestFull.totalUsd / 1e8).toFixed(2)} 亿美元；${latestFull.year} 年实现出口 ${(latestFull.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestFull.importUsd / 1e8).toFixed(2)} 亿美元，贸易顺差 ${(latestFull.balanceUsd / 1e8).toFixed(2)} 亿美元`,
+        );
+      } else {
+        parts.push(
+          `${latestFull.year} 年我国医疗器械海关进出口总额 ${(latestFull.totalUsd / 1e8).toFixed(2)} 亿美元，其中出口 ${(latestFull.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestFull.importUsd / 1e8).toFixed(2)} 亿美元`,
+        );
+      }
+      if (latestPartial) {
+        const yoyClause =
+          latestPartial.totalYoyPct !== null
+            ? `，较上年同期${latestPartial.totalYoyPct >= 0 ? "增长" : "下降"} ${Math.abs(latestPartial.totalYoyPct).toFixed(2)}%`
+            : "";
+        parts.push(
+          `${formatStatPeriodLabel(latestPartial.period)}累计进出口 ${(latestPartial.totalUsd / 1e8).toFixed(2)} 亿美元${yoyClause}，实现顺差 ${(latestPartial.balanceUsd / 1e8).toFixed(2)} 亿美元`,
+        );
+      }
+      return `${parts.join("；")}。`;
+    })();
+
     const draft: Omit<Statistic, "content_hash"> = {
       statistic_id: "STAT-TRD-OVERALL-ANNUAL",
       slug: "china-medtech-customs-annual-scale",
@@ -863,38 +1119,94 @@ export function adaptTradeSnapshotToStatistics(
       subtitle: isLegacyR1
         ? `中国海关 ${snap.dictVersion} 字典 164 项 HS8 汇总 · 单位：亿美元`
         : `中国海关 ${snap.dictVersion} 字典 164 项 8 位海关税号汇总 · 单位：亿美元`,
-      insight: snap.narrativeSummary.multiYearParagraph || snap.narrativeSummary.headline,
-      summary_kpi: {
-        headline_value: (snap.totals.totalUsd / 1e8).toFixed(2),
-        unit: "亿美元",
-        period: snap.period,
-        delta_label:
-          snap.totals.totalYoyPct !== null
-            ? `同比 ${snap.totals.totalYoyPct >= 0 ? "+" : ""}${snap.totals.totalYoyPct.toFixed(2)}%`
-            : undefined,
-        sparkline: snap.annualTrend.map((p) => Math.round((p.totalUsd / 1e8) * 100) / 100),
-      },
+      insight: isLegacyR1
+        ? snap.narrativeSummary.multiYearParagraph || snap.narrativeSummary.headline
+        : r2Insight,
+      summary_kpi: isLegacyR1
+        ? {
+            headline_value: (snap.totals.totalUsd / 1e8).toFixed(2),
+            unit: "亿美元",
+            period: snap.period,
+            delta_label:
+              snap.totals.totalYoyPct !== null
+                ? `同比 ${snap.totals.totalYoyPct >= 0 ? "+" : ""}${snap.totals.totalYoyPct.toFixed(2)}%`
+                : undefined,
+            sparkline: snap.annualTrend.map((p) => Math.round((p.totalUsd / 1e8) * 100) / 100),
+          }
+        : {
+            headline_value: (latestFullYear.totalUsd / 1e8).toFixed(2),
+            unit: "亿美元",
+            period: `${latestFullYear.year} 年全年`,
+            delta_label: `贸易顺差 ${(latestFullYear.balanceUsd / 1e8).toFixed(2)} 亿美元`,
+            sparkline: fullYears.map((p) => Math.round((p.totalUsd / 1e8) * 100) / 100),
+          },
       template_type: "time_series",
+      output_form: isLegacyR1 ? undefined : "chart",
+      provenance_tier: isLegacyR1 ? undefined : "live_derived",
+      workbench_drill: isLegacyR1
+        ? undefined
+        : [
+            {
+              label: "进入进出口贸易工作台（全量多维筛查）",
+              href: "/trade",
+              cluster_label: "六、进出口贸易",
+            },
+          ],
       dimensions: [],
       dataset: {
         periods,
         period_label: "统计期",
-        series: [
-          {
-            key: "export_usd_100m",
-            label: "出口额",
-            unit: "亿美元",
-            values: snap.annualTrend.map((p) => Math.round((p.exportUsd / 1e8) * 100) / 100),
-            status: statuses,
-          },
-          {
-            key: "import_usd_100m",
-            label: "进口额",
-            unit: "亿美元",
-            values: snap.annualTrend.map((p) => Math.round((p.importUsd / 1e8) * 100) / 100),
-            status: statuses,
-          },
-        ],
+        series: isLegacyR1
+          ? [
+              {
+                key: "export_usd_100m",
+                label: "出口额",
+                unit: "亿美元",
+                values: snap.annualTrend.map((p) => Math.round((p.exportUsd / 1e8) * 100) / 100),
+                status: statuses,
+              },
+              {
+                key: "import_usd_100m",
+                label: "进口额",
+                unit: "亿美元",
+                values: snap.annualTrend.map((p) => Math.round((p.importUsd / 1e8) * 100) / 100),
+                status: statuses,
+              },
+            ]
+          : [
+              {
+                key: "total_usd_100m",
+                label: "进出口总额",
+                unit: "亿美元",
+                drill_href: "/trade",
+                values: snap.annualTrend.map((p) => Math.round((p.totalUsd / 1e8) * 100) / 100),
+                status: statuses,
+              },
+              {
+                key: "export_usd_100m",
+                label: "出口额",
+                unit: "亿美元",
+                drill_href: "/trade",
+                values: snap.annualTrend.map((p) => Math.round((p.exportUsd / 1e8) * 100) / 100),
+                status: statuses,
+              },
+              {
+                key: "import_usd_100m",
+                label: "进口额",
+                unit: "亿美元",
+                drill_href: "/trade",
+                values: snap.annualTrend.map((p) => Math.round((p.importUsd / 1e8) * 100) / 100),
+                status: statuses,
+              },
+              {
+                key: "balance_usd_100m",
+                label: "贸易顺差",
+                unit: "亿美元",
+                drill_href: "/trade",
+                values: snap.annualTrend.map((p) => Math.round((p.balanceUsd / 1e8) * 100) / 100),
+                status: statuses,
+              },
+            ],
       },
       visualization: {
         default_chart_type: "line",
@@ -905,7 +1217,7 @@ export function adaptTradeSnapshotToStatistics(
           {
             key: "absolute",
             label: "绝对规模",
-            title_override: "中国医疗器械海关进出口年度总额走势",
+            title_override: "中国医疗器械海关进出口年度总额与顺逆差走势",
             subtitle_override: `中国海关 ${snap.dictVersion} 字典 · 单位：亿美元`,
             unit: "亿美元",
           },
@@ -938,19 +1250,28 @@ export function adaptTradeSnapshotToStatistics(
           organization: "中华人民共和国海关总署",
           document_title: isLegacyR1
             ? `海关统计数据在线查询平台（MDES 发布批次 ${snap.releaseId.slice(0, 8)}）`
-            : `海关统计数据在线查询平台（发布版本 ${snap.releaseId.slice(0, 8)}）`,
-          page_or_section: `覆盖期间 ${snap.period}`,
+            : "中国海关统计数据在线查询平台（医疗器械 164 项 8 位税号实采归档）",
+          page_or_section: isLegacyR1
+            ? `覆盖期间 ${snap.period}`
+            : `最新同步至 ${formatStatPeriodLabel(snap.period)}`,
           source_url: "http://stats.customs.gov.cn/",
         },
       ],
       coverage: {
-        time_span: `${periods[0]} – ${periods[periods.length - 1]}`,
+        time_span: isLegacyR1
+          ? `${periods[0]} – ${periods[periods.length - 1]}`
+          : `${formatStatPeriodLabel(periods[0] ?? "")}至 ${formatStatPeriodLabel(periods[periods.length - 1] ?? "")}`,
         geographic_scope: "中国大陆关境",
         sample_scope: isLegacyR1
           ? `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位 HS 税号`
           : `${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项适用 8 位海关税号`,
       },
-      related_statistic_ids: ["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"],
+      related_statistic_ids: [
+        "STAT-TRD-MONTHLY-BRIEFING",
+        "STAT-TRD-PARTNER-CR3",
+        "STAT-TRD-MRI-HS8",
+        "STAT-GROWTH-MEDTECH-YOY",
+      ],
     };
 
     const content_hash = isLegacyR1
@@ -958,30 +1279,552 @@ export function adaptTradeSnapshotToStatistics(
       : computeStatisticContentHash(draft);
 
     results.push({
-      statistic_id: draft.statistic_id,
-      slug: draft.slug,
-      version: draft.version,
+      ...draft,
       content_hash,
-      published_at: draft.published_at,
-      indicator_refs: draft.indicator_refs,
-      entity_refs: draft.entity_refs,
-      topic_tags: draft.topic_tags,
-      title: draft.title,
-      subtitle: draft.subtitle,
-      insight: draft.insight,
-      summary_kpi: draft.summary_kpi,
-      template_type: draft.template_type,
-      dimensions: draft.dimensions,
-      dataset: draft.dataset,
-      visualization: draft.visualization,
-      methodology: draft.methodology,
-      sources: draft.sources,
-      coverage: draft.coverage,
-      related_statistic_ids: draft.related_statistic_ids,
     });
   }
 
   return results;
+}
+
+/**
+ * 由最新单月海关快照自动派生单一指标簇月度运行监测简报（STAT-TRD-MONTHLY-BRIEFING）。
+ */
+export function adaptTradeMonthlyBriefing(
+  snap: TradeOverviewPublished,
+  options?: AdaptTradeSnapshotOptions,
+): Statistic {
+  const periodLabel = formatStatPeriodLabel(snap.period);
+  const totalYi = (snap.totals.totalUsd / 1e8).toFixed(2);
+  const exportYi = (snap.totals.exportUsd / 1e8).toFixed(2);
+  const importYi = (snap.totals.importUsd / 1e8).toFixed(2);
+  const balanceYi = (snap.totals.balanceUsd / 1e8).toFixed(2);
+  const totalYoyText =
+    snap.totals.totalYoyPct !== null
+      ? `同比${snap.totals.totalYoyPct >= 0 ? "增长" : "下降"} ${Math.abs(snap.totals.totalYoyPct).toFixed(2)}%`
+      : "同期数据待补齐";
+
+  const sortedCats = [...snap.categories].sort(
+    (a, b) => b.importUsd + b.exportUsd - (a.importUsd + a.exportUsd),
+  );
+  const topCat = sortedCats[0];
+  const secondCat = sortedCats[1];
+  const topPartner = snap.partners[0];
+  const latestYtd = snap.annualTrend.find((p) => p.isPartial);
+
+  const topCatPhrase = topCat
+    ? `第一大品类为${topCat.category}，双边合计 ${((topCat.importUsd + topCat.exportUsd) / 1e8).toFixed(2)} 亿美元`
+    : "品类结构分布平稳";
+
+  const insight = `${periodLabel}，我国医疗器械海关进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，贸易顺差 ${balanceYi} 亿美元；${topCatPhrase}。`;
+
+  const draft: Omit<Statistic, "content_hash"> = {
+    statistic_id: "STAT-TRD-MONTHLY-BRIEFING",
+    slug: "china-medtech-customs-monthly-briefing",
+    version: formatTradeStatisticVersion(snap.period, snap.releaseId, "r2"),
+    published_at: resolveTradeR2PublishedAt(snap, options),
+    indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002", "TRD-005"] },
+    entity_refs: { regions: ["CN"] },
+    topic_tags: ["overview", "trade"],
+    title: `${periodLabel}中国医疗器械海关进出口运行监测简报`,
+    subtitle: `单一指标簇自动生成简报 · 中国海关 ${snap.dictVersion} 字典 164 项 8 位海关税号实采口径`,
+    insight,
+    summary_kpi: {
+      headline_value: totalYi,
+      unit: "亿美元",
+      period: periodLabel,
+      delta_label: totalYoyText,
+    },
+    template_type: "grouped_comparison",
+    output_form: "briefing",
+    provenance_tier: "live_derived",
+    workbench_drill: [
+      {
+        label: `查看 ${periodLabel} 进出口工作台明细`,
+        href: `/trade?period=${encodeURIComponent(snap.period)}`,
+        cluster_label: "六、进出口贸易",
+      },
+    ],
+    dimensions: [],
+    dataset: {
+      periods: sortedCats.slice(0, 8).map((c) => c.category),
+      period_label: "海关品类",
+      series: [
+        {
+          key: "export_usd_100m",
+          label: "出口额",
+          unit: "亿美元",
+          drill_href: `/trade?period=${encodeURIComponent(snap.period)}`,
+          values: sortedCats.slice(0, 8).map((c) => Math.round((c.exportUsd / 1e8) * 100) / 100),
+        },
+        {
+          key: "import_usd_100m",
+          label: "进口额",
+          unit: "亿美元",
+          drill_href: `/trade?period=${encodeURIComponent(snap.period)}`,
+          values: sortedCats.slice(0, 8).map((c) => Math.round((c.importUsd / 1e8) * 100) / 100),
+        },
+      ],
+    },
+    visualization: {
+      default_chart_type: "grouped_bar",
+      allowed_chart_types: ["grouped_bar", "horizontal_bar"],
+      zero_baseline: true,
+      default_show_labels: true,
+    },
+    artifact_payload: {
+      kind: "briefing",
+      scope: "single_cluster",
+      period_label: periodLabel,
+      summary_metrics: [
+        { label: "当期进出口总额", value: totalYi, unit: "亿美元", note: totalYoyText },
+        {
+          label: "出口额",
+          value: exportYi,
+          unit: "亿美元",
+          note:
+            snap.totals.exportYoyPct !== null
+              ? `同比 ${snap.totals.exportYoyPct >= 0 ? "+" : ""}${snap.totals.exportYoyPct.toFixed(2)}%`
+              : undefined,
+        },
+        {
+          label: "进口额",
+          value: importYi,
+          unit: "亿美元",
+          note:
+            snap.totals.importYoyPct !== null
+              ? `同比 ${snap.totals.importYoyPct >= 0 ? "+" : ""}${snap.totals.importYoyPct.toFixed(2)}%`
+              : undefined,
+        },
+        { label: "贸易顺差", value: balanceYi, unit: "亿美元" },
+      ],
+      sections: [
+        {
+          heading: "一、当期进出口总体规模",
+          paragraphs: [
+            `${periodLabel}，我国医疗器械货物贸易进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，当期实现贸易顺差 ${balanceYi} 亿美元。`,
+            ...(latestYtd
+              ? [
+                  `从年内累计看，${formatStatPeriodLabel(latestYtd.period)}累计进出口 ${(latestYtd.totalUsd / 1e8).toFixed(2)} 亿美元（出口 ${(latestYtd.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestYtd.importUsd / 1e8).toFixed(2)} 亿美元），累计贸易顺差 ${(latestYtd.balanceUsd / 1e8).toFixed(2)} 亿美元。`,
+                ]
+              : []),
+          ],
+        },
+        {
+          heading: "二、主要品类与贸易伙伴分布",
+          paragraphs: [
+            topCat
+              ? `按 11 大海关品类统计，${topCat.category}当期双边贸易额 ${((topCat.importUsd + topCat.exportUsd) / 1e8).toFixed(2)} 亿美元居首位（其中进口 ${(topCat.importUsd / 1e8).toFixed(2)} 亿美元、出口 ${(topCat.exportUsd / 1e8).toFixed(2)} 亿美元）${secondCat ? `；${secondCat.category}以 ${((secondCat.importUsd + secondCat.exportUsd) / 1e8).toFixed(2)} 亿美元位居次席` : ""}。`
+              : "各海关品类明细详见进出口贸易工作台。",
+            topPartner
+              ? `伙伴分布方面，${topPartner.partnerName}位居首位贸易伙伴（占同期进口 ${(topPartner.importSharePct ?? 0).toFixed(1)}%、出口 ${(topPartner.exportSharePct ?? 0).toFixed(1)}%）；全行业进口前三大伙伴集中度为 ${(snap.concentration.import.cr3 ?? 0).toFixed(1)}%，出口前三大伙伴集中度为 ${(snap.concentration.export.cr3 ?? 0).toFixed(1)}%。`
+              : `全行业进口前三大伙伴集中度为 ${(snap.concentration.import.cr3 ?? 0).toFixed(1)}%，出口前三大伙伴集中度为 ${(snap.concentration.export.cr3 ?? 0).toFixed(1)}%。`,
+          ],
+        },
+      ],
+      linked_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-PARTNER-CR3", "STAT-TRD-MRI-HS8"],
+    },
+    methodology: {
+      definition: "由第一层进出口贸易指标簇最新一期已发布海关快照自动核算生成，覆盖 164 项 8 位医疗器械海关税号。",
+      methodology_breaks: [],
+      prohibited_inferences: [
+        "单月报关数据易受节假日及大宗设备交付周期扰动，趋势判断应结合年内累计与完整年度序列综合评估。",
+        "海关跨境货物统计口径不等同于企业合并口径境外营业收入。",
+      ],
+    },
+    sources: [
+      {
+        organization: "中华人民共和国海关总署",
+        document_title: "中国海关统计数据在线查询平台（月度实采归档快照）",
+        page_or_section: periodLabel,
+        source_url: "http://stats.customs.gov.cn/",
+      },
+    ],
+    coverage: {
+      time_span: periodLabel,
+      geographic_scope: "中国大陆关境",
+      sample_scope: "164 项 8 位医疗器械海关税号",
+    },
+    related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-PARTNER-CR3", "STAT-GROWTH-MEDTECH-YOY"],
+  };
+
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+}
+
+/**
+ * 由累计期海关快照自动派生 11 大官方品类进口伙伴集中度（CR3）排名（STAT-TRD-PARTNER-CR3）。
+ */
+export function adaptTradeCategoryCr3Statistic(
+  snap: TradeOverviewPublished,
+  options?: AdaptTradeSnapshotOptions,
+): Statistic {
+  const periodLabel = formatStatPeriodLabel(snap.period);
+  const ranked = [...snap.categories]
+    .filter((c) => c.importConcentration && Number.isFinite(c.importConcentration.cr3))
+    .sort((a, b) => (b.importConcentration?.cr3 ?? 0) - (a.importConcentration?.cr3 ?? 0));
+
+  const highBaseRanked = ranked.filter((c) => c.importUsd >= 1e7); // >= 0.1 亿美元常规体量
+  const lowBaseHighCr3 = ranked.filter((c) => c.importUsd < 1e7 && (c.importConcentration?.cr3 ?? 0) >= 70);
+  const topRegular = highBaseRanked[0] ?? ranked[0];
+  const ivdCat = ranked.find((c) => c.category === "IVD");
+
+  const insightParts: string[] = [];
+  if (topRegular) {
+    insightParts.push(
+      `${periodLabel}，在具备一定进口体量的海关品类中，${topRegular.category}进口前三大伙伴集中度最高（${(topRegular.importConcentration?.cr3 ?? 0).toFixed(2)}%，同期进口 ${(topRegular.importUsd / 1e8).toFixed(2)} 亿美元）`,
+    );
+  }
+  if (ivdCat) {
+    insightParts.push(
+      `第一大进口品类 IVD 同期进口 ${(ivdCat.importUsd / 1e8).toFixed(2)} 亿美元，进口前三大伙伴集中度为 ${(ivdCat.importConcentration?.cr3 ?? 0).toFixed(2)}%`,
+    );
+  }
+  if (lowBaseHighCr3.length > 0) {
+    const names = lowBaseHighCr3
+      .map(
+        (c) =>
+          `${c.category}（${(c.importConcentration?.cr3 ?? 0).toFixed(2)}%，进口 ${(c.importUsd / 1e8).toFixed(2)} 亿美元）`,
+      )
+      .join("、");
+    insightParts.push(`另需注意 ${names} 因进口基数较小，集中度数值偏高，不宜直接按常规大类同比解读`);
+  }
+
+  const draft: Omit<Statistic, "content_hash"> = {
+    statistic_id: "STAT-TRD-PARTNER-CR3",
+    slug: "medtech-key-categories-import-partner-cr3",
+    version: "2026.12.1",
+    published_at: resolveTradeR2PublishedAt(snap, options),
+    indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
+    entity_refs: { regions: ["CN"] },
+    topic_tags: ["trade", "supply_chain"],
+    title: "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名",
+    subtitle: `${periodLabel}实采快照自动计算 · 覆盖官方 11 大海关品类 · 单位：%`,
+    insight: `${insightParts.join("；")}。`,
+    summary_kpi: {
+      headline_value: (topRegular?.importConcentration?.cr3 ?? 0).toFixed(2),
+      unit: "%",
+      period: `${periodLabel}（${topRegular?.category ?? "常规品类最高"}）`,
+      delta_label: `全行业进口 CR3 为 ${(snap.concentration.import.cr3 ?? 0).toFixed(2)}%`,
+    },
+    template_type: "entity_ranking",
+    output_form: "chart",
+    provenance_tier: "live_derived",
+    workbench_drill: [
+      {
+        label: "进入进出口贸易工作台按品类核查伙伴分布",
+        href: `/trade?period=${encodeURIComponent(snap.period)}`,
+        cluster_label: "六、进出口贸易",
+      },
+    ],
+    dimensions: [],
+    dataset: {
+      periods: ranked.map((c) => c.category),
+      period_label: "海关品类",
+      denominators: {
+        label: "同期进口额",
+        unit: "亿美元",
+        values: ranked.map((c) => Math.round((c.importUsd / 1e8) * 100) / 100),
+      },
+      series: [
+        {
+          key: "import_cr3_pct",
+          label: "前三大进口伙伴占比（CR3）",
+          unit: "%",
+          drill_href: `/trade?period=${encodeURIComponent(snap.period)}`,
+          values: ranked.map((c) => Math.round((c.importConcentration?.cr3 ?? 0) * 100) / 100),
+        },
+      ],
+    },
+    visualization: {
+      default_chart_type: "horizontal_bar",
+      allowed_chart_types: ["horizontal_bar", "bar"],
+      zero_baseline: true,
+      default_sort: "desc",
+      default_show_labels: true,
+      reference_lines: [{ value: 70, label: "70% 高集中度参考线", tone: "warning" }],
+    },
+    methodology: {
+      definition: "基于 164 项 8 位海关税号按 11 大官方品类聚合进口伙伴国（地区）数据，计算前三大伙伴进口额占该品类进口总额比例。",
+      formula: "CR3 = 前三大贸易伙伴进口额之和 ÷ 该品类进口总额 × 100%",
+      methodology_breaks: [],
+      prohibited_inferences: [
+        "海关原产国集中度反映跨境产地分布，不等同于外资跨国厂商在华本土化工厂的供应占比。",
+        "进口额低于 0.1 亿美元的小基数品类集中度波动较大，解读时须同步查看同期进口规模分母列。",
+      ],
+    },
+    sources: [
+      {
+        organization: "中华人民共和国海关总署",
+        document_title: "中国海关统计数据在线查询平台（11 大品类伙伴分组实采快照）",
+        page_or_section: `${periodLabel}集中度统计`,
+        source_url: "http://stats.customs.gov.cn/",
+      },
+    ],
+    coverage: {
+      time_span: periodLabel,
+      geographic_scope: "中国大陆关境",
+      sample_scope: `官方 ${ranked.length} 大医疗器械海关品类（164 项 8 位税号）`,
+    },
+    related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-MRI-HS8"],
+  };
+
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+}
+
+export type TradeMriHs8PeriodRow = {
+  period: string;
+  completeUsd: number;
+  partsUsd: number;
+  isPartial?: boolean;
+};
+
+/**
+ * 由海关实采数据库 90181310（成套装置）与 90181390（零件）逐年记录自动派生（STAT-TRD-MRI-HS8）。
+ */
+export function adaptTradeMriHs8Statistic(
+  rows: readonly TradeMriHs8PeriodRow[],
+  publishedAt = "2026-12-09T08:00:00Z",
+): Statistic {
+  const periods = rows.map((r) => r.period);
+  const completeM = rows.map((r) => Math.round((r.completeUsd / 1e6) * 100) / 100);
+  const partsM = rows.map((r) => Math.round((r.partsUsd / 1e6) * 100) / 100);
+  const statuses: ObsStatus[] = rows.map((r) => (r.isPartial ? "P" : "A"));
+
+  const fullRows = rows.filter((r) => !r.isPartial);
+  const latestFull = fullRows[fullRows.length - 1] ?? rows[rows.length - 1]!;
+  const latestFullTotalM = ((latestFull.completeUsd + latestFull.partsUsd) / 1e6).toFixed(2);
+  const latestFullPartsShare =
+    latestFull.completeUsd + latestFull.partsUsd > 0
+      ? ((latestFull.partsUsd / (latestFull.completeUsd + latestFull.partsUsd)) * 100).toFixed(2)
+      : "0.00";
+  const latestPartial = rows.find((r) => r.isPartial);
+  const row2024 = rows.find((r) => r.period === "2024");
+  const row2022 = rows.find((r) => r.period === "2022");
+
+  const insightParts = [
+    row2022 && row2024
+      ? `海关实采对账显示，2022 至 2023 年成套核磁共振装置（90181310）进口额高于专用零件（90181390）；自 2024 年起结构发生反转，当年零件进口额（${(row2024.partsUsd / 1e6).toFixed(2)} 百万美元）首次超过成套装置（${(row2024.completeUsd / 1e6).toFixed(2)} 百万美元）`
+      : "海关实采对账显示，磁共振核心专用零件进口占比持续高于整机",
+    `${formatStatPeriodLabel(latestFull.period)}成套装置与零件合计进口 ${latestFullTotalM} 百万美元，其中零件占比升至 ${latestFullPartsShare}%`,
+  ];
+  if (latestPartial) {
+    insightParts.push(
+      `${formatStatPeriodLabel(latestPartial.period)}成套装置进口 ${(latestPartial.completeUsd / 1e6).toFixed(2)} 百万美元、零件进口 ${(latestPartial.partsUsd / 1e6).toFixed(2)} 百万美元`,
+    );
+  }
+
+  const draft: Omit<Statistic, "content_hash"> = {
+    statistic_id: "STAT-TRD-MRI-HS8",
+    slug: "china-mri-system-and-parts-imports",
+    version: "2026.12.1",
+    published_at: publishedAt,
+    indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-004"] },
+    entity_refs: { product_categories: ["mri"], hs_codes: ["90181310", "90181390"] },
+    topic_tags: ["trade", "imaging", "supply_chain"],
+    title: "中国磁共振成像装置整机与零件年度进口金额对比",
+    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（专用零件）全量实采对账 · 单位：百万美元",
+    insight: `${insightParts.join("；")}。`,
+    summary_kpi: {
+      headline_value: latestFullTotalM,
+      unit: "百万美元",
+      period: `${latestFull.period} 年全年合计`,
+      delta_label: `专用零件占合计 ${latestFullPartsShare}%`,
+      sparkline: fullRows.map((r) => Math.round(((r.completeUsd + r.partsUsd) / 1e6) * 100) / 100),
+    },
+    template_type: "grouped_comparison",
+    output_form: "chart",
+    provenance_tier: "live_derived",
+    workbench_drill: [
+      {
+        label: "进入进出口贸易工作台核查 901813 磁共振税号",
+        href: "/trade?q=901813",
+        cluster_label: "六、进出口贸易",
+      },
+    ],
+    dimensions: [
+      { key: "hs8", label: "8 位税号", values: ["90181310 成套装置", "90181390 零件"], filterable: true },
+    ],
+    dataset: {
+      periods,
+      period_label: "统计期",
+      series: [
+        {
+          key: "hs_90181310_import",
+          label: "90181310 成套核磁共振成像装置",
+          unit: "百万美元",
+          dims: { hs8: "90181310 成套装置" },
+          drill_href: "/trade?q=90181310",
+          values: completeM,
+          status: statuses,
+        },
+        {
+          key: "hs_90181390_import",
+          label: "90181390 核磁共振成像装置零件",
+          unit: "百万美元",
+          dims: { hs8: "90181390 零件" },
+          drill_href: "/trade?q=90181390",
+          values: partsM,
+          status: statuses,
+        },
+      ],
+    },
+    visualization: {
+      default_chart_type: "grouped_bar",
+      allowed_chart_types: ["grouped_bar", "stacked_bar", "stacked_bar_100", "line"],
+      zero_baseline: true,
+      default_show_labels: true,
+      metric_modes: [
+        {
+          key: "absolute",
+          label: "绝对额（百万美元）",
+          title_override: "中国磁共振成像装置整机与零件年度进口金额对比",
+          subtitle_override: "8 位海关税号 90181310 与 90181390 实采对账 · 单位：百万美元",
+          unit: "百万美元",
+        },
+        {
+          key: "share_pct",
+          label: "整机/零件占比",
+          title_override: "中国磁共振成像装置整机与零件进口构成占比",
+          subtitle_override: "同统计期整机与零件进口额之和 = 100% · 单位：%",
+          unit: "%",
+        },
+      ],
+    },
+    methodology: {
+      definition: "直接汇总海关实采库 8 位税号 90181310（核磁共振成像成套装置）与 90181390（核磁共振成像装置零件）年度及年内累计进口美元报关额。",
+      methodology_breaks: [],
+      prohibited_inferences: [
+        "海关税号 90181310 不区分场强（1.5T、3.0T、5.0T）与具体品牌，场强与型号分析须结合药监注册证与公开招采记录。",
+        "年内累计期间非完整年度，严禁与完整年度直接作全年同比比较。",
+      ],
+    },
+    sources: [
+      {
+        organization: "中华人民共和国海关总署",
+        document_title: "中国海关统计数据在线查询平台（90181310 / 90181390 实采对账）",
+        page_or_section: `${formatStatPeriodLabel(periods[0] ?? "2022")}至 ${formatStatPeriodLabel(periods[periods.length - 1] ?? "2026-YTD-10")}`,
+        source_url: "http://stats.customs.gov.cn/",
+      },
+    ],
+    coverage: {
+      time_span: `${formatStatPeriodLabel(periods[0] ?? "2022")}至 ${formatStatPeriodLabel(periods[periods.length - 1] ?? "2026-YTD-10")}`,
+      geographic_scope: "中国大陆关境",
+      sample_scope: "8 位海关税号 90181310 与 90181390 全部一般贸易及加工贸易进口记录",
+    },
+    related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-PRD-5T-MRI-SPEC", "STAT-ENT-UIH-RD-RATIO"],
+  };
+
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+}
+
+/**
+ * 由海关年度序列自动派生医疗器械出口额年度同比增速走势（STAT-GROWTH-MEDTECH-YOY）。
+ */
+export function adaptTradeExportYoyStatistic(
+  snap: TradeOverviewPublished,
+  options?: AdaptTradeSnapshotOptions,
+): Statistic {
+  const fullWithYoy = snap.annualTrend.filter((p) => !p.isPartial && p.exportYoyPct !== null);
+  const periods = fullWithYoy.map((p) => p.period);
+  const values = fullWithYoy.map((p) => Math.round((p.exportYoyPct ?? 0) * 100) / 100);
+  const latest = fullWithYoy[fullWithYoy.length - 1];
+  const prev = fullWithYoy.length >= 2 ? fullWithYoy[fullWithYoy.length - 2] : undefined;
+
+  const latestVal = latest ? (Math.round((latest.exportYoyPct ?? 0) * 100) / 100) : 0;
+  const latestSigned = `${latestVal >= 0 ? "+" : ""}${latestVal.toFixed(2)}`;
+
+  const insight =
+    fullWithYoy.length >= 3
+      ? `经历 ${fullWithYoy[0]!.year} 年常规防疫物资高基数回落（${values[0]!.toFixed(2)}%）后，${fullWithYoy[1]!.year} 年我国医疗器械海关出口额恢复正增长（+${values[1]!.toFixed(2)}%），${latest!.year} 年继续保持稳步增长（+${values[values.length - 1]!.toFixed(2)}%）。`
+      : `${latest ? `${latest.year} 年` : ""}中国医疗器械海关出口额同比变动 ${latestSigned}%。`;
+
+  const draft: Omit<Statistic, "content_hash"> = {
+    statistic_id: "STAT-GROWTH-MEDTECH-YOY",
+    slug: "china-medtech-export-and-domestic-reg-growth-rate",
+    version: "2026.12.1",
+    published_at: resolveTradeR2PublishedAt(snap, options),
+    indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001"] },
+    entity_refs: { regions: ["CN"] },
+    topic_tags: ["overview", "trade"],
+    title: "中国医疗器械海关出口额年度同比增速走势",
+    subtitle: "按同口径适用 8 位海关税号计算的完整年度出口同比增速 · 零基线对照 · 单位：%",
+    insight,
+    summary_kpi: {
+      headline_value: latestSigned,
+      unit: "%",
+      period: `${latest?.year ?? 2025} 年年度出口增速`,
+      delta_label: prev
+        ? `${prev.year} 年增速 ${(prev.exportYoyPct ?? 0) >= 0 ? "+" : ""}${(prev.exportYoyPct ?? 0).toFixed(2)}%`
+        : undefined,
+    },
+    template_type: "growth_rate",
+    output_form: "chart",
+    provenance_tier: "live_derived",
+    workbench_drill: [
+      {
+        label: "进入进出口贸易工作台查看各品类出口增速",
+        href: "/trade",
+        cluster_label: "六、进出口贸易",
+      },
+    ],
+    dimensions: [],
+    dataset: {
+      periods,
+      period_label: "年度",
+      series: [
+        {
+          key: "customs_export_yoy",
+          label: "海关医疗器械出口额同比增速",
+          unit: "%",
+          drill_href: "/trade",
+          values,
+        },
+      ],
+    },
+    visualization: {
+      default_chart_type: "bar",
+      allowed_chart_types: ["bar", "line"],
+      zero_baseline: true,
+      default_show_labels: true,
+      reference_lines: [{ value: 0, label: "零增长基准线", tone: "info" }],
+    },
+    methodology: {
+      definition: "按相邻完整年度同口径适用医疗器械 8 位海关税号汇总出口美元值计算年度同比增长率。",
+      formula: "年度出口增速 =（当年同口径出口额 − 上年同口径出口额）÷ 上年同口径出口额 × 100%",
+      methodology_breaks: [],
+      prohibited_inferences: [
+        "严禁将正负增长渲染为证券涨跌红绿色；出口增速波动需拆解高值设备与常规耗材结构观察。",
+      ],
+    },
+    sources: [
+      {
+        organization: "中华人民共和国海关总署",
+        document_title: "中国海关医疗器械月度实采归档台账（同口径年度出口增速核算）",
+        page_or_section: `${periods[0] ?? "2023"}–${periods[periods.length - 1] ?? "2025"} 年度核验`,
+        source_url: "http://stats.customs.gov.cn/",
+      },
+    ],
+    coverage: {
+      time_span: `${periods[0] ?? "2023"}–${periods[periods.length - 1] ?? "2025"} 年`,
+      geographic_scope: "中国大陆关境",
+      sample_scope: "中国海关适用医疗器械 8 位税号同口径全量出口记录",
+    },
+    related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-PARTNER-CR3"],
+  };
+
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
 }
 
 // ==================== 目录实体与关系图谱契约 ====================

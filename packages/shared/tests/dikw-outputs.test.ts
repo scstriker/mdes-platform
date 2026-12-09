@@ -1,0 +1,333 @@
+import { describe, expect, it } from "vitest";
+import {
+  adaptTradeCategoryCr3Statistic,
+  adaptTradeExportYoyStatistic,
+  adaptTradeMonthlyBriefing,
+  adaptTradeMriHs8Statistic,
+  adaptTradeSnapshotToStatistics,
+  buildEnterprisePoolOutput,
+  buildMriSpecificationOutput,
+  buildRegChannelsMatrixOutput,
+  buildRegProductGalleryOutput,
+  ENTERPRISE_POOL_ITEMS,
+  formatStatNumber,
+  formatStatPeriodLabel,
+  REG_SEED_SPECIAL_REVIEWS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
+  V2_SEED_STATISTICS,
+  type TradeOverviewPublished,
+} from "../src";
+
+const MOCK_TRADE_2026_10: TradeOverviewPublished = {
+  status: "published",
+  period: "2026-10",
+  source: "china_customs",
+  dictVersion: "202601",
+  releaseId: "e1091ec8-3408-4047-8992-fbf7d9c72564",
+  units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+  availablePeriods: ["2022", "2023", "2024", "2025", "2026-YTD-10", "2026-10"],
+  coverage: {
+    months: ["2026-10"],
+    expectedMonths: 1,
+    coveredMonths: 1,
+    applicableHs8Count: 164,
+    coveredHs8Count: 164,
+    notApplicableHs8Count: 0,
+  },
+  groupingTotals: {
+    product: { importUsd: 4022294538, exportUsd: 6463795272 },
+    partner: { importUsd: 4022294538, exportUsd: 6463795272, count: 130 },
+    regime: { importUsd: 4022294538, exportUsd: 6463795272, count: 10 },
+    region: { importUsd: 4022294538, exportUsd: 6463795272, count: 31 },
+  },
+  sourceBatches: [],
+  totals: {
+    importUsd: 4022294538,
+    exportUsd: 6463795272,
+    totalUsd: 10486089810,
+    balanceUsd: 2441500734,
+    importYoyPct: -5.9961,
+    exportYoyPct: 23.1612,
+    totalYoyPct: 10.0659,
+  },
+  concentration: {
+    import: { cr1: 20.7, cr3: 45.2, cr5: 60.1, hhi: 910, partnerCount: 130 },
+    export: { cr1: 22.5, cr3: 32.4, cr5: 40.5, hhi: 640, partnerCount: 210 },
+  },
+  trend: [],
+  annualTrend: [
+    {
+      period: "2022",
+      year: 2022,
+      coveredMonths: 12,
+      importUsd: 52053930331,
+      exportUsd: 76227066983,
+      totalUsd: 128280997314,
+      balanceUsd: 24173136652,
+      importYoyPct: null,
+      exportYoyPct: null,
+      totalYoyPct: null,
+      isPartial: false,
+    },
+    {
+      period: "2023",
+      year: 2023,
+      coveredMonths: 12,
+      importUsd: 51517666731,
+      exportUsd: 61146292192,
+      totalUsd: 112663958923,
+      balanceUsd: 9628625461,
+      importYoyPct: -1.5412,
+      exportYoyPct: -19.79,
+      totalYoyPct: -12.385,
+      isPartial: false,
+    },
+    {
+      period: "2024",
+      year: 2024,
+      coveredMonths: 12,
+      importUsd: 51544896192,
+      exportUsd: 65856988207,
+      totalUsd: 117401884399,
+      balanceUsd: 14312092015,
+      importYoyPct: 0.0529,
+      exportYoyPct: 7.704,
+      totalYoyPct: 4.2054,
+      isPartial: false,
+    },
+    {
+      period: "2025",
+      year: 2025,
+      coveredMonths: 12,
+      importUsd: 50594594096,
+      exportUsd: 67373643850,
+      totalUsd: 117968237946,
+      balanceUsd: 16779049754,
+      importYoyPct: -1.8436,
+      exportYoyPct: 2.303,
+      totalYoyPct: 0.4824,
+      isPartial: false,
+    },
+    {
+      period: "2026-YTD-10",
+      year: 2026,
+      coveredMonths: 10,
+      importUsd: 40928652258,
+      exportUsd: 62255563151,
+      totalUsd: 103184215409,
+      balanceUsd: 21326910893,
+      importYoyPct: -2.5425,
+      exportYoyPct: 13.4739,
+      totalYoyPct: 6.5295,
+      isPartial: true,
+    },
+  ],
+  narrativeSummary: {
+    headline: "2026-10 医疗器械进出口态势研判摘要",
+    scaleParagraph:
+      "2026-10 我国医疗器械进出口总额 104.8609 亿美元（同比增长 10.07%），其中出口 64.6380 亿美元。",
+    multiYearParagraph:
+      "跨年序列显示，2022—2025 年完整年度进出口总额由 1282.8100 亿美元演进至 1179.6824 亿美元。最新 2026-YTD-10 进出口总额达 1031.8422 亿美元。",
+    structureParagraph: "结构分布上，第一大品类为「IVD」（双边合计 30.2247 亿美元）。",
+    concentrationAlert: "全行业进口伙伴 CR3 为 45.2%。",
+  },
+  categories: [
+    {
+      categoryId: "ivd",
+      category: "IVD",
+      order: 6,
+      hs8Count: 24,
+      hsRange: "",
+      importUsd: 21665945521,
+      exportUsd: 7895989270,
+      balanceUsd: -13769956251,
+      importYoyPct: -2.1,
+      exportYoyPct: 11.2,
+      importConcentration: { cr1: 20, cr3: 49.4457, cr5: 66, hhi: 1000, partnerCount: 80 },
+      exportConcentration: { cr1: 18, cr3: 33.1, cr5: 45, hhi: 650, partnerCount: 150 },
+      topImportPartners: [],
+      topExportPartners: [],
+    },
+    {
+      categoryId: "emergency",
+      category: "急救与应急专用装备",
+      order: 4,
+      hs8Count: 3,
+      hsRange: "",
+      importUsd: 2027744,
+      exportUsd: 244944892,
+      balanceUsd: 242917148,
+      importYoyPct: 1.2,
+      exportYoyPct: 8.5,
+      importConcentration: { cr1: 50, cr3: 88.5184, cr5: 95, hhi: 3500, partnerCount: 12 },
+      exportConcentration: { cr1: 25, cr3: 41.2, cr5: 55, hhi: 800, partnerCount: 90 },
+      topImportPartners: [],
+      topExportPartners: [],
+    },
+    {
+      categoryId: "diagnosis",
+      category: "医用诊断装备",
+      order: 1,
+      hs8Count: 22,
+      hsRange: "",
+      importUsd: 3843739631,
+      exportUsd: 7512215912,
+      balanceUsd: 3668476281,
+      importYoyPct: -4.2,
+      exportYoyPct: 12.6,
+      importConcentration: { cr1: 26, cr3: 64.7049, cr5: 78, hhi: 1500, partnerCount: 65 },
+      exportConcentration: { cr1: 19, cr3: 35.4, cr5: 48, hhi: 720, partnerCount: 170 },
+      topImportPartners: [],
+      topExportPartners: [],
+    },
+  ],
+  partners: [
+    {
+      partnerCode: "502",
+      partnerName: "美国",
+      importUsd: 832000000,
+      exportUsd: 1455000000,
+      balanceUsd: 623000000,
+      importSharePct: 20.7,
+      exportSharePct: 22.5,
+      topCategory: "IVD",
+    },
+  ],
+  regimes: [],
+  regions: [],
+  hsItems: [],
+};
+
+describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () => {
+  it("formatStatNumber 严禁输出千分位逗号，formatStatPeriodLabel 彻底汉化工程期间码", () => {
+    expect(formatStatNumber(2386, "个")).toBe("2386");
+    expect(formatStatNumber(1179.68, "亿美元")).toBe("1179.68");
+    expect(formatStatNumber(18.99, "%")).toBe("18.99");
+    expect(formatStatNumber(null, "亿美元")).toBe("—");
+
+    expect(formatStatPeriodLabel("2026-YTD-10")).toBe("2026 年 1–10 月");
+    expect(formatStatPeriodLabel("2026-10")).toBe("2026 年 10 月");
+    expect(formatStatPeriodLabel("2026Q1-Q3")).toBe("2026 年前三季度");
+    expect(formatStatPeriodLabel("2026Q3")).toBe("2026 年三季度");
+    expect(formatStatPeriodLabel("2025")).toBe("2025 年");
+  });
+
+  it("STAT-TRD-OVERALL-ANNUAL 补齐四序列、锁定完整年度主数且清除 4 位小数与工程码", () => {
+    const [annual] = adaptTradeSnapshotToStatistics(MOCK_TRADE_2026_10);
+    expect(annual).toBeDefined();
+    expect(annual!.output_form).toBe("chart");
+    expect(annual!.provenance_tier).toBe("live_derived");
+    expect(annual!.dataset.series.map((s) => s.key)).toEqual([
+      "total_usd_100m",
+      "export_usd_100m",
+      "import_usd_100m",
+      "balance_usd_100m",
+    ]);
+    // 主数字应锁定 2025 完整年度总额 1179.68，而非单月 104.86
+    expect(annual!.summary_kpi.headline_value).toBe("1179.68");
+    expect(annual!.summary_kpi.period).toBe("2025 年全年");
+    expect(annual!.summary_kpi.sparkline).toHaveLength(4);
+    expect(annual!.insight).not.toContain("2026-YTD-10");
+    expect(annual!.insight).not.toMatch(/\d+\.\d{4}/);
+  });
+
+  it("adaptTradeMonthlyBriefing 生成单一指标簇月度监测简报（STAT-TRD-MONTHLY-BRIEFING）", () => {
+    const briefing = adaptTradeMonthlyBriefing(MOCK_TRADE_2026_10);
+    expect(briefing.statistic_id).toBe("STAT-TRD-MONTHLY-BRIEFING");
+    expect(briefing.output_form).toBe("briefing");
+    expect(briefing.provenance_tier).toBe("live_derived");
+    expect(briefing.artifact_payload?.kind).toBe("briefing");
+    if (briefing.artifact_payload?.kind === "briefing") {
+      expect(briefing.artifact_payload.scope).toBe("single_cluster");
+      expect(briefing.artifact_payload.sections.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(briefing.summary_kpi.headline_value).toBe("104.86");
+    expect(briefing.insight).toContain("IVD");
+    expect(briefing.insight).not.toContain("2026-10");
+    expect(briefing.insight).not.toMatch(/\d+\.\d{4}/);
+  });
+
+  it("adaptTradeCategoryCr3Statistic / MRI HS8 / Export YoY 全部忠实派生真实海关数据", () => {
+    const cr3 = adaptTradeCategoryCr3Statistic({ ...MOCK_TRADE_2026_10, period: "2026-YTD-10" });
+    expect(cr3.statistic_id).toBe("STAT-TRD-PARTNER-CR3");
+    expect(cr3.provenance_tier).toBe("live_derived");
+    const ivdIdx = cr3.dataset.periods.indexOf("IVD");
+    expect(ivdIdx).toBeGreaterThanOrEqual(0);
+    expect(cr3.dataset.series[0]!.values[ivdIdx]).toBeCloseTo(49.45, 2);
+    expect(cr3.insight).toContain("急救与应急专用装备");
+    expect(cr3.summary_kpi.period).not.toContain("2026-YTD-10");
+
+    const mri = adaptTradeMriHs8Statistic([
+      { period: "2022", completeUsd: 535311961, partsUsd: 311728274, isPartial: false },
+      { period: "2023", completeUsd: 369535619, partsUsd: 341798404, isPartial: false },
+      { period: "2024", completeUsd: 263110996, partsUsd: 312475459, isPartial: false },
+      { period: "2025", completeUsd: 171458019, partsUsd: 284799833, isPartial: false },
+      { period: "2026-YTD-10", completeUsd: 73187727, partsUsd: 230210757, isPartial: true },
+    ]);
+    expect(mri.statistic_id).toBe("STAT-TRD-MRI-HS8");
+    expect(mri.dataset.series[0]!.values[0]).toBe(535.31);
+    expect(mri.dataset.series[1]!.values[3]).toBe(284.8);
+    expect(mri.insight).toContain("2024 年起");
+    expect(mri.methodology.prohibited_inferences.join(" ")).not.toContain("2026-YTD-10");
+
+    const yoy = adaptTradeExportYoyStatistic(MOCK_TRADE_2026_10);
+    expect(yoy.statistic_id).toBe("STAT-GROWTH-MEDTECH-YOY");
+    expect(yoy.indicator_refs.v3_seqs).toEqual(["38"]);
+    expect(yoy.dataset.series[0]!.values).toEqual([-19.79, 7.7, 2.3]);
+    expect(yoy.sources[0]!.document_title).not.toContain("20bd2985");
+  });
+
+  it("注册表单、产品图鉴、5.0T MRI 规格卡与 275 家标杆企业池均满足六形态契约与零禁用词", () => {
+    const regMatrix = buildRegChannelsMatrixOutput(undefined, REG_SEED_SPECIAL_REVIEWS);
+    expect(regMatrix.statistic_id).toBe("STAT-REG-CHANNELS-MATRIX");
+    expect(regMatrix.output_form).toBe("matrix_table");
+    expect(regMatrix.summary_kpi.headline_value).toBe("41");
+    expect(regMatrix.artifact_payload?.kind).toBe("matrix_table");
+
+    const gallery = buildRegProductGalleryOutput(REG_SEED_SPECIAL_REVIEWS);
+    expect(gallery.statistic_id).toBe("STAT-REG-INNOV-GALLERY");
+    expect(gallery.output_form).toBe("product_gallery");
+    expect(gallery.artifact_payload?.kind).toBe("product_gallery");
+    if (gallery.artifact_payload?.kind === "product_gallery") {
+      expect(gallery.artifact_payload.items.length).toBeGreaterThanOrEqual(20);
+      expect(gallery.artifact_payload.items.every((it) => it.image_url.startsWith("/images/products/"))).toBe(true);
+    }
+
+    const spec = buildMriSpecificationOutput();
+    expect(spec.statistic_id).toBe("STAT-PRD-5T-MRI-SPEC");
+    expect(spec.output_form).toBe("specification");
+    expect(spec.artifact_payload?.kind).toBe("specification");
+    expect(JSON.stringify(spec)).toContain("国械注准20223061141");
+    expect(JSON.stringify(spec)).toContain("YY 9706.233-2021");
+
+    const pool = buildEnterprisePoolOutput();
+    expect(pool.statistic_id).toBe("STAT-ENT-BENCHMARK-POOL");
+    expect(pool.output_form).toBe("enterprise_pool");
+    expect(ENTERPRISE_POOL_ITEMS).toHaveLength(275);
+    expect(ENTERPRISE_POOL_ITEMS.filter((x) => x.group === "big100")).toHaveLength(100);
+    expect(ENTERPRISE_POOL_ITEMS.filter((x) => x.group === "a_share")).toHaveLength(139);
+    expect(ENTERPRISE_POOL_ITEMS.filter((x) => x.group === "hk_share")).toHaveLength(36);
+    expect(ENTERPRISE_POOL_ITEMS.every((x) => Boolean(x.logo_url?.startsWith("/images/enterprises/")))).toBe(true);
+    expect(JSON.stringify(pool)).not.toContain("赛道");
+  });
+
+  it("活跃 V2_SEED_STATISTICS 已彻底清退 7 项旧静态原型，并由只读归档表承接历史兼容", () => {
+    const retiredIds = [
+      "STAT-REG-CLASS3-TREND",
+      "STAT-REG-PROVINCE-STOCK",
+      "STAT-REG-DENSITY-PER100",
+      "STAT-MKT-MRI-PROCUREMENT",
+      "STAT-POL-GUIDELINE-SHARE",
+      "STAT-ENT-UIH-SEGMENTS",
+      "STAT-ENT-IMAGING-BENCHMARK",
+    ];
+    const activeIds = new Set(V2_SEED_STATISTICS.map((s) => s.statistic_id));
+    for (const id of retiredIds) {
+      expect(activeIds.has(id), `活跃目录不应再保留旧原型 ${id}`).toBe(false);
+    }
+    const retiredArchiveIds = new Set(V2_RETIRED_STATISTIC_SNAPSHOTS.map((s) => s.statistic_id));
+    for (const id of retiredIds) {
+      expect(retiredArchiveIds.has(id), `只读归档表应保留 ${id} 以兼容旧直链`).toBe(true);
+    }
+  });
+});

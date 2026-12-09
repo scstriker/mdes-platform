@@ -4,6 +4,7 @@
  * 导入用 @mdes/shared 的同一套解析器；数据只在内存里，刷新页面即重置。
  */
 import {
+  adaptTradeMonthlyBriefing,
   adaptTradeSnapshotToStatistics,
   buildCatalogRecordHref,
   canonicalizeDimsJson,
@@ -29,9 +30,12 @@ import {
   REG_SEED_MRI_UDI,
   REG_SEED_SOURCE_DOCS,
   REG_SEED_SPECIAL_REVIEWS,
+  statMatchesCluster,
   tokenizeQuery,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_IDS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
@@ -126,8 +130,9 @@ let clock = Date.parse("2026-11-05T02:00:00Z");
 const latestStatById = new Map<string, Statistic>();
 const statIdBySlug = new Map<string, string>();
 const statVersionsById = new Map<string, Map<string, Statistic>>();
+const retiredStatIdSet = new Set<string>(V2_RETIRED_STATISTIC_IDS);
 
-for (const stat of V2_SEED_STATISTICS) {
+for (const stat of [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS]) {
   latestStatById.set(stat.statistic_id, stat);
   statIdBySlug.set(stat.slug, stat.statistic_id);
   const vMap = new Map<string, Statistic>();
@@ -545,11 +550,45 @@ function loadDemoAdaptedTradeStatistics(dictVersion = DEMO_DICT_VERSION): Statis
   const latestRel = demoTradeReleases.find(
     (r) => r.dictVersion === dictVersion && r.releaseId === demoTradeSnapshotLatest.releaseId,
   );
-  return adaptTradeSnapshotToStatistics(
-    normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest }),
-    LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-    { publishedAt: latestRel?.createdAt },
-  );
+  const normalized = normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest });
+  return [
+    ...adaptTradeSnapshotToStatistics(normalized, LATEST_TRADE_STATISTIC_ADAPTER_REVISION, {
+      publishedAt: latestRel?.createdAt,
+    }),
+    adaptTradeMonthlyBriefing(normalized, { publishedAt: latestRel?.createdAt }),
+  ];
+}
+
+function findDemoCitedByReports(statisticId: string) {
+  const cited: { slug: string; title: string; issue_label?: string; pinned_version?: string }[] = [];
+  for (const rec of catalogRecords) {
+    if (rec.kind !== "report") continue;
+    const detail = rec.detail as {
+      issue_label?: string;
+      chapters?: Array<{ pinned_statistics?: Array<{ statistic_id: string; version?: string }> }>;
+    };
+    let pinnedVersion: string | undefined;
+    let matched = false;
+    for (const ch of detail.chapters ?? []) {
+      for (const pin of ch.pinned_statistics ?? []) {
+        if (pin.statistic_id === statisticId) {
+          matched = true;
+          pinnedVersion = pin.version;
+          break;
+        }
+      }
+      if (matched) break;
+    }
+    if (matched) {
+      cited.push({
+        slug: rec.slug,
+        title: rec.title,
+        ...(detail.issue_label ? { issue_label: detail.issue_label } : {}),
+        ...(pinnedVersion ? { pinned_version: pinnedVersion } : {}),
+      });
+    }
+  }
+  return cited;
 }
 
 function loadDemoHistoricalAdaptedTradeStatistics(
@@ -986,6 +1025,8 @@ async function handle(
     const tokens = tokenizeQuery(rawQ);
     const topic = text(q, "topic");
     const v3Seq = text(q, "v3_seq");
+    const form = text(q, "form");
+    const cluster = text(q, "cluster");
     const entity = text(q, "entity");
     const hasForecast = parseOptionalBool(q.get("has_forecast"));
     const hasBreak = parseOptionalBool(q.get("has_break"));
@@ -994,7 +1035,7 @@ async function handle(
 
     const paddedV3 = v3Seq && /^\d+$/.test(v3Seq) ? v3Seq.padStart(2, "0") : v3Seq;
     const mergedStats: Statistic[] = [
-      ...latestStatById.values(),
+      ...[...latestStatById.values()].filter((s) => !retiredStatIdSet.has(s.statistic_id)),
       ...loadDemoAdaptedTradeStatistics().filter(
         (s) => !latestStatById.has(s.statistic_id) && !statIdBySlug.has(s.slug),
       ),
@@ -1002,6 +1043,8 @@ async function handle(
     const allItems = mergedStats
       .map((s) => toStatisticListItem(s, s.version))
       .filter((item) => {
+        if (form && (item.output_form ?? "chart") !== form) return false;
+        if (cluster && !statMatchesCluster(item.v3_seqs, cluster)) return false;
         if (topic && !item.topic_tags.some((t) => t.toLowerCase() === topic.toLowerCase())) return false;
         if (
           v3Seq &&
@@ -1116,6 +1159,7 @@ async function handle(
         latest_version: latestVer,
         is_historical_version: targetAdapted.version !== latestVer,
         related,
+        cited_by_reports: findDemoCitedByReports(targetAdapted.statistic_id),
       };
       return json(detailBody, 200, { ETag: etag, "Cache-Control": cacheControl });
     }
@@ -1139,14 +1183,16 @@ async function handle(
 
     const related: StatisticListItem[] = found.related_statistic_ids
       .map((rid) => latestStatById.get(rid))
-      .filter((s): s is Statistic => Boolean(s))
+      .filter((s): s is Statistic => s !== undefined && !retiredStatIdSet.has(s.statistic_id))
       .map((s) => toStatisticListItem(s, s.version));
 
     const detailBody: StatisticDetailResponse = {
       statistic: found,
       latest_version: latest.version,
       is_historical_version: found.version !== latest.version,
+      is_retired_archive: retiredStatIdSet.has(statId),
       related,
+      cited_by_reports: findDemoCitedByReports(statId),
     };
     return json(detailBody, 200, { ETag: etag, "Cache-Control": cacheControl });
   }

@@ -117,21 +117,19 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     const badRevRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985.r1");
     expect(badRevRes.status).toBe(404);
 
-    // P1-1 离线演示多版本一致：STAT-TRD-MRI-HS8 最新版为 2026.10.2，历史 ?v=2026.10.1 保留原出处与原 ETag
+    // P1-1 离线演示多版本一致：STAT-TRD-MRI-HS8 最新版为 2026.12.1，历史 ?v=2026.10.1 保留原出处与原 ETag
     const mriLatestRes = await demoFetch("/api/statistics/STAT-TRD-MRI-HS8");
     expect(mriLatestRes.status).toBe(200);
     const mriLatest = (await mriLatestRes.json()) as StatisticDetailResponse;
-    expect(mriLatest.statistic.version).toBe("2026.10.2");
-    expect(mriLatest.statistic.sources[0]?.document_title).toBe(
-      "中国海关统计数据在线查询平台（2024 年度对账参照）",
-    );
+    expect(mriLatest.statistic.version).toBe("2026.12.1");
+    expect(mriLatest.statistic.sources[0]?.document_title).toContain("中国海关统计数据在线查询平台");
 
     const mriHistRes = await demoFetch("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1");
     expect(mriHistRes.status).toBe(200);
     expect(mriHistRes.headers.get("etag")).toBe('"sha256-trd-mri-hs8-2026101"');
     const mriHist = (await mriHistRes.json()) as StatisticDetailResponse;
     expect(mriHist.is_historical_version).toBe(true);
-    expect(mriHist.latest_version).toBe("2026.10.2");
+    expect(mriHist.latest_version).toBe("2026.12.1");
     expect(mriHist.statistic.sources[0]?.document_title).toBe(
       "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
     );

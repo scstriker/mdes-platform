@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  adaptTradeMonthlyBriefing,
   adaptTradeSnapshotToStatistics,
   buildCopyForAiMarkdown,
   buildTradeReportHtml,
   buildTradeSummaryDualTableCsv,
   detectCatalogAliasCorrection,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
@@ -262,13 +264,15 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     const currentLatestStats = [
       ...V2_SEED_STATISTICS,
       ...adaptTradeSnapshotToStatistics(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeMonthlyBriefing(SAMPLE_TRADE_SNAPSHOT),
     ];
 
     for (const stat of currentLatestStats) {
-      const displayText = collectStatisticDisplayText(stat);
+      const displayText = `${collectStatisticDisplayText(stat)}\n${stat.methodology.prohibited_inferences.join("\n")}`;
       for (const term of FORBIDDEN_PROSE_TERMS) {
         expect(displayText, `${stat.statistic_id}@${stat.version} 不应包含禁用词 "${term}"`).not.toContain(term);
       }
+      expect(displayText, `${stat.statistic_id}@${stat.version} 显示文案不应包含 "赛道"`).not.toContain("赛道");
       expect(displayText, `${stat.statistic_id}@${stat.version} 显示文案不应包含 "HS8"`).not.toContain("HS8");
       expect(displayText, `${stat.statistic_id}@${stat.version} 显示文案不应包含 "USD"`).not.toContain("USD");
     }
@@ -357,13 +361,21 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       },
     ] as const;
 
+    const allStoredSnapshots = [
+      ...V2_SEED_STATISTICS,
+      ...V2_HISTORICAL_STATISTIC_VERSIONS,
+      ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+    ];
+
     for (const spec of revisedSpecs) {
-      const latest = V2_SEED_STATISTICS.find((s) => s.statistic_id === spec.statistic_id);
+      const revisedVer = allStoredSnapshots.find(
+        (s) => s.statistic_id === spec.statistic_id && s.version === spec.newVersion,
+      );
       const historical = V2_HISTORICAL_STATISTIC_VERSIONS.find(
         (s) => s.statistic_id === spec.statistic_id && s.version === spec.oldVersion,
       );
 
-      expect(latest, `最新种子应包含 ${spec.statistic_id}`).toBeDefined();
+      expect(revisedVer, `历史与归档集合应保留修订版 ${spec.statistic_id}@${spec.newVersion}`).toBeDefined();
       expect(historical, `历史归档应保留 ${spec.statistic_id}@${spec.oldVersion}`).toBeDefined();
 
       // 历史快照必须与 main@41c327e 逐字节一致
@@ -372,17 +384,17 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       expect(sha256Prefix24(JSON.stringify(historical!))).toBe(spec.oldJsonSha24);
       spec.oldFieldCheck(historical!);
 
-      // 最新修订版必须具备新版本、更晚发布时间、真实 SHA-256 哈希且不复用旧哈希
-      expect(latest!.version).toBe(spec.newVersion);
-      expect(latest!.version).not.toBe(historical!.version);
-      expect(latest!.published_at > historical!.published_at).toBe(true);
-      expect(latest!.content_hash).not.toBe(historical!.content_hash);
-      expect(latest!.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
-      expect(latest!.content_hash).toBe(canonicalStatHash(latest!));
-      spec.newFieldCheck(latest!);
+      // 修订版必须具备新版本、更晚发布时间、真实 SHA-256 哈希且不复用旧哈希
+      expect(revisedVer!.version).toBe(spec.newVersion);
+      expect(revisedVer!.version).not.toBe(historical!.version);
+      expect(revisedVer!.published_at > historical!.published_at).toBe(true);
+      expect(revisedVer!.content_hash).not.toBe(historical!.content_hash);
+      expect(revisedVer!.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
+      expect(revisedVer!.content_hash).toBe(canonicalStatHash(revisedVer!));
+      spec.newFieldCheck(revisedVer!);
     }
 
-    // 未修改的 6 条统计继续逐字节保持 main@41c327e 原快照
+    // 历史基线中未修改的 6 条快照在只读历史/归档集合中继续逐字节保持 main@41c327e 原快照
     const unchangedSpecs = [
       { statistic_id: "STAT-ENT-UIH-RD-RATIO", version: "2026.06.1", jsonSha24: "bba4696e3e3cd0705f2f7129" },
       { statistic_id: "STAT-REG-CLASS3-TREND", version: "2026.09.1", jsonSha24: "177ed86cb30b8d2a2afeee32" },
@@ -393,15 +405,17 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     ] as const;
 
     for (const spec of unchangedSpecs) {
-      const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === spec.statistic_id);
+      const stat = allStoredSnapshots.find(
+        (s) => s.statistic_id === spec.statistic_id && s.version === spec.version,
+      );
       expect(stat).toBeDefined();
       expect(stat!.version).toBe(spec.version);
       expect(sha256Prefix24(JSON.stringify(stat!))).toBe(spec.jsonSha24);
     }
 
-    // 全部种子与历史版本组合 (statistic_id, version) 必须唯一，杜绝主键覆盖冲突
+    // 全部种子、历史与退库只读快照组合 (statistic_id, version) 必须唯一，杜绝主键覆盖冲突
     const seenKeys = new Set<string>();
-    for (const stat of [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS]) {
+    for (const stat of allStoredSnapshots) {
       const key = `${stat.statistic_id}@${stat.version}`;
       expect(seenKeys.has(key), `重复的统计版本主键 ${key}`).toBe(false);
       seenKeys.add(key);

@@ -8,14 +8,15 @@
 
 ---
 
-## 一、四阶段总览进度表
+## 一、分阶段总览进度表
 
 | 阶段 | 方向与路由 | 编号前缀 | 已登记条数 | 当前状态 | 方向收口门禁（`npm test` + `build`） | 所属方向 Commit SHA |
 | --- | --- | --- | --- | --- | --- | --- |
 | 阶段 1 | 进出口贸易（`/trade`） | `MVP-TRD-NN` | 27 | 已完成 | `npm test` 全绿 + `npm run build` 通过 | `0703e6a` |
 | 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 15 | 已完成 | `npm test` + `npm run build` + 实机核验通过 | `e30ae7f` + `MVP-REG-15` |
 | 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 9 | 已完成 | `npm test` 全绿 + `npm run build` + 实机核验通过 | 阶段 3 收口提交 |
-| 阶段 4 | Banner、搜索等其他（顶栏 / 抽屉 / 搜索 / 页脚） | `MVP-BNR-NN` / `MVP-SRCH-NN` | 0 | 待开始 | 待执行 | — |
+| 阶段 4 | ITEI 研判 · 成果库（`/statistics` & `/statistics/:id`） | `MVP-STAT-NN` | 8 | 已落地（待收口终验） | `npm test` + `npm run build` + 本地隔离库联调 | 待阶段 4 收口提交 |
+| 阶段 5 | Banner、搜索等其他（顶栏 / 抽屉 / 搜索 / 页脚） | `MVP-BNR-NN` / `MVP-SRCH-NN` | 0 | 待开始 | 待执行 | — |
 
 ---
 
@@ -671,13 +672,124 @@
 
 ---
 
-## 五、阶段 4：Banner、搜索等其他（`MVP-BNR-NN` / `MVP-SRCH-NN`）
+## 五、阶段 4：ITEI 研判 · 成果库（`/statistics` & `/statistics/:id` · `MVP-STAT-NN`）DIKW 多形态重构
 
-_待阶段 3 收口后开始…_
+### `MVP-STAT-01`　DIKW 三层定位确立与六大成果形态契约扩展（`output_form` / `provenance_tier` / `artifact_payload` / `workbench_drill`）
+
+- **所属页面与位置**：共享统计契约（[statistics.ts](../packages/shared/src/statistics.ts)）、派生映射（[derived-outputs.ts](../packages/shared/src/derived-outputs.ts)）、顶栏导航口径（[nav.ts](../apps/web/src/app/nav.ts)）及设计范式文档（[MDES_智库部委工作台设计范式.md](./MDES_智库部委工作台设计范式.md)）
+- **修改意图**：基于 DIKW 金字塔确立「第一层数据（指标簇工作台）→ 第二层信息（ITEI 研判 · 成果库）→ 第三层知识与洞察（权威发布 · 深度报告库）」边界，打破第二层仅支持单一折线/柱图的局限，为六类智库标准信息成果与未来跨簇综合监测期报建立统一、向后兼容的数据契约。
+- **改前状态**：`Statistic` 仅面向单一统计图表结构，无形态区分字段、无来源层级标识、无带参下钻工作台结构；`formatStatNumber` 使用 `toLocaleString("zh-CN")` 输出千分位逗号，且期间编码（如 `2026-YTD-10`）直接透出前台。
+- **改后方案**：
+  - 在 `Statistic` 与 `StatisticListItem` 增设向后兼容的可选字段：`output_form`（`chart` / `briefing` / `product_gallery` / `specification` / `matrix_table` / `enterprise_pool`，默认 `"chart"`）、`provenance_tier`（`live_derived` 指标库自动生成 / `verified_filing` 公开年报与名录核验）、`artifact_payload`（六大形态结构化联合载荷，其中 `briefing` 预留 `scope: "single_cluster" | "cross_cluster"` 支撑后续跨簇综合运行监测期报）、`workbench_drill`（带查询条件精准下钻第一层工作台的入口数组）；
+  - 新增 `V3_CLUSTER_SEQ_MAP` 与 `statMatchesCluster` 固化六大一级指标簇与 V3.0 指标序号映射；
+  - 修订 `formatStatNumber` 彻底去除千分位逗号，新增 `formatStatPeriodLabel` 将 `2026-YTD-10`、`2026-10`、`2026Q1-Q3` 等编码统一转换为中文自然期间；同步规范顶栏「报告与口径」DIKW 三层名称，并将 DIKW 范式及券商深度研报出版规范沉淀至设计范式文档第九章。
+- **涉及文件**：`packages/shared/src/statistics.ts`、`packages/shared/src/derived-outputs.ts`、`packages/shared/src/index.ts`、`apps/web/src/app/nav.ts`、`docs/MDES_智库部委工作台设计范式.md`
+- **验收状态**：已通过共享契约与类型检查（待阶段 4 统一收口）
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-02`　海关指标簇 5 项实采自动派生（补齐年度四序列与完整年主数、新增月度监测简报、重构真实 11 大品类 CR3、纠偏 MRI 2022–2026 整机/零件进口与 2023 出口增速 `-19.79%`）
+
+- **所属页面与位置**：海关实时派生器（[statistics.ts](../packages/shared/src/statistics.ts)）、统计路由与存储（[routes/statistics.ts](../apps/api/src/routes/statistics.ts)、[v2-store.ts](../apps/api/src/v2-store.ts)）及离线演示层（[demo-api.ts](../apps/web/src/demo/demo-api.ts)）
+- **修改意图**：以本地实采 58 个月 / 164 项 8 位海关税号真源快照全面替换旧版估算与残缺海关统计条目，消除 4 位小数、机器期间码、`CR3` 6 类拟数、MRI 整机/零件倒挂及 2023 出口增速偏差。
+- **改前状态**：`STAT-TRD-OVERALL-ANNUAL` 缺总额与顺差序列且主数夹杂非完整年累计码；`STAT-TRD-PARTNER-CR3` 仅列 6 类静态拟数；`STAT-TRD-MRI-HS8` 2022–2026 整机与零件进口趋势与实采不符；`STAT-GROWTH-MEDTECH-YOY` 误挂指标 `01`、携带工程版本哈希且 2023 年出口增速失真。
+- **改后方案**：围绕 V3.0 指标 `38` 实现 5 项全真自动派生：
+  1. `STAT-TRD-OVERALL-ANNUAL`（`chart`）：重写 `adaptTradeSnapshotToStatistics`，补齐 `出口额`、`进口额`、`进出口总额`、`贸易顺差` 四序列，主数锚定最新完整自然年（`2025` 年总额 `1179.68` 亿美元），`sparkline` 仅含完整年度，研判正文严格 2 位小数且零 `2026-YTD-10`；
+  2. `STAT-TRD-MONTHLY-BRIEFING`（`briefing`, `scope: "single_cluster"`）：新增 `adaptTradeMonthlyBriefing`，自动生成最新单月进出口规模、同比、贸易顺差、累计态势、首位大类（体外诊断试剂与仪器）与主要伙伴公报简报；
+  3. `STAT-TRD-PARTNER-CR3`（`chart`, `v2026.12.1`）：新增 `adaptTradeCategoryCr3Statistic`，基于官方 11 大海关品类真实 `importConcentration.cr3` 动态生成，显式标注进口额不足 0.1 亿美元的低基数品类（如急救与应急专用装备）；
+  4. `STAT-TRD-MRI-HS8`（`chart`, `v2026.12.1`）：新增 `adaptTradeMriHs8Statistic`，基于 `90181310` / `90181390` 2022–2026 实采数据重构，准确反映 2024 年起零件进口反超整机走势；
+  5. `STAT-GROWTH-MEDTECH-YOY`（`chart`, `v2026.12.1`）：新增 `adaptTradeExportYoyStatistic`，采用实采 `annualTrend.exportYoyPct` 纠偏 2023 年出口增速为 **`-19.79%`**（2024 年 `+7.70%`、2025 年 `+2.30%`），修正 `v3_seqs` 为 `["38"]` 并清除工程发布版本哈希。
+- **涉及文件**：`packages/shared/src/statistics.ts`、`packages/shared/src/v2-seed.ts`、`apps/api/src/routes/statistics.ts`、`apps/api/src/v2-store.ts`、`apps/web/src/demo/demo-api.ts`
+- **验收状态**：已通过共享与接口测试（待阶段 4 统一收口）
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-03`　注册/产品指标簇 3 项非图表多形态成果派生（三通道 41 项对照表单、32 款本地托管实拍产品图鉴、5.0T vs 3.0T 超导磁共振规格卡）
+
+- **所属页面与位置**：非图表纯函数派生模块（[derived-outputs.ts](../packages/shared/src/derived-outputs.ts)）、统计 API（[routes/statistics.ts](../apps/api/src/routes/statistics.ts)）与离线演示层（[demo-api.ts](../apps/web/src/demo/demo-api.ts)）
+- **修改意图**：将已落库的 41 项三通道注册实采样本、32 款核验官方实拍产品图与重点超导磁共振 UDI/审评参数转化为可复用、可溯源的第二层非图表标准信息成果，实现单簇多形态落地。
+- **改前状态**：注册与产品侧无对应第二层真源派生能力，仅存在基于旧拟数的统计图表条目。
+- **改后方案**：新建前后端与离线演示同源复用的 `derived-outputs.ts`，落地 3 项实时派生多形态成果：
+  1. `STAT-REG-CHANNELS-MATRIX`（`matrix_table` · 关联指标 `01`/`02`/`03`）：基于三通道 41 项核验样本（常规 14 / 创新 15 / 优先 12）实时聚合，严格区分法定官方量词（已批准上市用「个」、在途公示与审评用「项」），附临床领域与省市汇总表及按通道下钻 `/regulation/registrations`；
+  2. `STAT-REG-INNOV-GALLERY`（`product_gallery` · 关联指标 `01`/`02`/`03`/`05`）：聚合三通道中经官方核验的 **32 款本地静态托管实拍产品图**（遵循宁缺毋滥原则，无图新品不占位），完整展示通道、审评阶段、注册证号、型号与出处并直达审评档案抽屉；
+  3. `STAT-PRD-5T-MRI-SPEC`（`specification` · 关联指标 `02`/`04`/`05`/`37`）：提炼 5.0T `uMR Jupiter` 与 3.0T `uMR 880` 超导磁共振核心规格对照卡，关联 GS1 UDI-DI 唯一标识与适用国家/行业标准条款（`GB 9706.1-2020`、`YY 9706.233-2021` 等）。
+- **涉及文件**：`packages/shared/src/derived-outputs.ts`、`packages/shared/src/v2-seed.ts`、`apps/api/src/routes/statistics.ts`、`apps/web/src/demo/demo-api.ts`
+- **验收状态**：已通过共享与接口测试（待阶段 4 统一收口）
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-04`　275 家标杆企业池（Medtech Big 100 100 家 + A股 139 家 + 港股 36 家）5.08 MB 官网无损 Logo 规范托管与深浅底板画廊成果落地
+
+- **所属页面与位置**：企业资产同步脚本（[sync-enterprise-pool.py](../scripts/sync-enterprise-pool.py)）、本地托管静态图库（`apps/web/public/images/enterprises/`）、共享种子（[enterprise-pool-seed.ts](../packages/shared/src/enterprise-pool-seed.ts)、[derived-outputs.ts](../packages/shared/src/derived-outputs.ts)）及画廊渲染器（`apps/web/src/pages/statistic-detail/output-renderers/enterprise-pool-renderer.tsx`）
+- **修改意图**：将已核验采集的全球及国内上市医疗器械标杆企业全景名录与官网无损 Logo 沉淀为第二层「标杆企业池」标准成果，支撑部委与智库快速检索境内外头部企业版图并直达官网与站内研究档案。
+- **改前状态**：标杆企业 Logo 资产散落于本地资料库，平台内缺乏全量境内外标杆企业池名录与可视化画廊成果。
+- **改后方案**：
+  - 编写 `scripts/sync-enterprise-pool.py` 批量提取全部 **275 家标杆企业**元数据（Medtech Big 100 100 家 `0.70 MB` + A股 139 家与港股 36 家共 175 家 `4.38 MB`，合计 `5.08 MB`），规范重命名为 ASCII 安全路径托管至 `apps/web/public/images/enterprises/{big100,cn-listed}/`，并自动生成类型安全文件 `enterprise-pool-seed.ts`；
+  - 派生 `STAT-ENT-BENCHMARK-POOL`（`enterprise_pool` · 关联指标 `09`/`13`/`16`），前端落地符合 ITEI 语义 Token 红线的无损 Logo 全景画廊：支持「全部 / Medtech Big 100 / A股 / 港股」L1 切换、`h-8` 名称/股票代码/国家地区筛选、**浅灰与深蓝双底板一键切换**（兼顾浅色反白与深色 Logo 清晰呈现）、官网直达外链、站内企业档案关联、`loading="lazy"` 懒加载与无图铭牌优雅降级（离线单文件 `build:demo` 跳过内联大体积 Logo 以控制体积）。
+- **涉及文件**：`scripts/sync-enterprise-pool.py`、`apps/web/public/images/enterprises/*`（275 份无损 Logo）、`packages/shared/src/enterprise-pool-seed.ts`、`packages/shared/src/derived-outputs.ts`、`apps/web/src/pages/statistic-detail/output-renderers/enterprise-pool-renderer.tsx`
+- **验收状态**：已完成全量资产同步与画廊开发（待阶段 4 实机联调终验）
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-05`　本地联影 2022–2025 年报原文 PDF 核验纠偏（2022 年研发占比由 `15.82%` 更正为 `15.87%`）与 7 项无实库旧原型彻底清退（仅保留历史 `?v=` 只读兼容）
+
+- **所属页面与位置**：共享种子与归档（[v2-seed.ts](../packages/shared/src/v2-seed.ts)）、统计 API 与历史快照存储（[routes/statistics.ts](../apps/api/src/routes/statistics.ts)、[v2-store.ts](../apps/api/src/v2-store.ts)）
+- **修改意图**：坚决执行「零虚构真源治理」原则，对保留的单一企业财报实证成果逐年对照审计年报原文 PDF 纠偏，并将全部缺乏底层实采表或尚未完成年报批量解析的旧原型条目从成果库活跃主目录彻底清退，同时兼顾旧版本链接与内容指纹不断裂。
+- **改前状态**：`STAT-ENT-UIH-RD-RATIO` 2022 年研发投入占比误录为 `15.82%`；成果库主目录混杂 7 项无实采表估算/原型统计，易与真实工作台数据矛盾。
+- **改后方案**：
+  - 逐年核验联影医疗（`688271.SH`）2022–2025 年度报告及招股说明书原文 PDF（合并报表口径，2025 年报正文第 87 页），确认 2021–2025 年研发投入占营业收入比例依次为 `14.45%`、**`15.87%`**（更正 `15.82%`）、`16.81%`、`21.95%`、`18.99%`（2025 年研发投入 `26.21` 亿元、营业收入 `138.00` 亿元），升级 `STAT-ENT-UIH-RD-RATIO` 为 `v2026.12.1`；
+  - 从活跃目录 `V2_SEED_STATISTICS` 彻底清退 7 项旧原型条目（`STAT-REG-CLASS3-TREND`、`STAT-REG-PROVINCE-STOCK`、`STAT-REG-DENSITY-PER100`、`STAT-MKT-MRI-PROCUREMENT`、`STAT-POL-GUIDELINE-SHARE`、`STAT-ENT-UIH-SEGMENTS`、`STAT-ENT-IMAGING-BENCHMARK`），使成果库活跃主目录收敛为 **10 项 100% 全真成果**；
+  - 保留字节级冻结的 `V2_RETIRED_STATISTIC_SNAPSHOTS` 与 `V2_HISTORICAL_STATISTIC_VERSIONS`：`GET /api/statistics/:id` 命中已清退编号或显式历史 `?v=` 时返回带 `retired_archive: true` 标识的只读历史快照，保障旧直链不返回 500 且历史 SHA-256 指纹完整可验。
+- **涉及文件**：`packages/shared/src/v2-seed.ts`、`apps/api/src/routes/statistics.ts`、`apps/api/src/v2-store.ts`
+- **验收状态**：已完成原文核验、清退与只读兼容测试（待阶段 4 统一收口）
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-06`　`/statistics` 成果大厅与 `/statistics/:id` 三段式出版物工作台重构（IME 守卫、无千分位与中文期间格式化、去工程后缀统一下载菜单、常显指标回溯与深度报告反向溯源）
+
+- **所属页面与位置**：成果库大厅（[statistics/index.tsx](../apps/web/src/pages/statistics/index.tsx)）、成果详情工作台（[statistic-detail/index.tsx](../apps/web/src/pages/statistic-detail/index.tsx)）、五类新建形态渲染器（`apps/web/src/pages/statistic-detail/output-renderers/*`）及共享图卡（[statista-figure.tsx](../apps/web/src/components/layout/statista-figure.tsx)）
+- **修改意图**：全面对齐《MDES 智库与部委监测工作台设计范式》，将 `/statistics` 与 `/statistics/:id` 升级为 DIKW 第二层多形态出版物工作台，补齐 D ↔ I ↔ K/W 双向回溯，消除千分位、机器期间码、工程下载后缀与中文输入法检索跳顶问题。
+- **改前状态**：列表页与详情页仅支持图表卡片，V3.0 指标关联信息层级弱且未反查引用报告，检索框缺少中文输入法（IME）组合态保护，部分导出菜单仍残留工程后缀或机器期间码。
+- **改后方案**：
+  - **`/statistics` 多形态成果大厅**：采用白/浅灰通栏交替；单行 `PageHead` 明示 DIKW 信息层定位，右侧置「V3.0 指标与口径 `/system`」「深度报告库 `/reports`」轻链；浅灰筛选带配置 L1 `h-8` 六大成果形态分段切换、IME 守卫检索框（`isComposing` + `preventScrollReset: true`）、六大指标簇下拉与 V3.0 指标下拉；白底双栏克制排版，每条底部常显「指标回溯」栏（指标簇工作台 `›` `/system/:seq`）；
+  - **`/statistics/:id` 标准三段式工作台**：
+    - `01` **核心成果画布**：按 `output_form` 多态分发统计图表与 5 个新建形态渲染器（`briefing-renderer.tsx`、`product-gallery-renderer.tsx`、`specification-renderer.tsx`、`matrix-table-renderer.tsx`、`enterprise-pool-renderer.tsx`）；图表态统一 L2 `h-7` 控件、中文自然期间下拉及起止防交叉；下载菜单全面去工程括号后缀并按办公交付物明示格式；
+    - `02` **指标回溯与数据边界（常显）**：展示带过滤条件的 `workbench_drill` 工作台下钻入口、V3.0 具体指标定义卡（`/system/:seq`）、统计口径与禁止误读条款、版本切换及规范引文（GB/T 7714 / APA 7 / 公文简注），隐藏内部英文标识；
+    - `03` **引用本成果的深度报告与相关成果**：由后端反查 `catalog_record` 返回 `cited_by_reports`，贯通数据层、信息层与深度报告层的双向核查路径。
+- **涉及文件**：`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistic-detail/output-renderers/*`、`apps/web/src/components/layout/statista-figure.tsx`
+- **验收状态**：待实机联调与目视验收
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-07`　首页 Band 3「ITEI 研判」5 条精准对齐、`system-v3.ts` 与两篇深度专题正文旧原型数字全面清零
+
+- **所属页面与位置**：首页内容模型（[issue.ts](../apps/web/src/content/issue.ts)）、指标体系静态说明（[system-v3.ts](../apps/web/src/content/system-v3.ts)）及两篇深度专题正文（[v2-seed.ts](../packages/shared/src/v2-seed.ts)）
+- **修改意图**：清退 7 项旧原型统计后，彻底消除首页入口断链、指标体系卡片残留模拟数以及深度专题正文引用旧海关拟数与已下线统计编号的不一致问题。
+- **改前状态**：首页「ITEI 研判」后 3 条仍指向已清退的 `STAT-REG-CLASS3-TREND`、`STAT-MKT-MRI-PROCUREMENT`、`STAT-ENT-IMAGING-BENCHMARK`；`system-v3.ts` 仍残留 `2,386 件 / 73 件`、`124.6 亿元`、`682 项` 旧模拟数；两篇深度专题正文中仍锁定旧版本或引用已清退编号。
+- **改后方案**：
+  - 重写 `buildHomepageInsights`，首页 Band 3 左栏「ITEI 研判」5 条严格一一对齐本期全真多形态成果：`STAT-TRD-OVERALL-ANNUAL`（2025 全年贸易规模与顺差）、`STAT-TRD-MONTHLY-BRIEFING`（最新月度运行监测简报）、`STAT-REG-CHANNELS-MATRIX`（三通道 41 项注册核验对照表）、`STAT-PRD-5T-MRI-SPEC`（5.0T vs 3.0T 超导磁共振规格卡）、`STAT-ENT-BENCHMARK-POOL`（全球百强 + A股/港股 275 家标杆企业池画廊）；
+  - 清理 `system-v3.ts` 中 `LEVEL1_SECTIONS` 全部残留模拟数，改为客观诚实的现库覆盖范围表述；
+  - 同步修订两篇深度专题正文与版本锁定：`mdes-topic-5t-mri-clinical-chain` 改锁实证版 `STAT-TRD-MRI-HS8@2026.12.1`、`STAT-ENT-UIH-RD-RATIO@2026.12.1` 与 `STAT-PRD-5T-MRI-SPEC@2026.12.1`；`mdes-topic-equipment-renewal-policy` 改锁 `STAT-REG-CHANNELS-MATRIX@2026.12.1` 与 `STAT-GROWTH-MEDTECH-YOY@2026.12.1`，实现全站旧原型数字全面清零。
+- **涉及文件**：`apps/web/src/content/issue.ts`、`apps/web/src/content/system-v3.ts`、`packages/shared/src/v2-seed.ts`
+- **验收状态**：待阶段 4 全量测试与实机联调验收
+- **所属方向 Commit SHA**：待阶段 4 收口提交
+
+### `MVP-STAT-08`　全仓 TDD 门禁、样式红线与本地隔离库联调核验
+
+- **所属页面与位置**：全仓测试套件（`packages/shared/tests/*`、`apps/api/tests/*`、`apps/web/tests/*`）及本地隔离运行环境（`:8787` 挂载 `.wrangler/state-v3-local` + `:5174` Vite HMR）
+- **修改意图**：以自动化测试、静态样式规则与实机联调三道门禁全面守住 DIKW 六大成果形态、零虚构真源、文案洁净度与 ITEI 视觉红线，防止回归。
+- **改前状态**：现有测试仍断言旧版 12 项静态统计目录、旧版千分位格式及已清退原型编号，尚未覆盖 6 大成果形态、275 家企业池与深度报告反向溯源。
+- **改后方案**：
+  - 扩展 `copy-cleanliness.test.ts` 覆盖 `prohibited_inferences` 与全部 `derived-outputs.ts` 输出，强制校验零禁用互联网词、零千分位逗号、零 4 位小数与零机器期间码；
+  - 新增 `dikw-outputs.test.ts` 并同步更新 `statistics.test.ts`、`v2-statistics-catalog.test.ts`、`research-pages-minimal.test.tsx` 与 `demo-api-and-report-lock.test.tsx`，验证活跃目录 10 项全真清单、6 大成果形态与 6 大指标簇筛选、历史快照 SHA-256 不可变与 `?v=` 只读兼容、深度报告反向溯源及 275 家企业池元数据完整性；
+  - 执行 `style-rules.test.ts` 确认新增 5 个形态渲染器与企业画廊零硬编码色值与零违规工具类，依次通过三工作区 `npm test`、`npm run build`、`build:demo` 与本地隔离库 `:8787` / `:5174` 全流程实机联调验收。
+- **涉及文件**：`packages/shared/tests/dikw-outputs.test.ts`、`packages/shared/tests/statistics.test.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/web/tests/style-rules.test.ts`、`apps/web/tests/research-pages-minimal.test.tsx`、`apps/web/tests/demo-api-and-report-lock.test.tsx`、`docs/MDES_一期MVP精细化调整记录.md`
+- **验收状态**：待阶段 4 收口执行全量门禁与实机核验
+- **所属方向 Commit SHA**：待阶段 4 收口提交
 
 ---
 
-## 六、四阶段终验汇总
+## 六、阶段 5：Banner、搜索等其他（`MVP-BNR-NN` / `MVP-SRCH-NN`）
+
+_待阶段 4 收口后开始…_
+
+---
+
+## 七、全阶段终验汇总
 
 - 全量 `npm test`：待执行
 - 全量 `npm run build`：待执行

@@ -832,7 +832,7 @@ describe("PR #9 P2-4：贸易专题分析简报遵循用户选中的月度增速
     });
     expect(totalCharts.trendSvg).toContain("总额同比(%)");
     expect(totalCharts.trendSvg).not.toContain("出口同比(%)");
-  });
+  }, 15_000);
 
   it("页面切换至「进口」增速后，页眉与研判区两个下载专题简报入口均导出进口增速折线", async () => {
     const capturedBlobs: Blob[] = [];

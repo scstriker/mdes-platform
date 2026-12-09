@@ -3,6 +3,7 @@ import { Navigate, useLocation, useSearchParams } from "react-router";
 import { IconRotate, IconX } from "@tabler/icons-react";
 import {
   matchesQuery,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type CatalogRecord,
@@ -33,7 +34,10 @@ function parseGroup(raw: string | null): EnterpriseGroup {
 }
 
 function findSeedStat(id: string) {
-  return V2_SEED_STATISTICS.find((s) => s.statistic_id === id)!;
+  return (
+    V2_SEED_STATISTICS.find((s) => s.statistic_id === id) ??
+    V2_RETIRED_STATISTIC_SNAPSHOTS.find((s) => s.statistic_id === id)!
+  );
 }
 
 /**
@@ -83,9 +87,9 @@ export default function EnterprisesPage() {
   });
 
   const allEnterprisesQuery = useCatalogList({ kind: "enterprise" });
-  const benchmarkStatQuery = useStatisticDetail("STAT-ENT-IMAGING-BENCHMARK");
+  const benchmarkStatQuery = useStatisticDetail("STAT-ENT-BENCHMARK-POOL");
 
-  const benchmarkStat = benchmarkStatQuery.data?.statistic ?? findSeedStat("STAT-ENT-IMAGING-BENCHMARK");
+  const benchmarkStat = benchmarkStatQuery.data?.statistic ?? findSeedStat("STAT-ENT-BENCHMARK-POOL");
 
   const allEnterprises = useMemo<CatalogRecord[]>(() => {
     if (allEnterprisesQuery.data && allEnterprisesQuery.data.items.length > 0) {
@@ -443,8 +447,8 @@ export default function EnterprisesPage() {
             {province ? ` · ${province}` : ""}
             {group !== "all" ? ` · ${GROUP_TABS.find((g) => g.id === group)?.label ?? group}` : ""}
           </span>
-          <TextLink to="/statistics/STAT-REG-PROVINCE-STOCK" className="caption font-semibold">
-            省域有效注册证统计
+          <TextLink to="/statistics/STAT-ENT-BENCHMARK-POOL" className="caption font-semibold">
+            275 家标杆企业池画廊
           </TextLink>
         </div>
 

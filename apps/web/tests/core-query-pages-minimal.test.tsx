@@ -259,7 +259,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(html).not.toContain("bg-success-bg");
 
     // 底部单一清晰参考行直达统计与两类海关税号，且页面可见文案不暴露 STAT- 内部编码
-    expect(html).toContain('href="/statistics/STAT-MKT-MRI-PROCUREMENT"');
+    expect(html).toContain('href="/statistics/STAT-TRD-MRI-HS8"');
     expect(html).toContain('href="/trade?tab=hs&amp;q=90181310#trade-query"');
     expect(html).toContain('href="/trade?tab=hs&amp;q=90181390#trade-query"');
     expect(text).toContain("成套装置");
@@ -520,12 +520,12 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     qc.setQueryData(
       queryKeys.statistics({
         q: undefined,
-        topic: undefined,
+        form: undefined,
+        cluster: undefined,
         v3_seq: undefined,
+        topic: undefined,
         entity: undefined,
-        has_forecast: undefined,
-        has_break: undefined,
-        limit: 100,
+        limit: 50,
       }),
       listPage,
     );
@@ -543,8 +543,8 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     );
     const text = stripTags(html);
 
-    // 统一极简页头，无眉标和长段说明
-    expect(html).toMatch(/<h1[^>]*>统计成果库<\/h1>/);
+    // DIKW 成果库页头与 6 形态导航，无工程术语
+    expect(html).toMatch(/<h1[^>]*>ITEI 研判 · 成果库<\/h1>/);
     expect(text).not.toContain("一等公民标准统计对象");
     expect(text).not.toContain("4-Sheet Excel");
     expect(text).not.toContain("口径红线");
@@ -556,8 +556,8 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(text).not.toContain("打开统计工作台");
     expect(text).not.toContain("复制引用");
 
-    // 逐行核验：保留结论标题链接、平实灰字来源/期间/单位元数据、右侧读数与趋势微图，且每行最多 1 枚 Tag
-    const rows = html.match(/<li[^>]*data-testid="stat-row-[^"]+"[\s\S]*?<\/li>/g) ?? [];
+    // 逐行核验：保留结论标题链接、平实灰字来源/期间/单位元数据、指标回溯行、右侧读数与趋势微图，且每行最多 1 枚 Tag
+    const rows = html.match(/<article[^>]*data-testid="stat-row-[^"]+"[\s\S]*?<\/article>/g) ?? [];
     expect(rows.length).toBe(V2_SEED_STATISTICS.length);
     for (const rowHtml of rows) {
       expect(rowHtml).toMatch(/href="\/statistics\/STAT-[^"]+"/);

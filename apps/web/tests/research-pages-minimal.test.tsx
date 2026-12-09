@@ -260,9 +260,11 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(text).toContain("权威发布");
     expect(text).toContain("41 项");
     expect(text).toContain("34 家企业");
-    expect(html).toContain('href="/statistics/STAT-REG-CLASS3-TREND"');
-    expect(html).toContain('href="/statistics/STAT-MKT-MRI-PROCUREMENT"');
-    expect(html).toContain('href="/statistics/STAT-ENT-IMAGING-BENCHMARK"');
+    expect(html).toContain('href="/statistics/STAT-TRD-MRI-HS8"');
+    expect(html).toContain('href="/statistics/STAT-GROWTH-MEDTECH-YOY"');
+    expect(html).toContain('href="/statistics/STAT-REG-CHANNELS-MATRIX"');
+    expect(html).toContain('href="/statistics/STAT-PRD-5T-MRI-SPEC"');
+    expect(html).toContain('href="/statistics/STAT-ENT-BENCHMARK-POOL"');
     expect(html).toContain('href="/reports/mdes-topic-5t-mri-clinical-chain"');
     expect(html).toContain('href="/reports/mdes-topic-equipment-renewal-policy"');
     expect(html).toContain('href="/reports/mdes-2026q2-customs-supply-chain-briefing"');
