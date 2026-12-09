@@ -5,16 +5,7 @@ import type {
   StatisticEnterprisePoolEntry,
   StatisticEnterprisePoolGroup,
 } from "@mdes/shared";
-import {
-  IconArrowUpRight,
-  IconDownload,
-  IconExternalLink,
-  IconMoon,
-  IconRotate,
-  IconSearch,
-  IconSun,
-  IconX,
-} from "@tabler/icons-react";
+import { IconExternalLink, IconLayoutGrid, IconList, IconRotate, IconSearch, IconX } from "@tabler/icons-react";
 import { EmptyState } from "@/components/itei";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,33 +13,52 @@ import { downloadText, toCsv } from "@/lib/download";
 import { cn } from "@/lib/utils";
 
 type PoolGroupFilter = "all" | StatisticEnterprisePoolGroup["key"];
+type PoolViewMode = "grid" | "table";
 
 const ALL_REGIONS = "__ALL_REGIONS__";
-const ALL_DOMAINS = "__ALL_DOMAINS__";
+const INITIAL_GROUP_LIMIT = 20;
+const INITIAL_TABLE_LIMIT = 50;
 
 const GROUP_SHORT_LABEL: Record<StatisticEnterprisePoolGroup["key"], string> = {
-  big100: "Medtech Big 100",
-  a_share: "A股",
-  hk_share: "港股",
+  big100: "全球百强",
+  a_share: "A 股上市",
+  hk_share: "港股上市",
 };
+
+export function downloadEnterprisePoolCsv(statistic: Statistic): void {
+  const payload = statistic.artifact_payload;
+  if (!payload || payload.kind !== "enterprise_pool") return;
+  const header = ["板块", "排名/证券代码", "企业名称", "中文简称", "国家/地区", "主营领域", "官网地址"];
+  const rows = payload.items.map((entry: StatisticEnterprisePoolEntry) => [
+    GROUP_SHORT_LABEL[entry.group],
+    entry.rank_or_ticker,
+    entry.name,
+    entry.sub_name ?? "",
+    entry.region,
+    entry.domain,
+    entry.website_url,
+  ]);
+  downloadText(`${statistic.slug || statistic.statistic_id}-v${statistic.version}.csv`, toCsv(header, rows));
+}
 
 export function EnterprisePoolRenderer({ statistic }: { statistic: Statistic }) {
   const payload = statistic.artifact_payload;
   const [activeGroup, setActiveGroup] = useState<PoolGroupFilter>("all");
+  const [viewMode, setViewMode] = useState<PoolViewMode>("grid");
   const [regionFilter, setRegionFilter] = useState<string>(ALL_REGIONS);
-  const [domainFilter, setDomainFilter] = useState<string>(ALL_DOMAINS);
-  const [logoBackdrop, setLogoBackdrop] = useState<"light" | "dark">("light");
   const [inputValue, setInputValue] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, true>>({});
+  const [tableExpanded, setTableExpanded] = useState(false);
   const isComposingRef = useRef(false);
   const [failedLogos, setFailedLogos] = useState<Record<string, true>>({});
 
   const items = payload?.kind === "enterprise_pool" ? payload.items : [];
 
-  const groupScopedItems = useMemo(() => {
-    if (activeGroup === "all") return items;
-    return items.filter((item) => item.group === activeGroup);
-  }, [items, activeGroup]);
+  const groupScopedItems = useMemo(
+    () => (activeGroup === "all" ? items : items.filter((item) => item.group === activeGroup)),
+    [items, activeGroup],
+  );
 
   const regionOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -56,189 +66,169 @@ export function EnterprisePoolRenderer({ statistic }: { statistic: Statistic }) 
       if (item.region) counts.set(item.region, (counts.get(item.region) ?? 0) + 1);
     }
     return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hans-CN"))
-      .map(([name]) => name);
-  }, [groupScopedItems]);
-
-  const domainOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of groupScopedItems) {
-      if (item.domain) counts.set(item.domain, (counts.get(item.domain) ?? 0) + 1);
-    }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hans-CN"))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"))
       .map(([name]) => name);
   }, [groupScopedItems]);
 
   const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const kw = searchQuery.trim().toLowerCase();
     return groupScopedItems.filter((item) => {
       if (regionFilter !== ALL_REGIONS && item.region !== regionFilter) return false;
-      if (domainFilter !== ALL_DOMAINS && item.domain !== domainFilter) return false;
-      if (q) {
-        const haystack = [
-          item.name,
-          item.sub_name ?? "",
-          item.rank_or_ticker,
-          item.region,
-          item.domain,
-          item.market_label,
-          item.exchange ?? "",
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
+      if (!kw) return true;
+      const hay = [item.name, item.sub_name ?? "", item.rank_or_ticker, item.region, item.domain]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(kw);
     });
-  }, [groupScopedItems, regionFilter, domainFilter, searchQuery]);
+  }, [groupScopedItems, regionFilter, searchQuery]);
 
   if (!payload || payload.kind !== "enterprise_pool") return null;
 
-  const hasActiveFilters =
-    activeGroup !== "all" ||
-    regionFilter !== ALL_REGIONS ||
-    domainFilter !== ALL_DOMAINS ||
-    searchQuery.trim().length > 0;
+  const isFilteredByTextOrRegion = regionFilter !== ALL_REGIONS || searchQuery.trim() !== "";
+  const hasActiveFilters = activeGroup !== "all" || isFilteredByTextOrRegion;
 
-  const handleGroupChange = (nextGroup: PoolGroupFilter) => {
-    setActiveGroup(nextGroup);
+  const handleGroupChange = (next: PoolGroupFilter) => {
+    setActiveGroup(next);
     setRegionFilter(ALL_REGIONS);
-    setDomainFilter(ALL_DOMAINS);
+    setTableExpanded(false);
   };
 
   const resetFilters = () => {
     setActiveGroup("all");
     setRegionFilter(ALL_REGIONS);
-    setDomainFilter(ALL_DOMAINS);
     setInputValue("");
     setSearchQuery("");
+    setTableExpanded(false);
   };
 
-  const handleExportCsv = () => {
-    const header = [
-      "分组",
-      "排名/股票代码",
-      "企业名称",
-      "副名称",
-      "国家/省市",
-      "市场板块",
-      "交易所",
-      "主营领域",
-      "年度营收(亿美元)",
-      "官网地址",
-    ];
-    const rows = filteredItems.map((entry: StatisticEnterprisePoolEntry) => [
-      GROUP_SHORT_LABEL[entry.group],
-      entry.rank_or_ticker,
-      entry.name,
-      entry.sub_name ?? "",
-      entry.region,
-      entry.market_label,
-      entry.exchange ?? "",
-      entry.domain,
-      entry.revenue_usd_100m !== undefined ? entry.revenue_usd_100m.toFixed(2) : "",
-      entry.website_url,
-    ]);
-    const csv = toCsv(header, rows);
-    const groupSuffix = activeGroup === "all" ? "all" : activeGroup;
-    downloadText(`${statistic.slug || statistic.statistic_id}-${groupSuffix}-v${statistic.version}.csv`, csv);
-  };
+  const renderGridCell = (entry: StatisticEnterprisePoolEntry) => {
+    const hasValidLogo = Boolean(entry.logo_url) && !failedLogos[entry.id];
+    const displayTitle = entry.sub_name ? `${entry.name}（${entry.sub_name}）` : entry.name;
+    const primaryName = entry.sub_name || entry.name;
+    const secondaryName = entry.sub_name && entry.sub_name !== entry.name ? entry.name : null;
 
-  const activeGroupMeta =
-    activeGroup === "all" ? null : payload.groups.find((g) => g.key === activeGroup) ?? null;
-
-  const isDarkBackdrop = logoBackdrop === "dark";
-
-  return (
-    <section aria-label="标杆企业池名录" className="grid gap-4">
-      <div className="grid gap-3 border border-border border-t-2 border-t-brand-navy bg-surface-sunken p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="tablist" aria-label="企业池分组切换" className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeGroup === "all"}
-              onClick={() => handleGroupChange("all")}
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center gap-1 rounded-sm border px-3 body-sm tabular-nums transition-colors duration-150 focus-ring",
-                activeGroup === "all"
-                  ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                  : "border-border-strong bg-surface text-ink hover:bg-info-bg hover:text-brand-navy",
-              )}
-            >
-              <span>全部</span>
-              <span>（{payload.total_count}）</span>
-            </button>
-            {payload.groups.map((grp) => {
-              const active = activeGroup === grp.key;
-              return (
-                <button
-                  key={grp.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleGroupChange(grp.key)}
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1 rounded-sm border px-3 body-sm tabular-nums transition-colors duration-150 focus-ring",
-                    active
-                      ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                      : "border-border-strong bg-surface text-ink hover:bg-info-bg hover:text-brand-navy",
-                  )}
-                >
-                  <span>{GROUP_SHORT_LABEL[grp.key]}</span>
-                  <span>（{grp.count}）</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={isDarkBackdrop}
-              onClick={() => setLogoBackdrop((prev) => (prev === "light" ? "dark" : "light"))}
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-3 body-sm transition-colors duration-150 focus-ring",
-                isDarkBackdrop
-                  ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                  : "border-border-strong bg-surface text-ink hover:bg-info-bg hover:text-brand-navy",
-              )}
-            >
-              {isDarkBackdrop ? (
-                <>
-                  <IconSun size={15} aria-hidden="true" />
-                  <span>切回浅色 Logo 底板</span>
-                </>
-              ) : (
-                <>
-                  <IconMoon size={15} aria-hidden="true" />
-                  <span>切换深色 Logo 底板</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 body-sm font-semibold text-ink transition-colors duration-150 hover:bg-info-bg hover:text-brand-navy focus-ring"
-            >
-              <IconDownload size={15} aria-hidden="true" />
-              <span>下载当前企业名录（UTF-8 CSV）</span>
-            </button>
-          </div>
+    return (
+      <article
+        key={entry.id}
+        className="flex min-w-0 flex-col justify-between gap-3 border-r border-b border-border bg-surface p-4 transition-colors duration-150 hover:bg-surface-sunken"
+      >
+        <div className="flex items-center justify-between gap-2 caption tabular-nums text-ink-muted">
+          <span className="truncate font-semibold">{entry.rank_or_ticker}</span>
+          <span className="truncate">{entry.region}</span>
         </div>
 
-        <div className="grid gap-2.5 md:grid-cols-12">
-          <div className="relative flex items-center md:col-span-6">
-            <IconSearch
-              size={15}
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 text-ink-muted"
+        <a
+          href={entry.website_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`访问 ${displayTitle} 官网`}
+          className="flex h-12 items-center justify-center focus-ring"
+        >
+          {hasValidLogo ? (
+            <img
+              src={entry.logo_url}
+              alt={`${displayTitle} 标识`}
+              loading="lazy"
+              onError={() => setFailedLogos((prev) => ({ ...prev, [entry.id]: true }))}
+              className="max-h-10 max-w-full object-contain"
             />
+          ) : (
+            <span className="line-clamp-2 text-center caption font-semibold text-brand-navy">{entry.name}</span>
+          )}
+        </a>
+
+        <div className="grid min-w-0 gap-0.5">
+          {entry.enterprise_slug ? (
+            <Link
+              to={`/enterprises/${encodeURIComponent(entry.enterprise_slug)}`}
+              title={displayTitle}
+              className="truncate body-sm font-semibold text-link hover:underline focus-ring"
+            >
+              {primaryName}
+            </Link>
+          ) : (
+            <a
+              href={entry.website_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={displayTitle}
+              className="truncate body-sm font-semibold text-ink hover:text-brand-navy hover:underline focus-ring"
+            >
+              {primaryName}
+            </a>
+          )}
+          {secondaryName && <span className="truncate caption text-ink-muted">{secondaryName}</span>}
+        </div>
+      </article>
+    );
+  };
+
+  const groupsToRender =
+    activeGroup === "all"
+      ? payload.groups.map((grp) => ({
+          key: grp.key,
+          label: GROUP_SHORT_LABEL[grp.key],
+          items: filteredItems.filter((it) => it.group === grp.key),
+        }))
+      : [
+          {
+            key: activeGroup,
+            label: GROUP_SHORT_LABEL[activeGroup],
+            items: filteredItems,
+          },
+        ];
+
+  const visibleTableItems =
+    isFilteredByTextOrRegion || tableExpanded ? filteredItems : filteredItems.slice(0, INITIAL_TABLE_LIMIT);
+  const remainingTableCount = filteredItems.length - visibleTableItems.length;
+
+  return (
+    <div aria-label="企业名录" className="grid gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border">
+        <div role="tablist" aria-label="企业板块切换" className="flex flex-wrap items-center gap-6">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeGroup === "all"}
+            onClick={() => handleGroupChange("all")}
+            className={cn(
+              "-mb-px cursor-pointer border-b-2 pb-2.5 body-sm tabular-nums transition-colors focus-ring",
+              activeGroup === "all"
+                ? "border-brand-navy font-semibold text-brand-navy"
+                : "border-transparent text-ink-muted hover:text-brand-navy",
+            )}
+          >
+            全部（{payload.total_count}）
+          </button>
+
+          {payload.groups.map((grp) => {
+            const active = activeGroup === grp.key;
+            return (
+              <button
+                key={grp.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleGroupChange(grp.key)}
+                className={cn(
+                  "-mb-px cursor-pointer border-b-2 pb-2.5 body-sm tabular-nums transition-colors focus-ring",
+                  active
+                    ? "border-brand-navy font-semibold text-brand-navy"
+                    : "border-transparent text-ink-muted hover:text-brand-navy",
+                )}
+              >
+                {GROUP_SHORT_LABEL[grp.key]}（{grp.count}）
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pb-2">
+          <div className="relative flex items-center">
+            <IconSearch size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 text-ink-muted" />
             <Input
               type="search"
-              aria-label="按企业中英文名、股票代码、排名、国家省市或主营领域检索"
+              aria-label="按企业名称、证券代码、国家省市或领域检索"
               value={inputValue}
               onCompositionStart={() => {
                 isComposingRef.current = true;
@@ -257,8 +247,8 @@ export function EnterprisePoolRenderer({ statistic }: { statistic: Statistic }) 
                   setSearchQuery(val);
                 }
               }}
-              placeholder="检索中英文名、排名/股票代码、国家/省市或主营领域…"
-              className="h-8 border-border-strong pr-8 pl-8 body-sm md:h-8"
+              placeholder="检索企业名、代码或地区…"
+              className="h-8 w-52 rounded-sm border-border-strong pr-7 pl-8 body-sm"
             />
             {inputValue && (
               <button
@@ -268,59 +258,66 @@ export function EnterprisePoolRenderer({ statistic }: { statistic: Statistic }) 
                   setInputValue("");
                   setSearchQuery("");
                 }}
-                className="absolute right-2 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm text-ink-muted hover:text-brand-navy focus-ring"
+                className="absolute right-2 inline-flex size-4 cursor-pointer items-center justify-center text-ink-muted hover:text-brand-navy focus-ring"
               >
-                <IconX size={14} aria-hidden="true" />
+                <IconX size={13} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="md:col-span-3">
-            <Select value={regionFilter} onValueChange={setRegionFilter}>
-              <SelectTrigger size="sm" aria-label="按国家或省市筛选" className="border-border-strong">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_REGIONS}>全部国家 / 省市</SelectItem>
-                {regionOptions.map((region) => (
-                  <SelectItem key={region} value={region}>
-                    {region}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <Select value={regionFilter} onValueChange={setRegionFilter}>
+            <SelectTrigger size="sm" aria-label="按国家或地区筛选" className="h-8 w-32 rounded-sm border-border-strong caption">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_REGIONS}>全部地区</SelectItem>
+              {regionOptions.map((region) => (
+                <SelectItem key={region} value={region}>
+                  {region}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div
+            role="group"
+            aria-label="名录视图切换"
+            className="inline-flex h-7 overflow-hidden rounded-sm border border-border-strong bg-surface"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === "grid"}
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "inline-flex h-full cursor-pointer items-center gap-1 px-2.5 caption font-semibold transition-colors focus-ring-inset",
+                viewMode === "grid" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              <IconLayoutGrid size={13} aria-hidden="true" />
+              <span>标识</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "table"}
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "inline-flex h-full cursor-pointer items-center gap-1 border-l border-border-strong px-2.5 caption font-semibold transition-colors focus-ring-inset",
+                viewMode === "table" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              <IconList size={13} aria-hidden="true" />
+              <span>名录</span>
+            </button>
           </div>
 
-          <div className="md:col-span-3">
-            <Select value={domainFilter} onValueChange={setDomainFilter}>
-              <SelectTrigger size="sm" aria-label="按主营领域筛选" className="border-border-strong">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_DOMAINS}>全部主营领域</SelectItem>
-                {domainOptions.map((domain) => (
-                  <SelectItem key={domain} value={domain}>
-                    {domain}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="caption text-ink-muted tabular-nums">
-            {activeGroupMeta ? `${activeGroupMeta.title}：${activeGroupMeta.subtitle} · ` : ""}
-            当前展示 {filteredItems.length} / {payload.total_count} 家企业
-          </p>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border border-border-strong bg-surface px-2.5 caption font-semibold text-ink transition-colors duration-150 hover:bg-info-bg hover:text-brand-navy focus-ring"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-sm border border-border-strong bg-surface px-2 caption font-semibold text-ink hover:border-brand-navy hover:text-brand-navy focus-ring"
             >
               <IconRotate size={13} aria-hidden="true" />
-              <span>重置筛选</span>
+              重置
             </button>
           )}
         </div>
@@ -328,120 +325,140 @@ export function EnterprisePoolRenderer({ statistic }: { statistic: Statistic }) 
 
       {filteredItems.length === 0 ? (
         <EmptyState
-          title="未找到匹配的标杆企业"
-          description="请放宽分组、国家/省市、主营领域筛选条件或更换关键词。"
+          title="未找到匹配的企业记录"
+          description="请切换板块、地区筛选或清空关键词后重试。"
           action={
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-brand-navy bg-surface px-3 body-sm font-semibold text-brand-navy transition-colors duration-150 hover:bg-info-bg focus-ring"
-            >
-              <IconRotate size={14} aria-hidden="true" />
-              <span>重置并显示全部 {payload.total_count} 家</span>
-            </button>
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-8 cursor-pointer items-center rounded-sm border border-brand-navy bg-brand-navy px-3 body-sm font-semibold text-on-brand focus-ring"
+              >
+                清空筛选
+              </button>
+            ) : undefined
           }
         />
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filteredItems.map((entry) => {
-            const logoFailed = Boolean(failedLogos[entry.id]);
-            const showImage = Boolean(entry.logo_url) && !logoFailed;
-            const subLine = entry.sub_name ? `${entry.sub_name} · ${entry.domain}` : entry.domain;
+      ) : viewMode === "grid" ? (
+        <div className="grid gap-8">
+          {groupsToRender
+            .filter((g) => g.items.length > 0)
+            .map((grp) => {
+              const isExpanded = isFilteredByTextOrRegion || Boolean(expandedGroups[grp.key]);
+              const shownItems = isExpanded ? grp.items : grp.items.slice(0, INITIAL_GROUP_LIMIT);
+              const remaining = grp.items.length - shownItems.length;
 
-            return (
-              <article
-                key={entry.id}
-                className="flex min-w-0 flex-col border border-border bg-surface p-3"
-              >
-                <div className="mb-2 flex items-center justify-between gap-1.5">
-                  <span className="truncate caption font-semibold text-ink-muted tabular-nums">
-                    {entry.rank_or_ticker}
-                  </span>
-                  <span
-                    className="shrink-0 rounded-sm border border-border bg-surface-sunken px-1.5 py-0.5 caption text-ink-muted"
-                    title={entry.region}
-                  >
-                    {entry.region}
-                  </span>
-                </div>
-
-                <div
-                  className={cn(
-                    "mb-2.5 flex h-20 items-center justify-center border border-border p-3 transition-colors duration-150",
-                    isDarkBackdrop ? "bg-brand-navy text-on-brand" : "bg-surface-sunken text-ink",
-                  )}
-                >
-                  {showImage ? (
-                    <img
-                      src={entry.logo_url}
-                      alt={`${entry.name} Logo`}
-                      loading="lazy"
-                      onError={() =>
-                        setFailedLogos((prev) => (prev[entry.id] ? prev : { ...prev, [entry.id]: true }))
-                      }
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  ) : (
-                    <span
-                      className={cn(
-                        "line-clamp-2 text-center body-sm font-semibold",
-                        isDarkBackdrop ? "text-on-brand" : "text-brand-navy",
-                      )}
-                    >
-                      {entry.sub_name || entry.name}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-auto grid min-w-0 gap-1">
-                  {entry.website_url ? (
-                    <a
-                      href={entry.website_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={entry.name}
-                      className="inline-flex min-w-0 items-center gap-1 body-sm font-semibold text-ink hover:text-link hover:underline focus-ring"
-                    >
-                      <span className="truncate">{entry.name}</span>
-                      <IconExternalLink size={12} aria-hidden="true" className="shrink-0 text-ink-muted" />
-                    </a>
-                  ) : (
-                    <span className="truncate body-sm font-semibold text-ink" title={entry.name}>
-                      {entry.name}
-                    </span>
-                  )}
-
-                  <p className="truncate caption text-ink-muted" title={subLine}>
-                    {subLine}
-                  </p>
-
-                  {(entry.revenue_usd_100m !== undefined || entry.enterprise_slug) && (
-                    <div className="flex min-w-0 items-center justify-between gap-2 pt-0.5">
-                      {entry.revenue_usd_100m !== undefined ? (
-                        <span className="truncate caption text-ink-muted tabular-nums">
-                          {entry.revenue_usd_100m.toFixed(2)} 亿美元
-                        </span>
-                      ) : (
-                        <span className="truncate caption text-ink-muted">{entry.market_label}</span>
-                      )}
-
-                      {entry.enterprise_slug && (
-                        <Link
-                          to={`/enterprises/${encodeURIComponent(entry.enterprise_slug)}`}
-                          className="inline-flex shrink-0 items-center gap-0.5 caption font-semibold text-link hover:underline focus-ring"
-                        >
-                          <span>企业档案</span>
-                          <IconArrowUpRight size={12} aria-hidden="true" />
-                        </Link>
-                      )}
+              return (
+                <section key={grp.key} aria-label={grp.label} className="grid gap-3">
+                  {activeGroup === "all" && (
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="body-sm font-bold text-brand-navy">{grp.label}</h2>
+                      <span className="caption tabular-nums text-ink-muted">共 {grp.items.length} 家</span>
                     </div>
                   )}
-                </div>
-              </article>
-            );
-          })}
+
+                  <div className="grid grid-cols-2 border-t border-l border-border md:grid-cols-4 lg:grid-cols-5">
+                    {shownItems.map(renderGridCell)}
+                  </div>
+
+                  {remaining > 0 && (
+                    <div className="flex justify-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedGroups((prev) => ({ ...prev, [grp.key]: true }))}
+                        className="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border-strong bg-surface px-4 body-sm font-semibold text-ink transition-colors hover:border-brand-navy hover:text-brand-navy focus-ring"
+                      >
+                        展开其余 {remaining} 家
+                      </button>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border-t-2 border-t-ink border-b-2 border-b-ink body-sm text-ink">
+              <thead>
+                <tr className="border-b border-border-strong bg-surface caption font-semibold text-ink-muted">
+                  <th scope="col" className="w-32 px-3 py-2.5 text-left whitespace-nowrap">
+                    排名 / 代码
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-left">
+                    企业名称
+                  </th>
+                  <th scope="col" className="w-28 px-3 py-2.5 text-left whitespace-nowrap">
+                    市场板块
+                  </th>
+                  <th scope="col" className="w-32 px-3 py-2.5 text-left whitespace-nowrap">
+                    国家 / 地区
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-left">
+                    主营领域
+                  </th>
+                  <th scope="col" className="w-20 px-3 py-2.5 text-right whitespace-nowrap">
+                    官网
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visibleTableItems.map((entry) => {
+                  const displayTitle = entry.sub_name ? `${entry.name}（${entry.sub_name}）` : entry.name;
+                  return (
+                    <tr key={entry.id} className="transition-colors duration-150 hover:bg-surface-sunken">
+                      <td className="px-3 py-2.5 align-middle font-semibold tabular-nums whitespace-nowrap text-ink-muted">
+                        {entry.rank_or_ticker}
+                      </td>
+                      <td className="px-3 py-2.5 align-middle">
+                        {entry.enterprise_slug ? (
+                          <Link
+                            to={`/enterprises/${encodeURIComponent(entry.enterprise_slug)}`}
+                            className="font-semibold text-link hover:underline focus-ring"
+                          >
+                            {displayTitle}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold text-ink">{displayTitle}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-middle whitespace-nowrap text-ink-muted">
+                        {GROUP_SHORT_LABEL[entry.group]}
+                      </td>
+                      <td className="px-3 py-2.5 align-middle whitespace-nowrap text-ink-muted">{entry.region}</td>
+                      <td className="px-3 py-2.5 align-middle text-ink-muted">{entry.domain}</td>
+                      <td className="px-3 py-2.5 text-right align-middle whitespace-nowrap">
+                        <a
+                          href={entry.website_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`打开 ${displayTitle} 官网`}
+                          className="inline-flex items-center gap-0.5 caption font-semibold text-link hover:underline focus-ring"
+                        >
+                          <span>访问</span>
+                          <IconExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {remainingTableCount > 0 && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setTableExpanded(true)}
+                className="inline-flex h-8 cursor-pointer items-center rounded-sm border border-border-strong bg-surface px-4 body-sm font-semibold text-ink transition-colors hover:border-brand-navy hover:text-brand-navy focus-ring"
+              >
+                展开其余 {remainingTableCount} 家
+              </button>
+            </div>
+          )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

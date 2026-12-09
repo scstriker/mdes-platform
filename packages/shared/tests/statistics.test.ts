@@ -248,9 +248,9 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     // 默认最新版（r2）分配新版本号、修订中文文案与内容派生的真实 SHA-256 哈希
     const latestStat = adaptTradeSnapshotToStatistics(sampleSnap)[0]!;
     expect(latestStat.version).toBe("2026-10.20bd2985.r2");
-    expect(latestStat.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
-    expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（医疗器械 164 项 8 位税号实采归档）");
-    expect(latestStat.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
+    expect(latestStat.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号）");
+    expect(latestStat.coverage.sample_scope).toBe("覆盖 164 项 8 位医疗器械海关税号");
     expect(latestStat.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
     expect(latestStat.content_hash).not.toBe(`trd-annual-${sampleSnap.releaseId}`);
 

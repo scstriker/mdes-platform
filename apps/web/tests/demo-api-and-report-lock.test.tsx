@@ -53,7 +53,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(latestDetail.statistic.version).toBe("2026-10.20bd2985.r2");
     expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r2");
     expect(latestDetail.is_historical_version).toBe(false);
-    expect(latestDetail.statistic.subtitle).toContain("8 位海关税号");
+    expect(latestDetail.statistic.subtitle).toMatch(/8 位(?:医疗器械)?海关税号/);
     // P2-5 demo parity: r2 使用真实发布时间戳（2026-11-26T12:00:00Z），不伪造 11-29
     expect(latestDetail.statistic.published_at).toBe("2026-11-26T12:00:00Z");
     expect(trdItem?.published_at).toBe("2026-11-26T12:00:00Z");
@@ -134,7 +134,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
       "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
     );
 
-    const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("进出口年度总额")}`);
+    const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("年度进出口总额")}`);
     expect(searchRes.status).toBe(200);
     const searchBody = (await searchRes.json()) as GlobalSearchResult;
     expect(searchBody.v2_hits?.some((h) => h.id === "STAT-TRD-OVERALL-ANNUAL")).toBe(true);

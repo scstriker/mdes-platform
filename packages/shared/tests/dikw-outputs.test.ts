@@ -227,8 +227,14 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(annual!.summary_kpi.headline_value).toBe("1179.68");
     expect(annual!.summary_kpi.period).toBe("2025 年全年");
     expect(annual!.summary_kpi.sparkline).toHaveLength(4);
+    expect(annual!.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(annual!.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(annual!.insight).not.toContain("变动至");
+    expect(annual!.insight).not.toContain("实现");
     expect(annual!.insight).not.toContain("2026-YTD-10");
     expect(annual!.insight).not.toMatch(/\d+\.\d{4}/);
+    expect(annual!.visualization.metric_modes?.map((m) => m.label)).toEqual(["贸易金额", "同比增速"]);
+    expect(annual!.workbench_drill?.[0]?.label).toBe("查询进出口明细数据");
   });
 
   it("adaptTradeMonthlyBriefing 生成单一指标簇月度监测简报（STAT-TRD-MONTHLY-BRIEFING）", () => {
@@ -236,10 +242,23 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(briefing.statistic_id).toBe("STAT-TRD-MONTHLY-BRIEFING");
     expect(briefing.output_form).toBe("briefing");
     expect(briefing.provenance_tier).toBe("live_derived");
+    expect(briefing.workbench_drill?.[0]?.label).toBe("查看 2026 年 10 月进出口明细");
     expect(briefing.artifact_payload?.kind).toBe("briefing");
     if (briefing.artifact_payload?.kind === "briefing") {
       expect(briefing.artifact_payload.scope).toBe("single_cluster");
       expect(briefing.artifact_payload.sections.length).toBeGreaterThanOrEqual(2);
+      expect(briefing.artifact_payload.summary_metrics.map((m) => m.label)).toEqual([
+        "进出口总额",
+        "出口额",
+        "进口额",
+        "贸易顺差",
+      ]);
+      expect(briefing.artifact_payload.summary_metrics.map((m) => m.note)).toEqual([
+        "同比增长 10.07%",
+        "同比增长 23.16%",
+        "同比下降 6.00%",
+        undefined,
+      ]);
     }
     expect(briefing.summary_kpi.headline_value).toBe("104.86");
     expect(briefing.insight).toContain("IVD");
@@ -280,12 +299,15 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
   it("注册表单、产品图鉴、5.0T MRI 规格卡与 275 家标杆企业池均满足六形态契约与零禁用词", () => {
     const regMatrix = buildRegChannelsMatrixOutput(undefined, REG_SEED_SPECIAL_REVIEWS);
     expect(regMatrix.statistic_id).toBe("STAT-REG-CHANNELS-MATRIX");
+    expect(regMatrix.version).toBe("2026.12.2");
+    expect(regMatrix.title).toBe("中国医疗器械三通道注册审评审批情况对照表");
     expect(regMatrix.output_form).toBe("matrix_table");
     expect(regMatrix.summary_kpi.headline_value).toBe("41");
     expect(regMatrix.artifact_payload?.kind).toBe("matrix_table");
 
     const gallery = buildRegProductGalleryOutput(REG_SEED_SPECIAL_REVIEWS);
     expect(gallery.statistic_id).toBe("STAT-REG-INNOV-GALLERY");
+    expect(gallery.version).toBe("2026.12.2");
     expect(gallery.output_form).toBe("product_gallery");
     expect(gallery.artifact_payload?.kind).toBe("product_gallery");
     if (gallery.artifact_payload?.kind === "product_gallery") {
@@ -295,6 +317,8 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
 
     const spec = buildMriSpecificationOutput();
     expect(spec.statistic_id).toBe("STAT-PRD-5T-MRI-SPEC");
+    expect(spec.version).toBe("2026.12.2");
+    expect(spec.title).toBe("5.0T 超导磁共振 uMR Jupiter 与 3.0T uMR 880 核心规格对照");
     expect(spec.output_form).toBe("specification");
     expect(spec.artifact_payload?.kind).toBe("specification");
     expect(JSON.stringify(spec)).toContain("国械注准20223061141");
@@ -302,6 +326,8 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
 
     const pool = buildEnterprisePoolOutput();
     expect(pool.statistic_id).toBe("STAT-ENT-BENCHMARK-POOL");
+    expect(pool.version).toBe("2026.12.2");
+    expect(pool.title).toBe("全球百强及中国上市医疗器械企业名录（275 家）");
     expect(pool.output_form).toBe("enterprise_pool");
     expect(ENTERPRISE_POOL_ITEMS).toHaveLength(275);
     expect(ENTERPRISE_POOL_ITEMS.filter((x) => x.group === "big100")).toHaveLength(100);

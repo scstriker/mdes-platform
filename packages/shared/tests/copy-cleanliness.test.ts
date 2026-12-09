@@ -7,6 +7,7 @@ import {
   buildTradeReportHtml,
   buildTradeSummaryDualTableCsv,
   detectCatalogAliasCorrection,
+  STATISTIC_OUTPUT_FORM_LABEL,
   V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
@@ -36,6 +37,19 @@ const FORBIDDEN_PROSE_TERMS = [
   "Copy for AI",
   "4-Sheet Excel",
   "R&D",
+  "结构化表单",
+  "核验表单",
+  "当期运行核心核算",
+  "reg_special_review",
+  "202601 字典",
+  "官网无损 Logo",
+  "官网无损标识",
+  "标杆企业池",
+  "核心规格与准入对照卡",
+  "第一层进出口贸易指标簇",
+  "第一层注册准入台账",
+  "NMPA-UDID",
+  "CMDE 公开审评概要",
 ] as const;
 
 const SAMPLE_RELEASE_ID = "20bd2985-1111-2222-3333-444455556666";
@@ -225,11 +239,68 @@ function collectStatisticDisplayText(stat: Statistic): string {
     ...stat.methodology.methodology_breaks.flatMap((b) => [b.short_label, b.explanation]),
     ...stat.methodology.prohibited_inferences,
     ...stat.sources.flatMap((s) => [s.organization, s.document_title, s.page_or_section ?? ""]),
+    ...(stat.workbench_drill ?? []).flatMap((d) => [d.label, d.cluster_label ?? ""]),
     stat.coverage.time_span,
     stat.coverage.geographic_scope,
     stat.coverage.sample_scope,
     stat.coverage.limitations ?? "",
   ];
+
+  const payload = stat.artifact_payload;
+  if (payload) {
+    if (payload.kind === "briefing") {
+      parts.push(
+        payload.period_label,
+        ...payload.summary_metrics.flatMap((m) => [m.label, m.unit ?? "", m.note ?? ""]),
+        ...payload.sections.flatMap((sec) => [
+          sec.heading,
+          ...sec.paragraphs,
+          ...(sec.metrics ?? []).flatMap((m) => [m.label, m.unit ?? "", m.note ?? ""]),
+        ]),
+      );
+    } else if (payload.kind === "matrix_table") {
+      parts.push(
+        ...payload.summary_metrics.flatMap((m) => [m.label, m.unit ?? "", m.note ?? ""]),
+        ...payload.tables.flatMap((tbl) => [
+          tbl.title,
+          tbl.caption ?? "",
+          ...tbl.columns.map((c) => c.label),
+          ...tbl.rows.flatMap((row) =>
+            Object.entries(row)
+              .filter(([k, v]) => k !== "_drill_href" && typeof v === "string")
+              .map(([, v]) => String(v)),
+          ),
+        ]),
+      );
+    } else if (payload.kind === "specification") {
+      parts.push(
+        payload.primary_model.name,
+        payload.primary_model.enterprise_name,
+        payload.primary_model.channel_label,
+        payload.compare_model?.name ?? "",
+        payload.compare_model?.enterprise_name ?? "",
+        payload.compare_model?.channel_label ?? "",
+        ...payload.spec_groups.flatMap((g) => [
+          g.group_title,
+          ...g.rows.flatMap((r) => [r.param, r.primary_value, r.compare_value ?? "", r.standard_ref ?? "", r.note ?? ""]),
+        ]),
+        ...payload.standards.map((s) => s.title),
+      );
+    } else if (payload.kind === "enterprise_pool") {
+      parts.push(...payload.groups.flatMap((g) => [g.title, g.subtitle]));
+    } else if (payload.kind === "product_gallery") {
+      parts.push(
+        ...payload.items.flatMap((it) => [
+          it.product_name,
+          it.channel_label,
+          it.stage_label,
+          it.image_caption,
+          it.source_label,
+        ]),
+      );
+    }
+  }
+
   return parts.join("\n");
 }
 
@@ -559,6 +630,44 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
 
     for (const fact of verifiedFacts) {
       expect(fullSeedJson, `核心核验事实 "${fact}" 必须保留`).toContain(fact);
+    }
+  });
+
+  it("成果形态标签、月度简报公报体同比副注与 4 项派生统计 2026.12.2 版本契约", () => {
+    expect(STATISTIC_OUTPUT_FORM_LABEL.matrix_table).toBe("统计对照表");
+    for (const label of Object.values(STATISTIC_OUTPUT_FORM_LABEL)) {
+      for (const term of FORBIDDEN_PROSE_TERMS) {
+        expect(label, `成果形态标签 "${label}" 不应包含禁用词 "${term}"`).not.toContain(term);
+      }
+    }
+
+    const briefing = adaptTradeMonthlyBriefing(SAMPLE_TRADE_SNAPSHOT);
+    expect(briefing.artifact_payload?.kind).toBe("briefing");
+    if (briefing.artifact_payload?.kind === "briefing") {
+      const metrics = briefing.artifact_payload.summary_metrics;
+      expect(metrics.map((m) => m.label)).toEqual(["进出口总额", "出口额", "进口额", "贸易顺差"]);
+      const totalNote = metrics[0]?.note ?? "";
+      const exportNote = metrics[1]?.note ?? "";
+      const importNote = metrics[2]?.note ?? "";
+      expect(totalNote).toBe("同比增长 3.60%");
+      expect(exportNote).toBe("同比增长 7.70%");
+      expect(importNote).toBe("同比下降 5.20%");
+      for (const note of [totalNote, exportNote, importNote]) {
+        expect(note).toMatch(/^同比(增长|下降) \d+\.\d{2}%$/);
+        expect(note).not.toMatch(/同比\s*[+-]/);
+      }
+    }
+
+    const derivedIds = [
+      "STAT-REG-CHANNELS-MATRIX",
+      "STAT-REG-INNOV-GALLERY",
+      "STAT-PRD-5T-MRI-SPEC",
+      "STAT-ENT-BENCHMARK-POOL",
+    ] as const;
+    for (const id of derivedIds) {
+      const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
+      expect(stat, `应存在派生统计 ${id}`).toBeDefined();
+      expect(stat!.version, `${id} 版本号应递增至 2026.12.2`).toBe("2026.12.2");
     }
   });
 });

@@ -1,8 +1,8 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 import type { Statistic } from "@mdes/shared";
-import { IconArrowRight, IconArrowUpRight, IconDownload, IconPhotoOff } from "@tabler/icons-react";
-import { Tag } from "@/components/itei";
+import { IconArrowUpRight, IconPhotoOff } from "@tabler/icons-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { downloadText, toCsv } from "@/lib/download";
 import { cn } from "@/lib/utils";
 
@@ -10,224 +10,198 @@ type SpecificationPayload = Extract<
   NonNullable<Statistic["artifact_payload"]>,
   { kind: "specification" }
 >;
-type SpecModelCardData = SpecificationPayload["primary_model"];
+type SpecModelHeaderData = SpecificationPayload["primary_model"];
 
-function SpecModelCard({
-  roleLabel,
-  isPrimary,
-  model,
-}: {
-  roleLabel: string;
-  isPrimary: boolean;
-  model: SpecModelCardData;
-}) {
+export function downloadSpecificationCsv(statistic: Statistic): void {
+  const payload = statistic.artifact_payload;
+  if (!payload || payload.kind !== "specification") return;
+  const hasCompare = Boolean(payload.compare_model);
+  const header = hasCompare
+    ? [
+        "参数分组",
+        "对照项目",
+        payload.primary_model.code,
+        payload.compare_model!.code,
+        "信息来源",
+        "补充说明",
+      ]
+    : ["参数分组", "对照项目", payload.primary_model.code, "信息来源", "补充说明"];
+
+  const rows: (string | null | undefined)[][] = [];
+  for (const group of payload.spec_groups) {
+    for (const row of group.rows) {
+      if (hasCompare) {
+        rows.push([
+          group.group_title,
+          row.param,
+          row.primary_value,
+          row.compare_value ?? "—",
+          row.standard_ref ?? "—",
+          row.note ?? "",
+        ]);
+      } else {
+        rows.push([
+          group.group_title,
+          row.param,
+          row.primary_value,
+          row.standard_ref ?? "—",
+          row.note ?? "",
+        ]);
+      }
+    }
+  }
+  downloadText(`${statistic.slug || statistic.statistic_id}-v${statistic.version}.csv`, toCsv(header, rows));
+}
+
+function ModelHeaderCell({ model }: { model: SpecModelHeaderData }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <article className="flex min-w-0 flex-col border border-border border-t-2 border-t-brand-navy bg-surface">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-sunken px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <Tag tone={isPrimary ? "brand" : "info"} size="sm">
-            {roleLabel}
-          </Tag>
-          <h3 className="title-nav text-brand-navy">{model.code}</h3>
-        </div>
-        <span className="caption text-ink-muted tabular-nums">批准日期：{model.approval_date}</span>
-      </header>
-
-      <div className="flex h-44 items-center justify-center border-b border-border bg-surface p-4">
+    <div className="flex items-center gap-3 text-left font-normal">
+      <div className="flex h-16 w-24 shrink-0 items-center justify-center border border-border bg-surface p-1.5">
         {!imgFailed && model.image_url ? (
           <img
             src={model.image_url}
-            alt={`${model.code} ${model.name}`}
-            loading="lazy"
+            alt={`${model.code} 产品实拍图`}
             onError={() => setImgFailed(true)}
             className="max-h-full max-w-full object-contain"
           />
         ) : (
-          <div className="flex flex-col items-center gap-1 text-ink-muted">
-            <IconPhotoOff size={24} aria-hidden="true" />
-            <span className="caption">实拍官图暂未加载</span>
-          </div>
+          <IconPhotoOff size={18} className="text-ink-muted" aria-hidden="true" />
         )}
       </div>
 
-      <dl className="grid flex-1 gap-1.5 p-4 body-sm">
-        <div>
-          <dt className="sr-only">产品名称</dt>
-          <dd className="body font-semibold text-ink">{model.name}</dd>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <dt className="shrink-0 caption text-ink-muted">生产企业</dt>
-          <dd className="min-w-0 text-ink">{model.enterprise_name}</dd>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <dt className="shrink-0 caption text-ink-muted">注册证号</dt>
-          <dd className="min-w-0 code text-ink tabular-nums">{model.reg_no}</dd>
-        </div>
-        <div className="flex items-baseline gap-2">
-          <dt className="shrink-0 caption text-ink-muted">审批通道</dt>
-          <dd className="min-w-0 text-ink-muted">{model.channel_label}</dd>
-        </div>
-      </dl>
-
-      <footer className="border-t border-border px-4 py-2.5">
+      <div className="grid min-w-0 gap-0.5">
         <Link
           to={model.drill_href}
-          className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+          className="inline-flex items-center gap-1 body font-semibold text-ink hover:text-brand-navy hover:underline focus-ring"
         >
-          <span>进入型号档案</span>
-          <IconArrowRight size={14} aria-hidden="true" />
+          <span className="truncate">{model.code}</span>
+          <IconArrowUpRight size={14} aria-hidden="true" className="shrink-0" />
         </Link>
-      </footer>
-    </article>
+        <span className="truncate caption tabular-nums text-ink-muted">{model.reg_no}</span>
+        <span className="truncate caption tabular-nums text-ink-muted">{model.approval_date} 获批</span>
+      </div>
+    </div>
   );
 }
 
 export function SpecificationRenderer({ statistic }: { statistic: Statistic }) {
   const payload = statistic.artifact_payload;
+  const [onlyDiff, setOnlyDiff] = useState(false);
+
   if (!payload || payload.kind !== "specification") return null;
 
   const hasCompare = Boolean(payload.compare_model);
   const colCount = hasCompare ? 4 : 3;
 
-  const handleDownloadCsv = () => {
-    const header = hasCompare
-      ? [
-          "参数分组",
-          "参数项",
-          `主机型（${payload.primary_model.code}）`,
-          `对照机型（${payload.compare_model!.code}）`,
-          "依据标准或出处",
-          "补充说明",
-        ]
-      : ["参数分组", "参数项", `主机型（${payload.primary_model.code}）`, "依据标准或出处", "补充说明"];
-
-    const rows: (string | null | undefined)[][] = [];
-    for (const group of payload.spec_groups) {
-      for (const row of group.rows) {
-        if (hasCompare) {
-          rows.push([
-            group.group_title,
-            row.param,
-            row.primary_value,
-            row.compare_value ?? "—",
-            row.standard_ref ?? "—",
-            row.note ?? "",
-          ]);
-        } else {
-          rows.push([
-            group.group_title,
-            row.param,
-            row.primary_value,
-            row.standard_ref ?? "—",
-            row.note ?? "",
-          ]);
-        }
-      }
-    }
-
-    const csv = toCsv(header, rows);
-    downloadText(`${statistic.slug || statistic.statistic_id}-spec-v${statistic.version}.csv`, csv);
-  };
+  const visibleGroups = payload.spec_groups
+    .map((group) => {
+      const rows = group.rows.filter((row) => {
+        if (!onlyDiff || !hasCompare) return true;
+        return row.primary_value.trim() !== (row.compare_value ?? "").trim();
+      });
+      return { ...group, rows };
+    })
+    .filter((group) => group.rows.length > 0);
 
   return (
-    <section aria-label="技术规格对照" className="grid gap-5">
-      <div className={cn("grid gap-4", hasCompare ? "md:grid-cols-2" : "grid-cols-1")}>
-        <SpecModelCard roleLabel="主机型" isPrimary model={payload.primary_model} />
-        {payload.compare_model && (
-          <SpecModelCard roleLabel="对照机型" isPrimary={false} model={payload.compare_model} />
-        )}
-      </div>
-
-      <div className="grid gap-3 border border-border bg-surface p-4 md:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="title-nav text-brand-navy">技术规格对照表</h3>
-          <button
-            type="button"
-            onClick={handleDownloadCsv}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-2.5 caption font-semibold text-ink transition-colors duration-150 hover:bg-info-bg hover:text-brand-navy focus-ring"
-          >
-            <IconDownload size={14} aria-hidden="true" />
-            <span>下载规格对照表（UTF-8 CSV）</span>
-          </button>
+    <div aria-label="技术规格对照" className="grid gap-4">
+      {hasCompare && (
+        <div className="flex items-center justify-end">
+          <label className="inline-flex cursor-pointer items-center gap-2 body-sm text-ink-muted hover:text-ink">
+            <Checkbox checked={onlyDiff} onCheckedChange={(checked) => setOnlyDiff(checked === true)} />
+            <span>仅看差异项</span>
+          </label>
         </div>
+      )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border-t-2 border-t-brand-navy border-b-2 border-b-brand-navy text-left body-sm text-ink tabular-nums">
-            <thead>
-              <tr className="border-b border-border-strong bg-surface-sunken">
-                <th className="px-3 py-2 label text-brand-navy whitespace-nowrap">参数项</th>
-                <th className="px-3 py-2 label text-brand-navy whitespace-nowrap">
-                  主机型（{payload.primary_model.code}）
+      <div className="overflow-x-auto">
+        <table className="w-full table-fixed border-collapse border-t-2 border-t-ink border-b-2 border-b-ink body-sm text-ink">
+          <colgroup>
+            {hasCompare ? (
+              <>
+                <col className="w-1/6" />
+                <col className="w-1/3" />
+                <col className="w-1/3" />
+                <col className="w-1/6" />
+              </>
+            ) : (
+              <>
+                <col className="w-1/5" />
+                <col className="w-3/5" />
+                <col className="w-1/5" />
+              </>
+            )}
+          </colgroup>
+          <thead>
+            <tr className="border-b border-border-strong bg-surface">
+              <th scope="col" className="px-3 py-4 text-left align-bottom caption font-bold text-ink-muted">
+                对照项目
+              </th>
+              <th scope="col" className="px-3 py-4 text-left align-bottom">
+                <ModelHeaderCell model={payload.primary_model} />
+              </th>
+              {hasCompare && payload.compare_model && (
+                <th scope="col" className="px-3 py-4 text-left align-bottom">
+                  <ModelHeaderCell model={payload.compare_model} />
                 </th>
-                {payload.compare_model && (
-                  <th className="px-3 py-2 label text-brand-navy whitespace-nowrap">
-                    对照机型（{payload.compare_model.code}）
-                  </th>
-                )}
-                <th className="px-3 py-2 label text-brand-navy whitespace-nowrap">依据标准或出处</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payload.spec_groups.map((group) => (
-                <Fragment key={group.group_title}>
-                  <tr className="border-b border-border bg-surface-sunken">
-                    <th colSpan={colCount} className="px-3 py-2 label text-brand-navy">
-                      {group.group_title}
-                    </th>
-                  </tr>
-                  {group.rows.map((row) => (
-                    <tr
-                      key={`${group.group_title}-${row.param}`}
-                      className="border-b border-border transition-colors duration-150 hover:bg-info-bg"
-                    >
-                      <td className="px-3 py-2.5 align-top font-semibold text-ink whitespace-nowrap">
-                        {row.param}
-                      </td>
-                      <td className="px-3 py-2.5 align-top text-ink">
+              )}
+              <th scope="col" className="px-3 py-4 text-left align-bottom caption font-bold text-ink-muted">
+                信息来源
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleGroups.map((group) => (
+              <Fragment key={group.group_title}>
+                <tr className="border-y border-border bg-surface-sunken">
+                  <td colSpan={colCount} className="px-3 py-2 caption font-semibold text-brand-navy">
+                    {group.group_title}
+                  </td>
+                </tr>
+                {group.rows.map((row) => {
+                  const isDiff = hasCompare && row.primary_value.trim() !== (row.compare_value ?? "").trim();
+                  return (
+                    <tr key={`${group.group_title}-${row.param}`} className="border-b border-border last:border-b-0">
+                      <td className="px-3 py-3 align-top font-semibold text-ink">{row.param}</td>
+                      <td
+                        className={cn(
+                          "px-3 py-3 align-top tabular-nums text-ink",
+                          isDiff && "bg-info-bg",
+                        )}
+                      >
                         <div>{row.primary_value}</div>
                         {row.note && <div className="mt-0.5 caption text-ink-muted">{row.note}</div>}
                       </td>
-                      {payload.compare_model && (
-                        <td className="px-3 py-2.5 align-top text-ink">{row.compare_value ?? "—"}</td>
+                      {hasCompare && (
+                        <td className="px-3 py-3 align-top tabular-nums text-ink">{row.compare_value ?? "—"}</td>
                       )}
-                      <td className="px-3 py-2.5 align-top caption text-ink-muted">
-                        {row.standard_ref ?? "—"}
-                      </td>
+                      <td className="px-3 py-3 align-top caption text-ink-muted">{row.standard_ref ?? "—"}</td>
                     </tr>
-                  ))}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {payload.standards.length > 0 && (
-        <section aria-label="适用强制性国行标" className="grid gap-2.5 border border-border bg-surface p-4 md:p-5">
-          <h3 className="title-nav text-brand-navy">适用强制性国家与行业标准</h3>
-          <ul className="grid divide-y divide-border border-y border-border">
-            {payload.standards.map((std) => (
-              <li key={std.code}>
-                <Link
-                  to={std.href}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 transition-colors duration-150 hover:bg-info-bg focus-ring"
-                >
-                  <div className="flex flex-wrap items-baseline gap-2.5">
-                    <span className="code font-semibold text-brand-navy tabular-nums">{std.code}</span>
-                    <span className="body-sm text-ink">{std.title}</span>
-                  </div>
-                  <span className="inline-flex items-center gap-0.5 caption font-semibold text-link">
-                    <span>查看标准库</span>
-                    <IconArrowUpRight size={13} aria-hidden="true" />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-2 caption text-ink-muted">
+          <span className="font-semibold text-brand-navy">适用强制性标准：</span>
+          {payload.standards.map((std) => (
+            <Link
+              key={std.code}
+              to={std.href}
+              className="inline-flex items-center gap-1 text-link hover:underline focus-ring"
+            >
+              <span className="font-semibold tabular-nums">{std.code}</span>
+              <span>{std.title}</span>
+            </Link>
+          ))}
+        </div>
       )}
-    </section>
+    </div>
   );
 }

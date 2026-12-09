@@ -215,20 +215,20 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     children: [
       {
         href: "/statistics",
-        label: "ITEI 研判 · 成果库",
-        description: "DIKW 信息层：由指标簇自动生成的简报、图表、图鉴、规格与企业名录",
+        label: "统计成果库",
+        description: "基于监测指标定期生成的运行简报、统计图表、技术规格与企业名录",
         icon: IconChartLine,
       },
       {
         href: "/reports",
-        label: "权威发布 · 深度报告",
-        description: "DIKW 知识层：产业链、技术原理与政策专题深度研究报告",
+        label: "深度研究报告",
+        description: "产业链格局、关键技术原理与产业政策专题研究报告",
         icon: IconFileDescription,
       },
       {
         href: "/system",
         label: "V3.0 指标与口径",
-        description: "DIKW 数据层：33 项三级指标释义、采数来源与一期边界",
+        description: "33 项三级指标释义、采数来源与一期统计边界",
         icon: IconListDetails,
       },
     ],

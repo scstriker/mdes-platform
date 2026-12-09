@@ -234,7 +234,7 @@ export function buildHomepageInsights(
     insight2,
     {
       id: "ins-reg-structure",
-      domainTag: "结构化表单",
+      domainTag: "统计对照表",
       title: `三通道注册审批实采记录 ${regTotal} 项涉及 ${firmCount} 家企业，${topRegCatPhrase}`,
       href: "/statistics/STAT-REG-CHANNELS-MATRIX",
     },
@@ -247,7 +247,7 @@ export function buildHomepageInsights(
     {
       id: "ins-ent-pool",
       domainTag: "企业名录",
-      title: "医疗器械标杆企业池（全球 Medtech Big 100 与 A股/港股 175 家上市企业）官网无损 Logo 画廊",
+      title: "全球百强及中国上市医疗器械企业名录（275 家）",
       href: "/statistics/STAT-ENT-BENCHMARK-POOL",
     },
   ] as const;

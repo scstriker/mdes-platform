@@ -480,6 +480,15 @@ export type StatisticFigureProps = {
   className?: string;
 };
 
+function normalizeStatusLabel(label: string): string {
+  return label === "非完整期累计" ? "阶段累计" : label;
+}
+
+function normalizeRowNote(note: string | null | undefined): string {
+  if (!note) return "—";
+  return note === "超出 5 条序列上限，图表未画出" ? "未在图中展示" : note;
+}
+
 export function StatisticFigure({
   id,
   eyebrow,
@@ -558,7 +567,7 @@ export function StatisticFigure({
     for (const s of projected.plottedSeries) {
       for (const pt of s.points) {
         if (pt.status !== "A") {
-          labels.add(pt.status_label);
+          labels.add(normalizeStatusLabel(pt.status_label));
         }
       }
     }
@@ -608,7 +617,7 @@ export function StatisticFigure({
     const denom = statistic.dataset.denominators;
     const headers = [
       projected.periodLabel,
-      "序列/对象",
+      "统计指标",
       "数值",
       "单位",
       "数据性质",
@@ -620,9 +629,9 @@ export function StatisticFigure({
       r.series_label,
       r.value ?? "",
       r.unit,
-      r.status_label,
+      normalizeStatusLabel(r.status_label),
       ...(denom ? [r.denominator_text ?? ""] : []),
-      r.note ?? "",
+      r.note ? normalizeRowNote(r.note) : "",
     ]);
     downloadText(`${statistic.slug || statistic.statistic_id}-v${statistic.version}.csv`, toCsv(headers, rows));
   }
@@ -700,7 +709,7 @@ export function StatisticFigure({
           <TableHeader>
             <TableRow>
               <TableHead>{projected.periodLabel}</TableHead>
-              <TableHead>序列/对象</TableHead>
+              <TableHead>统计指标</TableHead>
               <TableHead className="text-right">数值</TableHead>
               <TableHead>单位</TableHead>
               <TableHead>数据性质</TableHead>
@@ -714,21 +723,19 @@ export function StatisticFigure({
                 <TableCell className="font-semibold">{row.period}</TableCell>
                 <TableCell>
                   <span>{row.series_label}</span>
-                  {!row.plotted && <span className="ml-1.5 caption text-ink-muted">（未画出）</span>}
+                  {!row.plotted && <span className="ml-1.5 caption text-ink-muted">（未在图中展示）</span>}
                 </TableCell>
                 <TableCell className="text-right font-semibold tabular-nums">{row.formatted_value}</TableCell>
                 <TableCell className="text-ink-muted">{row.unit}</TableCell>
-                <TableCell className="text-ink-muted">{row.status_label}</TableCell>
+                <TableCell className="text-ink-muted">{normalizeStatusLabel(row.status_label)}</TableCell>
                 {denom && <TableCell className="text-right tabular-nums">{row.denominator_text ?? "—"}</TableCell>}
-                {showNoteCol && <TableCell className="text-ink-muted">{row.note ?? "—"}</TableCell>}
+                {showNoteCol && <TableCell className="text-ink-muted">{normalizeRowNote(row.note)}</TableCell>}
               </TableRow>
             ))}
           </TableBody>
         </Table>
         {projected.unplottedSeries.length > 0 && (
-          <p className="caption text-ink-muted">
-            注：画布至多绘制前 5 条序列，其余 {projected.unplottedSeries.length} 条序列已在数据表中完整保留。
-          </p>
+          <p className="caption text-ink-muted">注：图表展示前 5 项，全部数据见下表。</p>
         )}
       </div>
     );
@@ -755,12 +762,12 @@ export function StatisticFigure({
               )}
               {projected.methodologyBreaks.map((brk) => (
                 <span key={brk.effective_period} className="inline-flex items-center gap-1 text-danger">
-                  <span className="font-semibold">口径断点（{brk.effective_period}）：</span>
+                  <span className="font-semibold">口径调整（{brk.effective_period}）：</span>
                   <span>{brk.short_label}</span>
                 </span>
               ))}
               {projected.unplottedSeries.length > 0 && (
-                <span>另有 {projected.unplottedSeries.length} 条序列未在画布绘制，可切换数据表查看</span>
+                <span>图表展示前 5 项，全部数据见下表</span>
               )}
             </div>
 

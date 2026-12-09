@@ -171,7 +171,7 @@ export const appRoutes: RouteObject[] = [
           { path: "reports/:slug", lazy: page(() => import("@/pages/report-detail")), handle: { title: "研究报告正文" } satisfies RouteHandle },
           // 七大权威资料查询页
           { path: "statistics", lazy: page(() => import("@/pages/statistics")), handle: { title: "统计成果库" } satisfies RouteHandle },
-          { path: "statistics/:id", lazy: page(() => import("@/pages/statistic-detail")), handle: { title: "单项统计工作台" } satisfies RouteHandle },
+          { path: "statistics/:id", lazy: page(() => import("@/pages/statistic-detail")), handle: { title: "统计详情" } satisfies RouteHandle },
           { path: "regulation/registrations", lazy: page(() => import("@/pages/registrations")), handle: { title: "医疗器械注册准入" } satisfies RouteHandle },
           { path: "regulation/certificates", lazy: page(() => import("@/pages/registrations/certificates")), handle: { title: "医疗器械注册证书" } satisfies RouteHandle },
           { path: "institutions", lazy: page(() => import("@/pages/institutions")), handle: { title: "机构名录" } satisfies RouteHandle },

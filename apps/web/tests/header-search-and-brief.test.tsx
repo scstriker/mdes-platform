@@ -872,13 +872,13 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
   });
 
   it("P2-1：StatisticDetailPage 切换年度同比与构成占比时 stat-headline 同步反映派生读数与单位", () => {
-    // 默认原始件数模式仍保持 2,386 件
+    // 默认原始件数模式严格不加千分位逗号（2386 件）
     const rawHtml = renderStatisticDetail({ statisticId: CLASS3_STAT.statistic_id });
     const rawHeadline = rawHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
     expect(rawHeadline).not.toBeNull();
-    expect(rawHeadline![1]).toContain("2,386 件");
+    expect(rawHeadline![1]).toContain("2386 件");
 
-    // 切换至「年度同比」(mode=yoy_growth)：stat-headline 反映真实同比 % 读数（+12.87%），不再显示 2,386 件
+    // 切换至「年度同比」(mode=yoy_growth)：stat-headline 反映真实同比 % 读数（+12.87%），不再显示 2386 件
     const yoyHtml = renderStatisticDetail({
       statisticId: CLASS3_STAT.statistic_id,
       searchParams: "mode=yoy_growth",
@@ -887,10 +887,10 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(yoyHeadline).not.toBeNull();
     expect(yoyHeadline![1]).toContain("+12.87%");
     expect(yoyHeadline![1]).toContain("年度同比");
-    expect(yoyHeadline![1]).not.toContain("2,386 件");
+    expect(yoyHeadline![1]).not.toContain("2386 件");
     expect(yoyHeadline![1]).not.toContain("% ");
 
-    // 当筛选区间所有派生同比为空值（仅 2021 首年）时，不将 2,386 件直接冒充 % 读数
+    // 当筛选区间所有派生同比为空值（仅 2021 首年）时，不将 2386 件直接冒充 % 读数
     const emptyYoyHtml = renderStatisticDetail({
       statisticId: CLASS3_STAT.statistic_id,
       searchParams: "mode=yoy_growth&from=2021&to=2021",
@@ -898,7 +898,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     const emptyYoyHeadline = emptyYoyHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
     expect(emptyYoyHeadline).not.toBeNull();
     expect(emptyYoyHeadline![1]).toContain("—");
-    expect(emptyYoyHeadline![1]).toContain("发布基准：2,386 件");
+    expect(emptyYoyHeadline![1]).toContain("发布基准：2386 件");
 
     // 构成占比模式 (mode=share_pct) 同样同步为 % 读数而非原始亿元读数
     const shareHtml = renderStatisticDetail({
@@ -1035,8 +1035,9 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
   it("单栏居中 StatisticDetailPage 仅渲染一次标题、保留 stat-headline 与工具条、折叠口径来源且清除摘要卡/哈希/红线编号", () => {
     const uihHtml = renderStatisticDetail({ statisticId: UIH_STAT.statistic_id });
 
-    // 1. 单栏居中 max-w-5xl，无右侧 4 列侧栏
-    expect(uihHtml).toContain("max-w-5xl");
+    // 1. 统一 max-w-content 单层白纸布局，无 container-itei 残留与右侧 4 列侧栏
+    expect(uihHtml).toContain("max-w-content");
+    expect(uihHtml).not.toContain("container-itei");
     expect(uihHtml).not.toContain("lg:grid-cols-12");
     expect(uihHtml).not.toContain("<aside");
 
@@ -1044,7 +1045,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(uihHtml).toContain("<h1");
     expect(uihHtml.split(UIH_STAT.title).length - 1).toBe(1);
 
-    // 3. 保留核心读数 stat-headline（% 紧贴数字无多余空格），移除旧 3 列摘要卡与 content_hash
+    // 3. 保留核心读数 stat-headline（% 紧贴数字无多余空格），移除旧 3 列摘要卡、content_hash 与工程编码
     const headlineMatch = uihHtml.match(/data-testid="stat-headline"[^>]*>([\s\S]*?)<\/div>/);
     expect(headlineMatch).not.toBeNull();
     expect(headlineMatch![1]).toContain("18.99%");
@@ -1053,28 +1054,27 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(uihHtml).not.toContain(UIH_STAT.content_hash);
     expect(uihHtml).not.toContain(UIH_STAT.content_hash.slice(0, 12));
 
-    // 4. 画布上方单行工具条 + bare 画布 + 无布局跳动的状态朗读节点
+    // 4. 单层白底画布顶栏 + 唯一合并「导出与引文」+ bare 画布 + 无工程黑话
     expect(uihHtml).toContain("图表与数据表视图切换");
     expect(uihHtml).toContain("图表设置");
-    expect(uihHtml).toContain("下载");
-    expect(uihHtml).toContain("引用与分享");
+    expect(uihHtml).toContain("导出与引文");
     expect(uihHtml).toContain('role="status"');
     expect(uihHtml).toContain('data-slot="figure-canvas"');
     expect(uihHtml).not.toContain("Copy for AI");
+    expect(uihHtml).not.toContain("复制供 AI 使用");
     expect(uihHtml).not.toContain("4-Sheet");
 
-    // 5. 02 常显区「指标回溯与数据边界」保留 sec-sources、成果编号与版本切换 aria-pressed，无「红线 1」编号
-    expect(uihHtml).toContain("指标回溯与数据边界");
+    // 5. 底部 2 列出版物尾注保留 sec-sources、年报页码与版本切换 aria-pressed，无「红线 1」编号
+    expect(uihHtml).toContain("统计口径与说明");
     expect(uihHtml).toContain('aria-labelledby="sec-sources"');
     expect(uihHtml).toContain("2025年报第14–15/87页");
-    expect(uihHtml).toContain(UIH_STAT.statistic_id);
     expect(uihHtml).toContain('aria-label="版本切换"');
     expect(uihHtml).toContain('aria-pressed="true"');
     expect(uihHtml).not.toContain("红线 1");
 
-    // 6. 03 第三层反向引用与「相关成果推荐」
-    expect(uihHtml).toContain("被第三层权威发布引用");
-    expect(uihHtml).toContain("相关成果推荐");
+    // 6. 精简「相关统计成果」（无报告引用时不渲染空盒自白）
+    expect(uihHtml).toContain("相关统计成果");
+    expect(uihHtml).not.toContain("暂未被第三层深度专题报告锁版引用");
 
     // 7. 口径变更复用 @mdes/shared 的 describeMethodologyComparability 中文标签
     const mriHtml = renderStatisticDetail({ statisticId: MRI_STAT.statistic_id });
@@ -1090,7 +1090,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       searchParams: "view=table&chart=line",
     });
     expect(tableViewHtml).toContain("<table");
-    expect(tableViewHtml).toContain("恢复默认视角");
+    expect(tableViewHtml).toContain("恢复默认");
   });
 
   it("表头主导航按 V3.0 展示八槽与原生 Disclosure，移除公开门户底部 TabBar，按路由与 query 精确高亮", () => {

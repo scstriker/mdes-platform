@@ -1,13 +1,16 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildEnterprisePoolOutput,
   buildMriSpecificationOutput,
   buildRegChannelsMatrixOutput,
   buildRegProductGalleryOutput,
+  STATISTIC_OUTPUT_FORM_LABEL,
   toStatisticListItem,
   V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_STATISTICS,
@@ -21,20 +24,29 @@ import { demoFetch } from "../src/demo/demo-api";
 import { queryKeys } from "../src/lib/api/queries";
 import StatisticDetailPage from "../src/pages/statistic-detail";
 import StatisticsIndexPage from "../src/pages/statistics";
+import { EnterpriseTop10Map } from "../src/pages/statistics/enterprise-top10-map";
+import { StatisticHoverPreviewCard } from "../src/pages/statistics/hover-preview-card";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 function stripTags(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function renderDetail(
+function buildDetailQueryClient(
   stat: Statistic,
   opts: {
     isRetired?: boolean;
     citedByReports?: StatisticCitedByReport[];
     related?: Statistic[];
   } = {},
-): string {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+): QueryClient {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
+  });
   const detail: StatisticDetailResponse = {
     statistic: stat,
     latest_version: stat.version,
@@ -59,6 +71,18 @@ function renderDetail(
 
   qc.setQueryData(queryKeys.statisticDetail(stat.statistic_id, undefined), detail);
   qc.setQueryData(queryKeys.statisticVersions(stat.statistic_id), versions);
+  return qc;
+}
+
+function renderDetail(
+  stat: Statistic,
+  opts: {
+    isRetired?: boolean;
+    citedByReports?: StatisticCitedByReport[];
+    related?: Statistic[];
+  } = {},
+): string {
+  const qc = buildDetailQueryClient(stat, opts);
 
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
@@ -73,13 +97,301 @@ function renderDetail(
   );
 }
 
-describe("Phase 4 DIKW 成果库六形态工作台（TDD 核验）", () => {
-  it("StatisticsIndexPage 呈现 6 种成果形态筛选、指标回溯链路与无逗号自然中文读数", () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** 轻量交互 DOM 桩，用于验证 Disclosure 导出菜单、仅看差异项筛选及企业名录视图切换 */
+function installInteractiveDomStub() {
+  const docListeners = new Map<string, Set<(e: unknown) => void>>();
+
+  class StubNode {
+    nodeType = 1;
+    tagName: string;
+    namespaceURI = "http://www.w3.org/1999/xhtml";
+    style: Record<string, unknown> = {};
+    children: StubNode[] = [];
+    parentNode: StubNode | null = null;
+    ownerDocument: unknown;
+    attributes = new Map<string, string>();
+    listeners = new Map<string, Set<(e: unknown) => void>>();
+    captureListeners = new Map<string, Set<(e: unknown) => void>>();
+    textContent = "";
+    checked = false;
+    disabled = false;
+    type = "";
+
+    get value(): string {
+      return this.attributes.get("value") ?? "";
+    }
+    set value(v: string) {
+      this.attributes.set("value", String(v));
+    }
+
+    constructor(tagName: string, ownerDoc: unknown) {
+      this.tagName = tagName.toUpperCase();
+      this.ownerDocument = ownerDoc;
+    }
+
+    get nodeName() {
+      return this.tagName;
+    }
+    get parentElement() {
+      return this.parentNode;
+    }
+    get childNodes() {
+      return this.children;
+    }
+    get className() {
+      return this.attributes.get("class") ?? "";
+    }
+    set className(v: string) {
+      this.attributes.set("class", v);
+    }
+    get firstChild() {
+      return this.children[0] ?? null;
+    }
+    get options() {
+      return this.children.filter((c) => c.tagName === "OPTION");
+    }
+    setAttribute(k: string, v: string) {
+      this.attributes.set(k, String(v));
+      if (k === "type") this.type = String(v);
+    }
+    removeAttribute(k: string) {
+      this.attributes.delete(k);
+    }
+    getAttribute(k: string) {
+      return this.attributes.get(k) ?? null;
+    }
+    hasAttribute(k: string) {
+      return this.attributes.has(k);
+    }
+    getAttributeNames() {
+      return [...this.attributes.keys()];
+    }
+    closest(selector: string): StubNode | null {
+      const targetTag = selector.trim().toUpperCase();
+      let cur: StubNode | null = this;
+      while (cur) {
+        if (cur.tagName === targetTag) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    matches(selector: string) {
+      return this.tagName === selector.trim().toUpperCase();
+    }
+    appendChild<T extends StubNode>(child: T): T {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    removeChild<T extends StubNode>(child: T): T {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    }
+    insertBefore<T extends StubNode>(child: T, refNode: StubNode | null): T {
+      child.parentNode = this;
+      if (!refNode) {
+        this.children.push(child);
+        return child;
+      }
+      const idx = this.children.indexOf(refNode);
+      if (idx >= 0) this.children.splice(idx, 0, child);
+      else this.children.push(child);
+      return child;
+    }
+    remove() {
+      this.parentNode?.removeChild(this);
+    }
+    addEventListener(type: string, cb: (e: unknown) => void, options?: boolean | { capture?: boolean }) {
+      const isCapture = typeof options === "boolean" ? options : Boolean(options?.capture);
+      const map = isCapture ? this.captureListeners : this.listeners;
+      if (!map.has(type)) map.set(type, new Set());
+      map.get(type)!.add(cb);
+    }
+    removeEventListener(type: string, cb: (e: unknown) => void, options?: boolean | { capture?: boolean }) {
+      const isCapture = typeof options === "boolean" ? options : Boolean(options?.capture);
+      const map = isCapture ? this.captureListeners : this.listeners;
+      map.get(type)?.delete(cb);
+    }
+    dispatchEvent(event: Record<string, unknown> & { type: string }) {
+      let prevented = Boolean(event.defaultPrevented);
+      let stopped = false;
+      const evt = {
+        ...event,
+        target: event.target ?? this,
+        currentTarget: this as StubNode,
+        get defaultPrevented() {
+          return prevented;
+        },
+        preventDefault: () => {
+          prevented = true;
+        },
+        stopPropagation: () => {
+          stopped = true;
+        },
+      };
+      const path: StubNode[] = [];
+      let cur: StubNode | null = this;
+      while (cur) {
+        path.push(cur);
+        cur = cur.parentNode;
+      }
+      // Capture phase (top-down)
+      for (let i = path.length - 1; i >= 0 && !stopped; i -= 1) {
+        const node = path[i]!;
+        evt.currentTarget = node;
+        for (const cb of [...(node.captureListeners.get(event.type) ?? [])]) {
+          cb(evt);
+        }
+      }
+      // Bubble phase (bottom-up)
+      for (let i = 0; i < path.length && !stopped; i += 1) {
+        const node = path[i]!;
+        evt.currentTarget = node;
+        for (const cb of [...(node.listeners.get(event.type) ?? [])]) {
+          cb(evt);
+        }
+        if (event.bubbles === false) break;
+      }
+      if (!stopped && event.bubbles !== false) {
+        for (const cb of [...(docListeners.get(event.type) ?? [])]) {
+          cb(evt);
+        }
+      }
+      return !prevented;
+    }
+    focus() {
+      const owner = this.ownerDocument as { activeElement: StubNode | null } | null;
+      if (owner) owner.activeElement = this;
+    }
+    contains(other: StubNode | null): boolean {
+      if (!other) return false;
+      if (other === this) return true;
+      return this.children.some((c) => c instanceof StubNode && c.contains(other));
+    }
+    getAllText(): string {
+      const parts: string[] = [];
+      if (this.textContent) parts.push(this.textContent);
+      for (const ch of this.children) {
+        if (ch instanceof StubNode) parts.push(ch.getAllText());
+        else if (typeof (ch as unknown as { nodeValue?: string }).nodeValue === "string") {
+          parts.push((ch as unknown as { nodeValue: string }).nodeValue);
+        }
+      }
+      return parts.join("");
+    }
+    findAll(pred: (n: StubNode) => boolean): StubNode[] {
+      const out: StubNode[] = [];
+      if (pred(this)) out.push(this);
+      for (const ch of this.children) {
+        if (ch instanceof StubNode) out.push(...ch.findAll(pred));
+      }
+      return out;
+    }
+  }
+
+  class StubIFrame extends StubNode {}
+  class StubSelectElement extends StubNode {
+    override get value(): string {
+      return this.attributes.get("value") ?? "";
+    }
+    override set value(v: string) {
+      this.attributes.set("value", String(v));
+    }
+  }
+  class StubFormElement extends StubNode {}
+
+  const doc = {
+    nodeType: 9,
+    documentElement: null as unknown as StubNode,
+    body: null as unknown as StubNode,
+    activeElement: null as StubNode | null,
+    defaultView: null as unknown,
+    title: "",
+    createElement(tag: string) {
+      return new StubNode(tag, doc);
+    },
+    createElementNS(_ns: string, tag: string) {
+      return new StubNode(tag, doc);
+    },
+    createTextNode(text: string) {
+      return { nodeType: 3, nodeValue: text, ownerDocument: doc };
+    },
+    createComment(text: string) {
+      return { nodeType: 8, nodeValue: text, ownerDocument: doc };
+    },
+    getElementById(id: string) {
+      return doc.documentElement.findAll((n) => n.getAttribute("id") === id)[0] ?? null;
+    },
+    addEventListener(type: string, cb: (e: unknown) => void) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type)!.add(cb);
+    },
+    removeEventListener(type: string, cb: (e: unknown) => void) {
+      docListeners.get(type)?.delete(cb);
+    },
+  };
+
+  const docEl = new StubNode("html", doc);
+  const bodyEl = new StubNode("body", doc);
+  doc.documentElement = docEl;
+  doc.body = bodyEl;
+  doc.activeElement = bodyEl;
+  docEl.appendChild(bodyEl);
+
+  const win = {
+    document: doc,
+    Node: StubNode,
+    Element: StubNode,
+    HTMLElement: StubNode,
+    HTMLIFrameElement: StubIFrame,
+    HTMLSelectElement: StubSelectElement,
+    HTMLFormElement: StubFormElement,
+    location: {
+      href: "https://mdes-web.pages.dev/statistics/test",
+      origin: "https://mdes-web.pages.dev",
+      pathname: "/statistics/test",
+      search: "",
+      hash: "",
+    },
+    requestAnimationFrame: (cb: FrameRequestCallback) => {
+      cb(16);
+      return 1;
+    },
+    cancelAnimationFrame: () => {},
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  doc.defaultView = win;
+
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("location", win.location);
+  vi.stubGlobal("Node", StubNode);
+  vi.stubGlobal("Element", StubNode);
+  vi.stubGlobal("HTMLElement", StubNode);
+  vi.stubGlobal("HTMLIFrameElement", StubIFrame);
+  vi.stubGlobal("HTMLSelectElement", StubSelectElement);
+  vi.stubGlobal("HTMLFormElement", StubFormElement);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+  const container = new StubNode("div", doc);
+  bodyEl.appendChild(container);
+  return { doc, container };
+}
+
+describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 1200px 齐平）", () => {
+  it("StatisticsIndexPage 呈现政务公报三线目录表、6 种形态切换、使用 max-w-content 且无 container-itei 残留", () => {
+    const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
+  });
     const listPage: StatisticListPage = {
       items: V2_SEED_STATISTICS.map((s) => toStatisticListItem(s, s.version)),
       total: V2_SEED_STATISTICS.length,
-      limit: 100,
+      limit: 50,
       offset: 0,
     };
     qc.setQueryData(
@@ -108,15 +420,53 @@ describe("Phase 4 DIKW 成果库六形态工作台（TDD 核验）", () => {
     );
     const text = stripTags(html);
 
-    expect(text).toContain("ITEI 研判 · 成果库");
-    for (const label of ["全部", "统计图表", "监测简报", "产品图鉴", "技术规格", "结构化表单", "企业名录"]) {
+    expect(html).toContain("max-w-content");
+    expect(html).not.toContain("container-itei");
+    expect(html).toContain("md:border-l");
+    expect(text).toContain("统计成果库");
+    for (const label of [
+      "全部",
+      STATISTIC_OUTPUT_FORM_LABEL.chart,
+      STATISTIC_OUTPUT_FORM_LABEL.briefing,
+      STATISTIC_OUTPUT_FORM_LABEL.product_gallery,
+      STATISTIC_OUTPUT_FORM_LABEL.specification,
+      STATISTIC_OUTPUT_FORM_LABEL.matrix_table,
+      STATISTIC_OUTPUT_FORM_LABEL.enterprise_pool,
+    ]) {
       expect(text).toContain(label);
     }
-    expect(text).toContain("指标回溯：");
+    expect(html).toContain("<table");
+    expect(text).toContain("成果名称与数据来源");
+    expect(text).toContain("溯源指标");
     expect(html).toContain('href="/system/38"');
     expect(html).toContain('href="/system/01"');
+    expect(text).not.toContain("DIKW");
+    expect(text).not.toContain("知识层");
     expect(text).not.toContain("2026-YTD-10");
     expect(text).not.toContain("STAT-");
+  });
+
+  it("EnterpriseTop10Map 与 StatisticHoverPreviewCard 渲染纯平世界地图 + Top 10 真实无损 Logo 正交引线预览", () => {
+    const mapHtml = renderToStaticMarkup(<EnterpriseTop10Map />);
+    expect(mapHtml).toContain("/images/enterprises/world-map-base.jpg");
+    expect(mapHtml).toContain("/images/enterprises/big100/001.svg");
+    expect(mapHtml).toContain("/images/enterprises/big100/004.svg");
+    expect(mapHtml).toContain("/images/enterprises/big100/010.svg");
+    expect(mapHtml).toContain("<polyline");
+
+    const poolStat = buildEnterprisePoolOutput();
+    const previewHtml = renderToStaticMarkup(
+      <StatisticHoverPreviewCard
+        item={toStatisticListItem(poolStat, poolStat.version)}
+        liveStat={poolStat}
+        position={{ left: 320, top: 120 }}
+      />,
+    );
+    expect(previewHtml).toContain('data-testid="stat-hover-preview"');
+    expect(previewHtml).toContain('data-testid="enterprise-top10-map"');
+    expect(previewHtml).toContain("100 家");
+    expect(previewHtml).toContain("139 家");
+    expect(previewHtml).toContain("36 家");
   });
 
   it("demoFetch /api/statistics 返回全部 10 项活跃真源成果，且屏蔽 7 项已下线旧原型", async () => {
@@ -134,20 +484,18 @@ describe("Phase 4 DIKW 成果库六形态工作台（TDD 核验）", () => {
     expect(ids).not.toContain("STAT-REG-CLASS3-TREND");
     expect(ids).not.toContain("STAT-MKT-MRI-PROCUREMENT");
 
-    // 按形态筛选
     const briefRes = await demoFetch("/api/statistics?form=briefing");
     const briefPage = (await briefRes.json()) as StatisticListPage;
     expect(briefPage.items.map((i) => i.statistic_id)).toEqual(["STAT-TRD-MONTHLY-BRIEFING"]);
 
-    // 详情返回被第三层深度报告引用列表
     const uihDetailRes = await demoFetch("/api/statistics/STAT-ENT-UIH-RD-RATIO");
     const uihDetail = (await uihDetailRes.json()) as StatisticDetailResponse;
     expect(uihDetail.is_retired_archive).toBe(false);
     expect(uihDetail.cited_by_reports?.some((r) => r.slug === "mdes-2026q3-high-end-imaging-report")).toBe(true);
   });
 
-  it("StatisticDetailPage 完整分发渲染 6 种成果形态、常显 02 指标回溯与 03 反向引用", async () => {
-    // 1. chart + cited_by_reports（联影医疗年报核验）
+  it("StatisticDetailPage 全 6 种形态严格遵守零卡片、零复述、无 container-itei 与极简公报骨架", async () => {
+    // 1. chart + cited_by_reports
     const uihStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
     const chartHtml = renderDetail(uihStat, {
       citedByReports: [
@@ -159,59 +507,177 @@ describe("Phase 4 DIKW 成果库六形态工作台（TDD 核验）", () => {
         },
       ],
     });
+    expect(chartHtml).toContain("max-w-content");
+    expect(chartHtml).not.toContain("container-itei");
     expect(chartHtml).toContain('data-slot="figure-canvas"');
-    expect(chartHtml).toContain("指标回溯与数据边界");
-    expect(chartHtml).toContain("被第三层权威发布引用");
+    expect(chartHtml).toContain('data-testid="stat-indicator-traceability"');
+    expect(chartHtml).toContain("统计口径与说明");
+    expect(chartHtml).toContain("被深度报告引用：");
     expect(chartHtml).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
     expect(chartHtml).not.toContain("企业档案（uih）");
+    expect(chartHtml).not.toContain("复制供 AI 使用");
 
-    // 2. briefing（月度运行监测简报）
+    // 2. briefing（4 列细线数字带「当月主要指标」，零复述导语）
     const briefDetailRes = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING");
     const briefDetail = (await briefDetailRes.json()) as StatisticDetailResponse;
     const briefHtml = renderDetail(briefDetail.statistic);
     const briefText = stripTags(briefHtml);
+    expect(briefHtml).not.toContain("container-itei");
     expect(briefText).toContain("监测简报");
-    expect(briefText).toContain("一、当期进出口总体规模");
-    expect(briefText).toContain("下载可打印简报");
+    expect(briefText).toContain("当月主要指标");
+    expect(briefText).not.toContain("当期运行核心核算");
+    expect(briefText).toContain("导出与引文");
+    expect(briefText).not.toContain("暂未被第三层深度专题报告锁版引用");
 
-    // 3. matrix_table（三通道注册审评核验对照表）
-    const matrixHtml = renderDetail(buildRegChannelsMatrixOutput());
+    // 3. matrix_table（短标签 tablist、合计行、表 2/表 3 并排、彻底删除「点击首列名称…」提示）
+    const matrixStat = buildRegChannelsMatrixOutput();
+    const matrixHtml = renderDetail(matrixStat);
     const matrixText = stripTags(matrixHtml);
-    expect(matrixText).toContain("结构化表单");
-    expect(matrixText).toContain("已批准上市（个）");
-    expect(matrixText).toContain("公示中（项）");
-    expect(matrixText).toContain("在审评（项）");
+    expect(matrixHtml).not.toContain("container-itei");
+    expect(matrixText).toContain("全部（3）");
+    expect(matrixText).toContain("按审批通道");
+    expect(matrixText).toContain("按产品领域");
+    expect(matrixText).toContain("按属地分布");
+    expect(matrixText).toContain("合计");
+    expect(matrixHtml).toContain("lg:grid-cols-2");
+    expect(matrixText).not.toContain("点击首列名称可直达对应工作台筛选视图");
+    expect(matrixText).not.toContain(matrixStat.insight);
     expect(matrixHtml).toContain('href="/regulation/registrations"');
 
-    // 4. product_gallery（32 张官方产品实拍图鉴）
+    // 4. product_gallery
     const galleryHtml = renderDetail(buildRegProductGalleryOutput());
     const galleryText = stripTags(galleryHtml);
+    expect(galleryHtml).not.toContain("container-itei");
     expect(galleryText).toContain("产品图鉴");
     expect(galleryText).toContain("32 款");
     expect(galleryHtml).toContain("/images/products/");
 
-    // 5. specification（5.0T uMR Jupiter vs 3.0T uMR 880 技术规格对照卡）
-    const specHtml = renderDetail(buildMriSpecificationOutput());
+    // 5. specification（机型图/名/证号直嵌 thead、无主机型/对照机型、带仅看差异项）
+    const specStat = buildMriSpecificationOutput();
+    const specHtml = renderDetail(specStat);
     const specText = stripTags(specHtml);
+    expect(specHtml).not.toContain("container-itei");
     expect(specText).toContain("技术规格");
-    expect(specText).toContain("uMR Jupiter");
-    expect(specText).toContain("uMR 880");
-    expect(specText).toContain("联影 uMR Jupiter（5.0T 超导磁共振）");
-    expect(specHtml).not.toContain("型号档案（umr-jupiter）");
+    expect(specText).toContain("对照项目");
+    expect(specText).toContain("信息来源");
+    expect(specText).toContain("仅看差异项");
+    expect(specText).not.toContain("主机型");
+    expect(specText).not.toContain("对照机型");
+    expect(specText).not.toContain(specStat.insight);
+    const theadMatch = specHtml.match(/<thead[\s\S]*?<\/thead>/);
+    expect(theadMatch).not.toBeNull();
+    expect(theadMatch![0]).toContain("uMR Jupiter");
+    expect(theadMatch![0]).toContain("uMR 880");
+    expect(theadMatch![0]).toContain("国械注准20223061141");
+    expect(theadMatch![0]).toContain("国械注准20213060700");
 
-    // 6. enterprise_pool（275 家标杆企业池画廊）
+    // 6. enterprise_pool（无深色底板、带标识/名录双视图与展开其余按钮）
     const poolHtml = renderDetail(buildEnterprisePoolOutput());
     const poolText = stripTags(poolHtml);
+    expect(poolHtml).not.toContain("container-itei");
     expect(poolText).toContain("企业名录");
     expect(poolText).toContain("275");
-    expect(poolText).toContain("Medtech Big 100");
+    expect(poolText).toContain("全球百强");
+    expect(poolText).toContain("标识");
+    expect(poolText).toContain("名录");
+    expect(poolText).toContain("展开其余");
     expect(poolHtml).toContain("/images/enterprises/");
-    expect(poolText).toContain("切换深色 Logo 底板");
-    expect(poolText).toContain("下载当前企业名录");
+    expect(poolText).not.toContain("深色底板");
+    expect(poolText).not.toContain("浅色底板");
 
     // 7. 已下线历史快照只读提示
     const retiredStat = V2_RETIRED_STATISTIC_SNAPSHOTS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
     const retiredHtml = renderDetail(retiredStat, { isRetired: true });
     expect(stripTags(retiredHtml)).toContain("已从现行发布目录归档下线");
+  });
+
+  it("交互防退化：导出与引文 Disclosure 面板含 GB/T 7714 引文与动态文案，MRI 差异项筛选与企业名录标识/名录切换正常", async () => {
+    const { doc, container } = installInteractiveDomStub();
+    const root = createRoot(container as unknown as HTMLElement);
+
+    // 1. MRI 技术规格：动态 document.title + 导出菜单展开含 GB/T 7714 与「下载规格表」+ 「仅看差异项」过滤一致行
+    const specStat = buildMriSpecificationOutput();
+    const specQc = buildDetailQueryClient(specStat);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={specQc}>
+          <NuqsTestingAdapter searchParams="">
+            <MemoryRouter initialEntries={[`/statistics/${specStat.statistic_id}`]}>
+              <Routes>
+                <Route path="/statistics/:id" element={<StatisticDetailPage />} />
+              </Routes>
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+    });
+
+    expect(doc.title).toBe(`${specStat.title} · ITEI 医疗器械产业数据平台`);
+
+    const exportBtn = container.findAll((n) => n.getAttribute("data-testid") === "btn-stat-export-menu")[0]!;
+    expect(exportBtn).toBeDefined();
+    expect(exportBtn.getAttribute("aria-expanded")).toBe("false");
+
+    await act(async () => {
+      exportBtn.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(exportBtn.getAttribute("aria-expanded")).toBe("true");
+    const menuPanel = container.findAll((n) => n.getAttribute("data-slot") === "stat-export-menu")[0]!;
+    expect(menuPanel).toBeDefined();
+    const menuText = menuPanel.getAllText();
+    expect(menuText).toContain("下载规格表");
+    expect(menuText).toContain("下载演示文稿");
+    expect(menuText).toContain("复制标准引文（GB/T 7714）");
+    expect(menuText).toContain("复制来源标注");
+    expect(menuText).toContain("复制页面链接");
+
+    // 按 Escape 关闭并归还焦点
+    await act(async () => {
+      exportBtn.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+    });
+    expect(exportBtn.getAttribute("aria-expanded")).toBe("false");
+
+    // 勾选「仅看差异项」：过滤掉相同的「分类编码与管理类别」，保留差异项「主磁场强度」
+    expect(container.getAllText()).toContain("分类编码与管理类别");
+    const diffCheckbox = container.findAll((n) => n.getAttribute("role") === "checkbox")[0]!;
+    expect(diffCheckbox).toBeDefined();
+    await act(async () => {
+      diffCheckbox.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(container.getAllText()).not.toContain("分类编码与管理类别");
+    expect(container.getAllText()).toContain("主磁场强度");
+
+    // 2. 企业名录：「标识 / 名录」切换渲染标准表格，且无深色底板按钮
+    const poolStat = buildEnterprisePoolOutput();
+    const poolQc = buildDetailQueryClient(poolStat);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider key={poolStat.statistic_id} client={poolQc}>
+          <NuqsTestingAdapter searchParams="">
+            <MemoryRouter initialEntries={[`/statistics/${poolStat.statistic_id}`]}>
+              <Routes>
+                <Route path="/statistics/:id" element={<StatisticDetailPage />} />
+              </Routes>
+            </MemoryRouter>
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      );
+    });
+
+    expect(container.getAllText()).not.toContain("深色底板");
+    expect(container.findAll((n) => n.tagName === "TABLE")).toHaveLength(0);
+
+    const tableToggleBtn = container.findAll((n) => n.tagName === "BUTTON" && n.getAllText().trim() === "名录")[0]!;
+    expect(tableToggleBtn).toBeDefined();
+    await act(async () => {
+      tableToggleBtn.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(container.findAll((n) => n.tagName === "TABLE")).toHaveLength(1);
+    expect(container.getAllText()).toContain("排名 / 代码");
+    expect(container.getAllText()).toContain("市场板块");
+
+    await act(async () => {
+      root.unmount();
+    });
   });
 });

@@ -778,7 +778,50 @@
   - 新增 `dikw-outputs.test.ts` 并同步更新 `statistics.test.ts`、`v2-statistics-catalog.test.ts`、`research-pages-minimal.test.tsx` 与 `demo-api-and-report-lock.test.tsx`，验证活跃目录 10 项全真清单、6 大成果形态与 6 大指标簇筛选、历史快照 SHA-256 不可变与 `?v=` 只读兼容、深度报告反向溯源及 275 家企业池元数据完整性；
   - 执行 `style-rules.test.ts` 确认新增 5 个形态渲染器与企业画廊零硬编码色值与零违规工具类，依次通过三工作区 `npm test`、`npm run build`、`build:demo` 与本地隔离库 `:8787` / `:5174` 全流程实机联调验收。
 - **涉及文件**：`packages/shared/tests/dikw-outputs.test.ts`、`packages/shared/tests/statistics.test.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/web/tests/style-rules.test.ts`、`apps/web/tests/research-pages-minimal.test.tsx`、`apps/web/tests/demo-api-and-report-lock.test.tsx`、`docs/MDES_一期MVP精细化调整记录.md`
-- **验收状态**：待阶段 4 收口执行全量门禁与实机核验
+- **验收状态**：已完成（基础版本已提交 `2cf558d`，随后经实机审阅由 `MVP-STAT-09`、`MVP-STAT-10` 完成深度去 AI Slop 重塑）
+- **所属方向 Commit SHA**：`2cf558d`
+
+### `MVP-STAT-09`　成果库列表页重构为政务公报三线目录表，并接入成果名称悬停实景可视化预览（含全球 Top 10 世界地图无损 Logo 引线图）
+
+- **所属页面与位置**：`/statistics` 列表页（[statistics/index.tsx](../apps/web/src/pages/statistics/index.tsx)）、悬停预览组件（[hover-preview-card.tsx](../apps/web/src/pages/statistics/hover-preview-card.tsx)）及全球十强世界地图组件（[enterprise-top10-map.tsx](../apps/web/src/pages/statistics/enterprise-top10-map.tsx)）
+- **修改意图**：彻底消除初版列表页每行 5 层视觉噪音（圆点徽章与长来源压在标题上方、2 行产品说明书式导语、折行 4 个蓝色回溯链、右侧 4 层 KPI 拼盘与冗余「查看 →」），以及直接展示 275 家小 Logo 预览过于沉重的问题。
+- **改前状态**：双栏卡片式列表，混杂圆点徽章、2 行 AI 导语、多行溯源蓝链、右侧数字与微图堆叠及 `DIKW / 知识层 / 第一层` 工程架构话术。
+- **改后方案**：
+  - **政务公报三线目录表**：单行紧凑刊头（`统计成果库` + 短导语 + 右侧「深度报告 / 指标口径」轻链）；浅灰单行筛选带（L1 形态切换 + IME 检索 + 业务领域）；白底四列齐平三线表（`成果名称与数据来源 | 形态 | 核心读数 | 溯源指标`），零圆点徽章、零 2 行导语、零冗余「查看 →」；
+  - **悬停名称实景预览与缓存预热**：鼠标移入或键盘聚焦成果名称 130ms 后，自动避让视口弹出出版物级预览浮窗（图表类出实时 SVG 走势/对比/集中度/增速图；简报类出四数核算表；表单类出三通道简表；图鉴类出 6 款官方实拍缩略图；规格类出 5.0T vs 3.0T 双机型官图对照），同步预热详情缓存；
+  - **全球 Top 10 世界地图无损 Logo 引线图**：以纯平公务风世界地图底图（`/images/enterprises/world-map-base.jpg`）叠放 Medtech Big 100 前十真实无损官网 SVG Logo 与零交叉正交引线，替代沉重的 275 枚小 Logo 悬停预览。
+- **涉及文件**：`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistics/hover-preview-card.tsx`、`apps/web/src/pages/statistics/enterprise-top10-map.tsx`、`apps/web/public/images/enterprises/world-map-base.jpg`、`apps/web/src/app/nav.ts`、`packages/shared/src/derived-outputs.ts`、`packages/shared/src/statistics.ts`
+- **验收状态**：已通过全量测试、样式红线与构建核验（待实机目视确认）
+- **所属方向 Commit SHA**：待阶段 4 二次精修提交
+
+### `MVP-STAT-10`　二级详情页与五类渲染器彻底去套娃重塑、合并办公化导出菜单并收拢为两列紧凑出版物尾注
+
+- **所属页面与位置**：`/statistics/:id` 详情页（[statistic-detail/index.tsx](../apps/web/src/pages/statistic-detail/index.tsx)）及五类形态渲染器（`apps/web/src/pages/statistic-detail/output-renderers/*`）
+- **修改意图**：根治二级详情页「页头大字 KPI + 外层灰框 + 白框 + 渲染器内框 + 重复 4 格 KPI 条 + 双套下载按钮 + 一屏半元信息卡片墙 + 无引用空盒自白」的套娃式 AI Slop，彻底清除界面工程黑话。
+- **改前状态**：外层 `01` 灰框工具条内套白框，白框内渲染器再套 `border-t-2` 卡片与重复 4 格 KPI 摘要及第二套下载按钮；底部 `02` 区块摊占一屏半；无报告引用时渲染灰框自白；菜单残留 `SVG / PNG / CSV / JSON / HTML / TXT / UTF-8` 后缀与 `复制供 AI 使用`。
+- **改后方案**：
+  - **单层白纸反套娃**：顶部白底精简刊头（面包屑 + 标题 + 右上角唯一合并 L1「导出与引文」菜单 + 自然公报导读 + 顶部单行「指标溯源」，仅在确有报告引用时内联列出，无引用时不画空盒）；中部浅灰通栏内仅保留唯一一层白底 `border-t-2 border-t-brand-navy` 主纸面；
+  - **五类渲染器全面去重瘦身**：拆除内部外框、重复 4 格 KPI 块与第二套下载按钮，简报改用三线核心核算表，规格卡改用紧凑双机型横条，企业名录与产品图鉴采用单行扁平工具栏与清爽网格；
+  - **纯办公化导出与两列出版物尾注**：导出菜单统一使用办公交付物名称（`下载高清图片 / 下载出版矢量图 / 下载可打印简报 / 下载纯文本要点 / 下载本项统计表格 / 下载可编辑幻灯片 / 复制公文引文`），彻底消除工程后缀与 `复制供 AI 使用`；底部由一屏半大卡片瘦身为「统计口径与数据边界 | 来源与归档」两列紧凑尾注及单行相关成果清单。
+- **涉及文件**：`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistic-detail/output-renderers/*`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/core-query-pages-minimal.test.tsx`、`apps/web/tests/header-search-and-brief.test.tsx`、`apps/web/tests/nav-and-shell-v3.test.tsx`
+- **验收状态**：已通过全量测试（shared 83 / api 全量 / web 164 含样式红线 13）、`npm run build` 与 `build:demo`
+- **所属方向 Commit SHA**：待阶段 4 二次精修提交
+
+### `MVP-STAT-11`　统计详情五页「零卡片 · 零复述 · 1200px 齐平」极简公报重构、`/trade` 导出面板对齐与 D1 种子 `2026.12.2` 彻底去黑话
+
+- **所属页面与位置**：`/statistics` 列表页（[statistics/index.tsx](../apps/web/src/pages/statistics/index.tsx)）、`/statistics/:id` 详情页外壳（[statistic-detail/index.tsx](../apps/web/src/pages/statistic-detail/index.tsx)）、五类渲染器（`output-renderers/*`）、共享真源与文案（[statistics.ts](../packages/shared/src/statistics.ts)、[derived-outputs.ts](../packages/shared/src/derived-outputs.ts)、[v2-seed.ts](../packages/shared/src/v2-seed.ts)）及开发环境配置（[vite.config.ts](../apps/web/vite.config.ts)）
+- **修改意图**：根治实机核验暴露的 4 类顽疾——① 9 处不存在的 `container-itei` 导致全页 0px 贴边与顶栏错位；② Radix 默认 15px 导出菜单右侧裁切；③ D1 `statistic_version` `2026.12.1` 不可变锁与 Vite `@mdes/shared` 热更新盲区导致旧版黑话（`结构化表单`、`标杆企业池`、`官网无损 Logo`、`对照卡`）幽灵重现；④ 5 页残余的卡片套娃、双横线、重复复述数字、表格 500px 空白峡谷、MRI 上方 50/50 卡片与下方 4 列错位及裸英文缩写。
+- **改后方案**：
+  - **全站 `1200px` 严丝合缝对齐与零卡片极简公报骨架**：全量清除 `container-itei` 并统一为 `mx-auto w-full max-w-content px-4 md:px-8`（实测 `/statistics` 与 5 类详情页左边缘全部齐平顶栏 `144.5px`）；页头仅留面包屑 + 标题 + `/trade` 同款原生 WAI-ARIA `w-80` 双行说明「导出与引文」面板 + 单行元信息与唯一明细直达链，简报/对照表/规格表正文已自明则彻底不写页头复述导语；原喧宾夺主的蓝色溯源条下沉至统一浅灰页尾双列键值对（左「指标溯源」、右「统计口径与说明」）；
+  - **五类形态精准减法**：
+    - `统计图表`：直铺图表本体与切换工具条，放宽截止期间下拉框至 `min-w-44` 消除文字截断，清洗弹窗与表格工程词（`统计指标` / `图表类型` / `显示指标` / `默认排序` / `口径调整` / `阶段累计`）；
+    - `监测简报`：改用 `当月主要指标` + 4 列细线数字带（同比全统一为 `同比增长 X% / 同比下降 X%` 公报句式）+ `max-w-3xl` 左对齐正文，零右侧浮动卡片；
+    - `统计对照表`：删光 3 次重复的「点击首列名称可直达对应工作台筛选视图」与重复摘要带，改用 `/trade` 同款下划线短 Tab（`全部（3） / 按审批通道 / 按产品领域 / 按属地分布`），表 1 固定列宽加「合计」行，表 2 与表 3 在宽屏下呈 `lg:grid-cols-2` 双栏并排消灭 500px 空白峡谷；
+    - `技术规格`：拆除错位 50/50 卡片，将 `uMR Jupiter` 与 `uMR 880` 实拍图与证号直接融进纯白底 `<thead>` 第 2/3 列（与灰底分组行清晰分层），右列来源全中文化（无 `NMPA-UDID` / `CMDE`），支持「仅看差异项」一键过滤；
+    - `企业名录`：拆除大白框套娃、「深色底板」调试按钮与浮动卡片，改用下划线板块 Tab + 检索框 + `标识 / 名录` 双视图（`标识` 为 1px 细线白底平面格，`名录` 为标准三线表）；
+  - **真源升版与 Vite 热更新根治**：4 项派生统计严格遵守 P2-7 不可变契约递增版本至 `2026.12.2`（同步专题报告 `pinned_statistics` 并清理本地隔离库旧草稿 `2026.12.1`），`vite.config.ts` 增加 `@mdes/shared` 源码 alias；`copy-cleanliness.test.ts` 新增 13 项禁用词与月度简报同比句式门禁；详情页动态设置 `document.title = "{成果标题} · ITEI 医疗器械产业数据平台"`。
+- **涉及文件**：`packages/shared/src/{statistics,derived-outputs,v2-seed}.ts`、`packages/shared/tests/{copy-cleanliness,dikw-outputs,statistics}.test.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/web/vite.config.ts`、`apps/web/src/app/router.tsx`、`apps/web/src/content/issue.ts`、`apps/web/src/components/layout/statista-figure.tsx`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistic-detail/output-renderers/*`、`apps/web/tests/{dikw-statistics-workbench,header-search-and-brief,demo-api-and-report-lock}.test.tsx`
+- **验收状态**：已通过全仓 `npm test`（shared 84 / api 119 / web 165，含 `style-rules.test.ts` 13/13 与 `copy-cleanliness.test.ts` 8/8）、`npm run build`、`build:demo`（18.23 MB）及 1440×900 实机 6 页逐项核验（0 控制台报错、0 HTTP 4xx/5xx、全页齐平 `144.5px`），待用户目视确认后收口提交
 - **所属方向 Commit SHA**：待阶段 4 收口提交
 
 ---

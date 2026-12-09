@@ -92,13 +92,13 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 /**
- * 1. 注册准入指标簇（01/02/03）→ 结构化对照表单成果（STAT-REG-CHANNELS-MATRIX）
+ * 1. 注册准入指标簇（01/02/03）→ 三通道注册审评审批情况对照表（STAT-REG-CHANNELS-MATRIX）
  * 严格区分法定官方量词：已批准上市用「个」，公示中/审评中与三通道汇总样本用「项」。
  */
 export function buildRegChannelsMatrixOutput(
   summary?: RegSummaryResponse,
   items: readonly RegReviewLike[] = REG_SEED_SPECIAL_REVIEWS,
-  publishedAt = "2026-12-09T08:00:00Z",
+  publishedAt = "2026-12-09T12:00:00Z",
 ): Statistic {
   const regRegular = summary?.regular
     ? {
@@ -175,31 +175,31 @@ export function buildRegChannelsMatrixOutput(
       ? `${topCategories[0]![0]}（${topCategories[0]![1].total} 项）与${topCategories[1]![0]}（${topCategories[1]![1].total} 项）数量居前`
       : "覆盖多类高风险第三类器械";
 
-  const insight = `截至当前归档批次，注册准入库三通道共收录实采核验记录 ${totalItems} 项（涉及 ${firmCount} 家注册人/申请人），其中已批准上市 ${totalApproved} 个、处于公示及在审评阶段 ${totalInProgress} 项；按产品领域看，${topCatText}。`;
+  const insight = `常规第三类注册、创新特别审查及优先审批三通道共收录 ${totalItems} 项公开记录（涉及 ${firmCount} 家企业），其中已批准上市产品 ${totalApproved} 个，公示及在审评项目 ${totalInProgress} 项；${topCatText}。`;
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-REG-CHANNELS-MATRIX",
     slug: "nmpa-three-channel-review-matrix",
-    version: "2026.12.1",
+    version: "2026.12.2",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["01", "02", "03"], v12_codes: ["REG-012", "INN-029", "REG-025"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["registration", "overview"],
-    title: "中国医疗器械三通道注册审评与上市核验对照表",
-    subtitle: "由第一层审评注册与上市准入库实采台账自动聚合 · 严格区分已批准上市（个）与在途审评（项）",
+    title: "中国医疗器械三通道注册审评审批情况对照表",
+    subtitle: "常规第三类注册、创新特别审查与优先审批三通道汇总 · 区分已批准上市（个）与在审评项目（项）",
     insight,
     summary_kpi: {
       headline_value: String(totalItems),
       unit: "项",
-      period: "三通道实采记录",
-      delta_label: `已批准上市 ${totalApproved} 个 · 在途 ${totalInProgress} 项`,
+      period: "三通道公开记录",
+      delta_label: `已批准上市 ${totalApproved} 个 · 公示及在审评 ${totalInProgress} 项`,
     },
     template_type: "grouped_comparison",
     output_form: "matrix_table",
     provenance_tier: "live_derived",
     workbench_drill: [
       {
-        label: "进入注册与准入工作台（查看三通道逐条档案与官方原件）",
+        label: "查看三通道注册明细",
         href: "/regulation/registrations",
         cluster_label: "一、审评注册与上市准入",
       },
@@ -246,7 +246,7 @@ export function buildRegChannelsMatrixOutput(
     artifact_payload: {
       kind: "matrix_table",
       summary_metrics: [
-        { label: "三通道实采记录合计", value: String(totalItems), unit: "项", note: `涉及 ${firmCount} 家企业` },
+        { label: "三通道记录合计", value: String(totalItems), unit: "项", note: `涉及 ${firmCount} 家企业` },
         { label: "已批准上市产品", value: String(totalApproved), unit: "个" },
         { label: "创新特别审查通道", value: String(regInnov.total), unit: "项", note: `获批 ${regInnov.approved} 个` },
         { label: "优先审批通道", value: String(regPrio.total), unit: "项", note: `获批 ${regPrio.approved} 个` },
@@ -254,8 +254,8 @@ export function buildRegChannelsMatrixOutput(
       tables: [
         {
           id: "channels-overview",
-          title: "表 1：三通道法定适用范围与阶段分布对照",
-          caption: "常规第三类注册仅统计已获批上市证照，不适用公示及审评在途列，记为“—”。",
+          title: "表 1：三通道适用范围与审评阶段分布",
+          caption: "常规第三类注册仅统计已获批上市产品，不设公示及在审评环节，以“—”表示。",
           columns: [
             { key: "channel", label: "审批通道" },
             { key: "scope", label: "法定适用范围" },
@@ -296,10 +296,10 @@ export function buildRegChannelsMatrixOutput(
         },
         {
           id: "by-category",
-          title: "表 2：三通道收录记录按主要产品领域分布",
+          title: "表 2：按产品领域分布",
           columns: [
             { key: "category", label: "产品领域" },
-            { key: "total", label: "收录记录（项）", align: "right" },
+            { key: "total", label: "合计（项）", align: "right" },
             { key: "approved", label: "已批准上市（个）", align: "right" },
             { key: "firms", label: "涉及企业（家）", align: "right" },
           ],
@@ -313,10 +313,10 @@ export function buildRegChannelsMatrixOutput(
         },
         {
           id: "by-region",
-          title: "表 3：三通道收录记录按注册人/申请人属地分布",
+          title: "表 3：按注册人/申请人属地分布",
           columns: [
-            { key: "region", label: "所属省市/国家地区" },
-            { key: "total", label: "收录记录（项）", align: "right" },
+            { key: "region", label: "所属地区" },
+            { key: "total", label: "合计（项）", align: "right" },
             { key: "approved", label: "已批准上市（个）", align: "right" },
             { key: "firms", label: "涉及企业（家）", align: "right" },
           ],
@@ -331,25 +331,25 @@ export function buildRegChannelsMatrixOutput(
       ],
     },
     methodology: {
-      definition: "由第一层注册准入台账（reg_special_review）按法定审批通道与审评阶段实时汇总生成，严守 NMPA 与 CMDE 公示原件口径。",
+      definition: "依据国家药监局及医疗器械技术审评中心公开公示与批准公告，按法定审批通道及审评阶段汇总整理。",
       methodology_breaks: [],
       prohibited_inferences: [
-        "本表为已逐条核验原始公告与审评报告的实采记录汇总，严禁将阶段占比直接外推为全国历年全量审批通过率。",
-        "公示中与在审评项目属跨年度动态过程，严禁将已批准上市个数直接除以当期在途项数计算转化率。",
+        "本表基于已核验公开公告汇总，不宜据此直接推算全国历年审批通过率。",
+        "公示中与在审评项目属跨年度动态过程，不宜将已批准上市个数直接除以当期在审评项数计算转化率。",
       ],
     },
     sources: [
       {
-        organization: "国家药品监督管理局（NMPA）与医疗器械技术审评中心（CMDE）",
-        document_title: "三通道注册审批公示公告与批准注册信息台账",
-        page_or_section: `当前收录记录 ${totalItems} 项`,
+        organization: "国家药品监督管理局、医疗器械技术审评中心",
+        document_title: "医疗器械注册审批公示公告与批准注册信息",
+        page_or_section: `当前收录 ${totalItems} 项`,
         source_url: "https://www.cmde.org.cn/",
       },
     ],
     coverage: {
-      time_span: "2019 至 2026 年归档批次",
+      time_span: "2019—2026 年",
       geographic_scope: "中国境内及进口获批注册人",
-      sample_scope: `三通道实采记录 ${totalItems} 项（涉及 ${firmCount} 家企业）`,
+      sample_scope: `三通道公开记录 ${totalItems} 项（涉及 ${firmCount} 家企业）`,
     },
     related_statistic_ids: ["STAT-REG-INNOV-GALLERY", "STAT-PRD-5T-MRI-SPEC"],
   };
@@ -365,7 +365,7 @@ export function buildRegChannelsMatrixOutput(
  */
 export function buildRegProductGalleryOutput(
   items: readonly RegReviewLike[] = REG_SEED_SPECIAL_REVIEWS,
-  publishedAt = "2026-12-09T08:00:00Z",
+  publishedAt = "2026-12-09T12:00:00Z",
 ): Statistic {
   const galleryItems: StatisticProductGalleryItem[] = items
     .map((it) => {
@@ -399,23 +399,23 @@ export function buildRegProductGalleryOutput(
   const prioCount = galleryItems.filter((i) => i.channel_type === "priority").length;
   const regCount = galleryItems.filter((i) => i.channel_type === "regular").length;
 
-  const insight = `汇总第一层注册准入与产品指标簇已核验本地托管的 ${galleryItems.length} 款代表性医疗器械官方实拍图，覆盖常规第三类注册 ${regCount} 款、创新特别审查 ${innovCount} 款与优先审批 ${prioCount} 款，支持按通道与产品领域检索并一键回溯注册原件档案。`;
+  const insight = `汇总三通道重点医疗器械产品官方实拍图共 ${galleryItems.length} 款，涵盖常规第三类注册 ${regCount} 款、创新特别审查 ${innovCount} 款与优先审批 ${prioCount} 款。`;
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-REG-INNOV-GALLERY",
     slug: "nmpa-verified-medical-devices-product-gallery",
-    version: "2026.12.1",
+    version: "2026.12.2",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["01", "02", "03", "05"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["registration", "imaging", "product"],
-    title: "中国三通道重点医疗器械核验产品实拍图鉴",
-    subtitle: `由第一层注册准入台账自动汇集 · ${galleryItems.length} 款官网/监管原图本地无损托管`,
+    title: "三通道重点医疗器械产品官方实拍图鉴",
+    subtitle: `收录 ${galleryItems.length} 款具官方实拍图的三通道代表医疗器械，均标注注册证号与图片来源`,
     insight,
     summary_kpi: {
       headline_value: String(galleryItems.length),
       unit: "款",
-      period: "本地托管实拍官图",
+      period: "2019—2026 年",
       delta_label: `创新 ${innovCount} · 优先 ${prioCount} · 常规 ${regCount}`,
     },
     template_type: "entity_ranking",
@@ -423,12 +423,12 @@ export function buildRegProductGalleryOutput(
     provenance_tier: "live_derived",
     workbench_drill: [
       {
-        label: "进入注册与准入工作台查看完整审评档案",
+        label: "查看三通道注册审评档案",
         href: "/regulation/registrations",
         cluster_label: "一、审评注册与上市准入",
       },
       {
-        label: "进入产品与型号库",
+        label: "查看产品与型号目录",
         href: "/products",
         cluster_label: "二、产品",
       },
@@ -440,7 +440,7 @@ export function buildRegProductGalleryOutput(
       series: [
         {
           key: "verified_product_images",
-          label: "已收录核验官图数",
+          label: "已收录产品实拍图数",
           unit: "款",
           values: [regCount, innovCount, prioCount],
         },
@@ -459,21 +459,21 @@ export function buildRegProductGalleryOutput(
       items: galleryItems,
     },
     methodology: {
-      definition: "严格遵循两级实体真源配图红线（官方监管审评原图优先，其次申报企业官网对应型号实拍官图），全部本地静态托管并标注来源出处；无确凿实拍图的机型不作占位虚构。",
+      definition: "依据监管部门公开审评材料及注册人官网产品披露信息收录产品实拍图，均标注注册证号与来源出处；暂无公开实拍图的机型不作占位展示。",
       methodology_breaks: [],
       prohibited_inferences: [
-        "图鉴按实拍官图可核验性收录，未配图产品仍在第一层注册名录库中完整呈现。",
+        "图鉴仅收录已公开实拍图的代表产品，未配图产品可在注册审批目录中查阅。",
       ],
     },
     sources: [
       {
-        organization: "NMPA / CMDE 及各注册人官方产品披露页",
-        document_title: "三通道医疗器械代表型号官方实拍图鉴核验库",
-        page_or_section: `共 ${galleryItems.length} 款本地托管图`,
+        organization: "国家药品监督管理局、医疗器械技术审评中心及各注册人官网",
+        document_title: "三通道重点医疗器械产品官方公开信息与实拍图资料",
+        page_or_section: `共 ${galleryItems.length} 款产品`,
       },
     ],
     coverage: {
-      time_span: "2019 至 2026 年归档记录",
+      time_span: "2019—2026 年",
       geographic_scope: "境内及进口代表型号",
       sample_scope: `${galleryItems.length} 款具官方实拍图的三通道医疗器械`,
     },
@@ -487,16 +487,16 @@ export function buildRegProductGalleryOutput(
 }
 
 /**
- * 3. 产品与注册/标准指标簇（02/04/05/37）→ 技术规格对照卡（STAT-PRD-5T-MRI-SPEC）
+ * 3. 产品与注册/标准指标簇（02/04/05/37）→ 技术规格对照（STAT-PRD-5T-MRI-SPEC）
  */
-export function buildMriSpecificationOutput(publishedAt = "2026-12-09T08:00:00Z"): Statistic {
+export function buildMriSpecificationOutput(publishedAt = "2026-12-09T12:00:00Z"): Statistic {
   const insight =
-    "基于药监 UDI 唯一标识、创新特别审查公开审评报告及强制性国行标，汇总 5.0T 超导磁共振 uMR Jupiter（国械注准20223061141）与 3.0T 旗舰机型 uMR 880（国械注准20213060700）的场强架构、射频激发、适用标准及公开招采启用核验信息。";
+    "依据国家药监局 UDI 数据库、医疗器械技术审评中心公开技术审评报告及现行强制性行业标准 YY 9706.233-2021，对 5.0T 超导磁共振 uMR Jupiter（国械注准20223061141）与 3.0T 机型 uMR 880（国械注准20213060700）的核心注册信息、技术参数及临床应用情况作逐项对照。";
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-PRD-5T-MRI-SPEC",
     slug: "superconducting-mri-5t-vs-3t-specification",
-    version: "2026.12.1",
+    version: "2026.12.2",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["02", "04", "05", "37"] },
     entity_refs: {
@@ -506,8 +506,8 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T08:00:00Z"
       standards: ["gb-9706-1-2020", "yy-9706-233-2021"],
     },
     topic_tags: ["imaging", "product", "registration"],
-    title: "超高场 5.0T 与 3.0T 超导磁共振核心规格与准入对照卡",
-    subtitle: "由 UDI 唯一标识、注册审查报告与强制性国行标提炼的标准技术规格成果（Specification）",
+    title: "5.0T 超导磁共振 uMR Jupiter 与 3.0T uMR 880 核心规格对照",
+    subtitle: "依据国家药监局 UDI 数据库、技术审评报告与现行强制性标准汇编",
     insight,
     summary_kpi: {
       headline_value: "5.0",
@@ -520,12 +520,12 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T08:00:00Z"
     provenance_tier: "live_derived",
     workbench_drill: [
       {
-        label: "进入 uMR Jupiter 型号档案",
+        label: "查看 uMR Jupiter 型号档案",
         href: "/products/umr-jupiter",
         cluster_label: "二、产品",
       },
       {
-        label: "进入创新特别审查记录",
+        label: "查看创新特别审查记录",
         href: "/regulation/registrations?tab=innovation&q=%E7%A3%81%E5%85%B1%E6%8C%AF",
         cluster_label: "一、审评注册与上市准入",
       },
@@ -574,71 +574,71 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T08:00:00Z"
       },
       spec_groups: [
         {
-          group_title: "一、法定注册与唯一标识（UDI）",
+          group_title: "一、注册准入与唯一标识（UDI）",
           rows: [
             {
               param: "注册证编号",
               primary_value: "国械注准20223061141",
               compare_value: "国械注准20213060700",
-              standard_ref: "NMPA 批准注册公告",
+              standard_ref: "国家药监局注册公告",
             },
             {
               param: "审批通道",
               primary_value: "创新特别审查程序（审评编号 CQZ2200057）",
               compare_value: "常规第三类注册",
-              standard_ref: "CMDE 审评报告",
+              standard_ref: "器审中心技术审评报告",
             },
             {
               param: "最小销售单元 UDI-DI",
               primary_value: "06971576830336（GS1）",
               compare_value: "06971576830268（GS1）",
-              standard_ref: "NMPA-UDID",
+              standard_ref: "国家药监局 UDI 数据库",
             },
             {
               param: "分类编码与管理类别",
               primary_value: "06-09-03 · 第三类医疗器械",
               compare_value: "06-09-03 · 第三类医疗器械",
-              standard_ref: "医疗器械分类目录",
+              standard_ref: "《医疗器械分类目录》",
             },
           ],
         },
         {
-          group_title: "二、核心成像架构与安全合规",
+          group_title: "二、核心技术参数与执行标准",
           rows: [
             {
               param: "主磁场强度",
-              primary_value: "5.0 T 超导磁体（全身临床应用）",
-              compare_value: "3.0 T 超导磁体",
-              standard_ref: "CMDE 公开审评概要",
+              primary_value: "5.0T 超导磁体（全身临床应用）",
+              compare_value: "3.0T 超导磁体",
+              standard_ref: "器审中心技术审评报告",
             },
             {
               param: "射频激发与均匀性控制",
               primary_value: "多源并行射频激发，应对高场强 B1+ 场不均匀性与局部 SAR 温升约束",
-              compare_value: "3.0 T 临床常规多通道射频架构",
+              compare_value: "3.0T 临床常规多通道射频架构",
               standard_ref: "YY 9706.233-2021",
             },
             {
               param: "适用基础安全与专用标准",
               primary_value: "GB 9706.1-2020、YY 9706.233-2021",
               compare_value: "GB 9706.1-2020、YY 9706.233-2021",
-              standard_ref: "国家强制性标准库",
+              standard_ref: "全国标准信息公共服务平台",
             },
           ],
         },
         {
-          group_title: "三、已核验招采与临床启用记录",
+          group_title: "三、公开招采与临床应用情况",
           rows: [
             {
-              param: "公开招采核验案例",
+              param: "公开招采案例",
               primary_value: "西安交通大学第二附属医院 5.0T 磁共振采购（WXZB(2024)-016，4980 万元）",
-              compare_value: "多地三甲医院常规配置（详见招采与临床档案）",
+              compare_value: "已在全国多地三级医院常规配置",
               standard_ref: "公开政府采购公告",
             },
             {
-              param: "核验临床启用记录",
+              param: "临床启用记录",
               primary_value: "深圳市龙华区中心医院（2024-08-10 启用）",
-              compare_value: "已实现全国范围多中心临床装机",
-              standard_ref: "医疗机构公开报道",
+              compare_value: "已在全国多地三级医院临床装机应用",
+              standard_ref: "卫健部门投用公告",
             },
           ],
         },
@@ -657,24 +657,24 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T08:00:00Z"
       ],
     },
     methodology: {
-      definition: "综合国家药监局 UDI 数据库、CMDE 创新审评公开报告、强制性国家/行业标准及已核验医院公开招标公告汇编形成标准化规格对照卡。",
+      definition: "综合国家药品监督管理局 UDI 数据库、医疗器械技术审评中心公开审评报告、现行强制性国家与行业标准及公立医院公开招标公告汇编整理。",
       methodology_breaks: [],
       prohibited_inferences: [
-        "单笔三甲医院公开中标价包含场地配套、维保及线圈选配差异，严禁直接作为全国平均成交单价推算市场总额。",
+        "单笔公立医院公开中标价包含场地配套、维保及线圈选配差异，不宜直接作为全国平均成交单价推算市场总额。",
       ],
     },
     sources: [
       {
-        organization: "国家药品监督管理局（NMPA-UDID）与 CMDE",
-        document_title: "uMR Jupiter（CQZ2200057）与 uMR 880 注册证、UDI 及公开审评档案",
+        organization: "国家药品监督管理局、医疗器械技术审评中心",
+        document_title: "uMR Jupiter（CQZ2200057）与 uMR 880 注册证、UDI 及公开审评信息",
         page_or_section: "国械注准20223061141 / 国械注准20213060700",
         source_url: "https://udi.nmpa.gov.cn/",
       },
     ],
     coverage: {
-      time_span: "2021 至 2026 年核验记录",
+      time_span: "2021—2026 年",
       geographic_scope: "中国境内获批临床机型",
-      sample_scope: "超高场 5.0T 与 3.0T 代表超导磁共振对照样本",
+      sample_scope: "5.0T 与 3.0T 代表超导磁共振机型对照",
     },
     related_statistic_ids: ["STAT-TRD-MRI-HS8", "STAT-REG-INNOV-GALLERY", "STAT-ENT-UIH-RD-RATIO"],
   };
@@ -686,20 +686,20 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T08:00:00Z"
 }
 
 /**
- * 4. 企业与机构指标簇（09/13/16）→ 275 家标杆企业池官网无损 Logo 全景画廊（STAT-ENT-BENCHMARK-POOL）
+ * 4. 企业与机构指标簇（09/13/16）→ 全球百强及中国上市医疗器械企业名录（STAT-ENT-BENCHMARK-POOL）
  */
-export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T08:00:00Z"): Statistic {
+export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T12:00:00Z"): Statistic {
   const big100Count = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "big100").length;
   const aShareCount = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "a_share").length;
   const hkShareCount = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "hk_share").length;
   const totalCount = ENTERPRISE_POOL_ITEMS.length;
 
-  const insight = `汇集企业与机构指标簇核心研究对象，形成涵盖全球 Medtech Big 100 标杆企业（${big100Count} 家）与中国 A股（${aShareCount} 家）、港股（${hkShareCount} 家）上市医疗器械企业共 ${totalCount} 家标杆主体的官网无损 Logo 画廊，支持按市场板块、国家/省市与主营领域快速检索并直达企业官网与站内研究档案。`;
+  const insight = `收录 2025 年全球医疗器械百强企业（${big100Count} 家）及中国 A 股（${aShareCount} 家）、港股（${hkShareCount} 家）上市医疗器械企业共 ${totalCount} 家，按市场板块与所属国家（地区）分类编排，关联企业官网及重点企业档案。`;
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-ENT-BENCHMARK-POOL",
     slug: "medtech-global-big100-and-cn-listed-enterprise-pool",
-    version: "2026.12.1",
+    version: "2026.12.2",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["09", "13", "16"] },
     entity_refs: {
@@ -707,29 +707,29 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T08:00:00Z"):
       regions: ["CN", "GLOBAL"],
     },
     topic_tags: ["enterprise", "overview"],
-    title: "全球与上市医疗器械标杆企业池（Medtech Big 100 + A股/港股 275 家）",
-    subtitle: `企业与机构指标簇标杆名录成果 · 275 家官网无损 Logo 本地托管 · 支持深浅底板自适应切换`,
+    title: "全球百强及中国上市医疗器械企业名录（275 家）",
+    subtitle: "涵盖全球医疗器械百强 100 家与沪深北、港交所上市医疗器械企业 175 家",
     insight,
     summary_kpi: {
       headline_value: String(totalCount),
       unit: "家",
-      period: "2025 标杆企业池",
-      delta_label: `全球百强 ${big100Count} 家 · A股 ${aShareCount} 家 · 港股 ${hkShareCount} 家`,
+      period: "2025—2026 年",
+      delta_label: `全球百强 ${big100Count} 家 · A 股 ${aShareCount} 家 · 港股 ${hkShareCount} 家`,
     },
     template_type: "entity_ranking",
     output_form: "enterprise_pool",
     provenance_tier: "verified_filing",
     workbench_drill: [
       {
-        label: "进入企业与服务机构研究库（查看深度建档企业）",
+        label: "查看重点企业档案",
         href: "/enterprises",
         cluster_label: "三、企业与机构",
       },
     ],
     dimensions: [],
     dataset: {
-      periods: ["Medtech Big 100（全球）", "A股上市医疗器械企业", "港股上市医疗器械企业"],
-      period_label: "标杆企业样本池",
+      periods: ["全球医疗器械百强企业", "A 股上市医疗器械企业", "港股上市医疗器械企业"],
+      period_label: "企业板块",
       series: [
         {
           key: "enterprise_pool_count",
@@ -752,13 +752,13 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T08:00:00Z"):
       groups: [
         {
           key: "big100",
-          title: "Medtech Big 100 全球标杆企业",
-          subtitle: "按 2025 MDO 全球医疗器械年度营收排名建立",
+          title: "全球医疗器械百强企业",
+          subtitle: "按 2025 年全球医疗器械年度营收排名整理",
           count: big100Count,
         },
         {
           key: "a_share",
-          title: "A股上市医疗器械企业",
+          title: "A 股上市医疗器械企业",
           subtitle: "沪深北交易所公开披露医疗器械上市主体",
           count: aShareCount,
         },
@@ -786,23 +786,23 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T08:00:00Z"):
       })),
     },
     methodology: {
-      definition: "全球百强源自 Medical Design & Outsourcing 2025 Medtech Big 100 榜单；中国上市医疗器械企业按沪深北及港交所公开证券清单整理（按独立上市主体计，A+H 两地上市分别列示），官网无损 Logo 统一本地托管归档。",
+      definition: "全球百强依据 2025 年全球医疗器械百强公开榜单整理；中国上市医疗器械企业按沪深北及香港交易所公开证券名录整理（按独立上市主体计，A+H 两地上市分别列示）。",
       methodology_breaks: [],
       prohibited_inferences: [
-        "跨市场交叉上市企业（如 A+H 或同时入选全球百强的迈瑞医疗、微创医疗）在不同样本分组中各自保留对应席位，汇总去重分析时应按统一社会信用代码或集团口径合并。",
+        "跨市场交叉上市企业（如 A+H 或同时入选全球百强的迈瑞医疗、微创医疗）在不同市场板块中各自保留对应条目，汇总去重分析时应按统一社会信用代码或集团口径合并。",
       ],
     },
     sources: [
       {
-        organization: "MDO（Medical Design & Outsourcing）及沪深北/香港交易所公开披露",
-        document_title: "2025 Medtech Big 100 与 A股/港股上市医疗器械标杆企业池名录（275 家）",
-        page_or_section: "官网无损 Logo 与基础证券信息核验库",
+        organization: "公开榜单及交易所上市企业名录",
+        document_title: "2025 年全球医疗器械百强及 A 股、港股上市医疗器械企业名录",
+        page_or_section: "2025—2026 年",
       },
     ],
     coverage: {
-      time_span: "2025–2026 标杆名录基线",
-      geographic_scope: "全球重点市场及中国大陆/香港资本市场",
-      sample_scope: `全球百强 ${big100Count} 家 + A股 ${aShareCount} 家 + 港股 ${hkShareCount} 家（共 ${totalCount} 家）`,
+      time_span: "2025—2026 年",
+      geographic_scope: "全球重点市场及中国大陆、香港资本市场",
+      sample_scope: `全球百强 ${big100Count} 家、A 股 ${aShareCount} 家、港股 ${hkShareCount} 家（共 ${totalCount} 家）`,
     },
     related_statistic_ids: ["STAT-ENT-UIH-RD-RATIO", "STAT-TRD-OVERALL-ANNUAL"],
   };

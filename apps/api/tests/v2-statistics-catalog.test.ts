@@ -362,9 +362,9 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdLatest.statistic.version).toBe(expectedLatestTradeVer);
     expect(trdLatest.latest_version).toBe(expectedLatestTradeVer);
     expect(trdLatest.is_historical_version).toBe(false);
-    expect(trdLatest.statistic.subtitle).toContain("8 位海关税号");
-    expect(trdLatest.statistic.sources[0]?.document_title).toContain("8 位税号实采归档");
-    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位海关税号");
+    expect(trdLatest.statistic.subtitle).toContain("8 位医疗器械海关税号");
+    expect(trdLatest.statistic.sources[0]?.document_title).toContain("8 位医疗器械海关税号");
+    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位医疗器械海关税号");
     const fullYears = snap2.annualTrend.filter((p) => !p.isPartial);
     const latestFullYear = fullYears[fullYears.length - 1] ?? snap2.annualTrend[snap2.annualTrend.length - 1]!;
     expect(trdLatest.statistic.summary_kpi.headline_value).toBe((latestFullYear.totalUsd / 1e8).toFixed(2));

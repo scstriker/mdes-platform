@@ -543,34 +543,34 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     );
     const text = stripTags(html);
 
-    // DIKW 成果库页头与 6 形态导航，无工程术语
-    expect(html).toMatch(/<h1[^>]*>ITEI 研判 · 成果库<\/h1>/);
+    // 政务公报三线目录表页头与 6 形态导航，无工程术语与 AI Slop
+    expect(html).toMatch(/<h1[^>]*>统计成果库<\/h1>/);
     expect(text).not.toContain("一等公民标准统计对象");
     expect(text).not.toContain("4-Sheet Excel");
     expect(text).not.toContain("口径红线");
+    expect(text).not.toContain("DIKW");
+    expect(text).not.toContain("知识层");
 
-    // 列表行可见文案中零 STAT-、零版本工程码、零 V3- 标签、零工作台/复制引用按钮
+    // 列表行可见文案中零 STAT-、零版本工程码、零 V3- 标签、零圆点徽章与冗余「查看 →」
     expect(text).not.toContain("STAT-");
     expect(text).not.toContain("版本 v");
     expect(text).not.toMatch(/V3-\d{2}/);
     expect(text).not.toContain("打开统计工作台");
     expect(text).not.toContain("复制引用");
 
-    // 逐行核验：保留结论标题链接、平实灰字来源/期间/单位元数据、指标回溯行、右侧读数与趋势微图，且每行最多 1 枚 Tag
-    const rows = html.match(/<article[^>]*data-testid="stat-row-[^"]+"[\s\S]*?<\/article>/g) ?? [];
+    // 逐行核验：四列齐平三线表（成果名称与来源 | 形态 | 核心读数 | 溯源指标），零圆点徽章
+    const rows = html.match(/<tr[^>]*data-testid="stat-row-[^"]+"[\s\S]*?<\/tr>/g) ?? [];
     expect(rows.length).toBe(V2_SEED_STATISTICS.length);
     for (const rowHtml of rows) {
       expect(rowHtml).toMatch(/href="\/statistics\/STAT-[^"]+"/);
-      const tagDots = rowHtml.match(/rounded-pill/g) ?? [];
-      expect(tagDots.length).toBeLessThanOrEqual(1);
+      expect(rowHtml).not.toContain("rounded-pill");
     }
 
-    // 具体内容核验（联影研发占比 + 微图）
+    // 具体内容核验（联影研发占比 + 溯源链接）
     expect(text).toContain("上海联影医疗研发投入总额占营业收入比例变化");
     expect(text).toContain("上海联影医疗科技股份有限公司");
     expect(text).toContain("18.99%");
-    expect(html).toContain('role="img"');
-    expect(html).toContain("<polyline");
+    expect(html).toContain('href="/system/09"');
   });
 
   it("RegistrationsQueryPage 升级为三通道医疗器械注册准入工作台、支持全部/常规/创新/优先切换、真源产品图与列表页诚实降级", () => {

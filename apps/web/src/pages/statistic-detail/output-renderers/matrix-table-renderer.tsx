@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { Statistic, StatisticMatrixTableBlock } from "@mdes/shared";
-import { IconArrowUpRight, IconDownload } from "@tabler/icons-react";
+import { IconArrowUpRight } from "@tabler/icons-react";
 import { downloadText, toCsv } from "@/lib/download";
 import { cn } from "@/lib/utils";
 
@@ -15,54 +15,105 @@ function formatMatrixCell(value: string | number | null | undefined): string {
   return value;
 }
 
-function MatrixBlockCard({
-  statistic,
+function getShortTabLabel(table: StatisticMatrixTableBlock): string {
+  if (table.id === "channels-overview" || table.title.includes("审批通道") || table.title.includes("三通道法定")) {
+    return "按审批通道";
+  }
+  if (table.id === "by-category" || table.title.includes("产品领域")) {
+    return "按产品领域";
+  }
+  if (table.id === "by-region" || table.title.includes("属地")) {
+    return "按属地分布";
+  }
+  return table.title.replace(/^表\s*\d+[：:]\s*/, "").slice(0, 12);
+}
+
+function resolveColWidthClasses(block: StatisticMatrixTableBlock): string[] {
+  const count = block.columns.length;
+  if (count === 6 && block.columns[1]?.key === "scope") {
+    return ["w-2/12", "w-3/12", "w-2/12", "w-2/12", "w-2/12", "w-1/12"];
+  }
+  if (count === 4) {
+    return ["w-2/5", "w-1/5", "w-1/5", "w-1/5"];
+  }
+  if (count === 3) {
+    return ["w-1/2", "w-1/4", "w-1/4"];
+  }
+  if (count === 5) {
+    return ["w-1/3", "w-1/6", "w-1/6", "w-1/6", "w-1/6"];
+  }
+  return block.columns.map(() => "");
+}
+
+function computeSummaryFooter(block: StatisticMatrixTableBlock): (string | number)[] | null {
+  if (block.id !== "channels-overview" || block.rows.length === 0) return null;
+  const firstColKey = block.columns[0]?.key;
+  if (!firstColKey) return null;
+  const alreadyHasTotal = block.rows.some((r) => String(r[firstColKey] ?? "").trim() === "合计");
+  if (alreadyHasTotal) return null;
+
+  return block.columns.map((col, idx) => {
+    if (idx === 0) return "合计";
+    if (col.align !== "right") return "三通道汇总";
+    let sum = 0;
+    let hasNumeric = false;
+    for (const row of block.rows) {
+      const val = row[col.key];
+      if (typeof val === "number" && Number.isFinite(val)) {
+        sum += val;
+        hasNumeric = true;
+      }
+    }
+    return hasNumeric ? sum : "—";
+  });
+}
+
+export function downloadMatrixTablesCsv(statistic: Statistic): void {
+  const payload = statistic.artifact_payload;
+  if (!payload || payload.kind !== "matrix_table") return;
+  const first = payload.tables[0];
+  if (!first) return;
+  const header = first.columns.map((c) => c.label);
+  const rows = first.rows.map((row) =>
+    first.columns.map((col) => {
+      const val = row[col.key];
+      if (val === null || val === undefined) return "";
+      return typeof val === "number" ? String(val) : val;
+    }),
+  );
+  downloadText(`${statistic.slug || statistic.statistic_id}-v${statistic.version}.csv`, toCsv(header, rows));
+}
+
+function MatrixBlock({
   block,
+  constrained = false,
 }: {
-  statistic: Statistic;
   block: StatisticMatrixTableBlock;
+  constrained?: boolean;
 }) {
   const navigate = useNavigate();
-
-  const handleExportCsv = () => {
-    const header = block.columns.map((c) => c.label);
-    const rows = block.rows.map((row) =>
-      block.columns.map((col) => {
-        const val = row[col.key];
-        if (val === null || val === undefined) return "";
-        return typeof val === "number" ? String(val) : val;
-      }),
-    );
-    const csv = toCsv(header, rows);
-    downloadText(`${statistic.slug || statistic.statistic_id}-${block.id}-v${statistic.version}.csv`, csv);
-  };
+  const colWidths = resolveColWidthClasses(block);
+  const summaryFooter = computeSummaryFooter(block);
 
   return (
-    <section className="grid gap-3 border border-border bg-surface p-4 md:p-5">
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <div className="grid gap-0.5">
-          <h3 className="title-nav text-brand-navy">{block.title}</h3>
-          {block.caption && <p className="caption text-ink-muted">{block.caption}</p>}
-        </div>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-2.5 caption font-semibold text-ink transition-colors duration-150 hover:bg-info-bg hover:text-brand-navy focus-ring"
-        >
-          <IconDownload size={14} aria-hidden="true" />
-          <span>下载本表数据（UTF-8 CSV）</span>
-        </button>
-      </header>
+    <div aria-label={block.title} className={cn("grid content-start gap-3", constrained && "max-w-3xl")}>
+      <h2 className="body-sm font-bold text-ink">{block.title}</h2>
 
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse border-t-2 border-t-brand-navy border-b-2 border-b-brand-navy body-sm text-ink tabular-nums">
+        <table className="w-full table-fixed border-collapse border-t-2 border-t-ink border-b-2 border-b-ink body-sm text-ink">
+          <colgroup>
+            {block.columns.map((col, idx) => (
+              <col key={col.key} className={colWidths[idx] || undefined} />
+            ))}
+          </colgroup>
           <thead>
-            <tr className="border-b border-border-strong bg-surface-sunken">
+            <tr className="border-b border-border-strong bg-surface caption font-semibold text-ink-muted">
               {block.columns.map((col) => (
                 <th
                   key={col.key}
+                  scope="col"
                   className={cn(
-                    "px-3 py-2 label text-brand-navy whitespace-nowrap",
+                    "px-2.5 py-2.5 align-bottom leading-snug",
                     col.align === "right" ? "text-right" : "text-left",
                   )}
                 >
@@ -71,12 +122,14 @@ function MatrixBlockCard({
               ))}
             </tr>
           </thead>
-          <tbody>
-            {block.rows.map((row, rowIdx) => {
-              const drillHref = row._drill_href;
+          <tbody className="divide-y divide-border">
+            {block.rows.map((row, idx) => {
+              const rawDrill = row._drill_href;
+              const drillHref = typeof rawDrill === "string" && rawDrill.trim() ? rawDrill : undefined;
+
               return (
                 <tr
-                  key={`${block.id}-row-${rowIdx}`}
+                  key={idx}
                   onClick={
                     drillHref
                       ? (e) => {
@@ -86,7 +139,7 @@ function MatrixBlockCard({
                       : undefined
                   }
                   className={cn(
-                    "border-b border-border last:border-b-0 transition-colors duration-150",
+                    "transition-colors duration-150",
                     drillHref && "cursor-pointer hover:bg-info-bg",
                   )}
                 >
@@ -99,8 +152,8 @@ function MatrixBlockCard({
                       <td
                         key={col.key}
                         className={cn(
-                          "px-3 py-2 align-middle",
-                          isRight ? "text-right tabular-nums whitespace-nowrap" : "text-left",
+                          "px-2.5 py-2.5 align-top",
+                          isRight ? "text-right tabular-nums" : "text-left",
                         )}
                       >
                         {isFirstWithDrill && drillHref ? (
@@ -109,7 +162,7 @@ function MatrixBlockCard({
                             className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
                           >
                             <span>{formatted}</span>
-                            <IconArrowUpRight size={13} aria-hidden="true" />
+                            <IconArrowUpRight size={13} aria-hidden="true" className="shrink-0" />
                           </Link>
                         ) : (
                           formatted
@@ -121,9 +174,32 @@ function MatrixBlockCard({
               );
             })}
           </tbody>
+          {summaryFooter && (
+            <tfoot>
+              <tr className="border-t border-border-strong bg-surface-sunken font-semibold text-ink">
+                {block.columns.map((col, idx) => {
+                  const isRight = col.align === "right";
+                  return (
+                    <td
+                      key={col.key}
+                      className={cn(
+                        "px-2.5 py-2.5 align-middle",
+                        isRight ? "text-right font-bold tabular-nums text-brand-navy" : "text-left",
+                        idx === 1 && "caption font-normal text-ink-muted",
+                      )}
+                    >
+                      {summaryFooter[idx]}
+                    </td>
+                  );
+                })}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-    </section>
+
+      {block.caption && <p className="caption text-ink-muted">注：{block.caption}</p>}
+    </div>
   );
 }
 
@@ -134,86 +210,70 @@ export function MatrixTableRenderer({ statistic }: { statistic: Statistic }) {
   if (!payload || payload.kind !== "matrix_table") return null;
 
   const hasMultipleTables = payload.tables.length > 1;
-  const visibleTables =
-    activeTableId === ALL_TABLES_ID
-      ? payload.tables
-      : payload.tables.filter((t) => t.id === activeTableId);
+  const isShowingAll = activeTableId === ALL_TABLES_ID;
+  const selectedTable = !isShowingAll ? payload.tables.find((t) => t.id === activeTableId) ?? payload.tables[0] : null;
+  const primaryTable = payload.tables[0];
+  const secondaryTables = payload.tables.slice(1);
 
   return (
-    <section aria-label="结构化矩阵表单" className="grid gap-4">
-      {payload.summary_metrics.length > 0 && (
-        <div
-          aria-label="摘要指标"
-          className="border border-border border-t-2 border-t-brand-navy bg-surface-sunken px-4 py-3"
-        >
-          <dl
-            className={cn(
-              "grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2",
-              payload.summary_metrics.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3",
-            )}
-          >
-            {payload.summary_metrics.map((metric) => (
-              <div key={metric.label} className="grid gap-0.5">
-                <dt className="caption text-ink-muted">{metric.label}</dt>
-                <dd className="flex flex-wrap items-baseline gap-1 tabular-nums">
-                  <span className="title-nav text-brand-navy">{metric.value}</span>
-                  {metric.unit && <span className="body-sm text-ink-muted">{metric.unit}</span>}
-                </dd>
-                {metric.note && <dd className="caption text-ink-muted tabular-nums">{metric.note}</dd>}
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-
+    <div aria-label="统计对照表" className="grid gap-7">
       {hasMultipleTables && (
         <div
           role="tablist"
-          aria-label="切换数据子表"
-          className="flex flex-wrap items-center gap-1.5"
+          aria-label="切换对照附表"
+          className="flex flex-wrap items-center gap-6 border-b border-border"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={activeTableId === ALL_TABLES_ID}
+            aria-selected={isShowingAll}
             onClick={() => setActiveTableId(ALL_TABLES_ID)}
             className={cn(
-              "inline-flex h-8 cursor-pointer items-center rounded-sm border px-3 body-sm tabular-nums transition-colors duration-150 focus-ring",
-              activeTableId === ALL_TABLES_ID
-                ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                : "border-border-strong bg-surface text-ink hover:bg-info-bg hover:text-brand-navy",
+              "-mb-px cursor-pointer border-b-2 pb-2.5 body-sm transition-colors focus-ring",
+              isShowingAll
+                ? "border-brand-navy font-semibold text-brand-navy"
+                : "border-transparent text-ink-muted hover:text-brand-navy",
             )}
           >
-            全部表单（{payload.tables.length}）
+            全部（{payload.tables.length}）
           </button>
-          {payload.tables.map((table) => {
-            const active = activeTableId === table.id;
+          {payload.tables.map((t) => {
+            const selected = activeTableId === t.id;
             return (
               <button
-                key={table.id}
+                key={t.id}
                 type="button"
                 role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTableId(table.id)}
+                aria-selected={selected}
+                onClick={() => setActiveTableId(t.id)}
                 className={cn(
-                  "inline-flex h-8 cursor-pointer items-center rounded-sm border px-3 body-sm transition-colors duration-150 focus-ring",
-                  active
-                    ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                    : "border-border-strong bg-surface text-ink hover:bg-info-bg hover:text-brand-navy",
+                  "-mb-px cursor-pointer border-b-2 pb-2.5 body-sm transition-colors focus-ring",
+                  selected
+                    ? "border-brand-navy font-semibold text-brand-navy"
+                    : "border-transparent text-ink-muted hover:text-brand-navy",
                 )}
               >
-                {table.title}
+                {getShortTabLabel(t)}
               </button>
             );
           })}
         </div>
       )}
 
-      <div className="grid gap-4">
-        {visibleTables.map((block) => (
-          <MatrixBlockCard key={block.id} statistic={statistic} block={block} />
-        ))}
-      </div>
-    </section>
+      {isShowingAll ? (
+        <div className="grid gap-9">
+          {primaryTable && <MatrixBlock block={primaryTable} />}
+          {secondaryTables.length > 0 && (
+            <div className={cn("grid gap-8", secondaryTables.length >= 2 && "lg:grid-cols-2")}>
+              {secondaryTables.map((block) => (
+                <MatrixBlock key={block.id} block={block} />
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        selectedTable && <MatrixBlock block={selectedTable} constrained={selectedTable.columns.length <= 4} />
+      )}
+    </div>
   );
 }
