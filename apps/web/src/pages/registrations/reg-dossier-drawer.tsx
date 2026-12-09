@@ -39,7 +39,8 @@ function stageDotClass(stage: RegReviewStage): string {
 }
 
 export type RegDossierDrawerProps = {
-  item: RegSpecialReviewListItem;
+  reviewId: string;
+  item: RegSpecialReviewListItem | null;
   seedFallbackDetail: RegSpecialReviewDetail | null;
   currentIndex: number;
   totalCount: number;
@@ -51,10 +52,12 @@ export type RegDossierDrawerProps = {
 /**
  * 右侧非阻塞「审评档案抽屉」（复刻 GOV.UK Summary List + IBM Carbon Side Panel + 医药魔方/Insight）：
  * - 仅在挂载时按需请求当前唯一 1 条记录详情，彻底杜绝列表 N+1 并发风暴；
+ * - 支持跨页深链（item 为空时直接按 reviewId 独立拉取详情并展示完整档案）；
  * - 支持键盘 ↑ / ↓ 连续步进翻阅与 Escape 关闭，不丢失主表滚动位置；
  * - 彻底隐藏工程 SHA-256 哈希串（仅静默留存导出底稿），全量翻译为自然政务表述。
  */
 export function RegDossierDrawer({
+  reviewId,
   item,
   seedFallbackDetail,
   currentIndex,
@@ -63,13 +66,14 @@ export function RegDossierDrawer({
   onNext,
   onClose,
 }: RegDossierDrawerProps) {
-  const detailQuery = useRegSpecialReviewDetail(item.id, true);
+  const detailQuery = useRegSpecialReviewDetail(reviewId, true);
   const detail = detailQuery.data ?? seedFallbackDetail;
+  const resolvedItem = detail?.item ?? item;
   const [copiedRegNo, setCopiedRegNo] = useState(false);
 
   useEffect(() => {
     setCopiedRegNo(false);
-  }, [item.id]);
+  }, [reviewId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -94,9 +98,9 @@ export function RegDossierDrawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [currentIndex, totalCount, onPrev, onNext, onClose]);
 
-  const stageLabel = formatRegStageName(item.review_stage);
-  const channelLabel = formatRegChannelName(item.channel_type);
-  const isRegular = item.channel_type === "regular";
+  const stageLabel = resolvedItem ? formatRegStageName(resolvedItem.review_stage) : null;
+  const channelLabel = resolvedItem ? formatRegChannelName(resolvedItem.channel_type) : null;
+  const isRegular = resolvedItem?.channel_type === "regular";
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < totalCount - 1;
 
@@ -126,32 +130,49 @@ export function RegDossierDrawer({
       <aside
         role="dialog"
         aria-modal="false"
-        aria-label={`${item.product_name} 审评档案`}
+        aria-label={`${resolvedItem?.product_name ?? reviewId} 审评档案`}
         data-testid="reg-dossier-drawer"
         className="fixed inset-y-0 right-0 z-(--z-modal) flex w-full max-w-xl flex-col border-l-2 border-l-brand-navy bg-surface shadow-modal"
       >
         {/* 抽屉头部：眉标 + 产品全称 + 上一条/下一条/关闭 */}
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-surface-sunken px-5 py-4">
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-2 caption tabular-nums text-ink-muted">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                <span aria-hidden="true" className={cn("inline-block size-2 shrink-0", stageDotClass(item.review_stage))} />
-                <span>{stageLabel}</span>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-semibold text-brand-navy">{channelLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>{item.product_category}</span>
-              {currentIndex >= 0 && totalCount > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    第 {currentIndex + 1} / {totalCount} 条
+            {resolvedItem ? (
+              <>
+                <p className="flex flex-wrap items-center gap-2 caption tabular-nums text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <span
+                      aria-hidden="true"
+                      className={cn("inline-block size-2 shrink-0", stageDotClass(resolvedItem.review_stage))}
+                    />
+                    <span>{stageLabel}</span>
                   </span>
-                </>
-              )}
-            </p>
-            <h3 className="mt-1 title-sub text-ink">{item.product_name}</h3>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-semibold text-brand-navy">{channelLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{resolvedItem.product_category}</span>
+                  {currentIndex >= 0 && totalCount > 0 ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        第 {currentIndex + 1} / {totalCount} 条
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>深链定位</span>
+                    </>
+                  )}
+                </p>
+                <h3 className="mt-1 title-sub text-ink">{resolvedItem.product_name}</h3>
+              </>
+            ) : (
+              <>
+                <p className="caption text-ink-muted">审评档案深链定位</p>
+                <h3 className="mt-1 title-sub text-ink">{reviewId}</h3>
+              </>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -192,7 +213,7 @@ export function RegDossierDrawer({
 
         {/* 抽屉主体：GOV.UK Summary List 键值对 + 核心亮点 + 官方原件 + 审评报告 + 关联唯一标识 */}
         <div
-          data-testid={`special-review-detail-${item.id}`}
+          data-testid={`special-review-detail-${reviewId}`}
           className="grid flex-1 content-start gap-5 overflow-y-auto px-5 py-5"
         >
           {detailQuery.isError && !detail ? (

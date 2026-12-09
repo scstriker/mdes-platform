@@ -391,6 +391,34 @@ describe("TDD Seam 1 · Slice 3: validateUdiPayload 最小字段 UDI-DI 校验",
       expect(fields.has("source_url")).toBe(true);
     }
   });
+
+  it("严格校验 UDI source_url 为官方 NMPA UDID 详情页（https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=...）", () => {
+    const valid = validateUdiPayload(validJupiterUdi);
+    expect(valid.ok).toBe(true);
+
+    const invalidUrls = [
+      "https://example.com/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
+      "https://fake.udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
+      "https://udi.nmpa.gov.cn/",
+      "https://udi.nmpa.gov.cn/index.html?deviceRecordKey=0697157683033620220902011300928",
+      "https://udi.nmpa.gov.cn/showDetailCX.html",
+      "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=",
+      "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=%20%20",
+      "http://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
+      "https://udi.nmpa.gov.cn:8443/showDetailCX.html?deviceRecordKey=0697157683033620220902011300928",
+    ];
+
+    for (const url of invalidUrls) {
+      const res = validateUdiPayload({
+        ...validJupiterUdi,
+        source_url: url,
+      });
+      expect(res.ok, `expected invalid UDI source_url to be rejected: ${url}`).toBe(false);
+      if (!res.ok) {
+        expect(res.errors.some((e) => e.field === "source_url")).toBe(true);
+      }
+    }
+  });
 });
 
 describe("TDD Seam 1 · Slice 4: computeReviewStageStats 严格分阶段聚合统计", () => {

@@ -140,6 +140,7 @@ function mergeChannelSummaries(summaries: readonly RegChannelSummary[]): RegChan
 
 const CN_NUMERALS = ["一", "二", "三", "四", "五", "六"] as const;
 const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
+export const DEFAULT_SPECIAL_PAGE_SIZE = 20;
 
 const SEED_DOC_MAP = new Map<string, RegSourceDocument>(
   REG_SEED_SOURCE_DOCS.map((d) => [d.doc_id, d]),
@@ -170,6 +171,7 @@ const SPECIAL_QUERY_PARSERS = {
   approval_year: parseAsString.withDefault(""),
   has_review_report: parseAsString.withDefault(""),
   id: parseAsString.withDefault(""),
+  page: parseAsString.withDefault(""),
 };
 
 function buildSeedReviewListItems(params: {
@@ -277,6 +279,13 @@ function parseOptionalYear(raw: string): number | undefined {
   return Number(trimmed);
 }
 
+function parsePositivePage(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return 1;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 function stageDotClass(stage: RegReviewStage): string {
   switch (stage) {
     case "approved":
@@ -337,12 +346,14 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
     approval_year: approvalYearParam,
     has_review_report: hasReportParam,
     id: focusedId,
+    page: pageParam,
   } = params;
 
   const [facetDim, setFacetDim] = useState<RegStatGroupDimension>("category");
   const [drawerOverrideId, setDrawerOverrideId] = useState<string | null | undefined>(undefined);
-  const [pageSize, setPageSize] = useState<number>(20);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_SPECIAL_PAGE_SIZE);
+  const currentPage = parsePositivePage(pageParam);
+  const currentOffset = (currentPage - 1) * pageSize;
 
   // 中文输入法（IME）防闪空护栏：localQuery 与 URL 参数分离，组合态期间不发请求
   const [localQuery, setLocalQuery] = useState<string>(q);
@@ -373,8 +384,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
         debounceTimerRef.current = null;
       }
       const trimmed = nextRaw.trim();
-      setCurrentPage(1);
-      void setParams({ q: trimmed ? nextRaw : null });
+      void setParams({ q: trimmed ? nextRaw : null, page: null });
     },
     [setParams],
   );
@@ -385,14 +395,12 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       if (isComposingRef.current || nativeIsComposing) return;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       if (!nextValue.trim()) {
-        setCurrentPage(1);
-        void setParams({ q: null });
+        void setParams({ q: null, page: null });
         return;
       }
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
-        setCurrentPage(1);
-        void setParams({ q: nextValue });
+        void setParams({ q: nextValue, page: null });
       }, 180);
     },
     [setParams],
@@ -449,7 +457,8 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
     q.trim() || stageFilter || categoryParam || regionParam || applyYearFilter || approvalYearFilter || hasReportOnly,
   );
 
-  const filteredSpecialQuery = useRegSpecialReviews(
+  // 真实服务端 total + limit/offset 分页查询（突破 100/200 行上限）
+  const listSpecialQuery = useRegSpecialReviews(
     {
       channel: apiChannelParam,
       stage: stageFilter,
@@ -459,16 +468,16 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       approval_year: approvalYearFilter,
       has_review_report: hasReportOnly ? true : undefined,
       q: q.trim() || undefined,
-      limit: 200,
+      limit: pageSize,
+      offset: currentOffset,
     },
-    hasSpecialQueryFilter,
+    true,
   );
 
-  const activeSpecialQuery = hasSpecialQueryFilter ? filteredSpecialQuery : channelAllQuery;
+  const activeSpecialQuery = listSpecialQuery;
 
-  const specialItems = useMemo<RegSpecialReviewListItem[]>(() => {
-    if (!hasSpecialQueryFilter) return allChannelItems;
-    if (filteredSpecialQuery.data) return filteredSpecialQuery.data.items;
+  const seedSpecialMatches = useMemo<RegSpecialReviewListItem[]>(() => {
+    if (listSpecialQuery.data) return [];
     return buildSeedReviewListItems({
       channel: activeChannel,
       stage: stageFilter,
@@ -480,9 +489,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       q: q.trim() || undefined,
     });
   }, [
-    hasSpecialQueryFilter,
-    allChannelItems,
-    filteredSpecialQuery.data,
+    listSpecialQuery.data,
     activeChannel,
     stageFilter,
     categoryParam,
@@ -492,6 +499,15 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
     hasReportOnly,
     q,
   ]);
+
+  const specialItems = useMemo<RegSpecialReviewListItem[]>(() => {
+    if (listSpecialQuery.data) return listSpecialQuery.data.items;
+    return seedSpecialMatches.slice(currentOffset, currentOffset + pageSize);
+  }, [listSpecialQuery.data, seedSpecialMatches, currentOffset, pageSize]);
+
+  const specialTotal = listSpecialQuery.data?.total ?? seedSpecialMatches.length;
+  const totalPages = Math.max(1, Math.ceil(specialTotal / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
 
   const scopeNotice = activeSpecialQuery.data?.scope_notice ?? summary.scope_notice ?? REG_SCOPE_NOTICE;
 
@@ -505,12 +521,11 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
     [activeChannel, allChannelItems],
   );
 
-  // 当前抽屉选中条：优先本地交互覆写，否则跟随 URL ?id= 深链（仅匹配当前通道实有项）
+  // 当前抽屉选中条：优先本地交互覆写，否则跟随 URL ?id= 深链（支持跨页记录独立按需加载）
   const activeDrawerId = useMemo<string | null>(() => {
     if (drawerOverrideId !== undefined) return drawerOverrideId;
-    if (focusedId && specialItems.some((it) => it.id === focusedId)) return focusedId;
-    return null;
-  }, [drawerOverrideId, focusedId, specialItems]);
+    return focusedId || null;
+  }, [drawerOverrideId, focusedId]);
 
   const activeDrawerIndex = useMemo(
     () => (activeDrawerId ? specialItems.findIndex((it) => it.id === activeDrawerId) : -1),
@@ -518,8 +533,8 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
   );
   const activeDrawerItem = activeDrawerIndex >= 0 ? specialItems[activeDrawerIndex]! : null;
   const activeDrawerSeedFallback = useMemo(
-    () => (activeDrawerItem ? buildSeedReviewDetail(activeDrawerItem.id) : null),
-    [activeDrawerItem],
+    () => (activeDrawerId ? buildSeedReviewDetail(activeDrawerId) : null),
+    [activeDrawerId],
   );
 
   const hasFilters = Boolean(
@@ -533,18 +548,13 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       focusedId,
   );
 
-  // 分页（超过 10 条提供 10 / 20 / 50，默认 20 条）
-  const totalPages = Math.max(1, Math.ceil(specialItems.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const pagedSpecialItems = useMemo(() => {
-    if (specialItems.length <= pageSize) return specialItems;
-    const start = (safePage - 1) * pageSize;
-    return specialItems.slice(start, start + pageSize);
-  }, [specialItems, pageSize, safePage]);
+  function goToPage(nextPage: number) {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    void setParams({ page: clamped <= 1 ? null : String(clamped) });
+  }
 
   function selectChannel(next: RegChannelFilter) {
     setDrawerOverrideId(null);
-    setCurrentPage(1);
     setLocalQuery("");
     void setParams({
       tab: next === "all" ? null : next,
@@ -558,6 +568,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       approval_year: null,
       has_review_report: null,
       id: null,
+      page: null,
     });
   }
 
@@ -571,7 +582,6 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
 
   function selectChannelStage(targetChannel: RegChannelType, targetStage: RegReviewStage) {
     setDrawerOverrideId(null);
-    setCurrentPage(1);
     if (targetChannel !== activeChannel) {
       setLocalQuery("");
       void setParams({
@@ -586,6 +596,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
         approval_year: null,
         has_review_report: null,
         id: null,
+        page: null,
       });
       return;
     }
@@ -595,12 +606,12 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       has_review_report: null,
       approval_year: nextStage && nextStage !== "approved" ? null : approvalYearParam || null,
       id: null,
+      page: null,
     });
   }
 
   function selectChannelReportOnly(targetChannel: RegChannelType) {
     setDrawerOverrideId(null);
-    setCurrentPage(1);
     if (targetChannel !== activeChannel) {
       setLocalQuery("");
       void setParams({
@@ -615,6 +626,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
         approval_year: null,
         has_review_report: "1",
         id: null,
+        page: null,
       });
       return;
     }
@@ -623,12 +635,12 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       has_review_report: nextReport,
       stage: null,
       id: null,
+      page: null,
     });
   }
 
   function resetFilters() {
     setDrawerOverrideId(null);
-    setCurrentPage(1);
     setLocalQuery("");
     const keepTab = !tabParam && activeChannel !== "all" && (channelParam || subkindParam) ? activeChannel : undefined;
     void setParams({
@@ -643,24 +655,23 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
       approval_year: null,
       has_review_report: null,
       id: null,
+      page: null,
     });
   }
 
   function selectFacetValue(value: string) {
-    setCurrentPage(1);
     setDrawerOverrideId(null);
     if (facetDim === "category") {
-      void setParams({ category: value || null, id: null });
+      void setParams({ category: value || null, id: null, page: null });
     } else {
-      void setParams({ region: value || null, id: null });
+      void setParams({ region: value || null, id: null, page: null });
     }
   }
 
   function switchFacetDimension(nextDim: RegStatGroupDimension) {
     if (nextDim === facetDim) return;
     setFacetDim(nextDim);
-    setCurrentPage(1);
-    void setParams({ category: null, region: null, id: null });
+    void setParams({ category: null, region: null, id: null, page: null });
   }
 
   const openOrToggleDrawer = useCallback(
@@ -830,7 +841,10 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           data-testid="btn-export-reg-items-csv"
                           onClick={() => {
                             setExportOpen(false);
-                            exportRegItemsCsv(activeChannelLabel, specialItems, scopeNotice, hasSpecialQueryFilter);
+                            const exportRows = !hasSpecialQueryFilter && allChannelItems.length >= specialItems.length
+                              ? allChannelItems
+                              : specialItems;
+                            exportRegItemsCsv(activeChannelLabel, exportRows, scopeNotice, hasSpecialQueryFilter);
                           }}
                           className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-info-bg focus-ring-inset"
                         >
@@ -843,8 +857,8 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                             <span className="block body-sm font-semibold text-ink">下载当前查询名录明细表</span>
                             <span className="mt-0.5 block caption text-ink-muted">
                               {hasSpecialQueryFilter
-                                ? `当前筛选注册审批名录，共 ${formatNumber(specialItems.length)} 条（UTF-8 CSV 表格）`
-                                : `当前「${activeChannelLabel}」注册审批名录，共 ${formatNumber(specialItems.length)} 条（UTF-8 CSV 表格）`}
+                                ? `当前筛选注册审批名录，共 ${formatNumber(specialTotal)} 条（UTF-8 CSV 表格）`
+                                : `当前「${activeChannelLabel}」注册审批名录，共 ${formatNumber(specialTotal)} 条（UTF-8 CSV 表格）`}
                             </span>
                           </span>
                         </button>
@@ -1238,12 +1252,12 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                         value={stageParam || ALL_VALUE}
                         onValueChange={(val) => {
                           const next = val === ALL_VALUE ? null : val;
-                          setCurrentPage(1);
                           setDrawerOverrideId(null);
                           void setParams({
                             stage: next,
                             approval_year: next && next !== "approved" ? null : approvalYearParam || null,
                             id: null,
+                            page: null,
                           });
                         }}
                       >
@@ -1268,9 +1282,8 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       <Select
                         value={applyYearParam || ALL_VALUE}
                         onValueChange={(val) => {
-                          setCurrentPage(1);
                           setDrawerOverrideId(null);
-                          void setParams({ apply_year: val === ALL_VALUE ? null : val, id: null });
+                          void setParams({ apply_year: val === ALL_VALUE ? null : val, id: null, page: null });
                         }}
                       >
                         <SelectTrigger size="sm" aria-label="申请或公示年度">
@@ -1293,9 +1306,8 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                     <Select
                       value={approvalYearParam || ALL_VALUE}
                       onValueChange={(val) => {
-                        setCurrentPage(1);
                         setDrawerOverrideId(null);
-                        void setParams({ approval_year: val === ALL_VALUE ? null : val, id: null });
+                        void setParams({ approval_year: val === ALL_VALUE ? null : val, id: null, page: null });
                       }}
                     >
                       <SelectTrigger size="sm" aria-label="获批年度">
@@ -1318,9 +1330,8 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       <Checkbox
                         checked={hasReportOnly}
                         onCheckedChange={(checked) => {
-                          setCurrentPage(1);
                           setDrawerOverrideId(null);
-                          void setParams({ has_review_report: checked === true ? "1" : null, id: null });
+                          void setParams({ has_review_report: checked === true ? "1" : null, id: null, page: null });
                         }}
                       />
                       <span>仅看附审评报告</span>
@@ -1332,7 +1343,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                   <span data-testid="reg-total-count">
                     共{" "}
                     <strong className="font-semibold tabular-nums text-ink">
-                      {formatNumber(specialItems.length)}
+                      {formatNumber(specialTotal)}
                     </strong>{" "}
                     条
                   </span>
@@ -1416,7 +1427,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
-                        {pagedSpecialItems.map((item) => {
+                        {specialItems.map((item) => {
                           const isSelected = activeDrawerId === item.id;
                           const isHighlighted = isSelected || focusedId === item.id;
                           const stageLabel = formatRegStageName(item.review_stage);
@@ -1515,55 +1526,66 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                     </table>
                   </div>
 
-                  {specialItems.length > 10 && (
-                    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-surface-sunken px-4 py-2.5 caption text-ink-muted">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>每页</span>
-                        {PAGE_SIZE_OPTIONS.map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() => {
-                              setPageSize(sz);
-                              setCurrentPage(1);
-                            }}
-                            className={cn(
-                              "inline-flex h-7 cursor-pointer items-center rounded-sm border px-2 caption tabular-nums focus-ring",
-                              pageSize === sz
-                                ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                                : "border-border-strong bg-surface text-ink hover:border-brand-navy",
-                            )}
-                          >
-                            {sz}
-                          </button>
-                        ))}
-                        <span>条</span>
+                  {(specialTotal > 10 || totalPages > 1) && (
+                    <nav
+                      aria-label="注册审批名录分页导航"
+                      data-testid="special-reviews-pagination"
+                      className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-sunken px-4 py-2.5 caption text-ink-muted"
+                    >
+                      <span className="tabular-nums">
+                        第 {formatNumber(safePage)} / {formatNumber(totalPages)} 页 · 共{" "}
+                        {formatNumber(specialTotal)} 条
                       </span>
 
-                      {totalPages > 1 && (
-                        <span className="inline-flex items-center gap-1.5 tabular-nums">
-                          <button
-                            type="button"
-                            disabled={safePage <= 1}
-                            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                            className="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border-strong bg-surface px-2 caption text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            上一页
-                          </button>
-                          <span>
-                            {safePage} / {totalPages}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={safePage >= totalPages}
-                            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                            className="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border-strong bg-surface px-2 caption text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            下一页
-                          </button>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>每页</span>
+                          {PAGE_SIZE_OPTIONS.map((sz) => (
+                            <button
+                              key={sz}
+                              type="button"
+                              onClick={() => {
+                                setPageSize(sz);
+                                void setParams({ page: null });
+                              }}
+                              className={cn(
+                                "inline-flex h-7 cursor-pointer items-center rounded-sm border px-2 caption tabular-nums focus-ring",
+                                pageSize === sz
+                                  ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
+                                  : "border-border-strong bg-surface text-ink hover:border-brand-navy",
+                              )}
+                            >
+                              {sz}
+                            </button>
+                          ))}
+                          <span>条</span>
                         </span>
-                      )}
-                    </div>
+
+                        {totalPages > 1 && (
+                          <span className="inline-flex items-center gap-1.5 tabular-nums">
+                            <button
+                              type="button"
+                              disabled={safePage <= 1}
+                              onClick={() => goToPage(safePage - 1)}
+                              className="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border-strong bg-surface px-2 caption text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              上一页
+                            </button>
+                            <span>
+                              {safePage} / {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safePage >= totalPages}
+                              onClick={() => goToPage(safePage + 1)}
+                              className="inline-flex h-7 cursor-pointer items-center rounded-sm border border-border-strong bg-surface px-2 caption text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              下一页
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </nav>
                   )}
                 </>
               )}
@@ -1690,9 +1712,10 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
         </div>
       </section>
 
-      {/* 右侧非阻塞审评档案抽屉（按需挂载，防 N+1） */}
-      {activeDrawerItem && (
+      {/* 右侧非阻塞审评档案抽屉（按需挂载，防 N+1；支持跨页 ?id= 独立拉取） */}
+      {activeDrawerId && (
         <RegDossierDrawer
+          reviewId={activeDrawerId}
           item={activeDrawerItem}
           seedFallbackDetail={activeDrawerSeedFallback}
           currentIndex={activeDrawerIndex}

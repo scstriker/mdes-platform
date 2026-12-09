@@ -41,10 +41,21 @@ export interface RegBundleInput {
   udi_items?: readonly RegUdiItem[];
 }
 
+export interface RegFtsDocText {
+  title?: string | null;
+  excerpt_text?: string | null;
+}
+
+export interface RegReviewFtsDocs {
+  primaryDoc?: RegFtsDocText | null;
+  reviewReportDoc?: RegFtsDocText | null;
+}
+
 export interface UpsertRegBundleOptions {
   batchId?: string | null;
   chunkSize?: number;
   leadingStatements?: readonly D1PreparedStatement[];
+  docLookup?: ReadonlyMap<string, RegFtsDocText>;
 }
 
 export function formatStageLabel(stage: RegReviewStage): string {
@@ -152,7 +163,20 @@ export function buildRegFtsMatchExpression(rawQ: string): string | null {
   return segments.slice(0, 12).map(buildRegTokenFtsClause).join(" AND ");
 }
 
-export function buildRegReviewFtsEntry(review: RegSpecialReview): RegFtsEntry {
+export function buildRegReviewFtsEntry(
+  review: RegSpecialReview,
+  docs?: RegReviewFtsDocs | ReadonlyMap<string, RegFtsDocText>,
+): RegFtsEntry {
+  const isMap = docs instanceof Map;
+  const primaryDoc = isMap
+    ? docs.get(review.primary_doc_id)
+    : (docs as RegReviewFtsDocs | undefined)?.primaryDoc;
+  const reviewReportDoc = isMap
+    ? review.review_report_doc_id
+      ? docs.get(review.review_report_doc_id)
+      : undefined
+    : (docs as RegReviewFtsDocs | undefined)?.reviewReportDoc;
+
   const codeText = [review.reg_no, review.acceptance_or_batch_no].filter(Boolean).join(" ");
   return {
     entry_id: review.id,
@@ -178,6 +202,10 @@ export function buildRegReviewFtsEntry(review: RegSpecialReview): RegFtsEntry {
         review.region,
         review.reason_or_highlight,
         formatStageLabel(review.review_stage),
+        primaryDoc?.title,
+        primaryDoc?.excerpt_text,
+        reviewReportDoc?.title,
+        reviewReportDoc?.excerpt_text,
       ],
     ),
   };
@@ -230,12 +258,16 @@ function chunkArray<T>(items: readonly T[], size: number): T[][] {
 export function buildUpsertRegBundleStatements(
   db: D1Database,
   bundle: RegBundleInput,
-  opts: { batchId?: string | null; chunkSize?: number } = {},
+  opts: { batchId?: string | null; chunkSize?: number; docLookup?: ReadonlyMap<string, RegFtsDocText> } = {},
 ): D1PreparedStatement[] {
   const chunkSize = opts.chunkSize ?? DEFAULT_ROW_CHUNK;
   const stmts: D1PreparedStatement[] = [];
 
   const sourceDocs = bundle.source_docs ?? [];
+  const effectiveDocLookup = new Map<string, RegFtsDocText>(opts.docLookup ?? []);
+  for (const doc of sourceDocs) {
+    effectiveDocLookup.set(doc.doc_id, { title: doc.title, excerpt_text: doc.excerpt_text ?? "" });
+  }
   for (const chunk of chunkArray(sourceDocs, chunkSize)) {
     const payload = chunk.map((doc) => ({
       doc_id: doc.doc_id,
@@ -319,7 +351,7 @@ export function buildUpsertRegBundleStatements(
       batch_id: opts.batchId !== undefined ? opts.batchId : (r.batch_id ?? null),
       updated_at: r.updated_at,
     }));
-    const ftsEntries = chunk.map(buildRegReviewFtsEntry);
+    const ftsEntries = chunk.map((r) => buildRegReviewFtsEntry(r, effectiveDocLookup));
 
     stmts.push(
       db
@@ -519,6 +551,47 @@ export async function upsertRegBundle(
   }
 }
 
+export function buildRefreshRegFtsStatements(
+  db: D1Database,
+  kind: "reviews" | "udi",
+  entries: readonly RegFtsEntry[],
+  chunkSize = DEFAULT_ROW_CHUNK,
+): D1PreparedStatement[] {
+  const stmts: D1PreparedStatement[] = [];
+  const kindFilter =
+    kind === "reviews" ? "entry_kind IN ('innovation', 'priority', 'regular')" : "entry_kind = 'udi'";
+  for (const chunk of chunkArray(entries, chunkSize)) {
+    stmts.push(
+      db
+        .prepare(
+          `DELETE FROM reg_search_fts
+           WHERE ${kindFilter}
+             AND entry_id IN (SELECT value FROM json_each(?1))`,
+        )
+        .bind(JSON.stringify(chunk.map((e) => e.entry_id))),
+      db
+        .prepare(
+          `INSERT INTO reg_search_fts (
+             entry_id, entry_kind, href, title, code, applicant, category, region, tokens
+           )
+           SELECT
+             json_extract(value, '$.entry_id'),
+             json_extract(value, '$.entry_kind'),
+             json_extract(value, '$.href'),
+             json_extract(value, '$.title'),
+             json_extract(value, '$.code'),
+             json_extract(value, '$.applicant'),
+             json_extract(value, '$.category'),
+             json_extract(value, '$.region'),
+             json_extract(value, '$.tokens')
+           FROM json_each(?1)`,
+        )
+        .bind(JSON.stringify(chunk)),
+    );
+  }
+  return stmts;
+}
+
 export async function seedRegData(db: D1Database): Promise<void> {
   await upsertRegBundle(db, {
     source_docs: REG_SEED_SOURCE_DOCS,
@@ -527,11 +600,250 @@ export async function seedRegData(db: D1Database): Promise<void> {
   });
 }
 
+/**
+ * 非破坏性冷启动补种：
+ * 1. 仅对缺失的种子行执行 ON CONFLICT(...) DO NOTHING，绝不覆盖管理员/导入修订字段或清空 batch_id；
+ * 2. 针对缺失 FTS 条目的业务行，一律从 D1 现存实际行（关联现存原件）重建 reg_search_fts，绝不用静态种子覆盖。
+ */
+export async function backfillMissingRegSeedData(db: D1Database): Promise<void> {
+  const insertStmts: D1PreparedStatement[] = [];
+
+  for (const chunk of chunkArray(REG_SEED_SOURCE_DOCS, DEFAULT_ROW_CHUNK)) {
+    const payload = chunk.map((doc) => ({
+      doc_id: doc.doc_id,
+      doc_type: doc.doc_type,
+      title: doc.title,
+      source_org: doc.source_org,
+      source_url: doc.source_url,
+      source_sha256: doc.source_sha256,
+      published_date: doc.published_date ?? null,
+      page_count: doc.page_count ?? null,
+      excerpt_page: doc.excerpt_page ?? null,
+      excerpt_text: doc.excerpt_text ?? "",
+      parsed_json: JSON.stringify(doc.parsed_json ?? {}),
+      parser_version: doc.parser_version ?? "v1",
+      fetched_at: doc.fetched_at,
+    }));
+    insertStmts.push(
+      db
+        .prepare(
+          `INSERT INTO reg_source_document (
+             doc_id, doc_type, title, source_org, source_url, source_sha256,
+             published_date, page_count, excerpt_page, excerpt_text,
+             parsed_json, parser_version, fetched_at
+           )
+           SELECT
+             json_extract(value, '$.doc_id'),
+             json_extract(value, '$.doc_type'),
+             json_extract(value, '$.title'),
+             json_extract(value, '$.source_org'),
+             json_extract(value, '$.source_url'),
+             json_extract(value, '$.source_sha256'),
+             json_extract(value, '$.published_date'),
+             CAST(json_extract(value, '$.page_count') AS INTEGER),
+             json_extract(value, '$.excerpt_page'),
+             json_extract(value, '$.excerpt_text'),
+             json_extract(value, '$.parsed_json'),
+             json_extract(value, '$.parser_version'),
+             json_extract(value, '$.fetched_at')
+           FROM json_each(?1)
+           WHERE 1 = 1
+           ON CONFLICT(doc_id) DO NOTHING`,
+        )
+        .bind(JSON.stringify(payload)),
+    );
+  }
+
+  for (const chunk of chunkArray(REG_SEED_SPECIAL_REVIEWS, DEFAULT_ROW_CHUNK)) {
+    const payload = chunk.map((r) => ({
+      id: r.id,
+      channel_type: r.channel_type,
+      v3_seq: r.v3_seq,
+      indicator_id: r.indicator_id,
+      acceptance_or_batch_no: r.acceptance_or_batch_no,
+      product_name: r.product_name,
+      product_category: r.product_category,
+      applicant_name: r.applicant_name,
+      enterprise_slug: r.enterprise_slug ?? null,
+      region: r.region ?? "",
+      apply_year: r.apply_year,
+      apply_or_publicity_date: r.apply_or_publicity_date,
+      review_stage: r.review_stage,
+      approval_year: r.review_stage === "approved" ? r.approval_year : null,
+      approval_date: r.review_stage === "approved" ? r.approval_date : null,
+      reg_no: r.reg_no ?? null,
+      reason_or_highlight: r.reason_or_highlight ?? "",
+      primary_doc_id: r.primary_doc_id,
+      review_report_doc_id: r.review_report_doc_id ?? null,
+      batch_id: r.batch_id ?? null,
+      updated_at: r.updated_at,
+    }));
+    insertStmts.push(
+      db
+        .prepare(
+          `INSERT INTO reg_special_review (
+             id, channel_type, v3_seq, indicator_id, acceptance_or_batch_no,
+             product_name, product_category, applicant_name, enterprise_slug, region,
+             apply_year, apply_or_publicity_date, review_stage, approval_year, approval_date,
+             reg_no, reason_or_highlight, primary_doc_id, review_report_doc_id, batch_id, updated_at
+           )
+           SELECT
+             json_extract(value, '$.id'),
+             json_extract(value, '$.channel_type'),
+             json_extract(value, '$.v3_seq'),
+             json_extract(value, '$.indicator_id'),
+             json_extract(value, '$.acceptance_or_batch_no'),
+             json_extract(value, '$.product_name'),
+             json_extract(value, '$.product_category'),
+             json_extract(value, '$.applicant_name'),
+             json_extract(value, '$.enterprise_slug'),
+             json_extract(value, '$.region'),
+             CAST(json_extract(value, '$.apply_year') AS INTEGER),
+             json_extract(value, '$.apply_or_publicity_date'),
+             json_extract(value, '$.review_stage'),
+             CAST(json_extract(value, '$.approval_year') AS INTEGER),
+             json_extract(value, '$.approval_date'),
+             json_extract(value, '$.reg_no'),
+             json_extract(value, '$.reason_or_highlight'),
+             json_extract(value, '$.primary_doc_id'),
+             json_extract(value, '$.review_report_doc_id'),
+             json_extract(value, '$.batch_id'),
+             json_extract(value, '$.updated_at')
+           FROM json_each(?1)
+           WHERE 1 = 1
+           ON CONFLICT(id) DO NOTHING`,
+        )
+        .bind(JSON.stringify(payload)),
+    );
+  }
+
+  for (const chunk of chunkArray(REG_SEED_MRI_UDI, DEFAULT_ROW_CHUNK)) {
+    const payload = chunk.map((u) => ({
+      udi_di: u.udi_di,
+      issuing_agency: u.issuing_agency,
+      reg_no: u.reg_no,
+      product_name: u.product_name,
+      model_spec: u.model_spec,
+      package_level: u.package_level,
+      enterprise_name: u.enterprise_name,
+      enterprise_slug: u.enterprise_slug ?? null,
+      model_slug: u.model_slug ?? null,
+      category_code: u.category_code,
+      category_label: u.category_label,
+      publish_date: u.publish_date ?? null,
+      source_url: u.source_url,
+      batch_id: u.batch_id ?? null,
+      updated_at: u.updated_at,
+    }));
+    insertStmts.push(
+      db
+        .prepare(
+          `INSERT INTO reg_udi_item (
+             udi_di, issuing_agency, reg_no, product_name, model_spec, package_level,
+             enterprise_name, enterprise_slug, model_slug, category_code, category_label,
+             publish_date, source_url, batch_id, updated_at
+           )
+           SELECT
+             json_extract(value, '$.udi_di'),
+             json_extract(value, '$.issuing_agency'),
+             json_extract(value, '$.reg_no'),
+             json_extract(value, '$.product_name'),
+             json_extract(value, '$.model_spec'),
+             json_extract(value, '$.package_level'),
+             json_extract(value, '$.enterprise_name'),
+             json_extract(value, '$.enterprise_slug'),
+             json_extract(value, '$.model_slug'),
+             json_extract(value, '$.category_code'),
+             json_extract(value, '$.category_label'),
+             json_extract(value, '$.publish_date'),
+             json_extract(value, '$.source_url'),
+             json_extract(value, '$.batch_id'),
+             json_extract(value, '$.updated_at')
+           FROM json_each(?1)
+           WHERE 1 = 1
+           ON CONFLICT(udi_di) DO NOTHING`,
+        )
+        .bind(JSON.stringify(payload)),
+    );
+  }
+
+  for (let i = 0; i < insertStmts.length; i += BATCH_STMT_CHUNK) {
+    await db.batch(insertStmts.slice(i, i + BATCH_STMT_CHUNK));
+  }
+
+  // 读取 D1 中缺失 FTS 条目的实际现存行并仅补齐缺失条目
+  const [missingReviewsRes, missingUdiRes] = await db.batch<Record<string, unknown>>([
+    db.prepare(
+      `SELECT r.id, r.channel_type, r.v3_seq, r.indicator_id, r.acceptance_or_batch_no,
+              r.product_name, r.product_category, r.applicant_name, r.enterprise_slug, r.region,
+              r.apply_year, r.apply_or_publicity_date, r.review_stage, r.approval_year, r.approval_date,
+              r.reg_no, r.reason_or_highlight, r.primary_doc_id, r.review_report_doc_id, r.batch_id, r.updated_at,
+              p.title AS p_title, p.excerpt_text AS p_excerpt_text,
+              rr.title AS rr_title, rr.excerpt_text AS rr_excerpt_text
+       FROM reg_special_review r
+       LEFT JOIN reg_source_document p ON p.doc_id = r.primary_doc_id
+       LEFT JOIN reg_source_document rr ON rr.doc_id = r.review_report_doc_id
+       WHERE r.id NOT IN (
+         SELECT entry_id FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority', 'regular')
+       )`,
+    ),
+    db.prepare(
+      `SELECT u.udi_di, u.issuing_agency, u.reg_no, u.product_name, u.model_spec, u.package_level,
+              u.enterprise_name, u.enterprise_slug, u.model_slug, u.category_code, u.category_label,
+              u.publish_date, u.source_url, u.batch_id, u.updated_at
+       FROM reg_udi_item u
+       WHERE u.udi_di NOT IN (
+         SELECT entry_id FROM reg_search_fts WHERE entry_kind = 'udi'
+       )`,
+    ),
+  ]);
+
+  const missingReviewRows = missingReviewsRes.results as unknown as Array<
+    RegSpecialReviewRow & {
+      p_title: string | null;
+      p_excerpt_text: string | null;
+      rr_title: string | null;
+      rr_excerpt_text: string | null;
+    }
+  >;
+  const missingUdiRows = missingUdiRes.results as unknown as RegUdiRow[];
+
+  const reviewFtsEntries = missingReviewRows.map((row) =>
+    buildRegReviewFtsEntry(mapSpecialReviewRow(row), {
+      primaryDoc:
+        row.p_title !== null || row.p_excerpt_text !== null
+          ? { title: row.p_title, excerpt_text: row.p_excerpt_text }
+          : null,
+      reviewReportDoc:
+        row.rr_title !== null || row.rr_excerpt_text !== null
+          ? { title: row.rr_title, excerpt_text: row.rr_excerpt_text }
+          : null,
+    }),
+  );
+  const udiFtsEntries = missingUdiRows.map((row) => buildRegUdiFtsEntry(mapUdiItemRow(row)));
+
+  const ftsStmts: D1PreparedStatement[] = [
+    ...buildRefreshRegFtsStatements(db, "reviews", reviewFtsEntries),
+    ...buildRefreshRegFtsStatements(db, "udi", udiFtsEntries),
+  ];
+
+  for (let i = 0; i < ftsStmts.length; i += BATCH_STMT_CHUNK) {
+    await db.batch(ftsStmts.slice(i, i + BATCH_STMT_CHUNK));
+  }
+}
+
 const seededRegDbs = new WeakMap<object, Promise<void>>();
+
+/** 测试辅助：清除指定 D1 绑定的冷启动自举缓存，模拟全新 Worker 实例冷启动。 */
+export function resetRegSeedCache(db: D1Database): void {
+  if (db && typeof db === "object") {
+    seededRegDbs.delete(db as unknown as object);
+  }
+}
 
 /**
  * 首读幂等自举守卫（复刻 v2-store.ts 范式）：
- * 按 D1 实例缓存 Promise，失败时自动清除允许重试；探测标准种子是否完整，缺项或 FTS 缺失时自动补种。
+ * 按 D1 实例缓存 Promise，失败时自动清除允许重试；探测标准种子或 FTS 缺失时以非破坏方式补种，绝不覆盖现存修订行。
  */
 export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
   if (!db || typeof db !== "object") {
@@ -544,7 +856,6 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
       const expectedDocIds = REG_SEED_SOURCE_DOCS.map((d) => d.doc_id);
       const expectedReviewIds = REG_SEED_SPECIAL_REVIEWS.map((r) => r.id);
       const expectedUdiIds = REG_SEED_MRI_UDI.map((u) => u.udi_di);
-      const expectedFtsMin = expectedReviewIds.length + expectedUdiIds.length;
 
       const probe = await db
         .prepare(
@@ -552,7 +863,10 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
              (SELECT COUNT(*) FROM json_each(?1) j LEFT JOIN reg_source_document d ON d.doc_id = j.value WHERE d.doc_id IS NULL) AS missing_docs,
              (SELECT COUNT(*) FROM json_each(?2) j LEFT JOIN reg_special_review r ON r.id = j.value WHERE r.id IS NULL) AS missing_reviews,
              (SELECT COUNT(*) FROM json_each(?3) j LEFT JOIN reg_udi_item u ON u.udi_di = j.value WHERE u.udi_di IS NULL) AS missing_udi,
-             (SELECT COUNT(*) FROM reg_search_fts) AS fts_count`,
+             (SELECT COUNT(*) FROM reg_special_review r
+              WHERE r.id NOT IN (SELECT entry_id FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority', 'regular'))) AS missing_review_fts,
+             (SELECT COUNT(*) FROM reg_udi_item u
+              WHERE u.udi_di NOT IN (SELECT entry_id FROM reg_search_fts WHERE entry_kind = 'udi')) AS missing_udi_fts`,
         )
         .bind(
           JSON.stringify(expectedDocIds),
@@ -563,7 +877,8 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
           missing_docs: number;
           missing_reviews: number;
           missing_udi: number;
-          fts_count: number;
+          missing_review_fts: number;
+          missing_udi_fts: number;
         }>();
 
       if (
@@ -571,9 +886,10 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
         Number(probe.missing_docs) > 0 ||
         Number(probe.missing_reviews) > 0 ||
         Number(probe.missing_udi) > 0 ||
-        Number(probe.fts_count) < expectedFtsMin
+        Number(probe.missing_review_fts) > 0 ||
+        Number(probe.missing_udi_fts) > 0
       ) {
-        await seedRegData(db);
+        await backfillMissingRegSeedData(db);
       }
     })().catch((err) => {
       seededRegDbs.delete(key);

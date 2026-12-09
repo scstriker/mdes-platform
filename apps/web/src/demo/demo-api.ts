@@ -1507,7 +1507,7 @@ async function handle(
     const validDocs: RegSourceDocument[] = [];
     const validReviews: RegSpecialReview[] = [];
     const validUdi: RegUdiItem[] = [];
-    const incomingDocIds = new Set<string>();
+    const incomingDocMap = new Map<string, RegSourceDocument>();
     const incomingReviewIds = new Set<string>();
     const incomingUdiIds = new Set<string>();
 
@@ -1521,7 +1521,7 @@ async function handle(
         for (const err of res.errors) {
           errors.push({ section: "source_docs", index, id: docId, field: err.field, reason: err.reason });
         }
-      } else if (incomingDocIds.has(res.value.doc_id)) {
+      } else if (incomingDocMap.has(res.value.doc_id)) {
         errors.push({
           section: "source_docs",
           index,
@@ -1530,7 +1530,7 @@ async function handle(
           reason: `duplicate doc_id in payload: ${res.value.doc_id}`,
         });
       } else {
-        incomingDocIds.add(res.value.doc_id);
+        incomingDocMap.set(res.value.doc_id, res.value);
         validDocs.push(res.value);
       }
     });
@@ -1557,7 +1557,7 @@ async function handle(
         const val = res.value;
         incomingReviewIds.add(val.id);
         let fkOk = true;
-        if (!incomingDocIds.has(val.primary_doc_id) && !regSourceDocs.has(val.primary_doc_id)) {
+        if (!incomingDocMap.has(val.primary_doc_id) && !regSourceDocs.has(val.primary_doc_id)) {
           errors.push({
             section: "special_reviews",
             index,
@@ -1567,19 +1567,27 @@ async function handle(
           });
           fkOk = false;
         }
-        if (
-          val.review_report_doc_id &&
-          !incomingDocIds.has(val.review_report_doc_id) &&
-          !regSourceDocs.has(val.review_report_doc_id)
-        ) {
-          errors.push({
-            section: "special_reviews",
-            index,
-            id: val.id,
-            field: "review_report_doc_id",
-            reason: `referenced review_report_doc_id '${val.review_report_doc_id}' not found`,
-          });
-          fkOk = false;
+        if (val.review_report_doc_id) {
+          const reportDoc = incomingDocMap.get(val.review_report_doc_id) ?? regSourceDocs.get(val.review_report_doc_id);
+          if (!reportDoc) {
+            errors.push({
+              section: "special_reviews",
+              index,
+              id: val.id,
+              field: "review_report_doc_id",
+              reason: `referenced review_report_doc_id '${val.review_report_doc_id}' not found`,
+            });
+            fkOk = false;
+          } else if (reportDoc.doc_type !== "cmde_review_report_pdf") {
+            errors.push({
+              section: "special_reviews",
+              index,
+              id: val.id,
+              field: "review_report_doc_id",
+              reason: `referenced review report document '${val.review_report_doc_id}' must have doc_type 'cmde_review_report_pdf' (got '${reportDoc.doc_type}')`,
+            });
+            fkOk = false;
+          }
         }
         if (fkOk) validReviews.push(val);
       }

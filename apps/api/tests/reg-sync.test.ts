@@ -334,12 +334,18 @@ describe("TDD Seam 3 · Batch 3: 0011 迁移、reg-store 自举与幂等重放",
       };
       expect(secondRun).toEqual(firstRun);
 
-      // FTS5 经 CLI 同步后同样可精确召回中文与编号
+      // FTS5 经 CLI 同步后同样可精确召回中文、编号及关联审评报告中的型号（如 sSPRT）
       const bciExpr = buildRegFtsMatchExpression("脑机接口")!;
       const bciHits = db
         .prepare("SELECT entry_id FROM reg_search_fts WHERE reg_search_fts MATCH ?")
         .all(bciExpr) as Array<{ entry_id: string }>;
       expect(bciHits.map((r) => r.entry_id)).toContain("innov:2026-CQZ2600324");
+
+      const ssprtExpr = buildRegFtsMatchExpression("sSPRT")!;
+      const ssprtHits = db
+        .prepare("SELECT entry_id FROM reg_search_fts WHERE reg_search_fts MATCH ?")
+        .all(ssprtExpr) as Array<{ entry_id: string }>;
+      expect(ssprtHits.map((r) => r.entry_id)).toContain("priority:CQZ2502370");
     } finally {
       db.close();
     }

@@ -411,6 +411,20 @@ function isValidHttpsUrl(raw: string): boolean {
   }
 }
 
+function isValidNmpaUdiDetailUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.hostname !== "udi.nmpa.gov.cn" || parsed.port !== "") return false;
+    if (parsed.username !== "" || parsed.password !== "") return false;
+    if (parsed.pathname !== "/showDetailCX.html") return false;
+    const recordKey = parsed.searchParams.get("deviceRecordKey");
+    return typeof recordKey === "string" && recordKey.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 基于原件规范化元数据与正文摘录计算确定性 64 位 SHA-256 哈希（兼容 Workers、Node 与浏览器）。
  */
@@ -789,8 +803,11 @@ export function validateUdiPayload(input: unknown): RegValidationResult<RegUdiIt
   }
 
   const source_url = readRequiredText(input, "source_url", errors);
-  if (source_url && !isValidHttpsUrl(source_url)) {
-    errors.push({ field: "source_url", reason: "source_url must be a valid https URL" });
+  if (source_url && !isValidNmpaUdiDetailUrl(source_url)) {
+    errors.push({
+      field: "source_url",
+      reason: "source_url must be an official NMPA UDID detail URL (https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=...)",
+    });
   }
 
   const batch_id = readOptionalNullableText(input, "batch_id", errors);
