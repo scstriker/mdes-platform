@@ -20,6 +20,8 @@ export type NavDisclosureProps = {
   heading?: string;
   /** 当前路由是否落在该分组下 */
   active?: boolean;
+  /** 栏目开放阶段（一期已开放 / 建设中） */
+  stage?: "mvp" | "building";
   /** 面板对齐边：左侧槽位默认 start（left-0），右侧两槽传 end（right-0） */
   align?: "start" | "end";
   /** 受控展开态（由 AppHeader 统一管理以保证同刻至多一开） */
@@ -42,6 +44,7 @@ export function NavDisclosure({
   items,
   heading,
   active = false,
+  stage,
   align = "start",
   open: controlledOpen,
   onOpenChange,
@@ -142,9 +145,13 @@ export function NavDisclosure({
     [setOpen],
   );
 
+  const isMvp = stage === "mvp";
+  const isBuilding = stage === "building";
+
   return (
     <div
       ref={containerRef}
+      data-nav-stage={stage}
       className={cn("relative flex h-full items-center", className)}
       onKeyDown={handleContainerKeyDown}
       onBlur={handleContainerBlur}
@@ -155,20 +162,36 @@ export function NavDisclosure({
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-current={active ? "page" : undefined}
+        title={isBuilding ? `${label}（建设中）` : undefined}
         onClick={() => setOpen(!isOpen)}
         className={cn(
-          "inline-flex cursor-pointer items-center gap-0.5 xl:gap-1 border-b-2 border-transparent py-1 button whitespace-nowrap text-ink",
-          "transition-colors duration-150 ease-out hover:text-brand-navy focus-ring",
-          "aria-[current=page]:border-brand-navy aria-[current=page]:text-brand-navy",
-          isOpen && "text-brand-navy",
+          "inline-flex cursor-pointer items-center gap-1 border-b-2 border-transparent py-1 button whitespace-nowrap",
+          "transition-colors duration-150 ease-out focus-ring",
+          isMvp
+            ? "px-1.5 font-semibold text-brand-navy hover:text-brand-navy-deep aria-[current=page]:border-brand-navy aria-[current=page]:bg-info-bg/50 aria-[current=page]:text-brand-navy"
+            : isBuilding
+              ? "font-normal text-ink-muted hover:text-ink aria-[current=page]:border-brand-navy aria-[current=page]:text-ink"
+              : "text-ink hover:text-brand-navy aria-[current=page]:border-brand-navy aria-[current=page]:text-brand-navy",
+          isOpen && (isBuilding ? "text-ink" : "text-brand-navy"),
         )}
       >
+        {isMvp && (
+          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 shrink-0 rounded-pill bg-brand-sky" />
+        )}
         <span>{label}</span>
         <IconChevronDown
           size={15}
           aria-hidden="true"
           className={cn("shrink-0 transition-transform duration-150 ease-out", isOpen && "rotate-180")}
         />
+        {isBuilding && (
+          <span
+            aria-hidden="true"
+            className="hidden whitespace-nowrap caption font-normal text-ink-muted xl:inline"
+          >
+            在建
+          </span>
+        )}
       </button>
 
       {isOpen && (

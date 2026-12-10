@@ -34,6 +34,8 @@ export type TopNavKey =
   | "trade"
   | "swg26";
 
+export type NavStage = "mvp" | "building";
+
 export type TopNavChild = {
   href: string;
   label: string;
@@ -46,6 +48,7 @@ export type TopNavLinkSlot = {
   kind: "link";
   href: string;
   icon: Icon;
+  stage: NavStage;
   drawerGroupTitle: string;
   drawerLabel?: string;
 };
@@ -55,6 +58,7 @@ export type TopNavDisclosureSlot = {
   label: string;
   kind: "disclosure";
   align: "start" | "end";
+  stage: NavStage;
   drawerGroupTitle: string;
   children: readonly TopNavChild[];
 };
@@ -71,8 +75,48 @@ export type MobileDrawerItem = {
 export type MobileDrawerGroup = {
   id: string;
   title: string;
+  stage?: NavStage;
   items: MobileDrawerItem[];
 };
+
+export type MvpCoreLink = {
+  label: string;
+  shortDesc: string;
+  href: string;
+};
+
+export const MVP_CORE_LINKS: readonly MvpCoreLink[] = [
+  {
+    label: "注册准入",
+    shortDesc: "三通道审评审批与审查指导原则",
+    href: "/regulation/registrations",
+  },
+  {
+    label: "进出口贸易",
+    shortDesc: "164 项税号月度与年度海关监测",
+    href: "/trade",
+  },
+  {
+    label: "统计成果库",
+    shortDesc: "10 项可核验多形态统计与图卡",
+    href: "/statistics",
+  },
+  {
+    label: "企业名录",
+    shortDesc: "全球百强及中国上市 275 家名录",
+    href: "/statistics/STAT-ENT-BENCHMARK-POOL",
+  },
+  {
+    label: "产业链专题报告",
+    shortDesc: "高端影像与磁共振产业链监测",
+    href: "/reports/mdes-2026q3-high-end-imaging-report",
+  },
+  {
+    label: "大规模设备更新报告",
+    shortDesc: "2024–2026 政策脉络与供给准入",
+    href: "/reports/mdes-topic-equipment-renewal-policy",
+  },
+];
 
 /**
  * 全站公共页九槽两级导航定义（阶段 5 统一修订版）：
@@ -86,6 +130,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     kind: "link",
     href: "/",
     icon: IconHome,
+    stage: "mvp",
     drawerGroupTitle: "总览",
     drawerLabel: "总览",
   },
@@ -94,17 +139,33 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "报告与统计",
     kind: "disclosure",
     align: "start",
+    stage: "mvp",
     drawerGroupTitle: "报告与统计",
     children: [
       {
-        href: "/reports",
-        label: "研究报告",
+        href: "/reports/mdes-2026q3-high-end-imaging-report",
+        label: "产业链专题报告",
         icon: IconFileDescription,
+      },
+      {
+        href: "/reports/mdes-topic-equipment-renewal-policy",
+        label: "大规模设备更新报告",
+        icon: IconFileDescription,
+      },
+      {
+        href: "/reports",
+        label: "研究报告目录",
+        icon: IconArchive,
       },
       {
         href: "/statistics",
         label: "统计成果库",
         icon: IconChartLine,
+      },
+      {
+        href: "/statistics/STAT-ENT-BENCHMARK-POOL",
+        label: "企业名录（275 家）",
+        icon: IconBuildingFactory2,
       },
       {
         href: "/system",
@@ -118,6 +179,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "注册准入",
     kind: "disclosure",
     align: "start",
+    stage: "mvp",
     drawerGroupTitle: "注册准入",
     children: [
       {
@@ -137,6 +199,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "产品与采购",
     kind: "disclosure",
     align: "start",
+    stage: "building",
     drawerGroupTitle: "产品与采购",
     children: [
       {
@@ -156,6 +219,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "企业与机构",
     kind: "disclosure",
     align: "start",
+    stage: "building",
     drawerGroupTitle: "企业与机构",
     children: [
       {
@@ -175,6 +239,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "政策监管",
     kind: "disclosure",
     align: "end",
+    stage: "building",
     drawerGroupTitle: "政策监管",
     children: [
       {
@@ -194,6 +259,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "知识产权",
     kind: "disclosure",
     align: "end",
+    stage: "building",
     drawerGroupTitle: "知识产权",
     children: [
       {
@@ -219,6 +285,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     kind: "link",
     href: "/trade",
     icon: IconWorld,
+    stage: "mvp",
     drawerGroupTitle: "进出口贸易",
     drawerLabel: "进出口贸易",
   },
@@ -228,6 +295,7 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     kind: "link",
     href: "/swg26",
     icon: IconUsersGroup,
+    stage: "building",
     drawerGroupTitle: "SWG26 工作组",
     drawerLabel: "SWG26 工作组",
   },
@@ -297,8 +365,15 @@ export function resolveActiveNavKey(pathname: string, _search = ""): TopNavKey |
   return null;
 }
 
+const DEDICATED_REPORT_PATHS = new Set([
+  "/reports/mdes-2026q3-high-end-imaging-report",
+  "/reports/mdes-topic-equipment-renewal-policy",
+]);
+
+const DEDICATED_STATISTIC_PATHS = new Set(["/statistics/STAT-ENT-BENCHMARK-POOL"]);
+
 /**
- * 判断单个目的地链接是否为当前页（精确区分注册与审批查询、注册审查指导原则及独立兼容路径）。
+ * 判断单个目的地链接是否为当前页（精确区分专题报告直达项、企业名录、注册与审批查询、注册审查指导原则及独立兼容路径）。
  */
 export function isNavDestinationCurrent(href: string, pathname: string, search = ""): boolean {
   if (href.startsWith("#")) return false;
@@ -306,6 +381,22 @@ export function isNavDestinationCurrent(href: string, pathname: string, search =
   const qIdx = href.indexOf("?");
   const targetPath = normalizePath(qIdx >= 0 ? href.slice(0, qIdx) : href);
   const targetSearch = qIdx >= 0 ? href.slice(qIdx) : "";
+
+  if (DEDICATED_REPORT_PATHS.has(targetPath)) {
+    return normalizedPath === targetPath;
+  }
+  if (targetPath === "/reports") {
+    if (DEDICATED_REPORT_PATHS.has(normalizedPath)) return false;
+    return matchRoutePrefix(normalizedPath, "/reports");
+  }
+
+  if (DEDICATED_STATISTIC_PATHS.has(targetPath)) {
+    return normalizedPath === targetPath;
+  }
+  if (targetPath === "/statistics") {
+    if (DEDICATED_STATISTIC_PATHS.has(normalizedPath)) return false;
+    return matchRoutePrefix(normalizedPath, "/statistics");
+  }
 
   if (targetPath === "/regulation/registrations") {
     const isGuidelineTarget = Boolean(targetSearch) && resolveRegistrationTab(targetSearch) === "guideline";
@@ -338,6 +429,7 @@ export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDr
       return {
         id: slot.key,
         title: slot.drawerGroupTitle,
+        stage: slot.stage,
         items: [
           {
             href: slot.href,
@@ -352,6 +444,7 @@ export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDr
     return {
       id: slot.key,
       title: slot.drawerGroupTitle,
+      stage: slot.stage,
       items: slot.children.map((child) => ({
         href: child.href,
         label: child.label,

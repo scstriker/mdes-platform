@@ -1051,7 +1051,10 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     const extractNavSlots = (fragment: string) =>
       [...fragment.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({
         tag: m[1],
-        text: m[3]!.replace(/<[^>]+>/g, "").trim(),
+        text: m[3]!
+          .replace(/<span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, "")
+          .replace(/<[^>]+>/g, "")
+          .trim(),
         current: /aria-current="page"/.test(m[2]!),
       }));
 

@@ -508,8 +508,11 @@ describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统�
 
     const allChildren = disclosures.flatMap((d) => d.children);
     expect(allChildren.map((c) => [c.label, c.href])).toEqual([
-      ["研究报告", "/reports"],
+      ["产业链专题报告", "/reports/mdes-2026q3-high-end-imaging-report"],
+      ["大规模设备更新报告", "/reports/mdes-topic-equipment-renewal-policy"],
+      ["研究报告目录", "/reports"],
       ["统计成果库", "/statistics"],
+      ["企业名录（275 家）", "/statistics/STAT-ENT-BENCHMARK-POOL"],
       ["指标与统计口径", "/system"],
       ["注册与审批查询", "/regulation/registrations"],
       ["注册审查指导原则", "/regulation/registrations?tab=guideline"],
@@ -591,7 +594,7 @@ describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统�
     expect(resolveActiveNavKey("/products-unknown", "")).toBeNull();
   });
 
-  it("isNavDestinationCurrent 精确区分注册与审批查询和注册审查指导原则，移动端抽屉覆盖全部 17 项公开入口及底部 /admin", () => {
+  it("isNavDestinationCurrent 精确区分注册与审批查询和注册审查指导原则，移动端抽屉覆盖全部 20 项公开入口及底部 /admin", () => {
     expect(isNavDestinationCurrent("/regulation/registrations", "/regulation/registrations", "")).toBe(true);
     expect(isNavDestinationCurrent("/regulation/registrations", "/regulation/registrations", "?tab=guideline")).toBe(false);
     expect(isNavDestinationCurrent("/regulation/registrations?tab=guideline", "/regulation/registrations", "?tab=guideline")).toBe(true);
@@ -605,8 +608,11 @@ describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统�
     const hrefs = allItems.map((i) => i.href);
     expect(hrefs).toEqual([
       "/",
+      "/reports/mdes-2026q3-high-end-imaging-report",
+      "/reports/mdes-topic-equipment-renewal-policy",
       "/reports",
       "/statistics",
+      "/statistics/STAT-ENT-BENCHMARK-POOL",
       "/system",
       "/regulation/registrations",
       "/regulation/registrations?tab=guideline",
@@ -824,11 +830,15 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect((headerMatch![0].match(/role="search"/g) ?? []).length).toBe(1);
     expect(headerMatch![0]).not.toContain('role="menu"');
 
-    // 校验 9 槽文案与唯一高亮
+    // 校验 9 槽文案（剔除 aria-hidden="true" 装饰/状态提示）与唯一高亮，同时校验「在建」内嵌于可点击槽位内
     const navHtml = headerMatch![0].match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
-    const slotTexts = [...navHtml.matchAll(/<(?:a|button)\b[^>]*>([\s\S]*?)<\/(?:a|button)>/g)].map((m) =>
-      m[1]!.replace(/<[^>]+>/g, "").trim(),
-    );
+    const slotMatches = [...navHtml.matchAll(/<(?:a|button)\b[^>]*>([\s\S]*?)<\/(?:a|button)>/g)];
+    const stripAriaHidden = (inner: string) =>
+      inner
+        .replace(/<span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, "")
+        .replace(/<[^>]+>/g, "")
+        .trim();
+    const slotTexts = slotMatches.map((m) => stripAriaHidden(m[1]!));
     expect(slotTexts).toEqual([
       "总览",
       "报告与统计",
@@ -840,23 +850,26 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       "进出口贸易",
       "SWG26 工作组",
     ]);
+    expect(slotMatches.filter((m) => m[1]!.includes("在建"))).toHaveLength(5);
 
-    // AppFooter 对齐 max-w-content（1200px）、窄屏隐藏，公开页脚不含 /admin 而含 SWG26 工作组
+    // AppFooter 对齐 max-w-content（1200px）、窄屏隐藏，公开页脚直链一期开放入口且不含 /admin、/swg26
     const footerMatch = homeHtml.match(/<footer\b[\s\S]*?<\/footer>/);
     expect(footerMatch).not.toBeNull();
     expect(footerMatch![0]).toContain("hidden");
     expect(footerMatch![0]).toContain("lg:block");
     expect(footerMatch![0]).toContain("max-w-content");
     expect(footerMatch![0]).toContain("统计成果库");
+    expect(footerMatch![0]).toContain("研究报告");
     expect(footerMatch![0]).toContain("指标与统计口径");
-    expect(footerMatch![0]).toContain("SWG26 工作组");
+    expect(footerMatch![0]).toContain('href="/reports"');
     expect(footerMatch![0]).not.toContain('href="/admin"');
+    expect(footerMatch![0]).not.toContain('href="/swg26"');
 
     // 注册与审批查询及指导原则均唯一高亮「注册准入」
     const extractCurrentLabels = (html: string) => {
       const nav = html.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
       return [...nav.matchAll(/<(?:a|button)\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/(?:a|button)>/g)].map((m) =>
-        m[1]!.replace(/<[^>]+>/g, "").trim(),
+        stripAriaHidden(m[1]!),
       );
     };
     expect(extractCurrentLabels(renderAppShellHtml("/regulation/registrations?tab=guideline"))).toEqual(["注册准入"]);
@@ -870,7 +883,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect(extractCurrentLabels(renderAppShellHtml("/not-a-real-route"))).toEqual([]);
   });
 
-  it("窄屏菜单抽屉直达全部 17 项公开入口与底部 /admin，标注 aria-current 并在关闭时焦点归还菜单按钮", async () => {
+  it("窄屏菜单抽屉直达全部 20 项公开入口与底部 /admin，标注 stage 状态与 aria-current 并在关闭时焦点归还菜单按钮", async () => {
     const { doc, bodyEl, container } = installDomStub();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createMemoryRouter(
@@ -910,13 +923,19 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect(drawerNav).toBeDefined();
     const drawerLinks = drawerNav.findAll((n) => n.tagName === "A");
     const drawerHrefs = drawerLinks.map((a) => a.getAttribute("href"));
+    expect(drawerHrefs).toContain("/reports/mdes-2026q3-high-end-imaging-report");
+    expect(drawerHrefs).toContain("/reports/mdes-topic-equipment-renewal-policy");
     expect(drawerHrefs).toContain("/statistics");
+    expect(drawerHrefs).toContain("/statistics/STAT-ENT-BENCHMARK-POOL");
     expect(drawerHrefs).toContain("/system");
     expect(drawerHrefs).toContain("/papers");
     expect(drawerHrefs).toContain("/patents");
     expect(drawerHrefs).toContain("/swg26");
     expect(drawerHrefs).toContain("/admin");
-    expect(drawerHrefs).toHaveLength(18);
+    expect(drawerHrefs).toHaveLength(21);
+    const drawerText = drawerNav.getAllText();
+    expect(drawerText).toContain("已开放");
+    expect(drawerText).toContain("正在建设");
 
     const currentDrawerLinks = drawerLinks.filter((a) => a.getAttribute("aria-current") === "page");
     expect(currentDrawerLinks.map((a) => a.getAttribute("href"))).toEqual(["/regulation/registrations?tab=guideline"]);

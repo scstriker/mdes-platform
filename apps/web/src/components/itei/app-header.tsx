@@ -20,6 +20,7 @@ export type AppHeaderLinkSlot = {
   label: string;
   kind: "link";
   href: string;
+  stage?: "mvp" | "building";
   current?: boolean;
 };
 
@@ -29,6 +30,7 @@ export type AppHeaderDisclosureSlot = {
   kind: "disclosure";
   heading?: string;
   align?: "start" | "end";
+  stage?: "mvp" | "building";
   items: readonly NavDisclosureItem[];
   current?: boolean;
 };
@@ -46,6 +48,7 @@ export type AppHeaderDrawerItem = {
 export type AppHeaderDrawerGroup = {
   id: string;
   title: string;
+  stage?: "mvp" | "building";
   items: readonly AppHeaderDrawerItem[];
 };
 
@@ -233,10 +236,32 @@ export function AppHeader({
                     {drawerGroups!.map((group) => {
                       const isSingleDirect =
                         group.items.length === 1 && group.items[0]!.label === group.title;
+                      const stageHint =
+                        group.stage === "mvp" ? "已开放" : group.stage === "building" ? "正在建设" : null;
+                      const isBuildingGroup = group.stage === "building";
                       return (
-                        <section key={group.id} className="grid gap-1.5">
+                        <section key={group.id} data-nav-stage={group.stage} className="grid gap-1.5">
                           {!isSingleDirect && (
-                            <h3 className="caption font-semibold text-ink-muted">{group.title}</h3>
+                            <div className="flex items-center justify-between gap-2">
+                              <h3
+                                className={cn(
+                                  "caption font-semibold",
+                                  group.stage === "mvp" ? "text-brand-navy" : "text-ink-muted",
+                                )}
+                              >
+                                {group.title}
+                              </h3>
+                              {stageHint && (
+                                <span
+                                  className={cn(
+                                    "caption",
+                                    group.stage === "mvp" ? "text-brand-navy" : "text-ink-muted",
+                                  )}
+                                >
+                                  {stageHint}
+                                </span>
+                              )}
+                            </div>
                           )}
                           <ul className="grid gap-1">
                             {group.items.map((item) => {
@@ -256,16 +281,34 @@ export function AppHeader({
                                     )}
                                   >
                                     {ItemIcon && (
-                                      <ItemIcon size={16} aria-hidden="true" className="shrink-0 text-brand-navy" />
+                                      <ItemIcon
+                                        size={16}
+                                        aria-hidden="true"
+                                        className={cn(
+                                          "shrink-0",
+                                          isBuildingGroup ? "text-ink-muted" : "text-brand-navy",
+                                        )}
+                                      />
                                     )}
                                     <span
                                       className={cn(
-                                        "min-w-0 flex-1 truncate body-sm font-semibold text-ink",
-                                        item.current && "text-brand-navy",
+                                        "min-w-0 flex-1 truncate body-sm",
+                                        isBuildingGroup ? "font-normal text-ink-muted" : "font-semibold text-ink",
+                                        item.current && "font-semibold text-brand-navy",
                                       )}
                                     >
                                       {item.label}
                                     </span>
+                                    {isSingleDirect && stageHint && (
+                                      <span
+                                        className={cn(
+                                          "shrink-0 caption",
+                                          group.stage === "mvp" ? "text-brand-navy" : "text-ink-muted",
+                                        )}
+                                      >
+                                        {stageHint}
+                                      </span>
+                                    )}
                                   </Link>
                                 </li>
                               );
@@ -302,6 +345,7 @@ export function AppHeader({
                       heading={slot.heading}
                       items={slot.items}
                       active={slot.current}
+                      stage={slot.stage}
                       align={slot.align}
                       open={openSlotKey === slot.key}
                       onOpenChange={(nextOpen) =>
@@ -310,19 +354,41 @@ export function AppHeader({
                     />
                   );
                 }
+                const isMvp = slot.stage === "mvp";
+                const isBuilding = slot.stage === "building";
                 return (
                   <Link
                     key={slot.key}
                     to={slot.href}
+                    data-nav-stage={slot.stage}
                     aria-current={slot.current ? "page" : undefined}
+                    title={isBuilding ? `${slot.label}（建设中）` : undefined}
                     onClick={() => setOpenSlotKey(null)}
                     className={cn(
-                      "border-b-2 border-transparent py-1 button whitespace-nowrap text-ink",
-                      "transition-colors duration-150 ease-out hover:text-brand-navy focus-ring",
-                      "aria-[current=page]:border-brand-navy aria-[current=page]:text-brand-navy",
+                      "inline-flex items-center gap-1.5 border-b-2 border-transparent py-1 button whitespace-nowrap",
+                      "transition-colors duration-150 ease-out focus-ring",
+                      isMvp
+                        ? "px-1.5 font-semibold text-brand-navy hover:text-brand-navy-deep aria-[current=page]:border-brand-navy aria-[current=page]:bg-info-bg/50 aria-[current=page]:text-brand-navy"
+                        : isBuilding
+                          ? "font-normal text-ink-muted hover:text-ink aria-[current=page]:border-brand-navy aria-[current=page]:text-ink"
+                          : "text-ink hover:text-brand-navy aria-[current=page]:border-brand-navy aria-[current=page]:text-brand-navy",
                     )}
                   >
-                    {slot.label}
+                    {isMvp && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-1.5 w-1.5 shrink-0 rounded-pill bg-brand-sky"
+                      />
+                    )}
+                    <span>{slot.label}</span>
+                    {isBuilding && (
+                      <span
+                        aria-hidden="true"
+                        className="hidden whitespace-nowrap caption font-normal text-ink-muted xl:inline"
+                      >
+                        在建
+                      </span>
+                    )}
                   </Link>
                 );
               })}

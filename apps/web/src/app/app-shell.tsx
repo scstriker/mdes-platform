@@ -47,6 +47,7 @@ export function AppShell() {
             label: slot.label,
             kind: "link",
             href: slot.href,
+            stage: slot.stage,
             current: activeNavKey === slot.key,
           };
         }
@@ -55,10 +56,12 @@ export function AppShell() {
           label: slot.label,
           kind: "disclosure",
           align: slot.align,
+          stage: slot.stage,
           current: activeNavKey === slot.key,
           items: slot.children.map((child) => ({
             href: child.href,
             label: child.label,
+            icon: child.icon,
             current: isNavDestinationCurrent(child.href, pathname, search),
           })),
         };
@@ -103,12 +106,12 @@ export function AppShell() {
               统计成果库
             </Link>
             {" · "}
-            <Link to="/system" className="text-on-brand underline-offset-4 hover:underline focus-ring">
-              指标与统计口径
+            <Link to="/reports" className="text-on-brand underline-offset-4 hover:underline focus-ring">
+              研究报告
             </Link>
             {" · "}
-            <Link to="/swg26" className="text-on-brand underline-offset-4 hover:underline focus-ring">
-              SWG26 工作组
+            <Link to="/system" className="text-on-brand underline-offset-4 hover:underline focus-ring">
+              指标与统计口径
             </Link>
           </>
         }
