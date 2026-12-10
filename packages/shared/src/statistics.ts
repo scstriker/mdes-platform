@@ -2065,19 +2065,36 @@ export type ClinicalActivationItem = {
   source_url: string;
 };
 
+export type ReportPinnedStatisticRef = {
+  statistic_id: string;
+  /** 不可变锁定版本号（如 "2026.12.1"）；对实时海关派生统计可使用 "latest" 表示实时联动最新发布快照 */
+  version: string;
+  /** 正式出版物图序，如 "图 1" */
+  figure_no?: string;
+  /** 出版物图题（省略时回退至统计标题） */
+  caption?: string;
+};
+
+export type ReportCitationRef = {
+  id: string;
+  label: string;
+  href: string;
+  kind?: "platform" | "official";
+};
+
 export type ReportChapterSpec = {
   chapter_no: string;
   title: string;
   judgment: string;
   body: string;
-  pinned_statistics: {
-    statistic_id: string;
-    version: string;
-  }[];
+  /** 分段正文（支持文内角标 [1][2] 与文末/章末溯源清单锚定） */
+  paragraphs?: string[];
+  pinned_statistics: ReportPinnedStatisticRef[];
   source_refs: {
     label: string;
     href: string;
   }[];
+  citations?: ReportCitationRef[];
 };
 
 export type CatalogRecord = {
