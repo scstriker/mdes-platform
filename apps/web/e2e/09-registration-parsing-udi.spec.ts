@@ -344,12 +344,11 @@ test.describe("AC-022–AC-026 注册与准入解析与磁共振真实 UDI 端�
   test("6. 全站跨库检索 — reg_hits 跨库召回（uMR Jupiter / 脑机接口 / 06971576830336 / CQZ2400150）与直达跳转", async ({
     page,
   }) => {
-    // 1) 通过页眉搜索弹层搜索「uMR Jupiter」
+    // 1) 通过页眉常驻搜索框搜索「uMR Jupiter」
     await page.goto("/");
-    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
-    const dialog = page.getByRole("dialog", { name: "全站搜索" });
-    await dialog.getByLabel("检索关键词").fill("uMR Jupiter");
-    await dialog.getByLabel("检索关键词").press("Enter");
+    const headerSearch = page.getByRole("banner").getByRole("combobox", { name: "检索关键词" });
+    await headerSearch.fill("uMR Jupiter");
+    await headerSearch.press("Enter");
     await expect(page).toHaveURL(/\/search\?q=uMR(\+|%20)Jupiter/);
     await expect(page.locator('[id="search-hit-reg-hit-innov:2022-CQZ2200057"]')).toBeVisible();
     await expect(page.locator('[id="search-hit-reg-hit-06971576830336"]')).toBeVisible();
@@ -367,7 +366,7 @@ test.describe("AC-022–AC-026 注册与准入解析与磁共振真实 UDI 端�
     await page.goto("/search?q=06971576830336");
     const udiHit = page.locator('[id="search-hit-reg-hit-06971576830336"]');
     await expect(udiHit).toBeVisible();
-    await udiHit.getByRole("link", { name: /查看型号详情/ }).click();
+    await udiHit.getByRole("link", { name: /查看型号档案/ }).click();
     await expect(page).toHaveURL(/\/products\/umr-jupiter$/);
 
     // 4) 搜索优先审批受理号「CQZ2400150」召回鑫高益 Spin MRI 并直达优先审批页签展开详情

@@ -135,7 +135,7 @@ export default function Swg26Page() {
                   <TableHead>标准计划名称</TableHead>
                   <TableHead className="w-40">标准性质</TableHead>
                   <TableHead className="w-24">状态</TableHead>
-                  <TableHead className="w-48">核验来源</TableHead>
+                  <TableHead className="w-60">核验来源</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -150,7 +150,7 @@ export default function Swg26Page() {
                         href={row.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                        className="inline-flex items-center gap-1 whitespace-nowrap body-sm font-semibold text-link hover:underline focus-ring"
                       >
                         <span>{row.sourceLabel}</span>
                         <IconExternalLink size={13} aria-hidden="true" className="shrink-0" />
@@ -176,28 +176,26 @@ export default function Swg26Page() {
             </TextLink>
           </div>
 
-          <div className="border border-border bg-surface-sunken p-4">
-            <EmptyState
-              title="暂无经逐项核验归口的已发布标准"
-              description="工作组归口已发布国家标准须对照全国标准信息公共服务平台归口目录逐项核验后收录；如需查询医疗器械现行国家标准与医药行业标准，可前往「知识产权 → 标准」目录，或访问全国标准信息公共服务平台核查最新发布清单。"
-              action={
-                <div className="flex flex-wrap items-center gap-3">
-                  <a
-                    href={SWG26_OFFICIAL_ORG_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-border-strong bg-surface px-3 body-sm font-semibold text-link hover:border-brand-navy hover:underline focus-ring"
-                  >
-                    <span>全国标准信息公共服务平台</span>
-                    <IconExternalLink size={14} aria-hidden="true" />
-                  </a>
-                  <TextLink to="/standards" className="body-sm font-semibold">
-                    前往标准目录 →
-                  </TextLink>
-                </div>
-              }
-            />
-          </div>
+          <EmptyState
+            title="暂无经逐项核验归口的已发布标准"
+            description="工作组归口已发布国家标准须对照全国标准信息公共服务平台归口目录逐项核验后收录；如需查询医疗器械现行国家标准与医药行业标准，可前往「知识产权 → 标准」目录，或访问全国标准信息公共服务平台核查最新发布清单。"
+            action={
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href={SWG26_OFFICIAL_ORG_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-border-strong bg-surface px-3 body-sm font-semibold text-link hover:border-brand-navy hover:underline focus-ring"
+                >
+                  <span>全国标准信息公共服务平台</span>
+                  <IconExternalLink size={14} aria-hidden="true" />
+                </a>
+                <TextLink to="/standards" className="body-sm font-semibold">
+                  前往标准目录 →
+                </TextLink>
+              </div>
+            }
+          />
         </div>
       </div>
     </div>

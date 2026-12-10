@@ -139,23 +139,22 @@ export default function PapersQueryPage() {
               <TableBody />
             </Table>
 
-            <div className="border-t border-border p-4">
-              <EmptyState
-                title="暂无已收录论文"
-                description={
-                  hasFilters
-                    ? "当前检索条件下未匹配到已收录论文。论文目录将按逐篇核验 DOI 与公开文献来源后分批入库。"
-                    : "当前尚未导入经逐篇核验 DOI 的医疗器械科研论文记录，待公开文献源核验入库后展示。"
-                }
-                action={
-                  hasFilters ? (
-                    <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
-                      清空筛选条件
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </div>
+            <EmptyState
+              className="border-0 bg-surface"
+              title="暂无已收录论文"
+              description={
+                hasFilters
+                  ? "当前检索条件下未匹配到已收录论文。论文目录将按逐篇核验 DOI 与公开文献来源后分批入库。"
+                  : "当前尚未导入经逐篇核验 DOI 的医疗器械科研论文记录，待公开文献源核验入库后展示。"
+              }
+              action={
+                hasFilters ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
+                    清空筛选条件
+                  </Button>
+                ) : undefined
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 caption text-ink-muted">

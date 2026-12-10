@@ -335,11 +335,11 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     await expect(obsTable).toContainText("2024-01");
     await expect(obsTable).toContainText(publishedReleaseId);
 
-    // (e) 顶部全站搜索 HS8 90181100 命中同版记录并深链跳转至 /trade#trade-query 税号明细表
+    // (e) 顶部全站搜索 HS8 90181100 命中同版记录（不泄露内部 UUID）并深链跳转至 /trade#trade-query 税号明细表
     await page.goto("/search?q=90181100");
     await expect(page.locator("main")).toContainText("90181100 心电图记录仪");
-    await expect(page.locator("main")).toContainText(publishedReleaseId);
-    await page.getByRole("link", { name: /进入进出口贸易深入筛选/ }).click();
+    await expect(page.locator("main")).not.toContainText(publishedReleaseId);
+    await page.getByRole("link", { name: /进入进出口贸易筛选/ }).click();
     await expect(page).toHaveURL(/\/trade\?.*q=90181100.*#trade-query/);
     await expect(page.locator("#trade-query-panel table")).toContainText("90181100");
     await expect(page.locator("#trade-query-panel table")).toContainText("心电图记录仪");

@@ -291,7 +291,7 @@ export function AppHeader({
           <div className="mx-auto flex h-10 w-full max-w-content items-center px-4 xl:px-8">
             <nav
               aria-label="主导航"
-              className="flex h-full w-full items-center justify-between gap-2 xl:gap-4"
+              className="hidden h-full w-full items-center justify-between gap-2 lg:flex xl:gap-4"
             >
               {slots!.map((slot) => {
                 if (slot.kind === "disclosure") {

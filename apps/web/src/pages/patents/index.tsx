@@ -168,23 +168,22 @@ export default function PatentsQueryPage() {
               <TableBody />
             </Table>
 
-            <div className="border-t border-border p-4">
-              <EmptyState
-                title="暂无已收录专利"
-                description={
-                  hasFilters
-                    ? "当前检索条件下未匹配到已收录专利。专利目录将在核验国家知识产权局公开著录项后分批入库。"
-                    : "当前尚未导入经核验的医疗器械专利申请与授权记录，待官方专利数据核验入库后展示。"
-                }
-                action={
-                  hasFilters ? (
-                    <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
-                      清空筛选条件
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </div>
+            <EmptyState
+              className="border-0 bg-surface"
+              title="暂无已收录专利"
+              description={
+                hasFilters
+                  ? "当前检索条件下未匹配到已收录专利。专利目录将在核验国家知识产权局公开著录项后分批入库。"
+                  : "当前尚未导入经核验的医疗器械专利申请与授权记录，待官方专利数据核验入库后展示。"
+              }
+              action={
+                hasFilters ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
+                    清空筛选条件
+                  </Button>
+                ) : undefined
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 caption text-ink-muted">
