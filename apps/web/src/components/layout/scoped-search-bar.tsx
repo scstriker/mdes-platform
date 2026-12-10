@@ -4,18 +4,19 @@ import { IconArrowRight, IconChevronDown, IconSearch, IconSparkles, IconX } from
 import { Tag } from "@/components/itei";
 import { Button } from "@/components/ui/button";
 import { floatingMotionClass, floatingPanelClass } from "@/components/ui/overlay";
-import { useBatches, useGlobalSearch, useIndicators, useTradeOverview } from "@/lib/api";
+import { useBatches, useIndicators } from "@/lib/api";
+import type { IdentifierDirectMatch } from "@/lib/search/identifier-matcher";
 import {
   ADMIN_SCOPES,
   buildPublicSearchUrl,
   PUBLIC_SCOPES,
   resolveDefaultAdminScope,
   resolveDefaultPublicScope,
-  VISIBLE_PUBLIC_SCOPES,
   type AdminSearchScope,
   type PublicSearchScope,
   type SearchSuggestionItem,
 } from "@/lib/search/search-scopes";
+import { usePublicSearch } from "@/lib/search/use-public-search";
 import { cn } from "@/lib/utils";
 
 type SearchIndexModule = typeof import("@/lib/search/search-index");
@@ -41,14 +42,15 @@ type ScopedSearchBarProps = {
 
 /**
  * 全站同轴常驻搜索栏（置于 AppHeader 正下方，1200px 轴线对齐）：
- * - 前台模式（public）：作为标准全站搜索引擎入口，在任意页面检索、选热词或点结果词条统一进入独立搜索结果页 `/search`（不跳入带宏观大图的栏目概览页）；
- * - 后台模式（admin）：面向数据治理表格，保留本栏实时筛选与当前页面查询参数（如 geo / indicator_id）。
+ * - 前台模式（public）：移除搜前范围下拉框，统一接入 usePublicSearch，回车以实时输入直达 /search，点击建议项或直达卡直达目标页；
+ * - 后台模式（admin）：保留全部 5 项后台治理范围下拉与同页实时筛选及查询参数（如 geo / indicator_id）。
  */
 export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarProps) {
   const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const scopeSelectId = useId();
+  const searchInputId = useId();
 
   const publicScopeParam = pathname === "/search" ? searchParams.get("scope") : null;
   const urlQuery =
@@ -67,7 +69,7 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
   const [query, setQuery] = useState<string>(urlQuery);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
-  const [indexMod, setIndexMod] = useState<SearchIndexModule | null>(() => cachedSearchIndex);
+  const [adminIndexMod, setAdminIndexMod] = useState<SearchIndexModule | null>(() => cachedSearchIndex);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -75,23 +77,27 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
 
   const trimmed = query.trim();
 
-  // 仅在打开建议面板时按需加载索引与实时接口，避免首屏静默拉取全站数据
+  // 后台模式按需懒加载索引，前台模式由 usePublicSearch 统一懒加载
   useEffect(() => {
-    if (!open || indexMod) return;
+    if (mode !== "admin" || !open || adminIndexMod) return;
     let active = true;
     void loadSearchIndex().then((mod) => {
-      if (active) setIndexMod(mod);
+      if (active) setAdminIndexMod(mod);
     });
     return () => {
       active = false;
     };
-  }, [open, indexMod]);
+  }, [mode, open, adminIndexMod]);
 
   const adminQueryEnabled = mode === "admin" && open && trimmed.length > 0;
   const adminIndicators = useIndicators({}, adminQueryEnabled);
   const adminBatches = useBatches(adminQueryEnabled);
-  const livePublicSearch = useGlobalSearch(trimmed, 6, mode === "public" && open && trimmed.length > 0);
-  const liveTrade = useTradeOverview(undefined, undefined, mode === "public" && open && trimmed.length > 0);
+
+  const publicSearch = usePublicSearch(query, {
+    enabled: mode === "public" && open,
+    limit: 6,
+    scope: mode === "public" ? (scope as PublicSearchScope) : "/search",
+  });
 
   useEffect(() => {
     setScope(defaultScope);
@@ -131,18 +137,13 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
   }, []);
 
   const allScopes = mode === "admin" ? ADMIN_SCOPES : PUBLIC_SCOPES;
-  const dropdownScopes = mode === "admin" ? ADMIN_SCOPES : VISIBLE_PUBLIC_SCOPES;
   const activeMeta = allScopes.find((s) => s.scope === scope) ?? allScopes[0];
-  const selectValue =
-    mode === "admin"
-      ? scope
-      : VISIBLE_PUBLIC_SCOPES.some((s) => s.scope === scope)
-        ? scope
-        : "/search";
   const isDomainFiltered = mode === "public" && scope !== "/search";
+  const directMatch: IdentifierDirectMatch | null = mode === "public" ? publicSearch.directMatch : null;
+  const indexReady = mode === "public" ? publicSearch.indexLoaded : Boolean(adminIndexMod);
 
   const suggestions = useMemo(() => {
-    if (!indexMod || !trimmed) {
+    if (!trimmed) {
       return {
         scopedMatches: [] as SearchSuggestionItem[],
         liveMatches: [] as SearchSuggestionItem[],
@@ -154,38 +155,33 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
     }
 
     if (mode === "public") {
-      const pub = indexMod.queryPublicSuggestions(trimmed, scope as PublicSearchScope, liveTrade.data);
-      const serverReg = (livePublicSearch.data?.reg_hits ?? []).map((h) =>
-        indexMod.mapRegSearchHitToSuggestion(h, trimmed),
-      );
-      const serverV2 = (livePublicSearch.data?.v2_hits ?? []).map((h) =>
-        indexMod.mapUnifiedV2HitToSuggestion(h, trimmed),
-      );
-      const seenIds = new Set(pub.scopedMatches.map((m) => m.id));
-      const mergedScoped = [...pub.scopedMatches];
-      for (const hit of [...serverReg, ...serverV2]) {
-        if (seenIds.has(hit.id)) continue;
-        if (scope === "/search" || hit.scope === scope) {
-          mergedScoped.push(hit);
-          seenIds.add(hit.id);
-        }
-      }
-
-      const liveObsTotal = livePublicSearch.data?.observations.total ?? 0;
-      const liveMatches = (livePublicSearch.data?.observations.items ?? [])
-        .slice(0, 3)
-        .map((hit) => indexMod.mapObservationHitToSuggestion(hit, trimmed));
+      const scoped = directMatch
+        ? publicSearch.suggestions.scopedMatches.filter(
+            (m) => (m.subpageHref ?? m.href) !== directMatch.href,
+          )
+        : publicSearch.suggestions.scopedMatches;
       return {
-        scopedMatches: mergedScoped.slice(0, 6),
-        liveMatches,
-        secondaryMatches: pub.indicatorMatches,
+        scopedMatches: scoped.slice(0, 6),
+        liveMatches: publicSearch.suggestions.liveMatches,
+        secondaryMatches: publicSearch.suggestions.secondaryMatches,
         secondaryTitle: "关联指标口径与方法论",
-        globalTotal: Math.max(pub.globalTotal, mergedScoped.length),
-        liveObsTotal,
+        globalTotal: publicSearch.suggestions.globalTotal,
+        liveObsTotal: publicSearch.liveObsTotal,
       };
     }
 
-    const adm = indexMod.queryAdminSuggestions(trimmed, scope as AdminSearchScope, {
+    if (!adminIndexMod) {
+      return {
+        scopedMatches: [] as SearchSuggestionItem[],
+        liveMatches: [] as SearchSuggestionItem[],
+        secondaryMatches: [] as SearchSuggestionItem[],
+        secondaryTitle: "",
+        globalTotal: 0,
+        liveObsTotal: 0,
+      };
+    }
+
+    const adm = adminIndexMod.queryAdminSuggestions(trimmed, scope as AdminSearchScope, {
       indicators: adminIndicators.data,
       batches: adminBatches.data,
     });
@@ -198,12 +194,13 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
       liveObsTotal: 0,
     };
   }, [
-    indexMod,
     trimmed,
     mode,
+    directMatch,
+    publicSearch.suggestions,
+    publicSearch.liveObsTotal,
+    adminIndexMod,
     scope,
-    livePublicSearch.data,
-    liveTrade.data,
     adminIndicators.data,
     adminBatches.data,
   ]);
@@ -237,23 +234,16 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
     syncAdminLiveFilter(val, scope);
   }
 
+  function navigateDirectMatch(match: IdentifierDirectMatch) {
+    setOpen(false);
+    setActiveIndex(-1);
+    navigate(match.href);
+  }
+
   function navigatePublicSuggestion(item: SearchSuggestionItem) {
     setOpen(false);
     setActiveIndex(-1);
-    if (item.scope === "/system" && item.href.startsWith("/system/")) {
-      navigate(item.href);
-      return;
-    }
-    const targetScope = item.id.startsWith("live-obs-")
-      ? "observations"
-      : (item.scope as PublicSearchScope);
-    navigate(
-      buildPublicSearchUrl({
-        q: trimmed || item.title,
-        scope: targetScope,
-        item: item.id,
-      }),
-    );
+    navigate(item.subpageHref ?? item.href);
   }
 
   function executeSearch(rawTerm: string, targetScope = scope) {
@@ -261,7 +251,7 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
     setOpen(false);
     setActiveIndex(-1);
 
-    // 前台公开门户：统一进入独立搜索结果页 /search，彻底杜绝跳入带宏观大图的栏目子页
+    // 前台公开门户：按实时输入立即提交至独立搜索结果页 /search
     if (mode === "public") {
       navigate(
         buildPublicSearchUrl({
@@ -334,7 +324,21 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
         },
       }));
     }
-    const items: { type: "item" | "live" | "secondary" | "global"; label: string; onSelect: () => void }[] = [
+    const items: {
+      type: "direct" | "item" | "live" | "secondary" | "global";
+      label: string;
+      onSelect: () => void;
+    }[] = [];
+
+    if (directMatch) {
+      items.push({
+        type: "direct",
+        label: directMatch.title,
+        onSelect: () => navigateDirectMatch(directMatch),
+      });
+    }
+
+    items.push(
       ...suggestions.scopedMatches.map((m) => ({
         type: "item" as const,
         label: m.title,
@@ -364,7 +368,7 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
           }
         },
       })),
-    ];
+    );
     if (mode === "public") {
       items.push({
         type: "global" as const,
@@ -374,9 +378,14 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trimmed, activeMeta, suggestions, mode, scope]);
+  }, [trimmed, activeMeta, directMatch, suggestions, mode, scope]);
 
   function onInputKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" && !e.nativeEvent?.isComposing) {
+      e.preventDefault();
+      executeSearch(query, scope);
+      return;
+    }
     if (e.key === "Escape") {
       setOpen(false);
       setActiveIndex(-1);
@@ -421,7 +430,9 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
     }
   }
 
-  const liveOffset = suggestions.scopedMatches.length;
+  const directCount = directMatch ? 1 : 0;
+  const scopedOffset = directCount;
+  const liveOffset = scopedOffset + suggestions.scopedMatches.length;
   const secondaryOffset = liveOffset + suggestions.liveMatches.length;
   const globalActionIndex = secondaryOffset + suggestions.secondaryMatches.length;
 
@@ -438,45 +449,37 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
         )}
       >
         <form onSubmit={onSubmit} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-          {/* 左侧范围选择器 */}
-          <div className="relative shrink-0 sm:w-42">
-            <label htmlFor={scopeSelectId} className="sr-only">
-              检索范围
-            </label>
-            <select
-              id={scopeSelectId}
-              aria-label="检索范围"
-              value={selectValue}
-              onChange={(e) => {
-                const nextScope = e.target.value;
-                setScope(nextScope);
-                if (mode === "public" && pathname === "/search") {
-                  navigate(
-                    buildPublicSearchUrl({
-                      q: query,
-                      scope: nextScope as PublicSearchScope,
-                    }),
-                    { replace: true },
-                  );
-                } else {
+          {/* 后台治理模式保留完整 5 项范围选择器；前台模式移除搜前下拉 */}
+          {mode === "admin" && (
+            <div className="relative shrink-0 sm:w-42">
+              <label htmlFor={scopeSelectId} className="sr-only">
+                检索范围
+              </label>
+              <select
+                id={scopeSelectId}
+                aria-label="检索范围"
+                value={scope}
+                onChange={(e) => {
+                  const nextScope = e.target.value;
+                  setScope(nextScope);
                   setOpen(true);
                   syncAdminLiveFilter(query, nextScope);
-                }
-              }}
-              className="h-10 w-full cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-sunken pr-8 pl-3 body-sm font-semibold text-brand-navy focus-ring"
-            >
-              {dropdownScopes.map((s) => (
-                <option key={s.scope} value={s.scope}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <IconChevronDown
-              size={16}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-muted"
-            />
-          </div>
+                }}
+                className="h-10 w-full cursor-pointer appearance-none rounded-sm border border-border-strong bg-surface-sunken pr-8 pl-3 body-sm font-semibold text-brand-navy focus-ring"
+              >
+                {ADMIN_SCOPES.map((s) => (
+                  <option key={s.scope} value={s.scope}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <IconChevronDown
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-muted"
+              />
+            </div>
+          )}
 
           {/* 中部关键词输入框 */}
           <div className="flex h-10 min-w-0 flex-1 items-center rounded-sm border border-border-strong bg-surface px-2.5 focus-within:border-brand-navy">
@@ -495,12 +498,12 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
                 </button>
               </span>
             )}
-            <label htmlFor="system-indicator-search" className="sr-only">
+            <label htmlFor={searchInputId} className="sr-only">
               检索关键词
             </label>
             <input
               ref={inputRef}
-              id="system-indicator-search"
+              id={searchInputId}
               name="q"
               type="search"
               autoComplete="off"
@@ -583,52 +586,88 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
               </div>
             ) : (
               <div className="divide-y divide-border">
+                {/* 置顶直达建议卡（仅严格标识符或精确实体命中时展示） */}
+                {directMatch && (
+                  <div className="p-3">
+                    <button
+                      ref={(el) => {
+                        optionRefs.current[0] = el;
+                      }}
+                      type="button"
+                      data-testid="search-direct-match"
+                      onKeyDown={(e) => onSuggestionKeyDown(e, 0)}
+                      onClick={() => flatActions[0]?.onSelect()}
+                      className="flex w-full cursor-pointer items-start justify-between gap-3 border border-brand-navy bg-info-bg/50 px-3 py-2.5 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Tag size="sm" tone="info">
+                            直达 · {directMatch.badge}
+                          </Tag>
+                          <span className="body-sm font-semibold text-ink">{directMatch.title}</span>
+                          <span className="caption text-ink-muted">{directMatch.scopeLabel}</span>
+                        </div>
+                        <p className="mt-0.5 truncate caption text-ink-muted">{directMatch.subtitle}</p>
+                        {directMatch.aliasNote && (
+                          <p className="mt-0.5 caption font-semibold text-warning">{directMatch.aliasNote}</p>
+                        )}
+                      </div>
+                      <IconArrowRight size={15} className="mt-1 shrink-0 text-brand-navy" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
                 {/* 第一组：当前选中范围的匹配建议 */}
-                <div className="p-3">
-                  <p className="px-2 pb-1.5 caption font-semibold text-ink-muted">
-                    {mode === "public"
-                      ? scope === "/search"
-                        ? "全站匹配词条预览"
-                        : `${activeMeta.shortLabel}匹配词条预览`
-                      : `本栏匹配建议（${activeMeta.shortLabel}）`}
-                  </p>
-                  {!indexMod ? (
-                    <p className="px-2 py-2 body-sm text-ink-muted">正在加载检索索引…</p>
-                  ) : suggestions.scopedMatches.length === 0 ? (
-                    <p className="px-2 py-2 body-sm text-ink-muted">
-                      {mode === "admin"
-                        ? `当前「${activeMeta.shortLabel}」范围未直接命中「${trimmed}」，可按回车在本页筛选或从下方跨后台检索进入其他模块。`
-                        : `当前所选领域未直接命中「${trimmed}」的代表性词条，可点击下方查看全站搜索结果。`}
+                {(!directMatch || suggestions.scopedMatches.length > 0) && (
+                  <div className="p-3">
+                    <p className="px-2 pb-1.5 caption font-semibold text-ink-muted">
+                      {mode === "public"
+                        ? scope === "/search"
+                          ? "全站匹配词条预览"
+                          : `${activeMeta.shortLabel}匹配词条预览`
+                        : `本栏匹配建议（${activeMeta.shortLabel}）`}
                     </p>
-                  ) : (
-                    <ul className="grid gap-0.5">
-                      {suggestions.scopedMatches.map((item, idx) => (
-                        <li key={item.id}>
-                          <button
-                            ref={(el) => {
-                              optionRefs.current[idx] = el;
-                            }}
-                            type="button"
-                            onKeyDown={(e) => onSuggestionKeyDown(e, idx)}
-                            onClick={() => flatActions[idx]?.onSelect()}
-                            className="flex w-full cursor-pointer items-start justify-between gap-3 px-2.5 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="body-sm font-semibold text-ink">{item.title}</span>
-                                <Tag size="sm" tone="neutral">
-                                  {scope === "/search" ? `${item.scopeLabel} · ${item.badge}` : item.badge}
-                                </Tag>
-                              </div>
-                              <p className="mt-0.5 truncate caption text-ink-muted">{item.subtitle}</p>
-                            </div>
-                            <IconArrowRight size={15} className="mt-1 shrink-0 text-ink-muted" aria-hidden="true" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                    {!indexReady ? (
+                      <p className="px-2 py-2 body-sm text-ink-muted">正在加载检索索引…</p>
+                    ) : suggestions.scopedMatches.length === 0 ? (
+                      <p className="px-2 py-2 body-sm text-ink-muted">
+                        {mode === "admin"
+                          ? `当前「${activeMeta.shortLabel}」范围未直接命中「${trimmed}」，可按回车在本页筛选或从下方跨后台检索进入其他模块。`
+                          : `当前所选领域未直接命中「${trimmed}」的代表性词条，可按回车或点击下方查看全站搜索结果。`}
+                      </p>
+                    ) : (
+                      <ul className="grid gap-0.5">
+                        {suggestions.scopedMatches.map((item, i) => {
+                          const refIdx = scopedOffset + i;
+                          return (
+                            <li key={item.id}>
+                              <button
+                                ref={(el) => {
+                                  optionRefs.current[refIdx] = el;
+                                }}
+                                type="button"
+                                onKeyDown={(e) => onSuggestionKeyDown(e, refIdx)}
+                                onClick={() => flatActions[refIdx]?.onSelect()}
+                                className="flex w-full cursor-pointer items-start justify-between gap-3 px-2.5 py-2 text-left transition-colors hover:bg-info-bg focus:bg-info-bg focus-ring"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="body-sm font-semibold text-ink">{item.title}</span>
+                                    <Tag size="sm" tone="neutral">
+                                      {scope === "/search" ? `${item.scopeLabel} · ${item.badge}` : item.badge}
+                                    </Tag>
+                                  </div>
+                                  <p className="mt-0.5 truncate caption text-ink-muted">{item.subtitle}</p>
+                                </div>
+                                <IconArrowRight size={15} className="mt-1 shrink-0 text-ink-muted" aria-hidden="true" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
 
                 {/* 第二组（前台动态库）：实时入库观测记录命中 */}
                 {suggestions.liveMatches.length > 0 && (
@@ -717,7 +756,7 @@ export function ScopedSearchBar({ mode = "public", className }: ScopedSearchBarP
                     >
                       <span>
                         {suggestions.liveObsTotal > 0
-                          ? `进入搜索结果页查看「${trimmed}」全量结果（代表性名录 ${suggestions.globalTotal} 条 · 实时观测 ${suggestions.liveObsTotal} 条）`
+                          ? `进入搜索结果页查看「${trimmed}」全量结果（档案与统计 ${suggestions.globalTotal} 条 · 实时观测 ${suggestions.liveObsTotal} 条）`
                           : `进入搜索结果页查看「${trimmed}」全量结果（共命中 ${suggestions.globalTotal} 条）`}
                       </span>
                       <IconArrowRight size={16} aria-hidden="true" />

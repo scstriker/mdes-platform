@@ -493,15 +493,15 @@ function makeOffPageFocusDetail(): RegSpecialReviewDetail {
 }
 
 describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页与跨页深链独立加载", () => {
-  it("当 API 返回 total=125（当前页 50 条）且 ?id 指向第 105 条不在当前页的记录时，准确展示 125 条总数、第 1 / 3 页分页与深链详情面板", () => {
+  it("当 API 返回 total=125（当前页 20 条）且 ?id 指向第 105 条不在当前页的记录时，准确展示 125 条总数、第 1 / 7 页分页与深链审评档案抽屉", () => {
     const qc = createTestQueryClient();
-    const page1Items = makeSyntheticPriorityItems(50);
+    const page1Items = makeSyntheticPriorityItems(20);
     const focusDetail = makeOffPageFocusDetail();
 
     const page1Resp: RegSpecialReviewListResponse = {
       items: page1Items,
       total: 125,
-      limit: 50,
+      limit: 20,
       offset: 0,
       scope_notice: REG_SCOPE_NOTICE,
     };
@@ -509,7 +509,7 @@ describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页�
     qc.setQueryData(
       queryKeys.regSpecialReviews({
         channel: "priority",
-        limit: 50,
+        limit: 20,
         offset: 0,
       }),
       page1Resp,
@@ -527,29 +527,27 @@ describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页�
     );
     const text = stripTags(html);
 
-    // 1. 匹配总数必须显示 API 的真实 total=125，而非当前页 50
-    expect(text).toContain("匹配 125 条记录");
-    expect(text).not.toContain("匹配 50 条记录");
-
-    // 2. 分页导航显示 第 1 / 3 页 与 上一页 / 下一页
-    expect(html).toContain('data-testid="special-reviews-pagination"');
-    expect(text).toContain("第 1 / 3 页");
+    // 1. 匹配总数必须显示 API 的真实 total=125，而非当前页 20
     expect(text).toContain("共 125 条");
+    expect(text).not.toContain("共 20 条");
+
+    // 2. 分页导航显示 第 1 / 7 页 与 上一页 / 下一页
+    expect(html).toContain('data-testid="special-reviews-pagination"');
+    expect(text).toContain("第 1 / 7 页");
     expect(text).toContain("下一页");
 
-    // 3. 第 105 条深链记录虽不在当前 50 条列表中，仍独立渲染完整详情面板（含标题、受理号、申报企业、地区、审评报告与原件链接）
-    expect(html).toContain('data-testid="focused-special-review-panel"');
+    // 3. 第 105 条深链记录虽不在当前 20 条列表中，仍独立渲染完整审评档案抽屉（含标题、受理号、申报企业、地区、审评报告与原件链接）
+    expect(html).toContain('data-testid="reg-dossier-drawer"');
     expect(html).toContain('data-testid="special-review-detail-priority:CQZ9999999"');
     expect(text).toContain("第105条深链高场磁共振介入导航系统");
     expect(text).toContain("CQZ9999999");
     expect(text).toContain("深链测试医疗科技有限公司");
     expect(text).toContain("浙江");
     expect(text).toContain("列入国家科技重大专项且位于第 3 页第 105 行");
-    expect(text).toContain("打开审评报告 PDF");
-    expect(text).toContain("查看官方原件");
+    expect(text).toContain("打开审评报告全文");
   });
 
-  it("点击下一页使用真实 offset=50 请求第 2 页，切换筛选后重置回第 1 页，且可关闭跨页深链定位面板", async () => {
+  it("点击下一页使用真实 offset=20 请求第 2 页，切换筛选后重置回第 1 页，且可关闭跨页深链审评档案抽屉", async () => {
     const all125 = makeSyntheticPriorityItems(125);
     const focusDetail = makeOffPageFocusDetail();
     const summaryResp = computeReviewStageStats(REG_SEED_SPECIAL_REVIEWS, REG_SEED_MRI_UDI);
@@ -574,7 +572,7 @@ describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页�
       }
       if (url.pathname === "/api/registrations/special-reviews") {
         const stage = url.searchParams.get("stage");
-        const limit = Number(url.searchParams.get("limit") ?? "50");
+        const limit = Number(url.searchParams.get("limit") ?? "20");
         const offset = Number(url.searchParams.get("offset") ?? "0");
         const filtered = stage ? all125.filter((i) => i.review_stage === stage) : all125;
         const resp: RegSpecialReviewListResponse = {
@@ -616,28 +614,32 @@ describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页�
         await new Promise((r) => setTimeout(r, 50));
       });
 
-      // 初始第 1 页：请求 limit=50&offset=0，并渲染跨页深链面板
-      expect(requestedUrls.some((u) => u.includes("/api/registrations/special-reviews?") && u.includes("limit=50") && u.includes("offset=0"))).toBe(true);
-      expect(requestedUrls.some((u) => u.includes("/api/registrations/special-reviews/priority%3ACQZ9999999"))).toBe(true);
-      expect(container.getAllText()).toContain("第 1 / 3 页");
+      // 初始第 1 页：请求 limit=20&offset=0，并渲染跨页深链审评档案抽屉
+      expect(
+        requestedUrls.some(
+          (u) => u.includes("/api/registrations/special-reviews?") && u.includes("limit=20") && u.includes("offset=0"),
+        ),
+      ).toBe(true);
+      expect(requestedUrls.some((u) => u.includes("/api/registrations/special-reviews/priority%3ACQZ9999999"))).toBe(
+        true,
+      );
+      expect(container.getAllText()).toContain("第 1 / 7 页");
       expect(container.getAllText()).toContain("第105条深链高场磁共振介入导航系统");
       expect(container.getAllText()).toContain("优先审批合成器械 #1");
-      expect(container.getAllText()).not.toContain("优先审批合成器械 #51");
+      expect(container.getAllText()).not.toContain("优先审批合成器械 #21");
 
-      // 点击「关闭定位」清除跨页深链面板
-      const closeFocusBtn = container.findAll(
-        (n) => n.tagName === "BUTTON" && n.getAllText().includes("关闭定位"),
+      // 点击抽屉「关闭」按钮清除跨页深链抽屉
+      const closeDrawerBtn = container.findAll(
+        (n) => n.getAttribute("data-testid") === "btn-close-dossier-drawer",
       )[0]!;
-      expect(closeFocusBtn).toBeDefined();
+      expect(closeDrawerBtn).toBeDefined();
       await act(async () => {
-        closeFocusBtn.dispatchEvent({ type: "click", bubbles: true });
+        closeDrawerBtn.dispatchEvent({ type: "click", bubbles: true });
         await new Promise((r) => setTimeout(r, 40));
       });
-      expect(
-        container.findAll((n) => n.getAttribute("data-testid") === "focused-special-review-panel"),
-      ).toHaveLength(0);
+      expect(container.findAll((n) => n.getAttribute("data-testid") === "reg-dossier-drawer")).toHaveLength(0);
 
-      // 点击「下一页」拉取 offset=50
+      // 点击「下一页」拉取 offset=20
       const nextPageBtn = container.findAll(
         (n) => n.tagName === "BUTTON" && n.getAllText().includes("下一页"),
       )[0]!;
@@ -648,14 +650,19 @@ describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页�
       await act(async () => {
         await new Promise((r) => setTimeout(r, 50));
       });
-      expect(requestedUrls.some((u) => u.includes("/api/registrations/special-reviews?") && u.includes("limit=50") && u.includes("offset=50"))).toBe(true);
-      expect(container.getAllText()).toContain("第 2 / 3 页");
-      expect(container.getAllText()).toContain("优先审批合成器械 #51");
+      expect(
+        requestedUrls.some(
+          (u) =>
+            u.includes("/api/registrations/special-reviews?") && u.includes("limit=20") && u.includes("offset=20"),
+        ),
+      ).toBe(true);
+      expect(container.getAllText()).toContain("第 2 / 7 页");
+      expect(container.getAllText()).toContain("优先审批合成器械 #21");
       expect(container.getAllText()).not.toContain("优先审批合成器械 #1 ");
 
-      // 在第 2 页点击「公示中」筛选，page 必须自动重置回第 1 页（offset=0）
+      // 在第 2 页点击对照表「优先审批 · 公示中」快速筛选，page 必须自动重置回第 1 页（offset=0）
       const publicizedBtn = container.findAll(
-        (n) => n.tagName === "BUTTON" && n.getAttribute("aria-pressed") !== null && n.getAllText().includes("公示中"),
+        (n) => n.getAttribute("data-testid") === "compare-priority-publicized",
       )[0]!;
       expect(publicizedBtn).toBeDefined();
       await act(async () => {
@@ -665,9 +672,7 @@ describe("Goal C2：RegistrationsQueryPage 真实服务端 total/offset 分页�
         await new Promise((r) => setTimeout(r, 50));
       });
       expect(
-        requestedUrls.some(
-          (u) => u.includes("stage=publicized") && u.includes("offset=0"),
-        ),
+        requestedUrls.some((u) => u.includes("stage=publicized") && u.includes("offset=0")),
       ).toBe(true);
     } finally {
       await act(async () => {

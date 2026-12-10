@@ -1,28 +1,42 @@
-import { Suspense } from "react";
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { Suspense, useCallback, type MouseEvent } from "react";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { AppFooter, AppHeader } from "@/components/itei";
 import { ScopedSearchBar } from "@/components/layout/scoped-search-bar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { useDocumentTitle } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { ADMIN_NAV } from "./admin-nav";
+import type { RouteHandle } from "./app-shell";
 import { PRODUCT_NAME } from "./nav";
 import { ThemeMenu } from "./theme-menu";
 
 /**
  * 数据后台外框：白底页眉「数据后台」+ 左侧治理导航 + 顶部后台分域搜索栏 + 细深蓝页脚。
- * 适度放宽至 max-w-7xl，消除多列台账挤压折行；所有工程指标库与原始观测值核查在后台内形成完整闭环。
+ * 主容器与 AppHeader 统一对齐 max-w-content（1200px），并从子路由 handle.title 动态更新文档标题。
  */
 export function AdminShell() {
-  useDocumentTitle(`数据后台 · ${PRODUCT_NAME}`);
   const { pathname } = useLocation();
+  const matches = useMatches();
+  const routeTitle = [...matches].reverse().find((m) => (m.handle as RouteHandle | undefined)?.title)?.handle as
+    | RouteHandle
+    | undefined;
+  useDocumentTitle(routeTitle?.title ? `${routeTitle.title} · 数据后台` : "数据后台");
+
   const groups = [...new Set(ADMIN_NAV.map((i) => i.group))];
+
+  const handleSkipToMain = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const el = document.getElementById("main");
+    el?.focus();
+    el?.scrollIntoView?.();
+  }, []);
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface text-ink">
       <a
         href="#main"
+        onClick={handleSkipToMain}
         className="sr-only z-(--z-toast) bg-surface px-4 py-2 button text-link focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-ring"
       >
         跳到主要内容
@@ -44,7 +58,7 @@ export function AdminShell() {
           </>
         }
       />
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row">
+      <div className="mx-auto flex w-full max-w-content flex-1 flex-col md:flex-row">
         <aside className="shrink-0 border-b border-border bg-surface-sunken md:w-52 md:border-r md:border-b-0">
           <nav aria-label="数据后台导航" className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible md:py-6">
             {groups.map((group) => (

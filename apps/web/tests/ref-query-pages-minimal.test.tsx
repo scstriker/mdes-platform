@@ -109,10 +109,22 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(regHtml).toContain("<h1");
     expect(regText).not.toContain("V3 指标");
     expect(regText).not.toContain("快捷核验样本");
-    expect(regText).toContain("国械注准20223061141");
-    expect(regText).toContain("CQZ2200057");
-    expect(regText).toContain("uMR Jupiter");
+    expect(regText).toContain("5.0T 全身临床超导磁共振成像系统");
     expect(regText).toContain("优先审批");
+
+    const regDrawerHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcReg}>
+        <NuqsTestingAdapter searchParams="id=innov:2022-CQZ2200057">
+          <MemoryRouter initialEntries={["/regulation/registrations?id=innov%3A2022-CQZ2200057"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    const regDrawerText = stripTags(regDrawerHtml);
+    expect(regDrawerText).toContain("国械注准20223061141");
+    expect(regDrawerText).toContain("CQZ2200057");
+    expect(regDrawerText).toContain("uMR Jupiter");
 
     // Institutions (including unknown ?subkind fallback -> inst-tab-all)
     const instSeed = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "institution");
@@ -160,6 +172,8 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(polText).not.toContain("V3 指标");
     expect(polText).not.toContain("常用政策检索");
     expect(polText).toContain("国发〔2024〕7号");
+    expect(polHtml).toContain('href="/regulation/registrations?tab=guideline"');
+    expect(polHtml).not.toContain("subkind=guideline");
 
     // Sources (?id=rep-ann-28)
     const srcSeed = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "source");
@@ -225,12 +239,36 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     );
     const text = stripTags(html);
 
-    // 保留页顶 ScopedSearchBar 与实时入库观测分组
+    // 保留页顶 ScopedSearchBar（使用 useId 替代硬编码 ID 且无搜前下拉框）与实时入库观测分组
     expect(html).toContain('role="search"');
-    expect(html).toContain('id="system-indicator-search"');
+    expect(html).not.toContain('id="system-indicator-search"');
+    expect(html).not.toContain('aria-label="检索范围"');
+    const searchLabelMatch = /<label[^>]*for="([^"]+)"[^>]*>检索关键词<\/label>/.exec(html);
+    expect(searchLabelMatch).not.toBeNull();
+    expect(html).toContain(`id="${searchLabelMatch![1]}"`);
+    expect(html).toContain('type="search"');
     expect(html).toContain('id="group-live-observations"');
+    expect(html).not.toContain('id="group-regulation/registrations"');
     expect(text).toContain("实时入库观测记录");
     expect(text).toContain("TRD-005");
+    expect(text).toContain("已召回");
+    expect(text).toContain("条档案与统计");
+    expect(text).toContain("另匹配 1 条实时观测");
+
+    // 默认情况下 #group-products 排在 #group-live-observations 之前；仅 ?item=live-obs-... 时提至首位
+    expect(html.indexOf('id="group-products"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="group-products"')).toBeLessThan(html.indexOf('id="group-live-observations"'));
+
+    const liveFocusHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/search?q=uMR+Jupiter&item=live-obs-obs-1"]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(liveFocusHtml.indexOf('id="group-live-observations"')).toBeLessThan(
+      liveFocusHtml.indexOf('id="group-products"'),
+    );
 
     // 移除凑数分组标题 Tag
     expect(text).not.toContain("动态数据库");
@@ -271,6 +309,9 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(text).not.toContain("数据更新机制");
     expect(text).not.toContain("2025 年境内三类首次注册 2,386 件");
     expect(html).not.toContain('id="fig-system-overview"');
+
+    const ind24 = SYSTEM_INDICATORS.find((i) => i.seq === "24");
+    expect(ind24?.subpageHref).toBe("/regulation/registrations?tab=guideline");
   });
 
   it("SystemDetailPage 移除 01–05 章节编号与 01–03 问题编号，且使用 formatIndicatorFrequency 绝不输出「不定期度更新」", () => {

@@ -111,10 +111,24 @@ export default function ProductsPage() {
   const compareRaw = searchParams.get("compare") ?? "";
 
   // 旧书签平滑迁移：注册、创新、优先审批转入注册与准入库；旧趋势图锚点转入对应单项统计
-  if (channel === "reg" || channel === "innov" || channel === "priority") {
+  const normalizedChannel = channel.trim().toLowerCase();
+  const legacyChannelTab =
+    normalizedChannel === "innov"
+      ? "innovation"
+      : normalizedChannel === "reg"
+        ? "cert"
+        : normalizedChannel === "priority"
+          ? "priority"
+          : null;
+  if (legacyChannelTab) {
     const targetParams = new URLSearchParams();
-    targetParams.set("channel", channel);
-    if (trimmedQ) targetParams.set("q", trimmedQ);
+    targetParams.set("tab", legacyChannelTab);
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "channel" || key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      targetParams.append(key, normalized);
+    }
     return <Navigate to={`/regulation/registrations?${targetParams.toString()}`} replace />;
   }
   if (location.hash === "#fig-products-trend" || trimmedQ === "第三类首次注册") {
@@ -295,6 +309,10 @@ export default function ProductsPage() {
   }
 
   const hasActiveFilter = Boolean(category || enterprise || cert || trimmedQ || udiViewActive);
+  const hasQuickComparePair = useMemo(
+    () => allModels.some((m) => m.slug === "umr-jupiter") && allModels.some((m) => m.slug === "umr-880"),
+    [allModels],
+  );
 
   const columns = useMemo<DataTableColumn<CatalogRecord>[]>(
     () => [
@@ -592,6 +610,22 @@ export default function ProductsPage() {
           />
         </div>
       </div>
+
+      {/* 未选择对比型号时前置轻量多选对比提示与快捷入口 */}
+      {comparedModels.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 caption text-ink-muted">
+          <span>勾选 2 个同品类型号可并排对比规格参数与审评依据</span>
+          {hasQuickComparePair && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => updateParams({ compare: "umr-jupiter,umr-880" })}
+            >
+              对比 uMR Jupiter 与 uMR 880
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* 单选 1 个型号时的待对比提示 */}
       {comparedModels.length === 1 && comparedModels[0] && (

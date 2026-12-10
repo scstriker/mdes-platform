@@ -1,56 +1,52 @@
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { Link, useParams } from "react-router";
 import { useQueryState } from "nuqs";
 import {
-  buildCopyForAiMarkdown,
   describeMethodologyComparability,
   formatStatisticCitation,
   formatStatNumber,
+  formatStatPeriodLabel,
   projectStatisticView,
+  STATISTIC_OUTPUT_FORM_LABEL,
   type ChartTypeId,
   type CitationStyle,
   type MetricModeKey,
   type ProjectedStatisticView,
   type Statistic,
+  type StatisticOutputForm,
   type StatisticViewState,
 } from "@mdes/shared";
 import {
   IconAdjustmentsHorizontal,
   IconChartBar,
   IconCheck,
+  IconChevronDown,
   IconCopy,
   IconDownload,
   IconExternalLink,
-  IconFileCode,
   IconFileSpreadsheet,
+  IconFileText,
   IconLink,
   IconPhoto,
   IconPresentation,
-  IconQuote,
   IconRefresh,
-  IconSparkles,
   IconTable,
 } from "@tabler/icons-react";
-import {
-  Breadcrumbs,
-  Descriptions,
-  EmptyState,
-  Notice,
-  Tag,
-  TextLink,
-  type DescriptionItem,
-} from "@/components/itei";
+import { Breadcrumbs, EmptyState, Notice, Tag, TextLink } from "@/components/itei";
 import { QueryError } from "@/components/layout/query-error";
+import { StatisticVersionPicker } from "@/components/layout/statistic-version-picker";
 import { StatisticFigure, type StatisticFigureMode } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,6 +55,19 @@ import { ApiError, useStatisticDetail, useStatisticVersions } from "@/lib/api";
 import { CHART_TYPE_LABELS } from "@/lib/charts/templates";
 import { downloadText, toCsv } from "@/lib/download";
 import { cn } from "@/lib/utils";
+import {
+  BriefingRenderer,
+  downloadBriefingHtml,
+  downloadBriefingText,
+  downloadEnterprisePoolCsv,
+  downloadMatrixTablesCsv,
+  downloadProductGalleryCsv,
+  downloadSpecificationCsv,
+  EnterprisePoolRenderer,
+  MatrixTableRenderer,
+  ProductGalleryRenderer,
+  SpecificationRenderer,
+} from "./output-renderers";
 
 const VALID_CHART_TYPES = new Set<ChartTypeId>([
   "line",
@@ -75,10 +84,40 @@ const VALID_CHART_TYPES = new Set<ChartTypeId>([
 const VALID_METRIC_MODES = new Set<MetricModeKey>(["absolute", "yoy_growth", "share_pct"]);
 const VALID_SORTS = new Set<"none" | "desc" | "asc">(["none", "desc", "asc"]);
 
+const ENTERPRISE_DISPLAY_NAMES: Record<string, string> = {
+  uih: "联影医疗",
+  "united-imaging": "联影医疗",
+  mindray: "迈瑞医疗",
+  microport: "微创医疗",
+  sonoscape: "开立医疗",
+  iray: "奕瑞科技",
+  wandong: "万东医疗",
+  neusoft: "东软医疗",
+};
+
+const PRODUCT_MODEL_DISPLAY_NAMES: Record<string, string> = {
+  "umr-jupiter": "联影 uMR Jupiter（5.0T 超导磁共振）",
+  "umr-880": "联影 uMR 880（3.0T 超导磁共振）",
+  "toumai-mt1000": "图迈 MT-1000（四臂腔镜手术机器人）",
+};
+
+function formatEntityEnterpriseName(slug: string): string {
+  return ENTERPRISE_DISPLAY_NAMES[slug.toLowerCase()] ?? "关联企业档案";
+}
+
+function formatEntityModelName(slug: string): string {
+  return PRODUCT_MODEL_DISPLAY_NAMES[slug.toLowerCase()] ?? "关联器械型号档案";
+}
+
 function formatHeadlineKpi(headlineValue: string, unit: string): string {
-  if (!unit || headlineValue.endsWith("%")) return headlineValue;
-  if (unit === "%") return `${headlineValue}%`;
-  return `${headlineValue} ${unit}`;
+  const cleanVal = headlineValue.replace(/,/g, "");
+  if (!unit || cleanVal.endsWith("%")) return cleanVal;
+  if (unit === "%") return `${cleanVal}%`;
+  return `${cleanVal} ${unit}`;
+}
+
+function normalizeStatusLabel(label: string): string {
+  return label === "非完整期累计" ? "阶段累计" : label;
 }
 
 export function resolveStatisticHeadline(
@@ -87,9 +126,10 @@ export function resolveStatisticHeadline(
 ): { valueText: string; metaText: string } {
   const rawHeadline = formatHeadlineKpi(stat.summary_kpi.headline_value, stat.summary_kpi.unit);
   if (projected.metricMode === "absolute") {
+    const cleanPeriod = formatStatPeriodLabel(stat.summary_kpi.period);
     return {
       valueText: rawHeadline,
-      metaText: `${stat.summary_kpi.period}${stat.summary_kpi.delta_label ? ` · ${stat.summary_kpi.delta_label}` : ""}`,
+      metaText: `${cleanPeriod}${stat.summary_kpi.delta_label ? ` · ${stat.summary_kpi.delta_label}` : ""}`,
     };
   }
 
@@ -149,9 +189,9 @@ export function resolveStatisticHeadline(
       : formattedNumber;
   const valueText = formatHeadlineKpi(signedNumber, activeUnit);
 
-  const metaParts = [featured.point.period, featured.series.label, modeLabel];
+  const metaParts = [formatStatPeriodLabel(featured.point.period), featured.series.label, modeLabel];
   if (featured.point.status !== "A") {
-    metaParts.push(featured.point.status_label);
+    metaParts.push(normalizeStatusLabel(featured.point.status_label));
   }
 
   return {
@@ -178,10 +218,17 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
+type ExportActionItem = {
+  id: string;
+  label: string;
+  description: string;
+  icon: typeof IconDownload;
+  onSelect: () => void;
+};
+
 export default function StatisticDetailPage() {
   const { id = "" } = useParams();
 
-  // URL 查询参数双向同步：确保复制当前视角链接可复现视图模式、版本、期间与图表设置
   const [viewParam, setViewParam] = useQueryState("view", { defaultValue: "", history: "replace" });
   const [vParam, setVParam] = useQueryState("v", { defaultValue: "", shallow: false });
   const [chartParam, setChartParam] = useQueryState("chart", { defaultValue: "", history: "replace" });
@@ -198,6 +245,86 @@ export default function StatisticDetailPage() {
 
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const [exportBusy, setExportBusy] = useState<"svg" | "png" | "xlsx" | "pptx" | null>(null);
+
+  // 原生 WAI-ARIA Disclosure「导出与引文」状态（对齐 /trade live-trade-view.tsx）
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportPanelId = useId();
+  const exportContainerRef = useRef<HTMLDivElement | null>(null);
+  const exportTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const exportOpenRef = useRef(exportOpen);
+  exportOpenRef.current = exportOpen;
+
+  const stat = detailQuery.data?.statistic;
+
+  useEffect(() => {
+    if (!stat?.title || typeof document === "undefined") return;
+    const nextTitle = `${stat.title} · ITEI 医疗器械产业数据平台`;
+    document.title = nextTitle;
+    const rafId =
+      typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
+        ? window.requestAnimationFrame(() => {
+            document.title = nextTitle;
+          })
+        : null;
+    return () => {
+      if (rafId !== null && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [stat?.title]);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+
+    function handleDocKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !exportOpenRef.current) return;
+      e.preventDefault();
+      setExportOpen(false);
+      exportTriggerRef.current?.focus();
+    }
+
+    function handleDocMouseDown(e: MouseEvent) {
+      if (!exportOpenRef.current) return;
+      const target = e.target as Node | null;
+      if (target && exportContainerRef.current && !exportContainerRef.current.contains(target)) {
+        setExportOpen(false);
+      }
+    }
+
+    function handleDocFocusIn(e: FocusEvent) {
+      if (!exportOpenRef.current) return;
+      const target = e.target as Node | null;
+      if (target && exportContainerRef.current && !exportContainerRef.current.contains(target)) {
+        setExportOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleDocKeyDown);
+    document.addEventListener("mousedown", handleDocMouseDown);
+    document.addEventListener("focusin", handleDocFocusIn);
+    return () => {
+      document.removeEventListener("keydown", handleDocKeyDown);
+      document.removeEventListener("mousedown", handleDocMouseDown);
+      document.removeEventListener("focusin", handleDocFocusIn);
+    };
+  }, [exportOpen]);
+
+  const handleExportContainerKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && exportOpenRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      setExportOpen(false);
+      exportTriggerRef.current?.focus();
+    }
+  }, []);
+
+  const handleExportContainerBlur = useCallback((e: ReactFocusEvent<HTMLDivElement>) => {
+    if (!exportOpenRef.current) return;
+    const next = e.relatedTarget as Node | null;
+    if (next && exportContainerRef.current && !exportContainerRef.current.contains(next)) {
+      setExportOpen(false);
+    }
+  }, []);
 
   const viewMode: StatisticFigureMode = viewParam === "table" ? "table" : "chart";
 
@@ -239,8 +366,6 @@ export default function StatisticDetailPage() {
       hiddenLabelCoords,
     };
   }, [chartParam, modeParam, sortParam, fromParam, toParam, labelsParam, seriesParam, hiddenParam]);
-
-  const stat = detailQuery.data?.statistic;
 
   const handleViewStateChange = useCallback(
     (next: StatisticViewState) => {
@@ -303,10 +428,10 @@ export default function StatisticDetailPage() {
   if (detailQuery.isError) {
     if (detailQuery.error instanceof ApiError && detailQuery.error.status === 404) {
       return (
-        <div className="mx-auto grid w-full max-w-4xl gap-6 px-4 py-10 md:px-8">
+        <div className="mx-auto w-full max-w-content px-4 py-10 md:px-8">
           <EmptyState
-            title={`未找到统计成果「${id}」${vParam ? `（版本 ${vParam}）` : ""}`}
-            description="该统计编号不存在，或所请求的历史归档版本尚未发布。"
+            title="未找到指定统计成果"
+            description="该成果不存在，或所请求的历史归档版本尚未发布。"
             action={
               <div className="flex flex-wrap justify-center gap-3">
                 {vParam && (
@@ -324,7 +449,7 @@ export default function StatisticDetailPage() {
       );
     }
     return (
-      <div className="mx-auto grid w-full max-w-4xl gap-6 px-4 py-10 md:px-8">
+      <div className="mx-auto w-full max-w-content px-4 py-10 md:px-8">
         <QueryError error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
       </div>
     );
@@ -332,15 +457,26 @@ export default function StatisticDetailPage() {
 
   if (detailQuery.isPending || !detailQuery.data || !stat) {
     return (
-      <div className="mx-auto grid w-full max-w-4xl gap-6 px-4 py-8 md:px-8" aria-busy="true">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-24 w-full" />
+      <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-8 md:px-8" aria-busy="true">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-16 w-full" />
         <Skeleton className="h-96 w-full" />
       </div>
     );
   }
 
-  const { latest_version: latestVersion, is_historical_version: isHistoricalVersion, related } = detailQuery.data;
+  const {
+    latest_version: latestVersion,
+    is_historical_version: isHistoricalVersion,
+    is_retired_archive: isRetiredArchive = false,
+    related,
+    cited_by_reports: citedByReports = [],
+  } = detailQuery.data;
+
+  const outputForm: StatisticOutputForm = stat.output_form ?? "chart";
+  const isChartForm = outputForm === "chart";
+  const formLabel = STATISTIC_OUTPUT_FORM_LABEL[outputForm];
+
   const projected = projectStatisticView(stat, viewState);
   const origin = typeof window !== "undefined" ? window.location.origin : "https://mdes-web.pages.dev";
 
@@ -356,56 +492,53 @@ export default function StatisticDetailPage() {
     .map((seq) => SYSTEM_INDICATORS.find((ind) => ind.seq === seq))
     .filter((ind): ind is NonNullable<typeof ind> => Boolean(ind));
 
+  const workbenchDrills = stat.workbench_drill ?? [];
+  const primaryClusterLabel = v3Indicators[0]?.level1 ?? workbenchDrills[0]?.cluster_label ?? null;
+
   const hasCustomView = Boolean(
     viewParam || chartParam || modeParam || sortParam || fromParam || toParam || labelsParam || seriesParam || hiddenParam,
   );
 
   const headline = resolveStatisticHeadline(stat, projected);
-
   const showLabels = viewState.showLabels ?? stat.visualization.default_show_labels;
   const hiddenCoords = viewState.hiddenLabelCoords ?? [];
   const sortOrder = viewState.sort ?? stat.visualization.default_sort ?? "none";
   const metricModes = stat.visualization.metric_modes ?? [];
 
-  const methodologyItems: DescriptionItem[] = [
-    { term: "统计定义", value: stat.methodology.definition, full: true },
-    ...(stat.methodology.formula ? [{ term: "计算公式", value: stat.methodology.formula, full: true }] : []),
-    ...(stat.methodology.denominator_note
-      ? [{ term: "分母口径", value: stat.methodology.denominator_note, full: true }]
-      : []),
-    ...(stat.methodology.base_period_note
-      ? [{ term: "比较基期", value: stat.methodology.base_period_note, full: true }]
-      : []),
-    { term: "时间跨度", value: stat.coverage.time_span },
-    { term: "地域范围", value: stat.coverage.geographic_scope },
-    { term: "样本范围", value: stat.coverage.sample_scope, full: true },
-    ...(stat.coverage.limitations ? [{ term: "样本局限", value: stat.coverage.limitations, full: true }] : []),
-  ];
-
   async function handleCopyPerspectiveUrl() {
     if (typeof window === "undefined") return;
     await copyText(window.location.href);
-    announceCopied("已复制当前视角链接");
+    announceCopied("已复制页面链接");
   }
 
   async function handleCopyCitation(style: CitationStyle, label: string) {
     const text = formatStatisticCitation(stat!, style, origin);
     await copyText(text);
-    announceCopied(`已复制 ${label} 引用`);
+    announceCopied(`已复制${label}`);
   }
 
-  async function handleCopyForAi() {
-    const md = buildCopyForAiMarkdown(stat!, viewState, origin);
-    await copyText(md);
-    announceCopied("已复制供 AI 使用文本");
-  }
-
-  function handleExportCsv() {
+  function handleExportTableData() {
     if (!stat) return;
+    if (outputForm === "enterprise_pool") {
+      downloadEnterprisePoolCsv(stat);
+      return;
+    }
+    if (outputForm === "specification") {
+      downloadSpecificationCsv(stat);
+      return;
+    }
+    if (outputForm === "matrix_table") {
+      downloadMatrixTablesCsv(stat);
+      return;
+    }
+    if (outputForm === "product_gallery") {
+      downloadProductGalleryCsv(stat);
+      return;
+    }
     const denom = stat.dataset.denominators;
     const headers = [
       projected.periodLabel,
-      "序列/对象",
+      "统计指标",
       "数值",
       "单位",
       "数据性质",
@@ -417,20 +550,11 @@ export default function StatisticDetailPage() {
       r.series_label,
       r.value ?? "",
       r.unit,
-      r.status_label,
+      normalizeStatusLabel(r.status_label),
       ...(denom ? [r.denominator_text ?? ""] : []),
-      r.note ?? "",
+      r.note === "超出 5 条序列上限，图表未画出" ? "未在图中展示" : (r.note ?? ""),
     ]);
     downloadText(`${stat.slug || stat.statistic_id}-v${stat.version}.csv`, toCsv(headers, rows));
-  }
-
-  function handleExportJson() {
-    if (!stat) return;
-    downloadText(
-      `${stat.slug || stat.statistic_id}-v${stat.version}.json`,
-      JSON.stringify({ statistic: stat, view_state: viewState, projected_view: projected }, null, 2),
-      "application/json;charset=utf-8",
-    );
   }
 
   async function handleExportSvg(preset: "publication" | "bare") {
@@ -477,546 +601,759 @@ export default function StatisticDetailPage() {
     }
   }
 
+  const downloadActions: ExportActionItem[] = (() => {
+    switch (outputForm) {
+      case "briefing":
+        return [
+          {
+            id: "briefing-html",
+            label: "下载简报（打印版）",
+            description: "含指标摘要与正文排版，可直接打印或另存 PDF",
+            icon: IconFileText,
+            onSelect: () => downloadBriefingHtml(stat),
+          },
+          {
+            id: "briefing-txt",
+            label: "下载文字稿",
+            description: "纯文本完整内容，便于公文摘编与二次引用",
+            icon: IconDownload,
+            onSelect: () => downloadBriefingText(stat),
+          },
+          {
+            id: "briefing-csv",
+            label: "下载数据表",
+            description: "当期汇总指标数据，可用 Excel 直接打开",
+            icon: IconFileSpreadsheet,
+            onSelect: handleExportTableData,
+          },
+        ];
+      case "matrix_table":
+        return [
+          {
+            id: "matrix-xlsx",
+            label: "下载汇总工作簿",
+            description: "包含数据、元数据与统计口径说明表",
+            icon: IconFileSpreadsheet,
+            onSelect: () => void handleExportXlsx(),
+          },
+          {
+            id: "matrix-csv",
+            label: "下载数据表",
+            description: "对照表原始数据，可用 Excel 直接打开",
+            icon: IconTable,
+            onSelect: handleExportTableData,
+          },
+        ];
+      case "specification":
+        return [
+          {
+            id: "spec-csv",
+            label: "下载规格表",
+            description: "逐项参数与依据标准清单，可用 Excel 直接打开",
+            icon: IconFileSpreadsheet,
+            onSelect: handleExportTableData,
+          },
+          {
+            id: "spec-pptx",
+            label: "下载演示文稿",
+            description: "汇报用单页幻灯片，支持在演示软件中编辑",
+            icon: IconPresentation,
+            onSelect: () => void handleExportPptx(),
+          },
+        ];
+      case "enterprise_pool":
+        return [
+          {
+            id: "pool-csv",
+            label: "下载企业名录",
+            description: "含板块、排名代码、地区、主营领域与官网清单",
+            icon: IconFileSpreadsheet,
+            onSelect: handleExportTableData,
+          },
+        ];
+      case "product_gallery":
+        return [
+          {
+            id: "gallery-csv",
+            label: "下载产品清单",
+            description: "含产品名称、企业、通道、领域与注册证号",
+            icon: IconFileSpreadsheet,
+            onSelect: handleExportTableData,
+          },
+        ];
+      case "chart":
+      default:
+        return [
+          {
+            id: "chart-csv",
+            label: "下载数据表",
+            description: "图表底层完整统计数据，可用 Excel 直接打开",
+            icon: IconFileSpreadsheet,
+            onSelect: handleExportTableData,
+          },
+          {
+            id: "chart-png",
+            label: "下载高清图表",
+            description: "高分辨率图表图片，适合直接插入文档与汇报",
+            icon: IconPhoto,
+            onSelect: () => void handleExportPng(),
+          },
+          {
+            id: "chart-svg",
+            label: "下载出版矢量图",
+            description: "无损缩放矢量图形，适合印刷与专业排版",
+            icon: IconDownload,
+            onSelect: () => void handleExportSvg("publication"),
+          },
+          {
+            id: "chart-pptx",
+            label: "下载演示文稿",
+            description: "含原生可编辑图表的汇报幻灯片页面",
+            icon: IconPresentation,
+            onSelect: () => void handleExportPptx(),
+          },
+        ];
+    }
+  })();
+
+  const citationActions: ExportActionItem[] = [
+    {
+      id: "cite-gbt7714",
+      label: "复制标准引文（GB/T 7714）",
+      description: "符合国家文后参考文献著录规则",
+      icon: IconCopy,
+      onSelect: () => void handleCopyCitation("gbt7714", "标准引文（GB/T 7714）"),
+    },
+    {
+      id: "cite-brief",
+      label: "复制来源标注",
+      description: "简短出处说明，适合图表底注与公文引用",
+      icon: IconCopy,
+      onSelect: () => void handleCopyCitation("brief", "来源标注"),
+    },
+    {
+      id: "cite-url",
+      label: "复制页面链接",
+      description: "复制当前页面完整网址",
+      icon: IconLink,
+      onSelect: () => void handleCopyPerspectiveUrl(),
+    },
+  ];
+
   const allPeriods = stat.dataset.periods;
   const isTimeSeriesLike =
-    stat.template_type === "time_series" ||
-    stat.template_type === "growth_rate" ||
-    stat.template_type === "grouped_comparison" ||
-    stat.template_type === "structure_change";
+    isChartForm &&
+    (stat.template_type === "time_series" ||
+      stat.template_type === "growth_rate" ||
+      stat.template_type === "grouped_comparison" ||
+      stat.template_type === "structure_change");
 
-  return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6 px-4 py-6 md:px-8 md:py-8">
-      {/* 1. 精简面包屑 */}
-      <Breadcrumbs
-        items={[
-          { label: "产业总览", href: "/" },
-          { label: "统计成果库", href: "/statistics" },
-          { label: "统计详情" },
-        ]}
-      />
+  function handleFromPeriodChange(val: string) {
+    const nextFrom = val === "__start__" ? null : val;
+    void setFromParam(nextFrom);
+    if (nextFrom && toParam) {
+      const fromIdx = allPeriods.indexOf(nextFrom);
+      const toIdx = allPeriods.indexOf(toParam);
+      if (fromIdx > -1 && toIdx > -1 && fromIdx > toIdx) {
+        void setToParam(nextFrom);
+      }
+    }
+  }
 
-      {isHistoricalVersion && (
-        <Notice
-          tone="info"
-          title={`您正在查看历史归档版本 ${stat.version}，最新已发布版本为 ${latestVersion}`}
-          action={
-            <Button variant="secondary" size="sm" onClick={() => void setVParam(null)}>
-              切换至最新版本 {latestVersion}
-            </Button>
-          }
-        >
-          历史归档快照的数据序列与版本号（{stat.version}）已冻结，确保既有研究报告与引文读数在后续修订后仍可核验。
-        </Notice>
-      )}
+  function handleToPeriodChange(val: string) {
+    const nextTo = val === "__end__" ? null : val;
+    void setToParam(nextTo);
+    if (nextTo && fromParam) {
+      const fromIdx = allPeriods.indexOf(fromParam);
+      const toIdx = allPeriods.indexOf(nextTo);
+      if (fromIdx > -1 && toIdx > -1 && toIdx < fromIdx) {
+        void setFromParam(nextTo);
+      }
+    }
+  }
 
-      {/* 2. 页头（全页仅渲染一次标题、范围单位、核心读数与一句话结论） */}
-      <header className="grid gap-2.5 border-b border-border pb-5">
-        <h1 className="title-page text-ink">{projected.title}</h1>
-        <p className="body-sm text-ink-muted">{projected.subtitle}</p>
-
-        <div data-testid="stat-headline" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-          <span className="numeral tabular-nums text-brand-navy">{headline.valueText}</span>
-          <span className="body-sm text-ink-muted">{headline.metaText}</span>
-        </div>
-
-        <p className="body text-ink">{stat.insight}</p>
-      </header>
-
-      {/* 3 & 4. 工具栏与纯画布/数据表（紧凑分组，避免状态提示导致画布跳动） */}
-      <div className="grid gap-3">
-        <div
-          role="toolbar"
-          aria-label="统计图表操作"
-          className="flex flex-wrap items-center justify-between gap-2 border border-border bg-surface-sunken px-3 py-2"
-        >
-          <div className="flex flex-wrap items-center gap-2">
+  function renderMainContent() {
+    switch (outputForm) {
+      case "briefing":
+        return <BriefingRenderer statistic={stat!} />;
+      case "product_gallery":
+        return <ProductGalleryRenderer statistic={stat!} />;
+      case "specification":
+        return <SpecificationRenderer statistic={stat!} />;
+      case "matrix_table":
+        return <MatrixTableRenderer statistic={stat!} />;
+      case "enterprise_pool":
+        return <EnterprisePoolRenderer statistic={stat!} />;
+      case "chart":
+      default:
+        return (
+          <div className="grid gap-5">
             <div
-              role="group"
-              aria-label="图表与数据表视图切换"
-              className="inline-flex border border-border bg-surface p-0.5"
+              role="toolbar"
+              aria-label="统计图表操作"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5"
             >
-              <button
-                type="button"
-                aria-pressed={viewMode === "chart"}
-                onClick={() => handleViewModeChange("chart")}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 caption font-semibold transition-colors focus-ring",
-                  viewMode === "chart" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
-                )}
-              >
-                <IconChartBar size={14} aria-hidden="true" />
-                图表
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "table"}
-                onClick={() => handleViewModeChange("table")}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 caption font-semibold transition-colors focus-ring",
-                  viewMode === "table" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
-                )}
-              >
-                <IconTable size={14} aria-hidden="true" />
-                数据表
-              </button>
-            </div>
-
-            {isTimeSeriesLike && allPeriods.length > 2 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Select
-                  value={fromParam || "__start__"}
-                  onValueChange={(val) => void setFromParam(val === "__start__" ? null : val)}
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="图表与数据表视图切换"
+                  className="inline-flex h-7 overflow-hidden rounded-sm border border-border-strong bg-surface"
                 >
-                  <SelectTrigger className="h-8 w-28 bg-surface" aria-label="起始期间">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__start__">起：{allPeriods[0]}</SelectItem>
-                    {allPeriods.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <span className="caption text-ink-muted">至</span>
-                <Select
-                  value={toParam || "__end__"}
-                  onValueChange={(val) => void setToParam(val === "__end__" ? null : val)}
-                >
-                  <SelectTrigger className="h-8 w-32 bg-surface" aria-label="截止期间">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__end__">止：{allPeriods[allPeriods.length - 1]}</SelectItem>
-                    {allPeriods.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === "chart"}
+                    onClick={() => handleViewModeChange("chart")}
+                    className={cn(
+                      "inline-flex h-full cursor-pointer items-center gap-1 px-2.5 caption font-semibold transition-colors focus-ring-inset",
+                      viewMode === "chart" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
+                    )}
+                  >
+                    <IconChartBar size={14} aria-hidden="true" />
+                    图表
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === "table"}
+                    onClick={() => handleViewModeChange("table")}
+                    className={cn(
+                      "inline-flex h-full cursor-pointer items-center gap-1 border-l border-border-strong px-2.5 caption font-semibold transition-colors focus-ring-inset",
+                      viewMode === "table" ? "bg-brand-navy text-on-brand" : "text-ink-muted hover:text-ink",
+                    )}
+                  >
+                    <IconTable size={14} aria-hidden="true" />
+                    数据表
+                  </button>
+                </div>
 
-            {hasCustomView && (
-              <Button variant="ghost" size="sm" onClick={resetViewParams}>
-                <IconRefresh size={14} aria-hidden="true" />
-                恢复默认视角
-              </Button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* 图表设置 Popover */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="secondary" size="sm" aria-label="图表设置">
-                  <IconAdjustmentsHorizontal size={15} aria-hidden="true" />
-                  图表设置
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-80">
-                <div className="grid gap-3.5">
-                  <div className="grid gap-1.5">
-                    <span className="label text-brand-navy">图表形态</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {stat.visualization.allowed_chart_types.map((ct: ChartTypeId) => (
-                        <button
-                          key={ct}
-                          type="button"
-                          aria-pressed={projected.chartType === ct}
-                          onClick={() => updateViewState({ chartType: ct })}
-                          className={cn(
-                            "cursor-pointer border px-2.5 py-1 caption font-semibold transition-colors focus-ring",
-                            projected.chartType === ct
-                              ? "border-brand-navy bg-brand-navy text-on-brand"
-                              : "border-border bg-surface text-ink hover:bg-info-bg",
-                          )}
-                        >
-                          {CHART_TYPE_LABELS[ct]}
-                        </button>
-                      ))}
-                    </div>
+                {isTimeSeriesLike && allPeriods.length > 2 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Select value={fromParam || "__start__"} onValueChange={handleFromPeriodChange}>
+                      <SelectTrigger className="h-7 w-auto min-w-36 rounded-sm border-border-strong bg-surface caption" aria-label="起始期间">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__start__">起：{formatStatPeriodLabel(allPeriods[0] ?? "")}</SelectItem>
+                        {allPeriods.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {formatStatPeriodLabel(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <span className="caption text-ink-muted">至</span>
+                    <Select value={toParam || "__end__"} onValueChange={handleToPeriodChange}>
+                      <SelectTrigger className="h-7 w-auto min-w-44 rounded-sm border-border-strong bg-surface caption" aria-label="截止期间">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__end__">
+                          止：{formatStatPeriodLabel(allPeriods[allPeriods.length - 1] ?? "")}
+                        </SelectItem>
+                        {allPeriods.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {formatStatPeriodLabel(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
+                )}
 
-                  {metricModes.length > 1 && (
-                    <div className="grid gap-1.5 border-t border-border pt-2.5">
-                      <span className="label text-brand-navy">统计量纲</span>
+                {hasCustomView && (
+                  <Button variant="ghost" size="sm" className="h-7 rounded-sm" onClick={resetViewParams}>
+                    <IconRefresh size={14} aria-hidden="true" />
+                    恢复默认
+                  </Button>
+                )}
+              </div>
+
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="secondary" size="sm" className="h-7 rounded-sm" aria-label="图表设置">
+                    <IconAdjustmentsHorizontal size={14} aria-hidden="true" />
+                    图表设置
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80">
+                  <div className="grid gap-3.5">
+                    <div className="grid gap-1.5">
+                      <span className="label text-brand-navy">图表类型</span>
                       <div className="flex flex-wrap gap-1.5">
-                        {metricModes.map((mm) => (
+                        {stat!.visualization.allowed_chart_types.map((ct: ChartTypeId) => (
                           <button
-                            key={mm.key}
+                            key={ct}
                             type="button"
-                            aria-pressed={projected.metricMode === mm.key}
-                            onClick={() => updateViewState({ metricMode: mm.key })}
+                            aria-pressed={projected.chartType === ct}
+                            onClick={() => updateViewState({ chartType: ct })}
                             className={cn(
-                              "cursor-pointer border px-2.5 py-1 caption font-semibold transition-colors focus-ring",
-                              projected.metricMode === mm.key
+                              "cursor-pointer rounded-sm border px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                              projected.chartType === ct
                                 ? "border-brand-navy bg-brand-navy text-on-brand"
                                 : "border-border bg-surface text-ink hover:bg-info-bg",
                             )}
                           >
-                            {mm.label}
+                            {CHART_TYPE_LABELS[ct]}
                           </button>
                         ))}
                       </div>
                     </div>
-                  )}
 
-                  <div className="grid gap-1.5 border-t border-border pt-2.5">
-                    <span className="label text-brand-navy">排序方式</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          ["none", "原始顺序"],
-                          ["desc", "降序"],
-                          ["asc", "升序"],
-                        ] as const
-                      ).map(([val, label]) => (
-                        <button
-                          key={val}
-                          type="button"
-                          aria-pressed={sortOrder === val}
-                          onClick={() => updateViewState({ sort: val })}
-                          className={cn(
-                            "cursor-pointer border px-2.5 py-1 caption font-semibold transition-colors focus-ring",
-                            sortOrder === val
-                              ? "border-brand-navy bg-brand-navy text-on-brand"
-                              : "border-border bg-surface text-ink hover:bg-info-bg",
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-2 border-t border-border pt-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor={`toggle-labels-${stat.statistic_id}`}
-                        className="caption font-semibold text-ink"
-                      >
-                        显示数值标签
-                      </label>
-                      <Checkbox
-                        id={`toggle-labels-${stat.statistic_id}`}
-                        checked={showLabels}
-                        onCheckedChange={(checked) => updateViewState({ showLabels: checked === true })}
-                      />
-                    </div>
-                    {hiddenCoords.length > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="justify-start px-0"
-                        onClick={() => updateViewState({ hiddenLabelCoords: [] })}
-                      >
-                        恢复已隐藏标签（{hiddenCoords.length} 处）
-                      </Button>
+                    {metricModes.length > 1 && (
+                      <div className="grid gap-1.5 border-t border-border pt-2.5">
+                        <span className="label text-brand-navy">显示指标</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {metricModes.map((mm) => (
+                            <button
+                              key={mm.key}
+                              type="button"
+                              aria-pressed={projected.metricMode === mm.key}
+                              onClick={() => updateViewState({ metricMode: mm.key })}
+                              className={cn(
+                                "cursor-pointer rounded-sm border px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                                projected.metricMode === mm.key
+                                  ? "border-brand-navy bg-brand-navy text-on-brand"
+                                  : "border-border bg-surface text-ink hover:bg-info-bg",
+                              )}
+                            >
+                              {mm.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
+
+                    <div className="grid gap-1.5 border-t border-border pt-2.5">
+                      <span className="label text-brand-navy">排序方式</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            ["none", "默认排序"],
+                            ["desc", "降序"],
+                            ["asc", "升序"],
+                          ] as const
+                        ).map(([val, label]) => (
+                          <button
+                            key={val}
+                            type="button"
+                            aria-pressed={sortOrder === val}
+                            onClick={() => updateViewState({ sort: val })}
+                            className={cn(
+                              "cursor-pointer rounded-sm border px-2.5 py-1 caption font-semibold transition-colors focus-ring",
+                              sortOrder === val
+                                ? "border-brand-navy bg-brand-navy text-on-brand"
+                                : "border-border bg-surface text-ink hover:bg-info-bg",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-2 border-t border-border pt-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`toggle-labels-${stat!.statistic_id}`}
+                          className="caption font-semibold text-ink"
+                        >
+                          显示数值标签
+                        </label>
+                        <Checkbox
+                          id={`toggle-labels-${stat!.statistic_id}`}
+                          checked={showLabels}
+                          onCheckedChange={(checked) => updateViewState({ showLabels: checked === true })}
+                        />
+                      </div>
+                      {hiddenCoords.length > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="justify-start px-0"
+                          onClick={() => updateViewState({ hiddenLabelCoords: [] })}
+                        >
+                          恢复已隐藏标签（{hiddenCoords.length} 处）
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+                </PopoverContent>
+              </Popover>
+            </div>
 
-            {/* 下载下拉（7 种格式，全部按需懒加载） */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" disabled={exportBusy !== null}>
-                  <IconDownload size={15} aria-hidden="true" />
-                  {exportBusy !== null ? "生成中…" : "下载"}
+            <StatisticFigure
+              key={stat!.statistic_id}
+              variant="bare"
+              statistic={stat!}
+              viewMode={viewMode}
+              onViewModeChange={handleViewModeChange}
+              viewState={viewState}
+              onViewStateChange={handleViewStateChange}
+              height={360}
+            />
+          </div>
+        );
+    }
+  }
+
+  const hasEntityLinks =
+    (stat.entity_refs.enterprises?.length ?? 0) > 0 ||
+    (stat.entity_refs.product_models?.length ?? 0) > 0 ||
+    (stat.entity_refs.hs_codes?.length ?? 0) > 0;
+
+  return (
+    <div className="w-full bg-surface">
+      {/* 1. 极简白底页头带：仅留面包屑 + 唯一明细入口、标题 + 导出与引文（彻底杜绝复述导语与口径重复抄写） */}
+      <section className="border-b border-border bg-surface">
+        <div className="mx-auto grid w-full max-w-content gap-3 px-4 py-5 md:px-8 md:py-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Breadcrumbs
+              items={[
+                { label: "统计成果库", href: "/statistics" },
+                { label: formLabel },
+              ]}
+            />
+            {workbenchDrills[0] && (
+              <Link
+                to={workbenchDrills[0].href}
+                className="shrink-0 caption font-semibold text-link hover:underline focus-ring"
+              >
+                {workbenchDrills[0].label} →
+              </Link>
+            )}
+          </div>
+
+          {isRetiredArchive && (
+            <Notice
+              tone="warning"
+              title="该成果已从现行发布目录归档下线（保留历史引文只读核验）"
+              action={
+                <Button asChild variant="secondary" size="sm">
+                  <Link to="/statistics">返回现行成果库</Link>
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuItem onSelect={() => void handleExportSvg("publication")}>
-                  <IconDownload size={15} />
-                  出版图卡（SVG）
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleExportSvg("bare")}>
-                  <IconDownload size={15} />
-                  纯图（SVG）
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleExportPng()}>
-                  <IconPhoto size={15} />
-                  高清图片（PNG）
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={handleExportCsv}>
-                  <IconFileSpreadsheet size={15} />
-                  数据（CSV）
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleExportXlsx()}>
-                  <IconFileSpreadsheet size={15} />
-                  Excel 多表底稿（.xlsx）
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleExportPptx()}>
-                  <IconPresentation size={15} />
-                  可编辑幻灯片（PPT）
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={handleExportJson}>
-                  <IconFileCode size={15} />
-                  JSON 快照
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              }
+            >
+              该早期版本成果已由经过官方原件或海关实采核验的现行版本替代，本页面仅用于支持既有报告与引文的只读核对。
+            </Notice>
+          )}
 
-            {/* 引用与分享下拉 */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" title={copyMessage ?? undefined}>
+          {isHistoricalVersion && (
+            <Notice
+              tone="info"
+              title={`当前查看历史归档版本（${stat.published_at.slice(0, 10)}）`}
+              action={
+                <Button variant="secondary" size="sm" onClick={() => void setVParam(null)}>
+                  切换至现行版本
+                </Button>
+              }
+            >
+              历史归档数据已冻结保存，确保既有研究报告与引文读数在后续更新后仍可核验。
+            </Notice>
+          )}
+
+          <header className="grid gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <h1 className="min-w-0 flex-1 title-page text-ink">{projected.title}</h1>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <StatisticVersionPicker
+                  versions={versions}
+                  currentVersion={stat.version}
+                  latestVersion={latestVersion}
+                  variant="header"
+                  onSelectVersion={(ver, isLatest) => void setVParam(isLatest ? null : ver)}
+                />
+
+                <div
+                  ref={exportContainerRef}
+                  onKeyDown={handleExportContainerKeyDown}
+                  onBlur={handleExportContainerBlur}
+                  className="relative shrink-0"
+                >
+                <button
+                  ref={exportTriggerRef}
+                  type="button"
+                  data-testid="btn-stat-export-menu"
+                  aria-expanded={exportOpen}
+                  aria-controls={exportPanelId}
+                  disabled={exportBusy !== null}
+                  title={copyMessage ?? undefined}
+                  onClick={() => setExportOpen((prev) => !prev)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-sm border border-border-strong bg-surface px-3 body-sm font-semibold text-ink transition-colors hover:border-brand-navy hover:text-brand-navy disabled:cursor-not-allowed disabled:opacity-60 focus-ring"
+                >
                   {copyMessage ? (
                     <>
-                      <IconCheck size={15} aria-hidden="true" />
-                      已复制
+                      <IconCheck size={14} aria-hidden="true" className="shrink-0 text-brand-navy" />
+                      <span>已复制</span>
                     </>
                   ) : (
                     <>
-                      <IconQuote size={15} aria-hidden="true" />
-                      引用与分享
+                      <IconDownload size={15} aria-hidden="true" className="shrink-0 text-brand-navy" />
+                      <span>{exportBusy !== null ? "生成中…" : "导出与引文"}</span>
+                      <IconChevronDown
+                        size={14}
+                        aria-hidden="true"
+                        className={cn(
+                          "shrink-0 text-ink-muted transition-transform duration-150 ease-out",
+                          exportOpen && "rotate-180",
+                        )}
+                      />
                     </>
                   )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuItem onSelect={() => void handleCopyCitation("gbt7714", "GB/T 7714")}>
-                  <IconCopy size={15} />
-                  GB/T 7714
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleCopyCitation("apa7", "APA 7")}>
-                  <IconCopy size={15} />
-                  APA 7
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleCopyCitation("brief", "公文简注")}>
-                  <IconCopy size={15} />
-                  公文简注
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void handleCopyPerspectiveUrl()}>
-                  <IconLink size={15} />
-                  复制当前视角链接
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleCopyForAi()}>
-                  <IconSparkles size={15} />
-                  复制供 AI 使用
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </button>
+
+                {exportOpen && (
+                  <div
+                    id={exportPanelId}
+                    data-slot="stat-export-menu"
+                    className="absolute right-0 top-full z-(--z-dropdown) mt-1.5 w-80 border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal"
+                  >
+                    <ul className="divide-y divide-border py-1">
+                      {downloadActions.map((item) => {
+                        const ItemIcon = item.icon;
+                        return (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportOpen(false);
+                                item.onSelect();
+                              }}
+                              className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-info-bg focus-ring-inset"
+                            >
+                              <ItemIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block body-sm font-semibold text-ink">{item.label}</span>
+                                <span className="mt-0.5 block caption text-ink-muted">{item.description}</span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <ul className="divide-y divide-border border-t border-border-strong py-1">
+                      {citationActions.map((item) => {
+                        const ItemIcon = item.icon;
+                        return (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExportOpen(false);
+                                item.onSelect();
+                              }}
+                              className="flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-info-bg focus-ring-inset"
+                            >
+                              <ItemIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block body-sm font-semibold text-ink">{item.label}</span>
+                                <span className="mt-0.5 block caption text-ink-muted">{item.description}</span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
+              </div>
+            </div>
+
+            {isChartForm && (
+              <div data-testid="stat-headline" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="title-sub tabular-nums text-brand-navy">{headline.valueText}</span>
+                <span className="body-sm text-ink-muted">{headline.metaText}</span>
+              </div>
+            )}
+
+            <span role="status" aria-live="polite" className="sr-only">
+              {copyMessage ?? ""}
+            </span>
+          </header>
+        </div>
+      </section>
+
+      {/* 2. 单一主内容区：零卡片套娃、直铺 1200px 白纸 */}
+      <section className="bg-surface">
+        <div className="mx-auto w-full max-w-content px-4 py-7 md:px-8 md:py-9">{renderMainContent()}</div>
+      </section>
+
+      {/* 3. 统一页尾附注带：静谧双列键值对（无外框卡片） */}
+      <section id="sec-traceability" className="border-t border-border bg-surface-sunken">
+        <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8">
+          <div className="grid gap-8 md:grid-cols-2">
+            {/* 左列：关联信息 */}
+            <div data-testid="stat-indicator-traceability" className="grid content-start gap-3">
+              <h2 className="border-b border-border pb-2 body-sm font-bold text-brand-navy">关联信息</h2>
+              <ul className="grid gap-2.5 body-sm text-ink-muted">
+                {primaryClusterLabel && (
+                  <li>
+                    <strong className="font-semibold text-ink">所属领域：</strong>
+                    {primaryClusterLabel.replace(/^[一二三四五六]、/, "")}
+                  </li>
+                )}
+
+                {v3Indicators.length > 0 && (
+                  <li className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <strong className="font-semibold text-ink">对应指标：</strong>
+                    {v3Indicators.map((ind, idx) => (
+                      <span key={ind.seq}>
+                        {idx > 0 && "、"}
+                        <Link to={`/system/${ind.seq}`} className="text-link hover:underline focus-ring">
+                          {ind.seq} {ind.name}
+                        </Link>
+                      </span>
+                    ))}
+                  </li>
+                )}
+
+                {citedByReports.length > 0 && (
+                  <li className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                    <strong className="font-semibold text-ink">引用报告：</strong>
+                    {citedByReports.map((rep, idx) => (
+                      <span key={`${rep.slug}-${rep.pinned_version ?? idx}`}>
+                        {idx > 0 && "、"}
+                        <Link
+                          to={`/reports/${encodeURIComponent(rep.slug)}`}
+                          className="font-semibold text-link hover:underline focus-ring"
+                        >
+                          {rep.title}
+                        </Link>
+                      </span>
+                    ))}
+                  </li>
+                )}
+
+                {workbenchDrills.length > 1 && (
+                  <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <strong className="font-semibold text-ink">更多明细：</strong>
+                    {workbenchDrills.slice(1).map((drill) => (
+                      <Link
+                        key={drill.href}
+                        to={drill.href}
+                        className="font-semibold text-link hover:underline focus-ring"
+                      >
+                        {drill.label} →
+                      </Link>
+                    ))}
+                  </li>
+                )}
+
+                {hasEntityLinks && (
+                  <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <strong className="font-semibold text-ink">相关企业与产品：</strong>
+                    {stat.entity_refs.enterprises?.map((entSlug) => (
+                      <TextLink key={entSlug} to={`/enterprises/${encodeURIComponent(entSlug)}`} className="body-sm">
+                        {formatEntityEnterpriseName(entSlug)}
+                      </TextLink>
+                    ))}
+                    {stat.entity_refs.product_models?.map((mdlSlug) => (
+                      <TextLink key={mdlSlug} to={`/products/${encodeURIComponent(mdlSlug)}`} className="body-sm">
+                        {formatEntityModelName(mdlSlug)}
+                      </TextLink>
+                    ))}
+                    {stat.entity_refs.hs_codes && stat.entity_refs.hs_codes.length > 0 && (
+                      <TextLink
+                        to={`/trade?tab=hs&q=${encodeURIComponent(stat.entity_refs.hs_codes[0]!)}#trade-query`}
+                        className="body-sm"
+                      >
+                        海关税号（{stat.entity_refs.hs_codes.join("、")}）
+                      </TextLink>
+                    )}
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            {/* 右列：统计说明 */}
+            <div aria-labelledby="sec-sources" className="grid content-start gap-3">
+              <h2 id="sec-sources" className="border-b border-border pb-2 body-sm font-bold text-brand-navy">
+                统计说明
+              </h2>
+              <ul className="grid gap-2.5 body-sm text-ink-muted">
+                {stat.sources.map((src, idx) => (
+                  <li key={idx}>
+                    <strong className="font-semibold text-ink">数据来源：</strong>
+                    {src.organization}《{src.document_title}》
+                    {src.page_or_section ? `（${src.page_or_section}）` : ""}
+                    {src.source_url && (
+                      <>
+                        {" "}
+                        <a
+                          href={src.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-0.5 font-semibold text-link hover:underline focus-ring"
+                        >
+                          原文
+                          <IconExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      </>
+                    )}
+                  </li>
+                ))}
+
+                <li>
+                  <strong className="font-semibold text-ink">统计口径：</strong>
+                  {stat.methodology.definition}
+                </li>
+
+                {stat.methodology.methodology_breaks.map((brk) => (
+                  <li key={`${brk.effective_period}-${brk.short_label}`}>
+                    <strong className="font-semibold text-ink">口径调整（{brk.effective_period}）：</strong>
+                    {brk.explanation}{" "}
+                    <Tag size="sm" tone={brk.comparability === "non_comparable" ? "danger" : "neutral"}>
+                      {describeMethodologyComparability(brk.comparability)}
+                    </Tag>
+                  </li>
+                ))}
+
+                {stat.methodology.prohibited_inferences.length > 0 && (
+                  <li>
+                    <strong className="font-semibold text-ink">使用提示：</strong>
+                    {stat.methodology.prohibited_inferences.join(" ")}
+                  </li>
+                )}
+              </ul>
+            </div>
           </div>
-          <span role="status" aria-live="polite" className="sr-only">
-            {copyMessage ?? ""}
-          </span>
-        </div>
 
-        <div className="border border-border bg-surface p-4 md:p-5">
-          <StatisticFigure
-            key={stat.statistic_id}
-            variant="bare"
-            statistic={stat}
-            viewMode={viewMode}
-            onViewModeChange={handleViewModeChange}
-            viewState={viewState}
-            onViewStateChange={handleViewStateChange}
-            height={340}
-          />
-        </div>
-      </div>
-
-      {/* 5. 折叠区：口径、限制与来源 */}
-      <details key={stat.statistic_id} className="border border-border bg-surface">
-        <summary className="cursor-pointer bg-surface-sunken px-4 py-3 title-nav text-ink hover:text-brand-navy focus-ring">
-          口径、限制与来源
-        </summary>
-
-        <div className="grid gap-6 border-t border-border p-4 md:p-5">
-          {/* 定义、公式、分母与覆盖范围 */}
-          <section className="grid gap-2.5">
-            <h2 className="label text-brand-navy">统计口径与范围</h2>
-            <Descriptions items={methodologyItems} columns={2} />
-          </section>
-
-          {/* 口径变更与可比性 */}
-          {stat.methodology.methodology_breaks.length > 0 && (
-            <section className="grid gap-2.5">
-              <h2 className="label text-brand-navy">口径变更与可比性</h2>
-              <ul className="divide-y divide-border border border-border bg-surface-sunken">
-                {stat.methodology.methodology_breaks.map((brk) => {
-                  const comparabilityText = describeMethodologyComparability(brk.comparability);
+          {/* 精简相关成果（单行紧凑清单） */}
+          {related.length > 0 && (
+            <div aria-labelledby="sec-related-stats" className="grid gap-2.5 border-t border-border pt-6">
+              <h2 id="sec-related-stats" className="body-sm font-bold text-brand-navy">
+                相关统计成果
+              </h2>
+              <ul className="divide-y divide-border border-y border-border">
+                {related.slice(0, 4).map((rel) => {
+                  const relForm: StatisticOutputForm = rel.output_form ?? "chart";
                   return (
-                    <li key={`${brk.effective_period}-${brk.short_label}`} className="grid gap-1.5 p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="code font-semibold text-brand-navy">{brk.effective_period}</span>
-                          <span className="body-sm font-semibold text-ink">{brk.short_label}</span>
-                        </div>
-                        {brk.comparability === "non_comparable" ? (
-                          <Tag size="sm" tone="danger">
-                            {comparabilityText}
-                          </Tag>
-                        ) : (
-                          <span className="caption text-ink-muted">{comparabilityText}</span>
-                        )}
+                    <li
+                      key={rel.statistic_id}
+                      className="flex flex-wrap items-baseline justify-between gap-3 py-2.5 transition-colors hover:bg-surface"
+                    >
+                      <div className="flex min-w-0 flex-1 items-baseline gap-3">
+                        <span className="w-20 shrink-0 caption font-semibold text-ink-muted">
+                          {STATISTIC_OUTPUT_FORM_LABEL[relForm]}
+                        </span>
+                        <Link
+                          to={`/statistics/${encodeURIComponent(rel.statistic_id)}`}
+                          className="truncate body-sm font-semibold text-ink hover:text-brand-navy hover:underline focus-ring"
+                        >
+                          {rel.title}
+                        </Link>
                       </div>
-                      <p className="body-sm text-ink">{brk.explanation}</p>
-                      {brk.reference_href && (
-                        <div>
-                          <TextLink to={brk.reference_href} className="caption font-semibold">
-                            查看相关口径说明 →
-                          </TextLink>
-                        </div>
-                      )}
+                      <span className="shrink-0 body-sm font-semibold tabular-nums text-brand-navy">
+                        {formatHeadlineKpi(rel.summary_kpi.headline_value, rel.summary_kpi.unit)}
+                      </span>
                     </li>
                   );
                 })}
               </ul>
-            </section>
-          )}
-
-          {/* 无编号使用限制 */}
-          {stat.methodology.prohibited_inferences.length > 0 && (
-            <section className="grid gap-2.5">
-              <h2 className="label text-brand-navy">使用限制</h2>
-              <ul className="grid list-disc gap-1.5 pl-5 body-sm text-ink">
-                {stat.methodology.prohibited_inferences.map((rule, idx) => (
-                  <li key={idx}>{rule}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* 原始来源与页码定位（保留 sec-sources 语义锚点） */}
-          <section aria-labelledby="sec-sources" className="grid gap-2.5">
-            <h2 id="sec-sources" className="label text-brand-navy">
-              原始来源
-            </h2>
-            <ul className="divide-y divide-border border-y border-border">
-              {stat.sources.map((src, idx) => (
-                <li key={idx} className="grid gap-1.5 py-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="body-sm text-ink">
-                      <span className="font-semibold">{src.organization}</span>《{src.document_title}》
-                    </p>
-                    <span className="caption text-ink-muted">
-                      {[src.page_or_section, src.source_published_at].filter(Boolean).join(" · ")}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 caption">
-                    {src.document_id && (
-                      <TextLink to={`/sources?id=${encodeURIComponent(src.document_id)}`} className="caption">
-                        来源库记录 →
-                      </TextLink>
-                    )}
-                    {src.source_url && (
-                      <a
-                        href={src.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
-                      >
-                        打开原文{src.page_or_section ? `（${src.page_or_section}）` : ""}
-                        <IconExternalLink size={13} aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* 版本切换、统计编号与关联目录 */}
-          <section className="grid gap-3 border-t border-border pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 caption text-ink-muted">
-              <span>
-                统计编号 <span className="code text-ink">{stat.statistic_id}</span> · 版本 v{stat.version} · 发布于{" "}
-                {stat.published_at.slice(0, 10)}
-              </span>
-              {versions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="版本切换">
-                  <span>版本：</span>
-                  {versions.map((ver) => {
-                    const isSelected = ver.version === stat.version;
-                    const isLatest = ver.version === latestVersion;
-                    return (
-                      <button
-                        key={ver.version}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => void setVParam(isLatest ? null : ver.version)}
-                        className={cn(
-                          "cursor-pointer border px-2 py-0.5 caption transition-colors focus-ring",
-                          isSelected
-                            ? "border-brand-navy bg-brand-navy font-semibold text-on-brand"
-                            : "border-border bg-surface text-ink hover:bg-info-bg",
-                        )}
-                      >
-                        v{ver.version}
-                        {isLatest ? "（最新）" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
-
-            {(v3Indicators.length > 0 ||
-              (stat.entity_refs.enterprises?.length ?? 0) > 0 ||
-              (stat.entity_refs.product_models?.length ?? 0) > 0 ||
-              (stat.entity_refs.hs_codes?.length ?? 0) > 0) && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 caption text-ink-muted">
-                <span>关联目录：</span>
-                {v3Indicators.map((ind) => (
-                  <TextLink key={ind.seq} to={`/system/${ind.seq}`} className="caption">
-                    {ind.seq} {ind.name}
-                  </TextLink>
-                ))}
-                {stat.entity_refs.enterprises?.map((entSlug) => (
-                  <TextLink key={entSlug} to={`/enterprises/${encodeURIComponent(entSlug)}`} className="caption">
-                    企业档案（{entSlug}）
-                  </TextLink>
-                ))}
-                {stat.entity_refs.product_models?.map((mdlSlug) => (
-                  <TextLink key={mdlSlug} to={`/products/${encodeURIComponent(mdlSlug)}`} className="caption">
-                    型号档案（{mdlSlug}）
-                  </TextLink>
-                ))}
-                {stat.entity_refs.hs_codes && stat.entity_refs.hs_codes.length > 0 && (
-                  <TextLink to={`/trade?q=${encodeURIComponent(stat.entity_refs.hs_codes[0]!)}`} className="caption">
-                    海关税号（{stat.entity_refs.hs_codes.join(" / ")}）
-                  </TextLink>
-                )}
-              </div>
-            )}
-          </section>
+          )}
         </div>
-      </details>
-
-      {/* 6. 底部 3–4 行紧凑「相关统计」 */}
-      {related.length > 0 && (
-        <section aria-labelledby="sec-related-stats" className="grid gap-3">
-          <h2 id="sec-related-stats" className="title-sub text-ink">
-            相关统计
-          </h2>
-          <ul className="divide-y divide-border border-y border-border">
-            {related.slice(0, 4).map((rel) => (
-              <li key={rel.statistic_id} className="flex flex-wrap items-baseline justify-between gap-3 py-3">
-                <div className="grid min-w-0 flex-1 gap-0.5">
-                  <Link
-                    to={`/statistics/${encodeURIComponent(rel.statistic_id)}`}
-                    className="body font-semibold text-brand-navy hover:underline focus-ring"
-                  >
-                    {rel.title}
-                  </Link>
-                  <span className="caption text-ink-muted">{rel.subtitle}</span>
-                </div>
-                <span className="shrink-0 body-sm font-semibold tabular-nums text-ink">
-                  {formatHeadlineKpi(rel.summary_kpi.headline_value, rel.summary_kpi.unit)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      </section>
     </div>
   );
 }

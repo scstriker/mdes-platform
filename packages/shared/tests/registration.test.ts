@@ -9,6 +9,8 @@ import {
   developerMessage,
   ERROR_CODES,
   errorBody,
+  extractProductImageFromDocs,
+  isRegListOrColumnUrl,
   normalizeRegNo,
   REG_ERROR_CODES,
   REG_SEED_MRI_UDI,
@@ -651,16 +653,19 @@ describe("TDD Seam 1 · Slice 4: computeReviewStageStats 严格分阶段聚合�
       withdrawn: 0,
     });
     expect(summary.innovation.with_review_report).toBe(2);
+    expect(summary.innovation.unique_applicants).toBe(4);
+    expect(summary.innovation.domestic_count).toBe(4);
+    expect(summary.innovation.import_count).toBe(0);
     expect(summary.innovation.by_apply_year).toEqual([
-      { year: 2022, count: 1 },
-      { year: 2024, count: 1 },
-      { year: 2025, count: 1 },
-      { year: 2026, count: 1 },
+      { year: 2022, count: 1, publicized: 0, under_review: 0, approved: 1, withdrawn: 0 },
+      { year: 2024, count: 1, publicized: 0, under_review: 0, approved: 1, withdrawn: 0 },
+      { year: 2025, count: 1, publicized: 0, under_review: 1, approved: 0, withdrawn: 0 },
+      { year: 2026, count: 1, publicized: 1, under_review: 0, approved: 0, withdrawn: 0 },
     ]);
     // 获批年度只含 2022(1) 与 2026(1)，不含 2025/2026 未获批项
     expect(summary.innovation.by_approval_year).toEqual([
-      { year: 2022, count: 1 },
-      { year: 2026, count: 1 },
+      { year: 2022, count: 1, publicized: 0, under_review: 0, approved: 1, withdrawn: 0 },
+      { year: 2026, count: 1, publicized: 0, under_review: 0, approved: 1, withdrawn: 0 },
     ]);
     expect(summary.innovation.by_category[0]).toEqual({
       category: "医学影像",
@@ -674,6 +679,9 @@ describe("TDD Seam 1 · Slice 4: computeReviewStageStats 严格分阶段聚合�
       region: "上海",
       total: 2,
       approved: 2,
+      publicized: 0,
+      under_review: 0,
+      withdrawn: 0,
     });
 
     // 优先通道独立真值：3 条 = 1 publicized + 0 under_review + 1 approved + 1 withdrawn
@@ -685,8 +693,33 @@ describe("TDD Seam 1 · Slice 4: computeReviewStageStats 严格分阶段聚合�
       withdrawn: 1,
     });
     expect(summary.priority.with_review_report).toBe(1);
+    expect(summary.priority.unique_applicants).toBe(3);
+    expect(summary.priority.domestic_count).toBe(3);
+    expect(summary.priority.import_count).toBe(0);
     // withdrawn 即使带了脏 approval_year 也绝不能计入 by_approval_year
-    expect(summary.priority.by_approval_year).toEqual([{ year: 2025, count: 1 }]);
+    expect(summary.priority.by_approval_year).toEqual([
+      { year: 2025, count: 1, publicized: 0, under_review: 0, approved: 1, withdrawn: 0 },
+    ]);
+
+    // 全量汇总 all：跨通道精确聚合分面与去重申报企业数
+    expect(summary.all.total).toBe(7);
+    expect(summary.all.by_stage).toEqual({
+      publicized: 2,
+      under_review: 1,
+      approved: 3,
+      withdrawn: 1,
+    });
+    expect(summary.all.unique_applicants).toBe(7);
+    expect(summary.all.domestic_count).toBe(7);
+    expect(summary.all.import_count).toBe(0);
+    expect(summary.all.by_region.find((r) => r.region === "江苏")).toEqual({
+      region: "江苏",
+      total: 2,
+      approved: 0,
+      publicized: 2,
+      under_review: 0,
+      withdrawn: 0,
+    });
 
     // 关联审评报告 PDF 总计 3 份
     expect(summary.review_report_pdf_total).toBe(3);
@@ -749,7 +782,45 @@ describe("TDD Seam 1 · Slice 5: 权威真实种子数据基线与磁盘 JSON �
       withdrawn: 0,
     });
     expect(summary.priority.with_review_report).toBeGreaterThanOrEqual(1);
+    expect(summary.regular.total).toBe(14);
+    expect(summary.regular.by_stage).toEqual({
+      publicized: 0,
+      under_review: 0,
+      approved: 14,
+      withdrawn: 0,
+    });
+    expect(summary.all.total).toBe(41);
+    expect(summary.all.domestic_count + summary.all.import_count).toBe(41);
+    expect(summary.all.import_count).toBe(5);
+    expect(summary.all.domestic_count).toBe(36);
+    expect(summary.priority.import_count).toBe(3);
+    expect(summary.regular.import_count).toBe(2);
+    expect(summary.innovation.import_count).toBe(0);
+    // 跨通道同一申报主体（如联影医疗、迈瑞医疗、开立医疗）在 summary.all.unique_applicants 中精确去重
+    const channelSumApplicants =
+      summary.innovation.unique_applicants +
+      summary.priority.unique_applicants +
+      summary.regular.unique_applicants;
+    expect(summary.all.unique_applicants).toBeLessThan(channelSumApplicants);
+    expect(summary.all.unique_applicants).toBe(
+      new Set(REG_SEED_SPECIAL_REVIEWS.map((r) => r.applicant_name.trim())).size,
+    );
     expect(summary.review_report_pdf_total).toBeGreaterThanOrEqual(6);
+
+    // 核验列表页 URL 判定与产品真源图片提取
+    expect(isRegListOrColumnUrl("https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html")).toBe(true);
+    expect(isRegListOrColumnUrl("https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html")).toBe(true);
+    expect(isRegListOrColumnUrl("https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlm/20260313134742156.html")).toBe(false);
+    expect(isRegListOrColumnUrl("https://www.cmde.org.cn/directory/web/cmde/images/1775031381651060289.pdf")).toBe(false);
+
+    const docById = new Map(REG_SEED_SOURCE_DOCS.map((d) => [d.doc_id, d]));
+    expect(extractProductImageFromDocs("innov:2022-CQZ2200057", docById.get("doc:nmpa:2022-08-31-umr-jupiter"))?.url).toBe(
+      "/images/products/innov-umr-jupiter.png",
+    );
+    expect(extractProductImageFromDocs("innov:2026-19-tingsheng", docById.get("doc:cmde-pub:innov-2026-19"))?.url).toBe(
+      "/images/products/innov-tingsheng-4d-ice.png",
+    );
+    expect(extractProductImageFromDocs("innov:2026-19-chuangxin", docById.get("doc:cmde-pub:innov-2026-19"))).toBeNull();
 
     expect(summary.udi.total).toBe(5);
     expect(summary.udi.distinct_reg_nos).toBe(5);
@@ -962,5 +1033,16 @@ describe("TDD Seam 1 · Slice 5: 权威真实种子数据基线与磁盘 JSON �
     };
     expect(legacySearch.reg_hits).toBeUndefined();
     expect(withRegHits.reg_hits).toHaveLength(1);
+  });
+
+  it("PR #9 P2-2：所有标注为 NMPA/CMDE/NMPA-UDID 的官方原件 URL 必须指向监管官网域名，严禁误标厂商官网", () => {
+    const officialHostSuffixes = ["nmpa.gov.cn", "cmde.org.cn", "ccfdie.org"];
+    for (const doc of REG_SEED_SOURCE_DOCS) {
+      if (doc.source_org === "NMPA" || doc.source_org === "CMDE" || doc.source_org === "NMPA-UDID") {
+        const host = new URL(doc.source_url).hostname.toLowerCase();
+        const isOfficial = officialHostSuffixes.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+        expect(isOfficial, `${doc.doc_id} 标注为 ${doc.source_org} 但指向非监管域名 ${doc.source_url}`).toBe(true);
+      }
+    }
   });
 });

@@ -1,34 +1,48 @@
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { IconArrowRight, IconChevronLeft, IconChevronRight, IconPlayerPause, IconPlayerPlay } from "@tabler/icons-react";
-import heroBluebookImg from "@/assets/visuals/hero-bluebook-q3.webp";
+import {
+  IconArrowRight,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPlayerPause,
+  IconPlayerPlay,
+} from "@tabler/icons-react";
 import heroMedtechImg from "@/assets/visuals/hero-medtech-focus.webp";
-import { ISSUE, type HeroCarouselSlide } from "@/content/issue";
-import type { ChartOption } from "@/lib/charts/echarts";
-import { LazyChart } from "@/lib/charts/lazy-chart";
-import { baseOption, categoryAxis, SERIES_SYMBOLS, valueAxis, type ChartTheme } from "@/lib/charts/theme";
+import heroReportQ2Img from "@/assets/visuals/hero-report-q2-supply.webp";
+import heroReportQ3Img from "@/assets/visuals/hero-report-q3-mri.webp";
+import heroTopicMriImg from "@/assets/visuals/hero-topic-5t-mri.webp";
+import { buildHeroSlides, type HeroCarouselSlide, type HeroSlideKind } from "@/content/issue";
 import { cn } from "@/lib/utils";
 
 const AUTO_INTERVAL_MS = 6500;
 
+const SLIDE_COVER_SRC: Record<HeroSlideKind, string> = {
+  "report-q3": heroReportQ3Img,
+  "report-q2": heroReportQ2Img,
+  "topic-mri": heroTopicMriImg,
+  "topic-policy": heroMedtechImg,
+};
+
 function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  return (
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
 }
 
 /**
- * 首页焦点图文轮播：
- * - 左侧 7 列：视觉舞台（2 帧专题海报与 2 帧 ECharts 趋势图）+ 左右切换键 + 底部 4 枚可点击缩略图；
- * - 右侧 5 列：主标题（h1）+ 摘要段落 + 详情链接 + 右下角暂停键与 4 枚分页切换按钮。
+ * 首页焦点图文轮播（7:5 纵轴对齐，承载 2 篇权威发布 + 2 个深度专题，与下方 Band 2 监测数据零重复）：
+ * - 左侧 7 列：封面舞台（几何封面仅留白字主标题与机构落款两层，无外框/期号行/装饰线；实景图纯图零叠字）+ 4 枚缩略图；
+ * - 右侧 5 列：主标题（h1）+ 客观公报摘要 + 详情链接与右下分页控制。
  */
 export function HeroCarousel() {
-  const slides = ISSUE.heroSlides;
+  const slides = useMemo(() => buildHeroSlides(), []);
   const [active, setActive] = useState(0);
   const [userPaused, setUserPaused] = useState(() => prefersReducedMotion());
   const [hoverPaused, setHoverPaused] = useState(false);
 
   const count = slides.length;
-  const current = slides[active] ?? slides[0];
-  const isPosterSurface = current.kind === "bluebook" || current.kind === "medtech";
+  const current = slides[active] ?? slides[0]!;
 
   const go = useCallback(
     (next: number) => {
@@ -69,12 +83,7 @@ export function HeroCarousel() {
     >
       <div className="mx-auto grid w-full max-w-content gap-7 px-4 md:px-8 lg:grid-cols-12 lg:gap-11">
         {/* 左侧 7 列：视觉舞台 + 左右切换键 + 底部 4 枚缩略图 */}
-        <div
-          className={cn(
-            "flex min-w-0 flex-col overflow-hidden border border-border lg:col-span-7",
-            isPosterSurface ? "bg-banner-bg" : "bg-surface-sunken",
-          )}
-        >
+        <div className="flex min-w-0 flex-col overflow-hidden border border-border bg-banner-bg lg:col-span-7">
           <div className="relative h-72 w-full sm:h-76">
             <button
               type="button"
@@ -94,17 +103,14 @@ export function HeroCarousel() {
               <IconChevronRight size={20} aria-hidden="true" />
             </button>
 
-            <SlideCanvas slide={current} />
+            <SlideCanvas key={current.id} slide={current} />
           </div>
 
           {/* 左侧底缘 4 枚可点击缩略图轨道 */}
           <div
             role="group"
             aria-label="焦点缩略图切换"
-            className={cn(
-              "flex h-18 items-center justify-center gap-2 border-t px-2.5 transition-colors duration-150 sm:gap-3 sm:px-4",
-              isPosterSurface ? "border-banner-border bg-banner-bg" : "border-border bg-surface",
-            )}
+            className="flex h-18 items-center justify-center gap-2 border-t border-banner-border bg-banner-bg px-2.5 sm:gap-3 sm:px-4"
           >
             {slides.map((slide, idx) => {
               const isSelected = idx === active;
@@ -117,12 +123,19 @@ export function HeroCarousel() {
                   aria-label={`第 ${idx + 1} 帧：${slide.thumbLabel}`}
                   onClick={() => go(idx)}
                   className={cn(
-                    "relative flex h-12 w-18 cursor-pointer items-center justify-center overflow-hidden border-2 transition-opacity duration-150 focus-ring sm:w-24",
-                    isSelected ? "border-brand-sky opacity-100" : "border-transparent opacity-65 hover:opacity-95",
-                    slide.kind === "bluebook" || slide.kind === "medtech" ? "bg-banner-bg" : "bg-surface-sunken",
+                    "relative flex h-12 w-18 cursor-pointer items-center justify-center overflow-hidden border-2 bg-banner-bg transition-opacity duration-150 focus-ring sm:w-24",
+                    isSelected
+                      ? "border-brand-sky opacity-100"
+                      : "border-transparent opacity-65 hover:opacity-95",
                   )}
                 >
-                  <ThumbGraphic kind={slide.kind} />
+                  <img
+                    src={SLIDE_COVER_SRC[slide.kind]}
+                    alt=""
+                    width={192}
+                    height={108}
+                    className="h-full w-full object-cover"
+                  />
                 </button>
               );
             })}
@@ -131,13 +144,16 @@ export function HeroCarousel() {
 
         {/* 右侧 5 列：主标题（h1）+ 摘要 + 详情链接与右下分页控制 */}
         <div className="flex min-w-0 flex-col justify-between py-1 lg:col-span-5 lg:py-2">
-          <div className="grid gap-4">
+          <div key={current.id} className="grid gap-4 animate-panel-reveal">
             <h1 className="title-sub text-ink">
-              <Link to={current.href} className="transition-colors duration-150 hover:text-brand-navy focus-ring">
+              <Link
+                to={current.href}
+                className="transition-colors duration-150 hover:text-brand-navy focus-ring"
+              >
                 {current.title}
               </Link>
             </h1>
-            <p className="body leading-7 text-ink-muted">{current.synopsis}</p>
+            <p className="body leading-7 text-ink-muted tabular-nums">{current.synopsis}</p>
           </div>
 
           <div className="mt-6 flex items-center justify-between gap-4">
@@ -190,176 +206,29 @@ export function HeroCarousel() {
 }
 
 function SlideCanvas({ slide }: { slide: HeroCarouselSlide }) {
-  if (slide.kind === "bluebook" || slide.kind === "medtech") {
-    const src = slide.kind === "bluebook" ? heroBluebookImg : heroMedtechImg;
-    return (
-      <div className="relative flex h-full w-full items-center overflow-hidden bg-banner-bg">
-        <img
-          src={src}
-          alt=""
-          width={960}
-          height={540}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="relative z-10 mx-10 max-w-md bg-banner-bg/85 px-5 py-4 text-on-banner sm:ml-12 sm:px-6 sm:py-5">
-          {slide.posterKicker && <p className="body-sm text-on-banner-muted sm:body">{slide.posterKicker}</p>}
-          {slide.posterLines && (
-            <p className="mt-2 title-section text-on-banner">
-              {slide.posterLines[0]}
-              <br />
-              {slide.posterLines[1]}
-            </p>
-          )}
-          <div aria-hidden="true" className="my-3.5 h-0.5 w-14 bg-brand-sky" />
-          {slide.posterFoot && <p className="body-sm text-on-banner-muted sm:body">{slide.posterFoot}</p>}
-        </div>
-      </div>
-    );
-  }
-
-  if (slide.kind === "reg-chart") {
-    return (
-      <div className="flex h-full w-full flex-col justify-between bg-surface-sunken px-11 pt-4 pb-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="min-w-0 truncate body-sm font-semibold text-brand-navy sm:body">
-            国产三类首次注册占比（2021—2026 年前三季度）
-          </p>
-          <span className="shrink-0 whitespace-nowrap body-sm text-ink-muted sm:body">单位：件</span>
-        </div>
-        <LazyChart
-          key="hero-reg-chart"
-          option={buildHeroRegOption}
-          ariaLabel="2021 至 2026 年前三季度国产与进口第三类医疗器械首次注册占比柱状图"
-          height={232}
-        />
-      </div>
-    );
-  }
+  const src = SLIDE_COVER_SRC[slide.kind];
 
   return (
-    <div className="flex h-full w-full flex-col justify-between bg-surface-sunken px-11 pt-4 pb-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="min-w-0 truncate body-sm font-semibold text-brand-navy sm:body">
-          医疗器械季度海关进出口走势（2025—2026 年）
-        </p>
-        <span className="shrink-0 whitespace-nowrap body-sm text-ink-muted sm:body">单位：亿美元</span>
-      </div>
-      <LazyChart
-        key="hero-trade-chart"
-        option={buildHeroTradeOption}
-        ariaLabel="2025 年第一季度至 2026 年第三季度医疗器械海关出口额与进口额走势折线图"
-        height={232}
+    <div className="relative flex h-full w-full items-center overflow-hidden bg-banner-bg animate-panel-reveal">
+      <img
+        src={src}
+        alt=""
+        width={960}
+        height={540}
+        className="absolute inset-0 h-full w-full object-cover"
       />
+      {slide.posterLines && slide.posterLines.length > 0 && (
+        <div className="relative z-10 flex w-1/2 flex-col gap-4 pr-4 pl-12 text-on-banner sm:pl-14">
+          <p className="title-sub text-on-banner">
+            {slide.posterLines[0]}
+            <br />
+            {slide.posterLines[1]}
+          </p>
+          {slide.posterFoot && (
+            <p className="caption text-on-banner-muted sm:body-sm">{slide.posterFoot}</p>
+          )}
+        </div>
+      )}
     </div>
   );
-}
-
-function ThumbGraphic({ kind }: { kind: HeroCarouselSlide["kind"] }) {
-  if (kind === "bluebook") {
-    return <img src={heroBluebookImg} alt="" width={192} height={108} className="h-full w-full object-cover" />;
-  }
-  if (kind === "medtech") {
-    return <img src={heroMedtechImg} alt="" width={192} height={108} className="h-full w-full object-cover" />;
-  }
-  if (kind === "reg-chart") {
-    return (
-      <svg width="68" height="30" viewBox="0 0 68 30" aria-hidden="true">
-        <rect x="4" y="15" width="7" height="12" className="fill-chart-1" />
-        <rect x="15" y="12" width="7" height="15" className="fill-chart-1" />
-        <rect x="26" y="9" width="7" height="18" className="fill-chart-1" />
-        <rect x="37" y="6" width="7" height="21" className="fill-chart-1" />
-        <rect x="48" y="4" width="7" height="23" className="fill-chart-1" />
-        <rect x="59" y="7" width="7" height="20" className="fill-chart-2" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="68" height="30" viewBox="0 0 68 30" aria-hidden="true">
-      <polyline
-        fill="none"
-        strokeWidth="2"
-        className="stroke-chart-1"
-        points="4,17 16,14 28,16 40,8 52,10 64,6"
-      />
-      <polyline
-        fill="none"
-        strokeWidth="1.5"
-        strokeDasharray="3 2"
-        className="stroke-chart-2"
-        points="4,24 16,22 28,23 40,20 52,25 64,23"
-      />
-    </svg>
-  );
-}
-
-function buildHeroRegOption(t: ChartTheme): ChartOption {
-  const periods = ISSUE.regTrendSeries.map((r) => r.period);
-  const domestic = ISSUE.regTrendSeries.map((r) => r.domesticCount);
-  const imported = ISSUE.regTrendSeries.map((r) => r.importCount);
-  const shares = ISSUE.regTrendSeries.map((r) => r.domesticShare);
-
-  return {
-    ...baseOption(t, 2),
-    grid: { top: 34, right: 16, bottom: 26, left: 46 },
-    xAxis: categoryAxis(t, periods),
-    yAxis: valueAxis(t),
-    series: [
-      {
-        type: "bar",
-        stack: "reg",
-        name: "境内首次注册",
-        data: domestic,
-        barMaxWidth: 32,
-        itemStyle: { color: t.series[0] },
-      },
-      {
-        type: "bar",
-        stack: "reg",
-        name: "进口首次注册",
-        data: imported,
-        barMaxWidth: 32,
-        itemStyle: { color: t.series[3] },
-        label: {
-          show: true,
-          position: "top",
-          formatter: (p) => `${(shares[p.dataIndex] ?? 0).toFixed(1)}%`,
-          color: t.muted,
-          fontSize: 12,
-        },
-      },
-    ],
-  };
-}
-
-function buildHeroTradeOption(t: ChartTheme): ChartOption {
-  const periods = ISSUE.tradeTrendSeries.map((r) => r.period);
-  const exportsUsd = ISSUE.tradeTrendSeries.map((r) => r.exportUsd);
-  const importsUsd = ISSUE.tradeTrendSeries.map((r) => r.importUsd);
-
-  return {
-    ...baseOption(t, 2),
-    grid: { top: 34, right: 20, bottom: 26, left: 42 },
-    xAxis: categoryAxis(t, periods),
-    yAxis: valueAxis(t, { scale: true }),
-    series: [
-      {
-        type: "line",
-        name: "器械出口额",
-        data: exportsUsd,
-        symbol: SERIES_SYMBOLS[0],
-        symbolSize: 7,
-        lineStyle: { width: 2, color: t.series[0] },
-        itemStyle: { color: t.series[0] },
-      },
-      {
-        type: "line",
-        name: "器械进口额",
-        data: importsUsd,
-        symbol: SERIES_SYMBOLS[1],
-        symbolSize: 7,
-        lineStyle: { width: 2, color: t.series[1] },
-        itemStyle: { color: t.series[1] },
-      },
-    ],
-  };
 }

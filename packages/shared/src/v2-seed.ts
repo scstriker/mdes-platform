@@ -1,10 +1,23 @@
-import type { CatalogRecord, EntityRelation, Statistic } from "./statistics";
+import {
+  buildEnterprisePoolOutput,
+  buildMriSpecificationOutput,
+  buildRegChannelsMatrixOutput,
+  buildRegProductGalleryOutput,
+} from "./derived-outputs";
+import {
+  adaptTradeMriHs8Statistic,
+  computeStatisticContentHash,
+  type CatalogRecord,
+  type EntityRelation,
+  type Statistic,
+} from "./statistics";
 
 /**
- * 经权威公开出处逐条核验的 MDES V2 标准统计成果与核心目录实体种子库。
- * 涵盖《MDES全站页面改造设计记录.md》全部 7 条磁共振/联影/湖北质检院/现行标准真实记录与 5 项验收任务测试数据。
+ * 早期 V2 原型静态种子原始归档（字节级冻结）：
+ * 仅用于构造历史不可变快照（V2_HISTORICAL_STATISTIC_VERSIONS）与已清退条目的 ?v= 只读归档（V2_RETIRED_STATISTIC_SNAPSHOTS），
+ * 严禁重新暴露至活跃成果库目录 V2_SEED_STATISTICS。
  */
-export const V2_SEED_STATISTICS: readonly Statistic[] = [
+const V2_LEGACY_RAW_STATISTICS: readonly Statistic[] = [
   {
     statistic_id: "STAT-ENT-UIH-RD-RATIO",
     slug: "united-imaging-rd-to-revenue-ratio",
@@ -843,26 +856,357 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   },
 ];
 
-/**
- * 历史归档版本快照：
- * 1) STAT-ENT-UIH-RD-RATIO@2025.06.1 用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”（Acceptance Task 4）；
- * 2) 其余 5 条快照逐字保留 main@41c327e 已发布版本与原始 content_hash，确保已发布版本在新旧数据库与离线演示中绝对不可变。
- */
-const findSeedStat = (id: string): Statistic => {
-  const found = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
-  if (!found) throw new Error(`Missing seed statistic: ${id}`);
+const findLegacyStat = (id: string): Statistic => {
+  const found = V2_LEGACY_RAW_STATISTICS.find((s) => s.statistic_id === id);
+  if (!found) throw new Error(`Missing legacy statistic: ${id}`);
   return found;
 };
 
-const SEED_MRI_HS8 = findSeedStat("STAT-TRD-MRI-HS8");
-const SEED_PROVINCE_STOCK = findSeedStat("STAT-REG-PROVINCE-STOCK");
-const SEED_MKT_MRI = findSeedStat("STAT-MKT-MRI-PROCUREMENT");
-const SEED_PARTNER_CR3 = findSeedStat("STAT-TRD-PARTNER-CR3");
-const SEED_GROWTH_YOY = findSeedStat("STAT-GROWTH-MEDTECH-YOY");
+const SEED_UIH_RD_LEGACY = findLegacyStat("STAT-ENT-UIH-RD-RATIO");
+const SEED_MRI_HS8 = findLegacyStat("STAT-TRD-MRI-HS8");
+const SEED_PROVINCE_STOCK = findLegacyStat("STAT-REG-PROVINCE-STOCK");
+const SEED_MKT_MRI = findLegacyStat("STAT-MKT-MRI-PROCUREMENT");
+const SEED_PARTNER_CR3 = findLegacyStat("STAT-TRD-PARTNER-CR3");
+const SEED_GROWTH_YOY = findLegacyStat("STAT-GROWTH-MEDTECH-YOY");
 
+/**
+ * 已从活跃成果库清退的 7 项早期原型/待解析静态条目（保留极简 ?v= 历史只读兼容，防止既有报告引用或旧直链 404）。
+ */
+export const V2_RETIRED_STATISTIC_IDS: readonly string[] = [
+  "STAT-REG-CLASS3-TREND",
+  "STAT-REG-PROVINCE-STOCK",
+  "STAT-REG-DENSITY-PER100",
+  "STAT-MKT-MRI-PROCUREMENT",
+  "STAT-POL-GUIDELINE-SHARE",
+  "STAT-ENT-UIH-SEGMENTS",
+  "STAT-ENT-IMAGING-BENCHMARK",
+] as const;
+
+export const V2_RETIRED_STATISTIC_SNAPSHOTS: readonly Statistic[] = V2_LEGACY_RAW_STATISTICS.filter((s) =>
+  V2_RETIRED_STATISTIC_IDS.includes(s.statistic_id),
+);
+
+/**
+ * 联影医疗 2021–2025 年研发投入占营业收入比例（经本地 2022–2025 年报及招股说明书 PDF 原文逐年核验，纠正 2022 年 15.82% -> 15.87%）。
+ */
+const VERIFIED_UIH_RD_RATIO_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...SEED_UIH_RD_LEGACY,
+  version: "2026.12.1",
+  published_at: "2026-12-09T08:00:00Z",
+  output_form: "chart",
+  provenance_tier: "verified_filing",
+  workbench_drill: [
+    {
+      label: "查看联影医疗企业档案",
+      href: "/enterprises/united-imaging",
+      cluster_label: "三、企业与机构",
+    },
+  ],
+  subtitle: "2021—2025 会计年度 · 合并报表口径 · 单位：%",
+  insight:
+    "2021 至 2025 年，联影医疗研发投入占营业收入比例依次为 14.45%、15.87%、16.81%、21.95% 与 18.99%；2025 年研发投入 26.21 亿元、营业收入 138.00 亿元。",
+  summary_kpi: {
+    headline_value: "18.99",
+    unit: "%",
+    period: "2025 年",
+    delta_label: "较上年 -2.96 个百分点",
+    sparkline: [14.45, 15.87, 16.81, 21.95, 18.99],
+  },
+  dataset: {
+    periods: ["2021", "2022", "2023", "2024", "2025"],
+    period_label: "会计年度",
+    series: [
+      {
+        key: "rd_ratio_pct",
+        label: "研发投入占营业收入比例",
+        unit: "%",
+        geo: "上海",
+        drill_href: "/enterprises/united-imaging",
+        values: [14.45, 15.87, 16.81, 21.95, 18.99],
+        status: ["A", "A", "A", "A", "A"],
+      },
+    ],
+  },
+  methodology: {
+    definition: "按合并报表口径，计算年度研发投入总额（费用化与资本化合计）占营业收入比例。",
+    formula: "研发投入占比 = 研发投入总额 ÷ 营业收入 × 100%",
+    methodology_breaks: [],
+    prohibited_inferences: [
+      "合并报表研发投入覆盖全产线支出，不宜直接归因为单一型号成本；跨企业对比时需留意研发资本化比例差异。",
+    ],
+  },
+  sources: [
+    {
+      organization: "上海联影医疗科技股份有限公司",
+      document_title: "2022—2025 年年度报告及招股说明书",
+      page_or_section: "2022年报第15/45页、2023年报第13–14/45–46页、2024年报第13/55页、2025年报第14–15/87页",
+      source_published_at: "2026-04-28",
+      document_id: "src-uih-ar-2025",
+      source_url:
+        "https://www.united-imaging.com/-/media/uih/pdf/investor/20260618cn/summary-of-shanghai-united-imaging-healthcare-co-ltd-2025-annual-report.pdf#page=87",
+    },
+  ],
+  related_statistic_ids: ["STAT-ENT-BENCHMARK-POOL", "STAT-PRD-5T-MRI-SPEC", "STAT-TRD-MRI-HS8"],
+};
+
+const VERIFIED_UIH_RD_RATIO: Statistic = {
+  ...VERIFIED_UIH_RD_RATIO_DRAFT,
+  content_hash: computeStatisticContentHash(VERIFIED_UIH_RD_RATIO_DRAFT),
+};
+
+/**
+ * 磁共振整机与零件 2022–2026 年 1–10 月实采基线（对齐 state-v3-local 海关全量快照，API 运行时将按实时数据库动态重算）。
+ */
+const VERIFIED_TRD_MRI_HS8: Statistic = adaptTradeMriHs8Statistic([
+  { period: "2022", completeUsd: 535311961, partsUsd: 311728274, isPartial: false },
+  { period: "2023", completeUsd: 369535619, partsUsd: 341798404, isPartial: false },
+  { period: "2024", completeUsd: 263110996, partsUsd: 312475459, isPartial: false },
+  { period: "2025", completeUsd: 171458019, partsUsd: 284799833, isPartial: false },
+  { period: "2026-YTD-10", completeUsd: 73187727, partsUsd: 230210757, isPartial: true },
+]);
+
+/**
+ * 11 大官方海关品类进口伙伴集中度 CR3 实采基线（2026 年 1–10 月，对齐 state-v3-local，API 运行时按最新累计快照动态重算）。
+ */
+const VERIFIED_TRD_PARTNER_CR3_DRAFT: Omit<Statistic, "content_hash"> = {
+  statistic_id: "STAT-TRD-PARTNER-CR3",
+  slug: "medtech-key-categories-import-partner-cr3",
+  version: "2026.12.1",
+  published_at: "2026-12-09T08:00:00Z",
+  indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
+  entity_refs: { regions: ["CN"] },
+  topic_tags: ["trade", "supply_chain"],
+  title: "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名",
+  subtitle: "2026 年 1–10 月 · 官方 11 大医疗器械海关品类 · 单位：%",
+  insight:
+    "2026 年 1–10 月，在具备一定进口体量的海关品类中，专科医疗器械（68.29%，进口 8.68 亿美元）、医用诊断装备（64.70%，进口 38.44 亿美元）与治疗装备（60.69%，进口 40.03 亿美元）集中度居前；第一大进口品类 IVD 同期进口 216.66 亿美元，进口前三大伙伴集中度为 49.45%；另需注意急救与应急专用装备（88.52%，进口 0.02 亿美元）因进口基数较小，不宜直接按常规大类同比解读。",
+  summary_kpi: {
+    headline_value: "68.29",
+    unit: "%",
+    period: "2026 年 1–10 月（专科医疗器械）",
+    delta_label: "全行业进口 CR3 为 43.78%",
+  },
+  template_type: "entity_ranking",
+  output_form: "chart",
+  provenance_tier: "live_derived",
+  workbench_drill: [
+    {
+      label: "查看各品类贸易伙伴明细",
+      href: "/trade?period=2026-YTD-10",
+      cluster_label: "六、进出口贸易",
+    },
+  ],
+  dimensions: [],
+  dataset: {
+    periods: [
+      "急救与应急专用装备",
+      "专科医疗器械",
+      "医用诊断装备",
+      "治疗装备",
+      "其他",
+      "生命支持装备",
+      "IVD",
+      "医用耗材及无源器械",
+      "康复医疗装备",
+      "植介入器械",
+      "感染防护与医院配套",
+    ],
+    period_label: "海关品类",
+    denominators: {
+      label: "同期进口额",
+      unit: "亿美元",
+      values: [0.02, 8.68, 38.44, 40.03, 9.28, 3.78, 216.66, 29.03, 19.97, 32.08, 11.33],
+    },
+    series: [
+      {
+        key: "import_cr3_pct",
+        label: "前三大进口伙伴占比（CR3）",
+        unit: "%",
+        drill_href: "/trade?period=2026-YTD-10",
+        values: [88.52, 68.29, 64.7, 60.69, 59.64, 50.76, 49.45, 46.7, 42.38, 42.18, 31.37],
+      },
+    ],
+  },
+  visualization: {
+    default_chart_type: "horizontal_bar",
+    allowed_chart_types: ["horizontal_bar", "bar"],
+    zero_baseline: true,
+    default_sort: "desc",
+    default_show_labels: true,
+    reference_lines: [{ value: 70, label: "70% 高集中度参考线", tone: "warning" }],
+  },
+  methodology: {
+    definition: "按 11 大官方医疗器械海关品类汇总进口额，计算前三大贸易伙伴合计占比。",
+    formula: "CR3 = 前三大贸易伙伴进口额之和 ÷ 该品类进口总额 × 100%",
+    methodology_breaks: [],
+    prohibited_inferences: [
+      "海关原产国集中度反映跨境产地分布，不等同于外资厂商在华本土化供应占比。",
+      "进口额低于 0.1 亿美元的小基数品类波动较大，建议结合同期进口额综合判断。",
+    ],
+  },
+  sources: [
+    {
+      organization: "中华人民共和国海关总署",
+      document_title: "中国海关统计数据在线查询平台（11 大品类贸易伙伴）",
+      page_or_section: "2026 年 1–10 月",
+      source_url: "http://stats.customs.gov.cn/",
+    },
+  ],
+  coverage: {
+    time_span: "2026 年 1–10 月",
+    geographic_scope: "中国大陆关境",
+    sample_scope: "官方 11 大医疗器械海关品类（164 项 8 位税号）",
+  },
+  related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-MRI-HS8"],
+};
+
+const VERIFIED_TRD_PARTNER_CR3: Statistic = {
+  ...VERIFIED_TRD_PARTNER_CR3_DRAFT,
+  content_hash: computeStatisticContentHash(VERIFIED_TRD_PARTNER_CR3_DRAFT),
+};
+
+/**
+ * 医疗器械海关出口额年度同比增速实采基线（对齐 state-v3-local 同口径适用范围 exportYoyPct）。
+ */
+const VERIFIED_GROWTH_YOY_DRAFT: Omit<Statistic, "content_hash"> = {
+  statistic_id: "STAT-GROWTH-MEDTECH-YOY",
+  slug: "china-medtech-export-and-domestic-reg-growth-rate",
+  version: "2026.12.1",
+  published_at: "2026-12-09T08:00:00Z",
+  indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001"] },
+  entity_refs: { regions: ["CN"] },
+  topic_tags: ["overview", "trade"],
+  title: "中国医疗器械海关出口额年度同比增速走势",
+  subtitle: "完整年度同口径医疗器械海关出口额同比增速 · 单位：%",
+  insight:
+    "经历 2023 年常规防疫物资高基数回落（-19.79%）后，2024 年我国医疗器械海关出口额恢复正增长（+7.70%），2025 年继续保持稳步增长（+2.30%）。",
+  summary_kpi: {
+    headline_value: "+2.30",
+    unit: "%",
+    period: "2025 年年度出口增速",
+    delta_label: "2024 年增速 +7.70%",
+  },
+  template_type: "growth_rate",
+  output_form: "chart",
+  provenance_tier: "live_derived",
+  workbench_drill: [
+    {
+      label: "查看各品类出口增速明细",
+      href: "/trade",
+      cluster_label: "六、进出口贸易",
+    },
+  ],
+  dimensions: [],
+  dataset: {
+    periods: ["2023", "2024", "2025"],
+    period_label: "年度",
+    series: [
+      {
+        key: "customs_export_yoy",
+        label: "海关医疗器械出口额同比增速",
+        unit: "%",
+        drill_href: "/trade",
+        values: [-19.79, 7.7, 2.3],
+        status: ["A", "A", "A"],
+      },
+    ],
+  },
+  visualization: {
+    default_chart_type: "bar",
+    allowed_chart_types: ["bar", "line"],
+    zero_baseline: true,
+    default_show_labels: true,
+    reference_lines: [{ value: 0, label: "零增长基准线", tone: "info" }],
+  },
+  methodology: {
+    definition: "按 164 项 8 位医疗器械海关税号汇总完整年度出口额，计算同比增速。",
+    formula: "年度出口增速 =（当年出口额 − 上年出口额）÷ 上年出口额 × 100%",
+    methodology_breaks: [],
+    prohibited_inferences: ["分析出口增速波动时，建议区分高值设备与常规耗材结构观察。"],
+  },
+  sources: [
+    {
+      organization: "中华人民共和国海关总署",
+      document_title: "中国海关统计数据在线查询平台（医疗器械年度出口）",
+      page_or_section: "2023—2025 年",
+      source_url: "http://stats.customs.gov.cn/",
+    },
+  ],
+  coverage: {
+    time_span: "2023—2025 年",
+    geographic_scope: "中国大陆关境",
+    sample_scope: "164 项 8 位医疗器械海关税号",
+  },
+  related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-PARTNER-CR3"],
+};
+
+const VERIFIED_GROWTH_YOY: Statistic = {
+  ...VERIFIED_GROWTH_YOY_DRAFT,
+  content_hash: computeStatisticContentHash(VERIFIED_GROWTH_YOY_DRAFT),
+};
+
+/**
+ * DIKW 第二层「ITEI 研判 · 成果库」活跃全真基线清单（8 项：4 项实采/年报图表 + 4 项非图表多形态成果；
+ * 运行时叠加上线海关快照实时派生的 STAT-TRD-OVERALL-ANNUAL 与 STAT-TRD-MONTHLY-BRIEFING，合计 10 项全真成果）。
+ */
+export const V2_SEED_STATISTICS: readonly Statistic[] = [
+  VERIFIED_UIH_RD_RATIO,
+  VERIFIED_TRD_MRI_HS8,
+  VERIFIED_TRD_PARTNER_CR3,
+  VERIFIED_GROWTH_YOY,
+  buildRegChannelsMatrixOutput(),
+  buildRegProductGalleryOutput(),
+  buildMriSpecificationOutput(),
+  buildEnterprisePoolOutput(),
+];
+
+const CURRENT_MRI_SPEC_BASE = buildMriSpecificationOutput();
+
+const HISTORICAL_MRI_SPEC_2026122_DRAFT: Omit<Statistic, "content_hash"> = (() => {
+  const { content_hash: _omit, ...rest } = CURRENT_MRI_SPEC_BASE;
+  void _omit;
+  const specPayload =
+    rest.artifact_payload?.kind === "specification"
+      ? {
+          ...rest.artifact_payload,
+          primary_model: {
+            ...rest.artifact_payload.primary_model,
+            approval_date: "2022-08-29",
+          },
+          compare_model: rest.artifact_payload.compare_model
+            ? {
+                ...rest.artifact_payload.compare_model,
+                approval_date: "2021-08-19",
+              }
+            : undefined,
+        }
+      : rest.artifact_payload;
+  return {
+    ...rest,
+    version: "2026.12.2",
+    published_at: "2026-12-09T12:00:00Z",
+    artifact_payload: specPayload,
+  };
+})();
+
+const HISTORICAL_MRI_SPEC_2026122: Statistic = {
+  ...HISTORICAL_MRI_SPEC_2026122_DRAFT,
+  content_hash: computeStatisticContentHash(HISTORICAL_MRI_SPEC_2026122_DRAFT),
+};
+
+/**
+ * 历史归档版本快照：
+ * 1) STAT-ENT-UIH-RD-RATIO@2025.06.1 与 @2026.06.1 用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”；
+ * 2) 其余快照逐字保留 main@41c327e、2026.10.2/2026.09.2 及 STAT-PRD-5T-MRI-SPEC@2026.12.2 已发布版本与原始 content_hash，确保历史版本绝对不可变。
+ */
 export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
+  SEED_UIH_RD_LEGACY,
+  SEED_MRI_HS8,
+  SEED_PARTNER_CR3,
+  SEED_GROWTH_YOY,
+  HISTORICAL_MRI_SPEC_2026122,
   {
-    ...V2_SEED_STATISTICS[0]!,
+    ...SEED_UIH_RD_LEGACY,
     version: "2025.06.1",
     content_hash: "sha256-uih-rd-2025061",
     published_at: "2025-06-18T08:00:00Z",
@@ -2002,7 +2346,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
           chapter_no: "第二章",
           title: "磁共振整机与核心零件进出口结构对账",
           judgment: "2024 年成套核磁共振成像装置（90181310）进口 2.63 亿美元，零件（90181390）进口 3.12 亿美元，零件进口额占整机与零件合计的 54.29%。",
-          body: "依托海关 202601 字典月度实采归档快照，整机与零件分列统计避免了跨口径混算。安全专用标准已全面切换至强制性行业标准 YY 9706.233-2021。",
+          body: "依托中国海关医疗器械 8 位税号月度统计数据，整机与零件分列统计避免了跨口径混算。安全专用标准已全面切换至强制性行业标准 YY 9706.233-2021。",
           pinned_statistics: [{ statistic_id: "STAT-TRD-MRI-HS8", version: "2026.10.1" }],
           source_refs: [
             { label: "磁共振安全专用标准 YY 9706.233-2021", href: "/standards?q=YY+9706.233-2021" },
@@ -2061,6 +2405,145 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     },
     source_title: "ITEI 医疗器械产业数据平台（MDES）研究室",
     updated_at: "2026-11-26T00:00:00Z",
+  },
+  {
+    id: "rep-topic-5t-mri",
+    kind: "report",
+    slug: "mdes-topic-5t-mri-clinical-chain",
+    title: "5.0T 超导磁共振技术原理与全流程临床监测专题",
+    subtitle: "ITEI 医疗装备深度技术专题 · 发布日期 2026-11-20 · 覆盖期 2022–2026 年 10 月（引用统计版本永久锁定）",
+    code: "MDES-TOP-202601",
+    region: "全国",
+    period: "2026Q4",
+    category: "医学影像专题",
+    subkind: "深度技术专题",
+    tags: ["研究报告", "深度专题", "5.0T磁共振", "超导磁体", "联影医疗", "YY 9706.233-2021"],
+    summary_fields: [
+      { label: "出版期次", value: "2026 深度专题第 1 期" },
+      { label: "发布日期", value: "2026-11-20" },
+      {
+        label: "锁定统计版本",
+        value: "磁共振整机与零件进口（2026.12.1）、联影医疗研发投入占比（2026.12.1）、超导磁共振核心规格对照（2026.12.3）",
+      },
+    ],
+    detail: {
+      issue_label: "2026 深度专题第 1 期",
+      published_date: "2026-11-20",
+      coverage_period: "2022–2026 年 10 月",
+      core_conclusion:
+        "5.0T 全身超导磁共振以多源并行射频激发应对高场强下 B1+ 场不均匀性与局部比吸收率（SAR）温升约束，并已通过创新特别审查（国械注准20223061141）进入三甲医院公开招采与临床启用阶段；海关统计显示，2024 年起磁共振专用零件进口额（312.48 百万美元）首次超过成套装置（263.11 百万美元），2025 年与 2026 年 1–10 月零件进口占比进一步走高，关键超导与射频部件的自主供给仍需持续跟踪。",
+      chapters: [
+        {
+          chapter_no: "第一章",
+          title: "超高场磁共振技术原理与核心部件进口结构",
+          judgment:
+            "5.0T 场强下需依托多源并行射频激发平衡体部场均匀性与比吸收率控制；海关统计显示，2022–2023 年整机进口高于零件，自 2024 年起零件进口（312.48 百万美元）反超整机（263.11 百万美元），2025 年零件占比进一步升至 62.42%。",
+          body: "当主磁场强度提升至 5.0T 时，氢质子拉莫尔进动频率升至约 213 MHz，组织内射频波长缩短至与人体胸腹横径相当，传统单通道或双通道体积激发易在体部成像中出现驻波暗区与 B1+ 场分布不均匀，同时增加局部比吸收率（SAR）控制难度。工程上需通过 5.0T 超导磁体与 8 通道独立幅相控制的全身体线圈多源并行射频发射（pTx）及实时局部 SAR 监测，在满足现行强制性医药行业标准 YY 9706.233-2021（2023 年 5 月 1 日起实施，全部代替 YY 0319-2008）安全温升与基本性能要求的前提下开展全身成像。从上游供给侧海关贸易统计看，按 8 位税号独立汇总，2022 年和 2023 年我国成套核磁共振成像装置（90181310）进口额（535.31 百万美元、369.54 百万美元）高于专用零件（90181390，311.73 百万美元、341.80 百万美元）；2024 年起结构发生反转，当年成套装置进口 263.11 百万美元、零件进口 312.48 百万美元，合计 575.59 百万美元；2025 年整机与零件进口额分别为 171.46 百万美元与 284.80 百万美元，2026 年 1–10 月（非完整期累计，不宜与全年值直接作同比比较）分别为 73.19 百万美元与 230.21 百万美元。鉴于海关税号 90181310 不区分场强与品牌，结合零件进口持续反超整机的结构特征，高场超导与射频核心部件的国产化配套进程仍值得重点监测。",
+          pinned_statistics: [{ statistic_id: "STAT-TRD-MRI-HS8", version: "2026.12.1" }],
+          source_refs: [
+            { label: "磁共振安全专用标准 YY 9706.233-2021", href: "/standards?q=YY+9706.233-2021" },
+            { label: "磁共振整机与零件海关进出口监测（901813）", href: "/trade?q=901813" },
+          ],
+        },
+        {
+          chapter_no: "第二章",
+          title: "创新特别审查准入与研发投入支撑",
+          judgment:
+            "uMR Jupiter 经创新医疗器械特别审查获批国械注准20223061141（器审报告 CQZ2200057 第 4 页）；经年报原文核验，联影医疗 2025 年集团合并口径研发投入占营业收入比例为 18.99%，持续保持高位研发投入强度。",
+          body: "2022 年 8 月 31 日，国家药品监督管理局批准上海联影医疗科技股份有限公司“磁共振成像系统”创新医疗器械注册申请（注册证号：国械注准20223061141，创新受理号：CQTS2100202），核准覆盖型号 uMR Jupiter（GS1 唯一标识 UDI-DI 06971576830336，2022 年 9 月 20 日在 UDID 发布）。根据国家药监局医疗器械技术审评中心 2022 年 8 月 26 日出具的技术审评报告（受理号 CQZ2200057，共 11 页，摘录第 4 页），该系统由超导磁体（5T）、梯度功率放大器、梯度线圈、射频功率放大器、射频线圈、检查床、谱仪、配电系统、对讲系统及生理信号门控单元组成，配置 60 cm 全身检查孔径与 8 通道全身体线圈多源并行发射架构，适用于体重大于 20 kg 患者的神经、体部、心血管及肌骨等全身各部位临床磁共振成像诊断。在企业研发资源保障方面，依据上海联影医疗科技股份有限公司 2022–2025 年年度报告及招股说明书原文逐年核验（2025 年报正文第 87 页，合并报表口径），2021 至 2025 年公司研发投入总额占营业收入比例依次为 14.45%、15.87%、16.81%、21.95% 与 18.99%，2025 年虽较 2024 年回落 2.96 个百分点，但整体研发强度仍处较高区间。需要说明的是，合并报表研发投入覆盖 MR、CT、MI、XR 及 RT 放疗全产线支出，不宜直接等同于单一型号的专项研发成本。",
+          pinned_statistics: [{ statistic_id: "STAT-ENT-UIH-RD-RATIO", version: "2026.12.1" }],
+          source_refs: [
+            {
+              label: "创新医疗器械技术审评档案 CQZ2200057",
+              href: "/regulation/registrations?tab=innovation&id=innov%3A2022-CQZ2200057",
+            },
+            { label: "uMR Jupiter 型号档案与公开参数出处", href: "/products/umr-jupiter" },
+          ],
+        },
+        {
+          chapter_no: "第三章",
+          title: "公立医院公开招标采购与临床启用核验",
+          judgment:
+            "西安交通大学第二附属医院以 4980 万元完成 WXZB(2024)-016 公开招标成交，深圳市龙华区中心医院亦由区卫健局公告完成开机启用；5.0T 与 3.0T 超导磁共振已形成完整注册与规格对照基线。",
+          body: "为审慎区分采购成交与实际装机投用两个不同阶段，本专题将公开招标中标与院端临床启用两类证据分别列示核验。在公开招标采购侧，2024 年 12 月 13 日西安交通大学第二附属医院发布成交结果公告（项目编号 WXZB(2024)-016），采购 1 套联影 uMR Jupiter 5.0T 磁共振成像系统，成交金额为人民币 4,980 万元；此前 2023 年 11 月河南省政府采购网结果公示（HN-ZFCG-2043880）亦同步载明国械注准20223061141 与 uMR Jupiter 型号（1 套，4650 万元）。在院端临床启用侧，深圳市龙华区卫生健康局于 2024 年 8 月 15 日发布投用公告，明确深圳市龙华区中心医院已于 2024 年 8 月 10 日正式开机启用 5.0T 全身磁共振成像系统并投入临床诊疗服务。结合型号注册与技术规格对照，uMR Jupiter（5.0T）与 uMR 880（3.0T）均已落库 UDI-DI 唯一标识与现行安全标准条款；鉴于全国范围医疗机构招采总额仍处于分省采集建设阶段，本专题仅基于已核验单笔公开中标记录与院端启用公告展开分析，不作未经实采证实的全国市场规模外推。",
+          pinned_statistics: [{ statistic_id: "STAT-PRD-5T-MRI-SPEC", version: "2026.12.3" }],
+          source_refs: [
+            { label: "陕西省磁共振公开招采记录（WXZB(2024)-016）", href: "/markets?category=mri&region=陕西&period=2024" },
+            { label: "uMR Jupiter 型号档案与临床启用公告核验", href: "/products/umr-jupiter" },
+          ],
+        },
+      ],
+    },
+    source_title: "机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室",
+    updated_at: "2026-12-09T00:00:00Z",
+  },
+  {
+    id: "rep-topic-equipment-renewal",
+    kind: "report",
+    slug: "mdes-topic-equipment-renewal-policy",
+    title: "医疗卫生装备大规模设备更新与重点攻关任务政策专题",
+    subtitle: "ITEI 医疗装备产业政策专题 · 发布日期 2026-10-28 · 覆盖期 2023–2026 年 10 月（引用统计版本永久锁定）",
+    code: "MDES-TOP-202602",
+    region: "全国",
+    period: "2026Q3",
+    category: "产业政策与监管",
+    subkind: "产业政策专题",
+    tags: ["研究报告", "产业政策", "大规模设备更新", "国发〔2024〕7号", "揭榜挂帅", "指导原则", "外贸出口"],
+    summary_fields: [
+      { label: "出版期次", value: "2026 深度专题第 2 期" },
+      { label: "发布日期", value: "2026-10-28" },
+      {
+        label: "锁定统计版本",
+        value: "三通道注册审评审批情况对照表（2026.12.2）、医疗器械海关出口额同比增速（2026.12.1）",
+      },
+    ],
+    detail: {
+      issue_label: "2026 深度专题第 2 期",
+      published_date: "2026-10-28",
+      coverage_period: "2023–2026 年 10 月",
+      core_conclusion:
+        "国发〔2024〕7号与工信厅联科函〔2023〕218号分别从医疗机构需求更新与核心部件攻关两端形成政策协同；当前平台三通道注册实采记录已覆盖 41 项（其中已批准上市 26 个），我国医疗器械海关出口额在经历 2023 年高基数回落（-19.79%）后于 2024 年（+7.70%）和 2025 年（+2.30%）连续恢复正增长。",
+      chapters: [
+        {
+          chapter_no: "第一章",
+          title: "国发〔2024〕7 号医疗卫生装备更新专项部署与三通道准入记录",
+          judgment:
+            "国务院明确支持医学影像、放射治疗、远程诊疗与手术机器人更新改造；注册准入库三通道实采记录共 41 项，已批准上市 26 个，重点覆盖医学影像、手术机器人与高值植介入器械。",
+          body: "2024 年 3 月，国务院印发《推动大规模设备更新和消费品以旧换新行动方案》（国发〔2024〕7号），其中第二（六）条面向县域医共体及城市三级公立医院提出，鼓励具备条件的医疗机构加快医学影像（MR、CT、DR 等）、放射治疗、远程诊疗、手术机器人等医疗装备更新改造，并配套超长期特别国债项目与省级公立医院高端设备更新集中采购批次推进实施。对照第一层注册准入库逐条核对的三通道实采记录（共 41 项），常规第三类注册已收录上市产品 14 个，创新特别审查通道收录 15 项（其中已批准上市 9 个、公示中 2 项、在审评 4 项），优先审批通道收录 12 项（已批准上市 3 个、公示中 3 项、在审评 6 项），为跟踪高端医学影像与微创手术装备供给侧进展提供了可逐件回溯至官方公告的实证底座。",
+          pinned_statistics: [{ statistic_id: "STAT-REG-CHANNELS-MATRIX", version: "2026.12.2" }],
+          source_refs: [
+            { label: "产业政策库：国发〔2024〕7号医疗卫生装备条款", href: "/policies" },
+            { label: "医疗器械注册与准入批件检索", href: "/regulation/registrations" },
+          ],
+        },
+        {
+          chapter_no: "第二章",
+          title: "医疗装备创新任务揭榜挂帅与重点审查指导原则配套",
+          judgment:
+            "工信厅联科函〔2023〕218号聚焦手术机器人核心部件、超导磁体及光子计数探测器等重点攻关方向，CMDE 同步迭代磁共振与腔镜手术系统专项注册审查指导原则。",
+          body: "围绕关键核心部件自主可控与临床应用验证，工业和信息化部、国家卫生健康委联合相关部门于 2023 年 9 月印发《关于组织开展生物医用材料与医疗装备创新任务揭榜挂帅工作的通知》（工信厅联科函〔2023〕218号），按照“申报遴选—入围攻关—临床应用验收”机制，组织医疗机构、生产企业与检验机构联合体，重点支持腔镜与骨科手术机器人高精度减速器及力反馈器械、5T 超导磁体与谱仪、光子计数探测器等方向攻关验证。审评规范配套方面，针对医学影像与手术机器人重点产品，国家药监局医疗器械技术审评中心（CMDE）已现行实施《磁共振成像系统注册审查指导原则（2024 年修订版）》（国家药监局通告2024年第18号）及《腹腔内窥镜手术系统注册审查指导原则》（国家药监局通告2023年第32号），为国产高端医疗装备临床评价与检验检测提供明确技术审评依据。",
+          pinned_statistics: [],
+          source_refs: [
+            { label: "产业政策库：工信厅联科函〔2023〕218号通知", href: "/policies" },
+            { label: "注册审查指导原则专项入口", href: "/policies/guidelines" },
+          ],
+        },
+        {
+          chapter_no: "第三章",
+          title: "政策实施窗口期医疗器械外贸走势与供给结构观察",
+          judgment:
+            "2022–2025 年中国医疗器械海关出口额依次为 762.27 亿、611.46 亿、658.57 亿与 673.74 亿美元；按同口径适用税号核算，在经历 2023 年高基数回落（-19.79%）后，2024 年与 2025 年连续实现 +7.70% 与 +2.30% 的正增长。",
+          body: "在扩大国内设备更新需求与推进重点部件攻关的政策实施窗口期内，中国医疗器械外贸出口运行态势逐步由疫后基数调整回归常态增长。基于中国海关 164 项 8 位医疗器械税号 2022 至 2025 年月度公开统计数据核算，我国医疗器械年度出口总额在 2022 年为 762.27 亿美元；2023 年受常规防疫物资需求回归常态影响，出口总额回落至 611.46 亿美元，同口径同比下降 19.79%；2024 年出口总额回升至 658.57 亿美元，同比增速恢复至 +7.70%；2025 年出口总额进一步增至 673.74 亿美元，保持 +2.30% 的温和正增长。结合出口走势观察供给结构变化时，应按高附加值诊断治疗设备与常规医用耗材分别拆解分析，并严格区分海关货物报关出口额与上市企业合并报表披露的境外营业收入口径（后者包含境外子公司本地生产及维保服务收入），以确保行业研判口径一致。",
+          pinned_statistics: [{ statistic_id: "STAT-GROWTH-MEDTECH-YOY", version: "2026.12.1" }],
+          source_refs: [
+            { label: "中国医疗器械海关进出口贸易监测", href: "/trade" },
+            { label: "医疗器械海关出口额同比增速统计详情", href: "/statistics/STAT-GROWTH-MEDTECH-YOY" },
+          ],
+        },
+      ],
+    },
+    source_title: "机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室",
+    updated_at: "2026-12-09T00:00:00Z",
   },
 ];
 

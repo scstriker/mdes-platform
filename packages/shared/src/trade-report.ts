@@ -7,6 +7,7 @@ import type {
   TradePartnerStat,
   TradeRegimeStat,
   TradeRegionStat,
+  TradeSameWindowTrend,
 } from "./types";
 
 function escapeCsvCell(value: unknown): string {
@@ -372,10 +373,32 @@ export function normalizeTradeOverviewSnapshot(raw: TradeOverviewPublished): Tra
         concentration: raw.concentration,
       });
 
+  const rawSameWindow = (raw as { sameWindowTrend?: TradeSameWindowTrend | null }).sameWindowTrend;
+  const sameWindowTrend: TradeSameWindowTrend | null =
+    rawSameWindow &&
+    Array.isArray(rawSameWindow.months) &&
+    Array.isArray(rawSameWindow.points) &&
+    typeof rawSameWindow.windowLabel === "string" &&
+    typeof rawSameWindow.anchorYear === "number"
+      ? rawSameWindow
+      : null;
+
+  const trendReleaseId =
+    typeof raw.trendReleaseId === "string" && raw.trendReleaseId.trim().length > 0
+      ? raw.trendReleaseId
+      : raw.releaseId;
+  const trendAnchorPeriod =
+    typeof raw.trendAnchorPeriod === "string" && raw.trendAnchorPeriod.trim().length > 0
+      ? raw.trendAnchorPeriod
+      : raw.period;
+
   return {
     ...raw,
+    trendReleaseId,
+    trendAnchorPeriod,
     totals,
     annualTrend,
+    sameWindowTrend,
     narrativeSummary,
     categories,
     partners,
@@ -385,24 +408,42 @@ export function normalizeTradeOverviewSnapshot(raw: TradeOverviewPublished): Tra
   };
 }
 
+function getDistinctTrendProvenance(snap: TradeOverviewPublished): {
+  trendReleaseId: string | null;
+  trendAnchorPeriod: string | null;
+} {
+  const tr =
+    typeof snap.trendReleaseId === "string" && snap.trendReleaseId.trim().length > 0 ? snap.trendReleaseId : null;
+  if (!tr || tr === snap.releaseId) {
+    return { trendReleaseId: null, trendAnchorPeriod: null };
+  }
+  const anchor =
+    typeof snap.trendAnchorPeriod === "string" && snap.trendAnchorPeriod.trim().length > 0
+      ? snap.trendAnchorPeriod
+      : snap.period;
+  return { trendReleaseId: tr, trendAnchorPeriod: anchor };
+}
+
 /**
  * 生成对齐《我国海关平台-2024年度仪器仪表海关进出口年度数据统计.xlsx》（汇总表 + Sheet1 16列明细）
  * 的 UTF-8 BOM 双表统计汇总 CSV，支持 Excel 直接无乱码打开复核。
  */
 export function buildTradeSummaryDualTableCsv(rawSnap: TradeOverviewPublished): string {
   const snap = normalizeTradeOverviewSnapshot(rawSnap);
+  const { trendReleaseId, trendAnchorPeriod } = getDistinctTrendProvenance(snap);
   const lines: string[] = [];
 
-  lines.push(
-    [
-      `# 中国海关医疗器械进出口年度/期间统计汇总表`,
-      `统计期间=${snap.period}`,
-      `字典版本=${snap.dictVersion}`,
-      `发布版本=${snap.releaseId}`,
-    ]
-      .map(escapeCsvCell)
-      .join(","),
-  );
+  const metaHeaderCells = [
+    `# 中国海关医疗器械进出口年度/期间统计汇总表`,
+    `统计期间=${snap.period}`,
+    `字典版本=${snap.dictVersion}`,
+    `发布版本=${snap.releaseId}`,
+  ];
+  if (trendReleaseId && trendAnchorPeriod) {
+    metaHeaderCells.push(`跨年趋势版本=${trendReleaseId}`);
+    metaHeaderCells.push(`趋势锚点期间=${trendAnchorPeriod}`);
+  }
+  lines.push(metaHeaderCells.map(escapeCsvCell).join(","));
   lines.push("");
 
   // 表一：对齐样表《汇总表》（同时提供亿美元、万美元与精确美元整数）
@@ -484,6 +525,115 @@ export function buildTradeSummaryDualTableCsv(rawSnap: TradeOverviewPublished): 
       .map(escapeCsvCell)
       .join(","),
   );
+
+  if (snap.annualTrend.length > 0) {
+    lines.push("");
+    lines.push(
+      trendReleaseId && trendAnchorPeriod
+        ? `# 表一附：跨年趋势汇总（跨年趋势版本=${trendReleaseId}，趋势锚点期间=${trendAnchorPeriod}）`
+        : `# 表一附：跨年趋势汇总（发布版本=${snap.releaseId}）`,
+    );
+    lines.push(
+      [
+        "统计期间",
+        "年份",
+        "覆盖月数",
+        "完整度",
+        "进口额(亿美元)",
+        "进口额(美元)",
+        "进口同比(%)",
+        "出口额(亿美元)",
+        "出口额(美元)",
+        "出口同比(%)",
+        "进出口总额(亿美元)",
+        "进出口总额(美元)",
+        "总额同比(%)",
+        "贸易差额(亿美元)",
+        "贸易差额(美元)",
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    );
+    for (const pt of snap.annualTrend) {
+      lines.push(
+        [
+          pt.period,
+          pt.year,
+          pt.coveredMonths,
+          pt.isPartial ? "非完整年" : "完整年",
+          fmtYi(pt.importUsd),
+          pt.importUsd,
+          fmtPct(pt.importYoyPct),
+          fmtYi(pt.exportUsd),
+          pt.exportUsd,
+          fmtPct(pt.exportYoyPct),
+          fmtYi(pt.totalUsd),
+          pt.totalUsd,
+          fmtPct(pt.totalYoyPct),
+          fmtYi(pt.balanceUsd),
+          pt.balanceUsd,
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      );
+    }
+  }
+
+  if (snap.sameWindowTrend && snap.sameWindowTrend.points.length > 0) {
+    const sw = snap.sameWindowTrend;
+    lines.push("");
+    lines.push(
+      trendReleaseId && trendAnchorPeriod
+        ? `# 表一附（历年同期）：${sw.windowLabel}同期汇总（锚定年份=${sw.anchorYear}，跨年趋势版本=${trendReleaseId}，趋势锚点期间=${trendAnchorPeriod}）`
+        : `# 表一附（历年同期）：${sw.windowLabel}同期汇总（锚定年份=${sw.anchorYear}，发布版本=${snap.releaseId}）`,
+    );
+    lines.push(
+      [
+        "同期窗口",
+        "年份",
+        "覆盖月数",
+        "完整度",
+        "缺失月份",
+        "进口额(亿美元)",
+        "进口额(美元)",
+        "进口同比(%)",
+        "出口额(亿美元)",
+        "出口额(美元)",
+        "出口同比(%)",
+        "进出口总额(亿美元)",
+        "进出口总额(美元)",
+        "总额同比(%)",
+        "贸易差额(亿美元)",
+        "贸易差额(美元)",
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    );
+    for (const pt of sw.points) {
+      lines.push(
+        [
+          `${pt.year}年${sw.windowLabel}`,
+          pt.year,
+          pt.coveredWindowMonths.length,
+          pt.isPartial ? "缺月" : "完整",
+          pt.missingMonths.map((mm) => `${pt.year}-${mm}`).join("、"),
+          fmtYi(pt.importUsd),
+          pt.importUsd,
+          fmtPct(pt.importYoyPct),
+          fmtYi(pt.exportUsd),
+          pt.exportUsd,
+          fmtPct(pt.exportYoyPct),
+          fmtYi(pt.totalUsd),
+          pt.totalUsd,
+          fmtPct(pt.totalYoyPct),
+          fmtYi(pt.balanceUsd),
+          pt.balanceUsd,
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      );
+    }
+  }
 
   lines.push("");
   // 表二：严格保留样表《Sheet1》原 16 列位置（B=HS8商品编码、H=进口额(美元)、N=出口额(美元)），新指标追加于 Q 列之后
@@ -630,6 +780,15 @@ export function buildTradeReportHtml(
 
   const startMonthLabel = snap.coverage.months[0] ?? snap.period;
   const endMonthLabel = snap.coverage.months[snap.coverage.months.length - 1] ?? snap.period;
+  const { trendReleaseId, trendAnchorPeriod } = getDistinctTrendProvenance(snap);
+  const trendMetaClause =
+    trendReleaseId && trendAnchorPeriod
+      ? ` · 跨年趋势版本：${escapeHtml(trendReleaseId)} · 趋势锚点期间：${escapeHtml(trendAnchorPeriod)}`
+      : "";
+  const trendFooterClause =
+    trendReleaseId && trendAnchorPeriod
+      ? ` · 跨年趋势版本 ${escapeHtml(trendReleaseId)} · 趋势锚点期间 ${escapeHtml(trendAnchorPeriod)}`
+      : "";
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -679,7 +838,7 @@ export function buildTradeReportHtml(
     <header>
       <h1>中国医疗器械海关进出口与供应链集中度态势研判报告（${escapeHtml(snap.period)}）</h1>
       <div class="meta">
-        数据来源：中华人民共和国海关总署统计平台（美元） · 字典版本：${escapeHtml(snap.dictVersion)} · 发布版本：${escapeHtml(snap.releaseId)} · 覆盖月份：${escapeHtml(startMonthLabel)} 至 ${escapeHtml(endMonthLabel)}
+        数据来源：中华人民共和国海关总署统计平台（美元） · 字典版本：${escapeHtml(snap.dictVersion)} · 发布版本：${escapeHtml(snap.releaseId)}${trendMetaClause} · 覆盖月份：${escapeHtml(startMonthLabel)} 至 ${escapeHtml(endMonthLabel)}
       </div>
     </header>
 
@@ -760,7 +919,7 @@ export function buildTradeReportHtml(
     </table>
 
     <footer>
-      溯源校验：发布版本 ${escapeHtml(snap.releaseId)} · 字典版本 ${escapeHtml(snap.dictVersion)} · 覆盖 ${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项 8 位海关税号 · 原始批次 ${snap.sourceBatches.length} 批（首批次校验摘要：${escapeHtml(snap.sourceBatches[0]?.sourceSha256 ?? "无")}）。
+      溯源校验：发布版本 ${escapeHtml(snap.releaseId)}${trendFooterClause} · 字典版本 ${escapeHtml(snap.dictVersion)} · 覆盖 ${snap.coverage.coveredHs8Count}/${snap.coverage.applicableHs8Count} 项 8 位海关税号 · 原始批次 ${snap.sourceBatches.length} 批（首批次校验摘要：${escapeHtml(snap.sourceBatches[0]?.sourceSha256 ?? "无")}）。
     </footer>
   </div>
 </body>

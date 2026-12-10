@@ -1,254 +1,461 @@
-import { useMemo } from "react";
-import { Link } from "react-router";
-import { useQueryState } from "nuqs";
-import { IconRotate } from "@tabler/icons-react";
-import { EmptyState, formatNumber, Sparkline, Tag } from "@/components/itei";
-import { PageHead } from "@/components/layout/page-head";
-import { QueryError } from "@/components/layout/query-error";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { parseAsString, useQueryState } from "nuqs";
+import { IconRotate, IconSearch } from "@tabler/icons-react";
+import {
+  STATISTIC_OUTPUT_FORM_LABEL,
+  type StatisticListItem,
+  type StatisticOutputForm,
+} from "@mdes/shared";
+import { EmptyState } from "@/components/itei";
+import { StatisticVersionPicker } from "@/components/layout/statistic-version-picker";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { controlClass } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { SYSTEM_INDICATORS } from "@/content/system-v3";
-import { useStatisticsList } from "@/lib/api";
+import { LEVEL1_SECTIONS, SYSTEM_INDICATORS } from "@/content/system-v3";
+import { useStatisticDetail, useStatisticsList } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
+import { StatisticHoverPreviewCard } from "./hover-preview-card";
 
-const TOPIC_OPTIONS = [
-  { value: "", label: "全部主题" },
-  { value: "overview", label: "产业总览" },
-  { value: "markets", label: "市场与招采" },
-  { value: "products", label: "产品与型号" },
-  { value: "enterprises", label: "企业经营与研发" },
-  { value: "regulation", label: "审评注册准入" },
-  { value: "trade", label: "海关进出口贸易" },
-  { value: "policies", label: "产业政策与指导原则" },
-  { value: "innovation", label: "技术创新与对标" },
-] as const;
+const FORM_OPTIONS: readonly { value: "" | StatisticOutputForm; label: string }[] = [
+  { value: "", label: "全部" },
+  { value: "briefing", label: STATISTIC_OUTPUT_FORM_LABEL.briefing },
+  { value: "chart", label: STATISTIC_OUTPUT_FORM_LABEL.chart },
+  { value: "matrix_table", label: STATISTIC_OUTPUT_FORM_LABEL.matrix_table },
+  { value: "product_gallery", label: STATISTIC_OUTPUT_FORM_LABEL.product_gallery },
+  { value: "specification", label: STATISTIC_OUTPUT_FORM_LABEL.specification },
+  { value: "enterprise_pool", label: STATISTIC_OUTPUT_FORM_LABEL.enterprise_pool },
+];
 
-const V3_SEQ_OPTIONS = SYSTEM_INDICATORS.map((ind) => ({
-  value: ind.seq,
-  label: `${ind.seq} ${ind.name}`,
-}));
+const V3_INDICATOR_BY_SEQ = new Map(SYSTEM_INDICATORS.map((ind) => [ind.seq, ind]));
 
-function formatStatListKpi(headlineValue: string, unit: string): string {
-  if (headlineValue.endsWith("%")) return headlineValue;
-  if (unit === "%") return `${headlineValue}%`;
-  return unit ? `${headlineValue} ${unit}` : headlineValue;
+const SHORT_DOMAIN_MAP: Readonly<Record<string, string>> = {
+  审评注册与上市准入: "注册准入",
+  产品: "产品",
+  企业与机构: "企业机构",
+  政策与监管: "政策监管",
+  知识产权与标准: "知产标准",
+  市场与流通: "市场流通",
+};
+
+function formatKpiLine(value: string, unit: string): string {
+  const cleanVal = value.replace(/,/g, "");
+  if (!unit) return cleanVal;
+  if (unit === "%") return cleanVal.endsWith("%") ? cleanVal : `${cleanVal}%`;
+  return `${cleanVal} ${unit}`;
 }
 
-/**
- * 统计成果库列表页（/statistics）：
- * - 统一采用 PageHead + 单行筛选栏 + 极简列表；
- * - 每行仅保留结论标题、单行平实来源/期间/单位元信息（最多 1 枚关键警示标签）及右侧数值与趋势微图。
- */
-export default function StatisticsLibraryPage() {
-  const [q, setQ] = useQueryState("q", { defaultValue: "", shallow: false });
-  const [topic, setTopic] = useQueryState("topic", { defaultValue: "", shallow: false });
-  const [v3Seq, setV3Seq] = useQueryState("v3_seq", { defaultValue: "", shallow: false });
-  const [forecast, setForecast] = useQueryState("forecast", { defaultValue: "", shallow: false });
-  const [hasBreak, setHasBreak] = useQueryState("break", { defaultValue: "", shallow: false });
-  const [entity, setEntity] = useQueryState("entity", { defaultValue: "", shallow: false });
+function formatShortClusterLabel(level1Name: string): string {
+  const stripped = level1Name.replace(/^[一二三四五六]、/, "");
+  return SHORT_DOMAIN_MAP[stripped] ?? stripped;
+}
+
+function formatCompactDomainLink(v3Seqs: readonly string[]): { text: string; href: string } | null {
+  const first = v3Seqs
+    .map((seq) => V3_INDICATOR_BY_SEQ.get(seq))
+    .find((ind): ind is NonNullable<typeof ind> => Boolean(ind));
+  if (!first) return null;
+  return {
+    text: formatShortClusterLabel(first.level1),
+    href: `/system/${first.seq}`,
+  };
+}
+
+export default function StatisticsIndexPage() {
+  const navigate = useNavigate();
+  const [q, setQ] = useQueryState("q", parseAsString.withDefault("").withOptions({ scroll: false }));
+  const [form, setForm] = useQueryState("form", parseAsString.withDefault("").withOptions({ scroll: false }));
+  const [cluster, setCluster] = useQueryState("cluster", parseAsString.withDefault("").withOptions({ scroll: false }));
+  const [v3Seq, setV3Seq] = useQueryState("v3_seq", parseAsString.withDefault("").withOptions({ scroll: false }));
+  const [topic, setTopic] = useQueryState("topic", parseAsString.withDefault("").withOptions({ scroll: false }));
+  const [entity, setEntity] = useQueryState("entity", parseAsString.withDefault("").withOptions({ scroll: false }));
+
+  // 中文输入法合成保护
+  const [inputText, setInputText] = useState(q);
+  const composingRef = useRef(false);
+
+  useEffect(() => {
+    if (!composingRef.current) {
+      setInputText(q);
+    }
+  }, [q]);
+
+  const activeForm = (FORM_OPTIONS.some((o) => o.value === form) ? form : "") as "" | StatisticOutputForm;
 
   const queryParams = useMemo(
     () => ({
       q: q.trim() || undefined,
-      topic: topic || undefined,
+      form: activeForm || undefined,
+      cluster: cluster || undefined,
       v3_seq: v3Seq || undefined,
+      topic: topic || undefined,
       entity: entity || undefined,
-      has_forecast: forecast === "1" ? true : undefined,
-      has_break: hasBreak === "1" ? true : undefined,
-      limit: 100,
+      limit: 50,
     }),
-    [q, topic, v3Seq, entity, forecast, hasBreak],
+    [q, activeForm, cluster, v3Seq, topic, entity],
   );
 
   const listQuery = useStatisticsList(queryParams);
   const items = listQuery.data?.items ?? [];
-  const total = listQuery.data?.total ?? items.length;
+  const total = listQuery.data?.total ?? 0;
+  const hasFilters = Boolean(q || activeForm || cluster || v3Seq || topic || entity);
 
-  const hasActiveFilters = Boolean(q.trim() || topic || v3Seq || forecast || hasBreak || entity);
+  // 行业标准 HoverCard 驻留交互（120ms 防误触开启 + 350ms 移出宽限 + 移入浮窗持续驻留 + Esc/滚动即关）
+  const [hovered, setHovered] = useState<{ item: StatisticListItem; left: number; top: number } | null>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function resetAllFilters() {
+  const hoveredDetailQuery = useStatisticDetail(
+    hovered?.item.statistic_id ?? "",
+    undefined,
+    Boolean(hovered?.item.statistic_id),
+  );
+
+  const cancelHoverTimers = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const closeHoverNow = useCallback(() => {
+    cancelHoverTimers();
+    setHovered(null);
+  }, [cancelHoverTimers]);
+
+  const cancelCloseHover = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseHover = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setHovered(null);
+    }, 350);
+  }, []);
+
+  const scheduleHover = useCallback(
+    (item: StatisticListItem, anchor: HTMLElement, immediate = false) => {
+      cancelHoverTimers();
+      const computeAndShow = () => {
+        if (typeof window === "undefined") return;
+        const rect = anchor.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const estW = Math.min(512, vw - 32);
+        const estH = 380;
+        let left = Math.min(rect.right + 12, vw - estW - 16);
+        if (left < rect.left + 120 && vw > estW + 40) {
+          left = Math.max(16, vw - estW - 24);
+        }
+        let top = rect.top - 16;
+        if (top + estH > vh - 16) {
+          top = Math.max(64, vh - estH - 16);
+        }
+        if (top < 64) top = 64;
+        setHovered({ item, left: Math.round(left), top: Math.round(top) });
+      };
+      if (immediate) {
+        computeAndShow();
+      } else {
+        openTimerRef.current = setTimeout(() => {
+          openTimerRef.current = null;
+          computeAndShow();
+        }, 120);
+      }
+    },
+    [cancelHoverTimers],
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onScroll = () => closeHoverNow();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeHoverNow();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKeyDown);
+      cancelHoverTimers();
+    };
+  }, [cancelHoverTimers, closeHoverNow]);
+
+  function resetAll() {
+    setInputText("");
     void setQ(null);
-    void setTopic(null);
+    void setForm(null);
+    void setCluster(null);
     void setV3Seq(null);
-    void setForecast(null);
-    void setHasBreak(null);
+    void setTopic(null);
     void setEntity(null);
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
-      <PageHead title="统计成果库" link={{ label: "指标与口径", to: "/system" }} />
-
-      {/* 单行筛选栏 */}
-      <div
-        role="region"
-        aria-label="统计成果筛选"
-        className="grid grid-cols-1 gap-3 border border-border bg-surface-sunken p-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end"
-      >
-        <div className="grid gap-1 lg:col-span-4">
-          <label htmlFor="statistics-keyword-input" className="caption font-semibold text-ink-muted">
-            关键词检索
-          </label>
-          <input
-            id="statistics-keyword-input"
-            type="search"
-            value={q}
-            onChange={(e) => void setQ(e.target.value || null)}
-            placeholder="检索统计标题、指标或来源机构…"
-            className={cn(controlClass, "h-9 body-sm")}
-          />
+    <div className="bg-surface">
+      {/* 白底单行刊头：对齐 /trade 与 /regulation/registrations 极简政务范式 */}
+      <section className="bg-surface">
+        <div className="mx-auto w-full max-w-content px-4 py-6 md:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3.5 gap-y-1">
+              <h1 className="title-page-compact text-ink">统计成果库</h1>
+              <p className="body text-ink-muted md:border-l md:border-border-strong md:pl-3.5">
+                基于监测指标定期生成的运行简报、统计图表、技术规格与企业名录
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-5 body-sm">
+              <Link to="/reports" className="font-semibold text-link hover:underline focus-ring">
+                深度报告
+              </Link>
+              <Link to="/system" className="font-semibold text-link hover:underline focus-ring">
+                指标口径
+              </Link>
+            </div>
+          </div>
         </div>
+      </section>
 
-        <div className="grid gap-1 lg:col-span-2">
-          <label htmlFor="statistics-topic-select" className="caption font-semibold text-ink-muted">
-            研究主题
-          </label>
-          <select
-            id="statistics-topic-select"
-            value={topic}
-            onChange={(e) => void setTopic(e.target.value || null)}
-            className={cn(controlClass, "h-9 body-sm")}
-          >
-            {TOPIC_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid gap-1 lg:col-span-3">
-          <label htmlFor="statistics-v3-select" className="caption font-semibold text-ink-muted">
-            关联指标
-          </label>
-          <select
-            id="statistics-v3-select"
-            value={v3Seq}
-            onChange={(e) => void setV3Seq(e.target.value || null)}
-            className={cn(controlClass, "h-9 body-sm")}
-          >
-            <option value="">全部指标</option>
-            {V3_SEQ_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:col-span-3 lg:h-9">
-          <label className="inline-flex cursor-pointer items-center gap-2 body-sm text-ink">
-            <Checkbox
-              checked={forecast === "1"}
-              onCheckedChange={(checked) => void setForecast(checked === true ? "1" : null)}
-            />
-            <span>含预测</span>
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-2 body-sm text-ink">
-            <Checkbox
-              checked={hasBreak === "1"}
-              onCheckedChange={(checked) => void setHasBreak(checked === true ? "1" : null)}
-            />
-            <span>含口径断点</span>
-          </label>
-        </div>
-      </div>
-
-      {/* 结果计数与重置 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 caption text-ink-muted">
-        <span className="tabular-nums">
-          共 {formatNumber(total)} 项统计{entity ? ` · 关联对象：${entity}` : ""}
-        </span>
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={resetAllFilters}>
-            <IconRotate size={14} aria-hidden="true" />
-            重置筛选
-          </Button>
-        )}
-      </div>
-
-      {/* 极简统计列表 */}
-      {listQuery.isError ? (
-        <QueryError error={listQuery.error} onRetry={() => void listQuery.refetch()} />
-      ) : listQuery.isPending && items.length === 0 ? (
-        <div className="grid gap-3" aria-busy="true">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-        </div>
-      ) : items.length === 0 ? (
-        <EmptyState
-          title="未找到符合条件的统计成果"
-          description="请调整研究主题、关联指标或关键词后重试。"
-          action={
-            hasActiveFilters ? (
-              <Button variant="secondary" size="sm" onClick={resetAllFilters}>
-                重置筛选
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <ul className="divide-y divide-border border-y border-border">
-          {items.map((item) => {
-            const kpiValueText = formatStatListKpi(item.summary_kpi.headline_value, item.summary_kpi.unit);
-            const metaText = [
-              item.source_org,
-              item.summary_kpi.period,
-              item.summary_kpi.unit ? `单位：${item.summary_kpi.unit}` : "",
-            ]
-              .filter(Boolean)
-              .join(" · ");
-
-            return (
-              <li
-                key={item.statistic_id}
-                data-testid={`stat-row-${item.statistic_id}`}
-                className="flex flex-col justify-between gap-3 py-4 transition-colors hover:bg-surface-sunken/50 md:flex-row md:items-center md:gap-6 md:px-3"
-              >
-                <div className="grid min-w-0 flex-1 gap-1.5">
-                  <h2 className="title-sub text-ink">
-                    <Link
-                      to={`/statistics/${encodeURIComponent(item.statistic_id)}`}
-                      className="hover:text-brand-navy hover:underline focus-ring"
-                    >
-                      {item.title}
-                    </Link>
-                  </h2>
-
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 caption text-ink-muted">
-                    <span>{metaText}</span>
-                    {item.has_methodology_break ? (
-                      <Tag size="sm" tone="warning">
-                        含口径断点
-                      </Tag>
-                    ) : item.has_forecast ? (
-                      <Tag size="sm" tone="info">
-                        含预测
-                      </Tag>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-4 border-t border-border pt-3 md:w-64 md:justify-end md:border-t-0 md:pt-0">
-                  <div className="grid gap-0.5 md:text-right">
-                    <span className="numeral-sm tabular-nums text-brand-navy">{kpiValueText}</span>
-                    {item.summary_kpi.delta_label && (
-                      <span className="caption text-ink-muted">{item.summary_kpi.delta_label}</span>
+      {/* 浅灰单行筛选带：类型切换 + 检索 + 领域 */}
+      <section aria-label="成果筛选" className="border-t border-border bg-surface-sunken">
+        <div className="mx-auto w-full max-w-content px-4 py-3.5 md:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="按成果类型筛选">
+              {FORM_OPTIONS.map((opt) => {
+                const active = activeForm === opt.value;
+                return (
+                  <button
+                    key={opt.value || "all"}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void setForm(opt.value || null)}
+                    className={cn(
+                      "inline-flex h-8 cursor-pointer items-center rounded-sm border px-3 body-sm font-semibold transition-colors duration-150 focus-ring",
+                      active
+                        ? "border-brand-navy bg-brand-navy text-on-brand"
+                        : "border-border-strong bg-surface text-ink hover:border-brand-navy hover:text-brand-navy",
                     )}
-                  </div>
-                  {item.summary_kpi.sparkline && item.summary_kpi.sparkline.length >= 2 && (
-                    <div className="w-24 shrink-0">
-                      <Sparkline values={item.summary_kpi.sparkline} label={`${item.title}趋势微图`} />
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative">
+                <span className="sr-only">搜索成果名称、税号或企业</span>
+                <IconSearch
+                  size={15}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-muted"
+                />
+                <input
+                  type="search"
+                  value={inputText}
+                  onCompositionStart={() => {
+                    composingRef.current = true;
+                  }}
+                  onCompositionEnd={(e) => {
+                    composingRef.current = false;
+                    const val = e.currentTarget.value;
+                    setInputText(val);
+                    void setQ(val || null);
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setInputText(val);
+                    if (!composingRef.current) {
+                      void setQ(val || null);
+                    }
+                  }}
+                  placeholder="检索成果名称、税号或企业…"
+                  className={cn(controlClass, "h-8 w-56 rounded-sm pl-8 body-sm")}
+                />
+              </label>
+
+              <label>
+                <span className="sr-only">按业务领域筛选</span>
+                <select
+                  value={cluster}
+                  onChange={(e) => void setCluster(e.target.value || null)}
+                  className={cn(controlClass, "h-8 rounded-sm body-sm")}
+                >
+                  <option value="">全部领域</option>
+                  {LEVEL1_SECTIONS.map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {formatShortClusterLabel(sec.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {hasFilters && (
+                <Button variant="secondary" size="sm" onClick={resetAll} className="h-8 rounded-sm">
+                  <IconRotate size={14} aria-hidden="true" />
+                  重置
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 白底通栏：政务公报三线目录表（鼠标悬停名称弹出实景可视化预览） */}
+      <section className="border-t border-border bg-surface">
+        <div className="mx-auto w-full max-w-content px-4 py-6 md:px-8">
+          {listQuery.isLoading ? (
+            <div className="border-t-2 border-t-brand-navy border-b border-border bg-surface p-6 body-sm text-ink-muted">
+              正在加载统计成果目录…
+            </div>
+          ) : listQuery.isError ? (
+            <div className="border-t-2 border-t-brand-navy border-b border-border bg-surface p-6 body-sm text-ink">
+              成果目录加载失败：{listQuery.error.message}
+            </div>
+          ) : items.length === 0 ? (
+            <EmptyState
+              title="未找到匹配的统计成果"
+              description="请尝试放宽关键词或切换成果类型与业务领域筛选条件。"
+              action={
+                hasFilters ? (
+                  <Button variant="secondary" size="sm" onClick={resetAll} className="h-8 rounded-sm">
+                    清空筛选
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto md:overflow-visible">
+              <table className="w-full border-collapse border-t-2 border-t-brand-navy border-b border-border-strong body-sm">
+                <caption className="sr-only">医疗器械统计成果目录（共 {total} 项）</caption>
+                <thead>
+                  <tr className="border-b border-border bg-surface-sunken caption font-bold text-brand-navy">
+                    <th scope="col" className="px-3 py-2.5 text-left">
+                      成果名称
+                    </th>
+                    <th scope="col" className="w-24 px-3 py-2.5 text-left whitespace-nowrap">
+                      成果类型
+                    </th>
+                    <th scope="col" className="w-40 px-3 py-2.5 text-right whitespace-nowrap">
+                      主要数据
+                    </th>
+                    <th scope="col" className="w-28 px-3 py-2.5 text-left whitespace-nowrap">
+                      所属领域
+                    </th>
+                    <th scope="col" className="w-36 px-3 py-2.5 text-right whitespace-nowrap">
+                      发布版本
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {items.map((item) => {
+                    const detailHref = `/statistics/${encodeURIComponent(item.statistic_id)}`;
+                    const itemForm = item.output_form ?? "chart";
+                    const formLabel = STATISTIC_OUTPUT_FORM_LABEL[itemForm] ?? "统计图表";
+                    const kpiLine = formatKpiLine(item.summary_kpi.headline_value, item.summary_kpi.unit);
+                    const domainLink = formatCompactDomainLink(item.v3_seqs);
+                    const rowVersions =
+                      item.versions && item.versions.length > 0
+                        ? item.versions
+                        : [
+                            {
+                              version: item.version,
+                              content_hash: item.content_hash,
+                              published_at: item.published_at,
+                            },
+                          ];
+                    const isPreviewing = hovered?.item.statistic_id === item.statistic_id;
+
+                    return (
+                      <tr
+                        key={item.statistic_id}
+                        data-testid={`stat-row-${item.statistic_id}`}
+                        className={cn(
+                          "transition-colors duration-150 hover:bg-info-bg",
+                          isPreviewing && "bg-info-bg",
+                        )}
+                      >
+                        <td className="px-3 py-3.5 align-middle">
+                          <Link
+                            to={detailHref}
+                            onMouseEnter={(e) => scheduleHover(item, e.currentTarget)}
+                            onMouseLeave={scheduleCloseHover}
+                            onFocus={(e) => scheduleHover(item, e.currentTarget, true)}
+                            onBlur={scheduleCloseHover}
+                            onClick={closeHoverNow}
+                            className="inline-block body font-semibold text-ink transition-colors hover:text-brand-navy hover:underline focus-ring"
+                          >
+                            {item.title}
+                          </Link>
+                        </td>
+
+                        <td className="px-3 py-3.5 align-middle body-sm text-ink-muted whitespace-nowrap">
+                          {formLabel}
+                        </td>
+
+                        <td className="px-3 py-3.5 text-right align-middle body-sm font-bold text-brand-navy tabular-nums whitespace-nowrap">
+                          {kpiLine}
+                        </td>
+
+                        <td className="px-3 py-3.5 align-middle body-sm whitespace-nowrap">
+                          {domainLink ? (
+                            <Link to={domainLink.href} className="text-link hover:underline focus-ring">
+                              {domainLink.text}
+                            </Link>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+
+                        <td className="px-3 py-3.5 text-right align-middle whitespace-nowrap">
+                          <StatisticVersionPicker
+                            versions={rowVersions}
+                            currentVersion={item.version}
+                            latestVersion={item.latest_version}
+                            labelPrefix={item.title}
+                            variant="inline"
+                            onSelectVersion={(ver, isLatest) => {
+                              closeHoverNow();
+                              navigate(
+                                isLatest ? detailHref : `${detailHref}?v=${encodeURIComponent(ver)}`,
+                              );
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 悬停实景可视化预览浮窗（支持移入驻留、点击跳转与右上角关闭） */}
+      {hovered && (
+        <StatisticHoverPreviewCard
+          item={hovered.item}
+          liveStat={hoveredDetailQuery.data?.statistic}
+          detailHref={`/statistics/${encodeURIComponent(hovered.item.statistic_id)}`}
+          position={{ left: hovered.left, top: hovered.top }}
+          onMouseEnter={cancelCloseHover}
+          onMouseLeave={scheduleCloseHover}
+          onClose={closeHoverNow}
+        />
       )}
     </div>
   );

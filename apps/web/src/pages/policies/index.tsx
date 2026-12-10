@@ -75,7 +75,7 @@ export default function PoliciesQueryPage() {
     <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-6 md:px-8 md:py-8">
       <PageHead
         title="产业政策"
-        link={{ label: "注册审查指导原则 →", to: "/regulation/registrations?subkind=guideline" }}
+        link={{ label: "注册审查指导原则 →", to: "/regulation/registrations?tab=guideline" }}
       />
 
       {/* 单行筛选栏 */}

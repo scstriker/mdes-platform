@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -13,6 +13,7 @@ import {
 import {
   IconAlertTriangle,
   IconArrowsSort,
+  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   IconSortAscending,
@@ -53,7 +54,16 @@ export type DataTablePagination = {
   onPageChange: (page: number) => void;
 };
 
-type DataTableProps<T extends RowData> = {
+export type DataTableClientPagination = {
+  /** 默认每页条数（默认 12） */
+  defaultPageSize?: number;
+  /** 可选每页条数列表（默认 [12, 20, 50]） */
+  pageSizeOptions?: readonly number[];
+  /** 外部筛选或上下文依赖变更时自动回到第 0 页 */
+  resetDeps?: readonly unknown[];
+};
+
+export type DataTableProps<T extends RowData> = {
   columns: DataTableColumn<T>[];
   data: readonly T[];
   getRowId?: (row: T, index: number) => string;
@@ -72,8 +82,34 @@ type DataTableProps<T extends RowData> = {
   sorting?: SortingState;
   onSortingChange?: (sorting: SortingState) => void;
   pagination?: DataTablePagination;
+  /** 客户端分页：在全量过滤与全量排序之后切片，桌面与移动共享同一状态 */
+  clientPagination?: DataTableClientPagination;
+  /** 行内展开详情内容：桌面端在下方插入全宽详情行，移动端嵌在卡片底部 */
+  renderDetail?: (row: T) => ReactNode;
+  /** 展开/收起详情按钮的无障碍标签 */
+  detailToggleLabel?: (row: T) => string;
   className?: string;
 };
+
+const DEFAULT_CLIENT_PAGE_SIZE = 12;
+const DEFAULT_CLIENT_PAGE_SIZE_OPTIONS = [12, 20, 50] as const;
+const EMPTY_RESET_DEPS: readonly unknown[] = [];
+
+function shallowArrayEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!Object.is(a[i], b[i])) return false;
+  }
+  return true;
+}
+
+function sortingKey(s: SortingState): string {
+  return s.map((item) => `${item.id}:${item.desc ? "desc" : "asc"}`).join(",");
+}
+
+function sanitizeDomIdPart(raw: string): string {
+  return raw.replace(/\s+/g, "-");
+}
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -122,11 +158,68 @@ export function DataTable<T extends RowData>({
   sorting: controlledSorting,
   onSortingChange,
   pagination,
+  clientPagination,
+  renderDetail,
+  detailToggleLabel,
   className,
 }: DataTableProps<T>) {
+  const rawTableId = useId();
+  const tableId = useMemo(() => {
+    const clean = rawTableId.replace(/[^a-zA-Z0-9_-]/g, "");
+    return clean || "dt";
+  }, [rawTableId]);
+
   const [innerSorting, setInnerSorting] = useState<SortingState>([]);
   const sorting = controlledSorting ?? innerSorting;
   const manual = controlledSorting !== undefined;
+
+  const useClientPagination = Boolean(clientPagination && !pagination);
+  const initialPageSize =
+    clientPagination?.defaultPageSize ??
+    clientPagination?.pageSizeOptions?.[0] ??
+    DEFAULT_CLIENT_PAGE_SIZE;
+  const [clientPage, setClientPage] = useState(0);
+  const [clientPageSize, setClientPageSize] = useState(initialPageSize);
+
+  const resetDeps = clientPagination?.resetDeps ?? EMPTY_RESET_DEPS;
+  const currentSortKey = sortingKey(sorting);
+  const [resetTracker, setResetTracker] = useState<{ deps: readonly unknown[]; sortKey: string }>(() => ({
+    deps: [...resetDeps],
+    sortKey: currentSortKey,
+  }));
+
+  let effectiveClientPage = clientPage;
+  if (
+    useClientPagination &&
+    (!shallowArrayEqual(resetTracker.deps, resetDeps) || resetTracker.sortKey !== currentSortKey)
+  ) {
+    setResetTracker({ deps: [...resetDeps], sortKey: currentSortKey });
+    if (clientPage !== 0) {
+      setClientPage(0);
+    }
+    effectiveClientPage = 0;
+  }
+
+  const normalizedPageSizeOptions = useMemo(() => {
+    const base =
+      clientPagination?.pageSizeOptions && clientPagination.pageSizeOptions.length > 0
+        ? [...clientPagination.pageSizeOptions]
+        : [...DEFAULT_CLIENT_PAGE_SIZE_OPTIONS];
+    if (!base.includes(clientPageSize)) {
+      base.push(clientPageSize);
+    }
+    return Array.from(new Set(base)).sort((a, b) => a - b);
+  }, [clientPagination?.pageSizeOptions, clientPageSize]);
+
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleRow = useCallback((rowId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
+  }, []);
 
   const defs = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -154,14 +247,23 @@ export function DataTable<T extends RowData>({
     },
   });
 
-  const rows = table.getRowModel().rows;
+  const allRows = table.getRowModel().rows;
+  const clientTotalPages = Math.max(1, Math.ceil(allRows.length / clientPageSize));
+  const safeClientPage = Math.min(effectiveClientPage, clientTotalPages - 1);
+  const rows = useClientPagination
+    ? allRows.slice(safeClientPage * clientPageSize, (safeClientPage + 1) * clientPageSize)
+    : allRows;
+
+  const hasDetail = Boolean(renderDetail);
+  const totalColumns = columns.length + (hasDetail ? 1 : 0);
+
   const byKey = new Map(columns.map((c) => [c.key, c]));
   const primary = columns.find((c) => c.primary) ?? columns[0];
   const status: "loading" | "error" | "empty" | "ready" = loading
     ? "loading"
     : error
       ? "error"
-      : rows.length === 0
+      : allRows.length === 0
         ? "empty"
         : "ready";
 
@@ -179,9 +281,9 @@ export function DataTable<T extends RowData>({
     );
 
   return (
-    <div className={cn("grid gap-3", className)}>
+    <div className={cn("grid min-w-0 gap-3", className)}>
       {/* 桌面：表格 */}
-      <div className="hidden md:block">
+      <div className="hidden min-w-0 md:block">
         <Table dense={dense} className={cn(fixedLayout && "table-fixed")} aria-busy={loading || undefined}>
           <TableCaption className="sr-only">{caption}</TableCaption>
           {fixedLayout && (
@@ -189,6 +291,7 @@ export function DataTable<T extends RowData>({
               {columns.map((col) => (
                 <col key={col.key} className={col.colClassName} />
               ))}
+              {hasDetail && <col className="w-20" />}
             </colgroup>
           )}
           <TableHeader>
@@ -223,10 +326,11 @@ export function DataTable<T extends RowData>({
                     </TableHead>
                   );
                 })}
+                {hasDetail && <TableHead className="w-20 text-right">详情</TableHead>}
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          <TableBody manualStripe>
             {status === "loading" &&
               Array.from({ length: 5 }, (_, r) => (
                 <TableRow key={`skeleton-${r}`} data-skeleton="">
@@ -235,39 +339,97 @@ export function DataTable<T extends RowData>({
                       <Skeleton className={cn("h-4", alignOf(col) === "right" ? "ml-auto w-16" : "w-3/4")} />
                     </TableCell>
                   ))}
+                  {hasDetail && (
+                    <TableCell className="w-20 text-right">
+                      <Skeleton className="ml-auto h-4 w-10" />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             {(status === "error" || status === "empty") && (
               <TableRow>
-                <TableCell colSpan={columns.length} className="py-8 text-center">
+                <TableCell colSpan={totalColumns} className="py-8 text-center">
                   <div className="inline-flex">{stateMessage}</div>
                 </TableCell>
               </TableRow>
             )}
             {status === "ready" &&
-              rows.map((row) => (
-                <TableRow key={row.id} className="group/row">
-                  {columns.map((col, i) => (
-                    <TableCell
-                      key={col.key}
-                      className={cn(
-                        ALIGN[alignOf(col)],
-                        col.type === "number" && "whitespace-nowrap tabular-nums",
-                        col.type === "code" && "code whitespace-nowrap",
-                        stickyFirstColumn && i === 0 && "sticky left-0 z-1 bg-surface group-even/row:bg-surface-sunken",
-                      )}
+              rows.map((row, rowIndex) => {
+                const parity = rowIndex % 2 === 1 ? "even" : "odd";
+                const isExpanded = hasDetail && expandedIds.has(row.id);
+                const safeRowId = sanitizeDomIdPart(row.id);
+                const desktopDetailId = `${tableId}-desktop-detail-${safeRowId}`;
+                const toggleLabel = detailToggleLabel
+                  ? detailToggleLabel(row.original)
+                  : isExpanded
+                    ? "收起详情"
+                    : "展开详情";
+                return (
+                  <Fragment key={row.id}>
+                    <TableRow
+                      data-row-parity={parity}
+                      className="group/row data-[row-parity=even]:bg-surface-sunken"
                     >
-                      {renderCell(col, row.original)}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
+                      {columns.map((col, i) => (
+                        <TableCell
+                          key={col.key}
+                          className={cn(
+                            ALIGN[alignOf(col)],
+                            col.type === "number" && "whitespace-nowrap tabular-nums",
+                            col.type === "code" && "code whitespace-nowrap",
+                            stickyFirstColumn &&
+                              i === 0 &&
+                              "sticky left-0 z-1 bg-surface group-data-[row-parity=even]/row:bg-surface-sunken",
+                          )}
+                        >
+                          {renderCell(col, row.original)}
+                        </TableCell>
+                      ))}
+                      {hasDetail && (
+                        <TableCell className="w-20 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-controls={desktopDetailId}
+                            aria-label={toggleLabel}
+                            onClick={() => toggleRow(row.id)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-border-strong bg-surface px-2 py-1 caption font-semibold text-brand-navy transition-colors hover:border-brand-navy focus-ring"
+                          >
+                            <span>{isExpanded ? "收起" : "详情"}</span>
+                            <IconChevronDown
+                              size={14}
+                              aria-hidden="true"
+                              className={cn(
+                                "shrink-0 transition-transform duration-150 ease-out",
+                                isExpanded && "rotate-180",
+                              )}
+                            />
+                          </button>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                    {hasDetail && isExpanded && (
+                      <TableRow data-detail-row="true" className="bg-surface">
+                        <TableCell colSpan={totalColumns} className="p-0">
+                          <div
+                            id={desktopDetailId}
+                            data-slot="table-detail-panel"
+                            className="border-l-2 border-l-brand-navy bg-surface-raised px-4 py-3.5"
+                          >
+                            {renderDetail!(row.original)}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                );
+              })}
           </TableBody>
         </Table>
       </div>
 
       {/* 窄屏：开放式横线列表（无四边框卡片墙） */}
-      <div className="md:hidden" aria-busy={loading || undefined}>
+      <div className="min-w-0 md:hidden" aria-busy={loading || undefined}>
         <p className="sr-only">{caption}</p>
         {status === "loading" && (
           <ul className="divide-y divide-border border-y border-border">
@@ -285,47 +447,150 @@ export function DataTable<T extends RowData>({
         )}
         {status === "ready" && (
           <ul className="divide-y divide-border border-y border-border">
-            {rows.map((row) => (
-              <li key={row.id} className="grid gap-2.5 py-3.5">
-                <div className={cn("title-nav text-brand-navy", primary.type === "code" && "code font-bold")}>
-                  {renderCell(primary, row.original)}
-                </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-                  {columns
-                    .filter((c) => c !== primary && !c.hideOnCard && (c.cell || !isEmpty(readValue(c, row.original))))
-                    .map((col) => (
-                      <div key={col.key} className="grid min-w-0 content-start gap-0.5">
-                        <dt className="caption text-ink-muted">{col.title}</dt>
-                        <dd
+            {rows.map((row) => {
+              const isExpanded = hasDetail && expandedIds.has(row.id);
+              const safeRowId = sanitizeDomIdPart(row.id);
+              const mobileDetailId = `${tableId}-mobile-detail-${safeRowId}`;
+              const toggleLabel = detailToggleLabel
+                ? detailToggleLabel(row.original)
+                : isExpanded
+                  ? "收起详情"
+                  : "展开详情";
+              return (
+                <li key={row.id} className="grid min-w-0 gap-2.5 py-3.5">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div
+                      className={cn(
+                        "min-w-0 flex-1 title-nav break-words text-brand-navy",
+                        primary.type === "code" && "code font-bold",
+                      )}
+                    >
+                      {renderCell(primary, row.original)}
+                    </div>
+                    {hasDetail && (
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={mobileDetailId}
+                        aria-label={toggleLabel}
+                        onClick={() => toggleRow(row.id)}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border-strong bg-surface px-2.5 py-1 caption font-semibold text-brand-navy transition-colors hover:border-brand-navy focus-ring"
+                      >
+                        <span>{isExpanded ? "收起" : "详情"}</span>
+                        <IconChevronDown
+                          size={14}
+                          aria-hidden="true"
                           className={cn(
-                            "min-w-0 body break-words text-ink",
-                            col.type === "number" && "tabular-nums",
-                            col.type === "code" && "code",
+                            "shrink-0 transition-transform duration-150 ease-out",
+                            isExpanded && "rotate-180",
                           )}
-                        >
-                          {renderCell(col, row.original)}
-                        </dd>
-                      </div>
-                    ))}
-                </dl>
-              </li>
-            ))}
+                        />
+                      </button>
+                    )}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                    {columns
+                      .filter((c) => c !== primary && !c.hideOnCard && (c.cell || !isEmpty(readValue(c, row.original))))
+                      .map((col) => (
+                        <div key={col.key} className="grid min-w-0 content-start gap-0.5">
+                          <dt className="caption text-ink-muted">{col.title}</dt>
+                          <dd
+                            className={cn(
+                              "min-w-0 body break-words text-ink",
+                              col.type === "number" && "tabular-nums",
+                              col.type === "code" && "code",
+                            )}
+                          >
+                            {renderCell(col, row.original)}
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {hasDetail && isExpanded && (
+                    <div
+                      id={mobileDetailId}
+                      data-slot="table-detail-panel"
+                      className="min-w-0 max-w-full border border-border border-l-2 border-l-brand-navy bg-surface-sunken p-3 body-sm break-words text-ink"
+                    >
+                      {renderDetail!(row.original)}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
-      {pagination && <Pager {...pagination} disabled={loading} />}
+      {pagination ? (
+        <Pager {...pagination} disabled={loading} />
+      ) : (
+        useClientPagination &&
+        status === "ready" && (
+          <Pager
+            page={safeClientPage}
+            pageSize={clientPageSize}
+            total={allRows.length}
+            onPageChange={setClientPage}
+            pageSizeOptions={normalizedPageSizeOptions}
+            onPageSizeChange={(nextSize) => {
+              setClientPageSize(nextSize);
+              setClientPage(0);
+            }}
+            disabled={loading}
+          />
+        )
+      )}
     </div>
   );
 }
 
-function Pager({ page, pageSize, total, onPageChange, disabled }: DataTablePagination & { disabled?: boolean }) {
+type PagerProps = DataTablePagination & {
+  disabled?: boolean;
+  pageSizeOptions?: readonly number[];
+  onPageSizeChange?: (pageSize: number) => void;
+};
+
+function Pager({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  disabled,
+  pageSizeOptions,
+  onPageSizeChange,
+}: PagerProps) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <nav aria-label="分页" className="flex flex-wrap items-center justify-between gap-3">
-      <span className="body-sm text-ink-muted tabular-nums">
-        共 {formatNumber(total)} 条 · 第 {formatNumber(Math.min(page + 1, pages))} / {formatNumber(pages)} 页
-      </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="body-sm text-ink-muted tabular-nums">
+          共 {formatNumber(total)} 条 · 第 {formatNumber(Math.min(page + 1, pages))} / {formatNumber(pages)} 页
+        </span>
+        {pageSizeOptions && pageSizeOptions.length > 0 && onPageSizeChange && (
+          <label className="inline-flex items-center gap-1.5 body-sm text-ink-muted">
+            <span>每页</span>
+            <select
+              aria-label="每页显示条数"
+              value={String(pageSize)}
+              disabled={disabled}
+              onChange={(e) => {
+                const parsed = Number(e.target.value);
+                if (Number.isFinite(parsed) && parsed > 0) {
+                  onPageSizeChange(parsed);
+                }
+              }}
+              className="h-8 rounded-sm border border-border-strong bg-surface px-2 body-sm text-ink tabular-nums focus-ring"
+            >
+              {pageSizeOptions.map((size) => (
+                <option key={size} value={String(size)}>
+                  {size} 条
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
       <div className="flex gap-2">
         <Button variant="secondary" size="sm" disabled={disabled || page <= 0} onClick={() => onPageChange(page - 1)}>
           <IconChevronLeft aria-hidden="true" />

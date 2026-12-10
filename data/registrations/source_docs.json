@@ -4,8 +4,8 @@
     "doc_type": "cmde_publicity",
     "title": "创新医疗器械特别审查申请审查结果公示（2026年第19号）",
     "source_org": "CMDE",
-    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
-    "source_sha256": "a611999b5dcb665b4b96b5fa7f808a942767e2bc4f57f74bce67f1b2bad41661",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html",
+    "source_sha256": "78a15d10db9e181c988d43c4271838a6f4b4ac11afcfe9eb161363d628d8d716",
     "published_date": "2026-11-20",
     "page_count": null,
     "excerpt_page": null,
@@ -16,7 +16,16 @@
       "included_products": [
         "心脏内超声成像系统",
         "三分支弓部介入覆膜支架系统"
-      ]
+      ],
+      "product_images": {
+        "innov:2026-19-tingsheng": {
+          "url": "/images/products/innov-tingsheng-4d-ice.png",
+          "caption": "霆升科技 TINGSN 4D ICE 心脏内超声成像系统实时三维容积成像与多平面切面界面",
+          "source_label": "霆升科技官方临床研究发布（新浪财经转载）",
+          "source_url": "https://finance.sina.com.cn/roll/2025-04-30/doc-ineuxwey7106422.shtml",
+          "model_spec": "TINGSN 4D ICE"
+        }
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -26,8 +35,8 @@
     "doc_type": "cmde_publicity",
     "title": "创新医疗器械特别审查申请审查结果公示（2026年第18号）",
     "source_org": "CMDE",
-    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
-    "source_sha256": "604ffc1fe7aa9dbc1c9790373513c00dacd0c27a20acb7ada1b7f4ac83f28d17",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html",
+    "source_sha256": "07a05be0a781f2e22db985e96b13f046578f7551d5b092838f59c1d61d18f11e",
     "published_date": "2026-11-09",
     "page_count": null,
     "excerpt_page": null,
@@ -38,7 +47,16 @@
       "included_products": [
         "自膨式动脉瘤瘤内栓塞器",
         "显微外科手术系统"
-      ]
+      ],
+      "product_images": {
+        "innov:2026-18-dishi": {
+          "url": "/images/products/innov-dishi-microsurgery.jpg",
+          "caption": "迪视医疗 迪视灵锋 超显微外科手术机器人系统与超微吻合可视化操作台",
+          "source_label": "杭州市上城区融媒体报道",
+          "source_url": "https://www.hzsc.com.cn/content/content_9896560.html",
+          "model_spec": "迪视灵锋"
+        }
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -48,8 +66,8 @@
     "doc_type": "cmde_publicity",
     "title": "创新医疗器械特别审查申请审查结果公示（2026年第1号）",
     "source_org": "CMDE",
-    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
-    "source_sha256": "1c23ff4271386a513cf6c478ef0c93f6ccc1fac6d45ce237f14b279983a40cd0",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html",
+    "source_sha256": "f6236eed2e66367ef94b04c8cafe4d53fe2e45056d0796a35d1bdfb8cc2edb20",
     "published_date": "2026-01-06",
     "page_count": null,
     "excerpt_page": null,
@@ -58,7 +76,14 @@
       "batch_no": "2026年第1号",
       "publicity_window": "2026-01-06 至 2026-01-20",
       "applicant": "通用电气医疗系统（天津）有限公司",
-      "product_name": "磁共振成像系统"
+      "product_name": "磁共振成像系统",
+      "product_image": {
+        "url": "/images/products/innov-ge-signa-magnus.jpg",
+        "caption": "GE 医疗 SIGNA MAGNUS 非对称超高梯度（300 mT/m）头部磁共振成像系统",
+        "source_label": "GE HealthCare 官网产品页",
+        "source_url": "https://www.gehealthcare.com/en-us/products/magnetic-resonance-imaging/3t-mri-scanners/signa-magnus-head-only-mri-scanner",
+        "model_spec": "SIGNA MAGNUS"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -68,8 +93,8 @@
     "doc_type": "cmde_publicity",
     "title": "创新医疗器械特别审查申请审查结果公示（2025年第8号）",
     "source_org": "CMDE",
-    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxgz/index.html",
-    "source_sha256": "d0be35206c465a23b1e3e4323e03185ac6cb4b070634a6c325fa85a174ccb5c2",
+    "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/cxyxgsh/index.html",
+    "source_sha256": "30bf8a5f34a9e59a2cd4511f8fd611a91986250c1f5a099ddc44f6e958ab105c",
     "published_date": "2025-09-05",
     "page_count": null,
     "excerpt_page": null,
@@ -88,8 +113,8 @@
     "doc_type": "nmpa_approval_notice",
     "title": "国家药监局批准上海联影医疗科技股份有限公司「磁共振成像系统」创新产品注册申请",
     "source_org": "NMPA",
-    "source_url": "https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlm/index_11.html",
-    "source_sha256": "9c2548cbcfc3281a2f9e48253b1f09915f05cf6cfa23db2cee12402c7550f0e2",
+    "source_url": "https://www.ccfdie.org/zryyxxw/ylqx/jgdt/webinfo/2022/09/1653725132413318.htm",
+    "source_sha256": "c18dbd59370466134b00cf2c28e95940b1d6701f600d5e31a13f2fe7ab16d047",
     "published_date": "2022-08-31",
     "page_count": null,
     "excerpt_page": null,
@@ -98,7 +123,15 @@
       "reg_no": "国械注准20223061141",
       "model_spec": "uMR Jupiter",
       "field_strength": "5.0T",
-      "approval_date": "2022-08-31"
+      "approval_date": "2022-08-31",
+      "nmpa_compiled_list_url": "https://www.nmpa.gov.cn/directory/web/nmpa/images/1796191760538007332.docx",
+      "product_image": {
+        "url": "/images/products/innov-umr-jupiter.png",
+        "caption": "联影医疗 uMR Jupiter 5.0T 全身临床超导磁共振成像系统",
+        "source_label": "联影医疗官网产品页",
+        "source_url": "https://global.united-imaging.com/en/product-service/products/mr/umr-jupiter",
+        "model_spec": "uMR Jupiter 5.0T"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -109,7 +142,7 @@
     "title": "国家药监局批准上海微创医疗机器人（集团）股份有限公司「腹腔内窥镜手术系统」创新产品注册申请",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20220127082740169.html",
-    "source_sha256": "00293ddd95c63774385b0452737f8a1d1f57f51edcc48d337fe115cc2b48f4aa",
+    "source_sha256": "1e984116956d9f202bbbc4ec386b2c193d3f2268626415f94048e50747fcfe5b",
     "published_date": "2022-01-27",
     "page_count": null,
     "excerpt_page": null,
@@ -117,7 +150,14 @@
     "parsed_json": {
       "reg_no": "国械注准20223010108",
       "model_spec": "图迈 MT-1000",
-      "approval_date": "2022-01-27"
+      "approval_date": "2022-01-27",
+      "product_image": {
+        "url": "/images/products/innov-toumai-mt1000.png",
+        "caption": "微创医疗机器人 图迈® Toumai® MT-1000 四臂腔镜手术系统（患者手术平台、图像平台与医生控制台）",
+        "source_label": "微创医疗官网产品中心",
+        "source_url": "https://www.microport.com.cn/products/yljqrszhyl/wjssxt/185.html",
+        "model_spec": "图迈 MT-1000"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -128,7 +168,7 @@
     "title": "2022年12月15日医疗器械批准证明文件送达信息（深圳开立血管内超声诊断设备）",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20221215152225132.html",
-    "source_sha256": "4734e2d72b7e8f8db0c85e6044646fa624660db561267c23f0bb780e4c36bac1",
+    "source_sha256": "625142d2ce90ba6e2e90f48f6c2bf8cf7b09d571efa949f4fbf17a692d0eb2a8",
     "published_date": "2022-12-15",
     "page_count": null,
     "excerpt_page": null,
@@ -136,7 +176,14 @@
     "parsed_json": {
       "reg_no": "国械注准20223061658",
       "applicant": "深圳开立生物医疗科技股份有限公司",
-      "approval_date": "2022-12-15"
+      "approval_date": "2022-12-15",
+      "product_image": {
+        "url": "/images/products/innov-sonoscape-ivus.png",
+        "caption": "开立医疗 V-reader® V10 血管内超声诊断设备（IVUS 主机与影像界面）",
+        "source_label": "开立医疗官网产品页",
+        "source_url": "https://www.sonoscape.com.cn/products/intravascular-intervention/cardiovascular-intervention/5",
+        "model_spec": "V-reader V10"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -147,7 +194,7 @@
     "title": "国家药监局批准武汉中科极化医疗科技有限公司「磁共振成像系统」创新产品注册申请",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20230816170218120.html",
-    "source_sha256": "e99e4de3df0caf72fa9a30e1cd102bfcfb96a9883e61bcafcf4def75bc315b5e",
+    "source_sha256": "07b8f2f7a22d0a7b315f4648dc5707b112e25fd2ce75f6d3dc4e26e8e1281c00",
     "published_date": "2023-08-16",
     "page_count": null,
     "excerpt_page": null,
@@ -156,7 +203,14 @@
       "reg_no": "国械注准20233061160",
       "applicant": "武汉中科极化医疗科技有限公司",
       "feature": "肺部氙核多核磁共振成像",
-      "approval_date": "2023-08-16"
+      "approval_date": "2023-08-16",
+      "product_image": {
+        "url": "/images/products/innov-zhongkejihua-mri.jpg",
+        "caption": "武汉中科极化 uMR 780(Xe) verImagin 肺部氙核多核磁共振成像系统",
+        "source_label": "中国科学院精密测量科学与技术创新研究院官网",
+        "source_url": "http://www.apm.cas.cn/ttxw/202310/t20231010_6896351.html",
+        "model_spec": "uMR 780(Xe) / verImagin"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -167,7 +221,7 @@
     "title": "国家药监局批准深圳迈瑞生物医疗电子股份有限公司「超声诊断系统」创新产品注册申请",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20241127152727186.html",
-    "source_sha256": "dbbb839b5d8f29a60aa68543b6824021f64c2a07100915cc80b87368776ebce8",
+    "source_sha256": "0fbc9bda97cdc2871be5ebe285821c579f73bf822a4fa924d2c507bf6b5a3df2",
     "published_date": "2024-11-27",
     "page_count": null,
     "excerpt_page": null,
@@ -176,7 +230,14 @@
       "reg_no": "国械注准20243062383",
       "applicant": "深圳迈瑞生物医疗电子股份有限公司",
       "feature": "超声+光声双模态成像",
-      "approval_date": "2024-11-27"
+      "approval_date": "2024-11-27",
+      "product_image": {
+        "url": "/images/products/innov-mindray-pai-us.png",
+        "caption": "迈瑞医疗 Resona Y·盘古 超声+光声双模态超声诊断系统（主机与近红外激光发射单元）",
+        "source_label": "迈瑞医疗官网新闻中心",
+        "source_url": "https://www.mindray.com/cn/media-center/news/mindray-and-pumch-join-the-wave-of-technology-and-medical-treatment-follow-the-light-of-new-sound",
+        "model_spec": "Resona Y·盘古"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -187,7 +248,7 @@
     "title": "2025年4月22日医疗器械批准证明文件送达信息（武汉联影智融神经外科手术导航定位系统）",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20250422130402199.html",
-    "source_sha256": "c76647031b8796404ff07900e702799246f59ae781e2dc24f88e8ae5813aa6b1",
+    "source_sha256": "3566adceee3ab9bd1b09b7bbdfd221dcad51234f62fc89f3762c17e254875df4",
     "published_date": "2025-04-22",
     "page_count": null,
     "excerpt_page": null,
@@ -199,7 +260,14 @@
         "uIGS Brain 730",
         "uIGS Brain 750"
       ],
-      "approval_date": "2025-04-18"
+      "approval_date": "2025-04-18",
+      "product_image": {
+        "url": "/images/products/innov-uigs-brain.jpg",
+        "caption": "联影智融 uIGS Brain 730/750 神经外科手术导航定位系统（智能机械臂与颅脑手术计划软件界面）",
+        "source_label": "联影智融产品公开资料",
+        "source_url": "https://www.hanfeiyl.com/news-i28232.html",
+        "model_spec": "uIGS Brain 730 / 750"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -210,7 +278,7 @@
     "title": "国家药监局批准杭州佳量医疗科技有限公司「磁共振监测半导体激光治疗设备」创新产品注册申请",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zhuanti/cxylqx/cxylqxlm/20251029090941193.html",
-    "source_sha256": "c145955fc28a0272d97283f802742f5ceaa0b68df204f49b24b5ecddc5b2b3a4",
+    "source_sha256": "6a1c9001254f8d3b56b19429b8210aa7363679ed0dfb02921d1d4c2645c4f66d",
     "published_date": "2025-10-29",
     "page_count": null,
     "excerpt_page": null,
@@ -219,7 +287,14 @@
       "acceptance_no": "CQZ2401139",
       "innovation_no": "CQTS2300366",
       "reg_no": "国械注准20253012081",
-      "review_date": "2025-10-13"
+      "review_date": "2025-10-13",
+      "product_image": {
+        "url": "/images/products/innov-genlight-laserro.jpg",
+        "caption": "佳量医疗 LaserRO（AP101）磁共振监测半导体激光治疗设备（LITT 主机、双屏温度监控与脚踏）",
+        "source_label": "佳量脑科学（Genlight）官网",
+        "source_url": "https://www.genlight.com/zh/",
+        "model_spec": "LaserRO AP101"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -230,7 +305,7 @@
     "title": "国家药监局批准上海西门子医疗器械有限公司「前列腺癌磁共振图像辅助检测软件」创新产品注册申请",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/zhuanti/zt2023/ypgzhlfzh/shypqxgg/ggjzcx/20251105163256191.html",
-    "source_sha256": "94cd9eb9f8679e36797d6494c0ef187622115e0f6ea2c8d4f2be98e0db3c6a72",
+    "source_sha256": "f67d913d11e2e99774838c5455db24b5d387bc27cf0664d198f46bcbe34ee008",
     "published_date": "2025-11-05",
     "page_count": null,
     "excerpt_page": null,
@@ -239,7 +314,14 @@
       "acceptance_no": "CQZ2401376",
       "innovation_no": "CQTS2300223",
       "reg_no": "国械注准20253212197",
-      "approval_date": "2025-11-05"
+      "approval_date": "2025-11-05",
+      "product_image": {
+        "url": "/images/products/innov-siemens-prostate-mr.jpg",
+        "caption": "西门子医疗 AI-Rad Companion Prostate MR VA11 前列腺癌磁共振图像辅助检测软件界面",
+        "source_label": "西门子医疗官网产品页",
+        "source_url": "https://www.siemens-healthineers.com/en-us/magnetic-resonance-imaging/clinical-specialities/prostate-mri",
+        "model_spec": "AI-Rad Companion Prostate MR VA11"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -250,7 +332,7 @@
     "title": "国家药监局批准博睿康医疗科技（上海）有限公司「植入式脑机接口手部运动功能代偿系统」创新产品注册申请",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlm/20260313134742156.html",
-    "source_sha256": "ba9447b7fb74a2515056ad4af4f3e2cbee85dcd60dfd71a4fdac4ca5c7dd1eff",
+    "source_sha256": "fa9d93cfef2c2f226bd25dd5cb87fb1d176e8f3764751c5c05a718a9b71bb480",
     "published_date": "2026-03-13",
     "page_count": null,
     "excerpt_page": null,
@@ -259,7 +341,14 @@
       "acceptance_no": "CQZ2600324",
       "innovation_no": "CQTS2400209",
       "reg_no": "国械注准20263120537",
-      "approval_date": "2026-03-13"
+      "approval_date": "2026-03-13",
+      "product_image": {
+        "url": "/images/products/innov-boruikang-neo-bci.png",
+        "caption": "博睿康 NEO（NEO-M / NEO-M Pro）硬脑膜外微创植入式脑机接口系统结构与硬币尺寸对比图",
+        "source_label": "清华大学官网新闻",
+        "source_url": "https://www.tsinghua.edu.cn/info/1175/109595.htm",
+        "model_spec": "NEO-M / NEO-M Pro"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -316,7 +405,7 @@
     "title": "医疗器械优先审批申请审核结果公示（2026年第24号）",
     "source_org": "CMDE",
     "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
-    "source_sha256": "256d5de8d67c78ddf3522f63d44ab42c70e908cc523954323ecd5edbb9fe3c52",
+    "source_sha256": "945dbfb01b64b02201492f7c6c1dfb08638734ddf972b25b9970d2ecca18340a",
     "published_date": "2026-11-09",
     "page_count": null,
     "excerpt_page": null,
@@ -326,7 +415,14 @@
       "acceptance_nos": [
         "JSZ2600047"
       ],
-      "statutory_ground": "临床急需且我国尚无同品种产品获准注册"
+      "statutory_ground": "临床急需且我国尚无同品种产品获准注册",
+      "product_image": {
+        "url": "/images/products/pri-ventana-pten.jpg",
+        "caption": "Ventana / Roche VENTANA® PTEN (SP218) 兔单克隆抗体免疫组化检测试剂（RxDx）",
+        "source_label": "Roche Diagnostics 官方产品目录",
+        "source_url": "https://diagnostics.roche.com/global/en/products/lab/ventana-pten-sp218-rxdx-assay-pid00001312.html",
+        "model_spec": "VENTANA PTEN (SP218) RxDx Assay"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -337,7 +433,7 @@
     "title": "医疗器械优先审批申请审核结果公示（2026年第23号）",
     "source_org": "CMDE",
     "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
-    "source_sha256": "6c99fd0be4ecf92ab04ba78c5fc522f028949e17e141bab85c6c9269ef5bbc00",
+    "source_sha256": "a13a7de9fd460723ed0ac788574336b6ef012994879ba34428dde6b095ab3ea6",
     "published_date": "2026-10-19",
     "page_count": null,
     "excerpt_page": null,
@@ -347,7 +443,14 @@
       "acceptance_nos": [
         "JQZ2600273"
       ],
-      "statutory_ground": "临床急需且我国尚无同品种产品获准注册"
+      "statutory_ground": "临床急需且我国尚无同品种产品获准注册",
+      "product_image": {
+        "url": "/images/products/pri-fci-ptosis.jpg",
+        "caption": "FCI Ophthalmics 上睑下垂硅胶额肌悬吊矫正系统（Ptosis Sling）",
+        "source_label": "FCI Ophthalmics 官方网站产品页",
+        "source_url": "https://fci-ophthalmics.com/products/ptosis-sling/",
+        "model_spec": "Ptosis Sling Suspension Set"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -400,7 +503,7 @@
     "title": "医疗器械优先审批申请审核结果公示（2026年第18号）",
     "source_org": "CMDE",
     "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
-    "source_sha256": "45fd160790846a8abcdcba98f454486b1395645c6daa3aafa96ae3c170b8dee9",
+    "source_sha256": "3abfbaab0083b468feb8a8bb83bd023b4b35ffb2bebfff7fb79d7142332e00c8",
     "published_date": "2026-08-28",
     "page_count": null,
     "excerpt_page": null,
@@ -410,7 +513,14 @@
       "acceptance_nos": [
         "CQZ2601445"
       ],
-      "statutory_ground": "优先审批高端医疗器械目录（2025版）"
+      "statutory_ground": "优先审批高端医疗器械目录（2025版）",
+      "product_image": {
+        "url": "/images/products/pri-rocketmedical-ecmo.jpg",
+        "caption": "航天新长征（RocketMedical）辉昇-I型体外心肺支持辅助设备及一次性膜式氧合器套包",
+        "source_label": "中国运载火箭技术研究院（航天一院）官网产品发布",
+        "source_url": "http://www.calt.com/n484/n2661/n2668/c35579/content.html",
+        "model_spec": "辉昇-I型 ECMO / 膜式氧合器套包"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -421,7 +531,7 @@
     "title": "医疗器械优先审批申请审核结果公示（2026年第16号）",
     "source_org": "CMDE",
     "source_url": "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/index.html",
-    "source_sha256": "ceb4ac8119ca56536ed62a002518ea30dac4dfb8755bae084cb38388d4ce89e8",
+    "source_sha256": "e217b0e60197ed0a4c51a103874371e8cb373c545fecd2c5bc0b6a451d78a99d",
     "published_date": "2026-07-29",
     "page_count": null,
     "excerpt_page": null,
@@ -431,7 +541,14 @@
       "acceptance_nos": [
         "JQZ2600218"
       ],
-      "statutory_ground": "优先审批高端医疗器械目录（2025版）"
+      "statutory_ground": "优先审批高端医疗器械目录（2025版）",
+      "product_image": {
+        "url": "/images/products/pri-glaukos-istent.png",
+        "caption": "Glaukos iStent inject® W 微创青光眼小梁微旁路引流支架系统",
+        "source_label": "Glaukos Corporation 官方网站产品页",
+        "source_url": "https://www.glaukos.com/glaucoma/products/istent-inject-w/",
+        "model_spec": "iStent inject W"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -442,7 +559,7 @@
     "title": "2026年7月21日医疗器械批准证明文件送达信息（深圳闪量全自动PCR分析系统）",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260721162111136.html",
-    "source_sha256": "c87ebb7d7f7188e1897734da64aa9afe2bfbfd93712db97fae53733b604aa550",
+    "source_sha256": "4253238e594d2ad05de87a8db0659189b9c2c0c787f7c58af1b51042a953fdec",
     "published_date": "2026-07-21",
     "page_count": null,
     "excerpt_page": null,
@@ -451,7 +568,14 @@
       "acceptance_no": "CQZ2502370",
       "reg_no": "国械注准20263221455",
       "approval_date": "2026-07-16",
-      "publicity_batch": "2025年第14号"
+      "publicity_batch": "2025年第14号",
+      "product_image": {
+        "url": "/images/products/pri-flashdx-ssprt.jpg",
+        "caption": "深圳闪量 FlashDx® sSPRT™ 4T/8T/12T 模块化全自动 PCR 分析系统",
+        "source_label": "FlashDx 官方产品手册（MEDICA 2026）",
+        "source_url": "https://www.medica.de/vis-content/event-medica2026/exh-medica2026.3069760/MEDICA-2026-FlashDx-Inc.-Product-medica2026.3069760-6gzAONUoRMSHu4fIxSRyAg.pdf",
+        "model_spec": "FlashDx sSPRT 4T/8T/12T"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -462,7 +586,7 @@
     "title": "2025年1月26日医疗器械批准证明文件送达信息（宁波健世经导管人工主动脉瓣膜系统）",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20250126154610103.html",
-    "source_sha256": "8ded4f1b701fcc67c047e41500223829484dca95a8f8158c53d8a4d4ea91e471",
+    "source_sha256": "3d6d5cb00e964d0ae56b1f7f6db2f84044269622563984f940d79e46a417ad5b",
     "published_date": "2025-01-26",
     "page_count": null,
     "excerpt_page": null,
@@ -470,7 +594,14 @@
     "parsed_json": {
       "acceptance_no": "CQZ2301813",
       "reg_no": "国械注准20253130269",
-      "approval_date": "2025-01-26"
+      "approval_date": "2025-01-26",
+      "product_image": {
+        "url": "/images/products/pri-kenvalve.png",
+        "caption": "健世科技 Ken-Valve 经导管人工主动脉瓣膜系统（含一体化定位锚定臂与防瓣周漏裙边）",
+        "source_label": "宁波健世科技官网（Ken-Valve 优先审批官方发布）",
+        "source_url": "https://www.jenscare.com/new/445.html",
+        "model_spec": "Ken-Valve (JS/TAVI-23~33)"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -481,7 +612,7 @@
     "title": "2025年2月11日医疗器械批准证明文件送达信息（鑫高益磁共振成像系统）",
     "source_org": "NMPA",
     "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20250211134909199.html",
-    "source_sha256": "5c3b20f722af0b2cbc7963c56cace54c77b1013f0c1211eb9d0be7f70e106f3b",
+    "source_sha256": "c466cea531f7183de32f07994d541bc3293f13f9f9c80d9a084d6fdb81049010",
     "published_date": "2025-02-11",
     "page_count": null,
     "excerpt_page": null,
@@ -490,7 +621,14 @@
       "acceptance_no": "CQZ2400150",
       "reg_no": "国械注准20253060346",
       "review_completed_date": "2025-02-07",
-      "approval_date": "2025-02-11"
+      "approval_date": "2025-02-11",
+      "product_image": {
+        "url": "/images/products/pri-spin-mri.jpg",
+        "caption": "鑫高益 Spin MRI 可旋转多体位无液氦超导磁共振成像系统实机图",
+        "source_label": "科技日报官方报道（鑫高益/宁波诺丁汉大学联合发布）",
+        "source_url": "https://www.stdaily.com/web/gdxw/2025-03/27/content_315784.html",
+        "model_spec": "Spin MRI"
+      }
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
@@ -663,5 +801,404 @@
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20213060700",
+    "doc_type": "nmpa_udi_detail",
+    "title": "国家药监局医疗器械唯一标识数据库（UDID）：磁共振成像系统 uMR 880",
+    "source_org": "NMPA-UDID",
+    "source_url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697157683026820220404072036351",
+    "source_sha256": "eca591d5034ee75c99ee86f3b2f3ffa23091cdb37fa18e9e70ca25eb5b66a0c5",
+    "published_date": "2021-09-05",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "上海联影医疗科技股份有限公司「磁共振成像系统」（型号规格：uMR 880，注册证编号：国械注准20213060700）于 2021-09-05 获国家药监局常规第三类医疗器械注册批准。3.0T 超高性能科研型大孔径超导磁共振系统，面向神经、体部及心血管高分辨临床诊断与前沿成像研究。",
+    "parsed_json": {
+      "reg_no": "国械注准20213060700",
+      "model_spec": "uMR 880",
+      "product_name": "磁共振成像系统",
+      "applicant_name": "上海联影医疗科技股份有限公司",
+      "approval_date": "2021-09-05",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-umr-880.png",
+        "caption": "联影医疗 uMR 880 全身高性能科研型 3.0T 磁共振成像系统",
+        "source_label": "联影医疗（United Imaging）官方网站",
+        "source_url": "https://global.united-imaging.com/zh-cn/product-service/products/mr/umr-880",
+        "model_spec": "uMR 880"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20223060064",
+    "doc_type": "nmpa_udi_detail",
+    "title": "国家药监局医疗器械唯一标识数据库（UDID）：磁共振成像系统 i_Vision 1.5T",
+    "source_org": "NMPA-UDID",
+    "source_url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0693896432212520220406041817371",
+    "source_sha256": "51ee5d2969ae97ed82930c39bbb225f1fdeef3d0ccd92bd147b682df971cf3ba",
+    "published_date": "2022-01-20",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "北京万东医疗科技股份有限公司「磁共振成像系统」（型号规格：i_Vision 1.5T，注册证编号：国械注准20223060064）于 2022-01-20 获国家药监局常规第三类医疗器械注册批准。1.5T 无液氦超导磁共振成像系统，通过制冷机直接传导冷却摆脱对稀缺液氦的依赖，降低医院安装与运维门槛。",
+    "parsed_json": {
+      "reg_no": "国械注准20223060064",
+      "model_spec": "i_Vision 1.5T",
+      "product_name": "磁共振成像系统",
+      "applicant_name": "北京万东医疗科技股份有限公司",
+      "approval_date": "2022-01-20",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-ivision-15t.jpg",
+        "caption": "万东医疗 无液氦 i_Vision 1.5T 超导磁共振成像系统（国械注准20223060064）",
+        "source_label": "北京万东医疗科技股份有限公司官方网站",
+        "source_url": "https://www.wandong.com.cn/list-65-1.html",
+        "model_spec": "i_Vision 1.5T"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20253062737",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年1月5日医疗器械批准证明文件送达信息（东软医疗磁共振成像系统）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20260105162852135.html",
+    "source_sha256": "434a4a2dfcee78b251a70fe6c384aaa061b728c961c6d63aeb041f9aed46c1d0",
+    "published_date": "2025-12-31",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "东软医疗系统股份有限公司「磁共振成像系统」（型号规格：NeuMR Luna，注册证编号：国械注准20253062737）于 2025-12-31 获国家药监局常规第三类医疗器械注册批准。东软医疗新一代临床超导磁共振平台，面向全身多部位快速扫描与智能化临床影像诊断。",
+    "parsed_json": {
+      "reg_no": "国械注准20253062737",
+      "model_spec": "NeuMR Luna",
+      "product_name": "磁共振成像系统",
+      "applicant_name": "东软医疗系统股份有限公司",
+      "approval_date": "2025-12-31",
+      "channel": "regular"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注进20193060345",
+    "doc_type": "nmpa_udi_detail",
+    "title": "国家药监局医疗器械唯一标识数据库（UDID）：磁共振成像系统 MAGNETOM Vida",
+    "source_org": "NMPA-UDID",
+    "source_url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=04056869039176202108241010505",
+    "source_sha256": "7d33a2b4de57b95639f81a5ac9142559d7288fe70fbcc57c68b0130593d57a23",
+    "published_date": "2019-07-05",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "西门子医疗有限公司 Siemens Healthcare GmbH「磁共振成像系统」（型号规格：MAGNETOM Vida，注册证编号：国械注进20193060345）于 2019-07-05 获国家药监局常规第三类医疗器械注册批准。搭载 BioMatrix 生命矩阵感知技术的 3.0T 70 cm 大孔径进口旗舰磁共振系统，支持自动呼吸感知与自由呼吸腹部成像。",
+    "parsed_json": {
+      "reg_no": "国械注进20193060345",
+      "model_spec": "MAGNETOM Vida",
+      "product_name": "磁共振成像系统",
+      "applicant_name": "西门子医疗有限公司 Siemens Healthcare GmbH",
+      "approval_date": "2019-07-05",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-magnetom-vida.jpg",
+        "caption": "西门子医疗 MAGNETOM Vida 3.0T BioMatrix 磁共振成像系统",
+        "source_label": "Siemens Healthineers 官方网站",
+        "source_url": "https://www.siemens-healthineers.com/en-us/magnetic-resonance-imaging/3t-mri-scanner/magnetom-vida",
+        "model_spec": "MAGNETOM Vida"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20243061456",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2024年8月12日医疗器械批准证明文件送达信息（上海联影 X射线计算机体层摄影设备）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20240812144859181.html",
+    "source_sha256": "89d480252eedf11d2b28dad72813df2088dff251602afa257231f1e6d8497798",
+    "published_date": "2024-08-09",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "上海联影医疗科技股份有限公司「X射线计算机体层摄影设备」（型号规格：uCT Orion Extra，注册证编号：国械注准20243061456）于 2024-08-09 获国家药监局常规第三类医疗器械注册批准。常规第三类高端螺旋 CT 系统，用于全身常规及心血管、神经等精细部位 X 射线体层扫描与临床影像诊断。",
+    "parsed_json": {
+      "reg_no": "国械注准20243061456",
+      "model_spec": "uCT Orion Extra",
+      "product_name": "X射线计算机体层摄影设备",
+      "applicant_name": "上海联影医疗科技股份有限公司",
+      "approval_date": "2024-08-09",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-uct-orion.png",
+        "caption": "联影医疗 uCT Orion Extra 天启系列 X 射线计算机体层摄影设备",
+        "source_label": "联影医疗（United Imaging）官方网站产品页",
+        "source_url": "https://global.united-imaging.com/en/product-service/products/ct/uct-orion-extra",
+        "model_spec": "uCT Orion Extra"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20223061798",
+    "doc_type": "nmpa_reg_cert",
+    "title": "国家药监局医疗器械批准证明文件送达信息（深圳迈瑞彩色多普勒超声诊断系统 国械注准20223061798）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20241031131139183.html",
+    "source_sha256": "24188c0c904b0ebc53d7b62cb1a8a85d8310a946bf9c4bd7aee641a277d9a9d2",
+    "published_date": "2022-12-23",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳迈瑞生物医疗电子股份有限公司「彩色多普勒超声诊断系统」（型号规格：Resona I9 Easi / Resona I9 Nasa，注册证编号：国械注准20223061798）于 2022-12-23 获国家药监局常规第三类医疗器械注册批准。基于域扫描声学架构的全身高端台式彩色多普勒超声系统，支持腹部、妇产、浅表及心血管多科室临床超声成像。",
+    "parsed_json": {
+      "reg_no": "国械注准20223061798",
+      "model_spec": "Resona I9 Easi / Resona I9 Nasa",
+      "product_name": "彩色多普勒超声诊断系统",
+      "applicant_name": "深圳迈瑞生物医疗电子股份有限公司",
+      "approval_date": "2022-12-23",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-mindray-resona-i9.jpg",
+        "caption": "迈瑞医疗 Resona I9 全新智能高端彩色多普勒超声诊断系统",
+        "source_label": "迈瑞医疗（Mindray）官方网站产品页",
+        "source_url": "https://www.mindray.com/en/products/ultrasound/general-imaging/resona-i9",
+        "model_spec": "Resona I9"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20203080582",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2020年6月29日医疗器械批准证明文件送达信息（深圳迈瑞自动体外除颤器）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20200629162301753.html",
+    "source_sha256": "13f7134dbe529a7796a68bf5f9f64c9bc3531cc9599753f7c3a8356ac7f3b9d3",
+    "published_date": "2020-06-19",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳迈瑞生物医疗电子股份有限公司「自动体外除颤器」（型号规格：BeneHeart S1 / S2，注册证编号：国械注准20203080582）于 2020-06-19 获国家药监局常规第三类医疗器械注册批准。国产第三类自动体外除颤器（AED），面向院前与公共场所心脏骤停患者实施快速心律分析与体外电击除颤抢救。",
+    "parsed_json": {
+      "reg_no": "国械注准20203080582",
+      "model_spec": "BeneHeart S1 / S2",
+      "product_name": "自动体外除颤器",
+      "applicant_name": "深圳迈瑞生物医疗电子股份有限公司",
+      "approval_date": "2020-06-19",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-mindray-beneheart-s.jpg",
+        "caption": "迈瑞医疗 BeneHeart S1 / S2 系列便携式自动体外除颤器（AED）",
+        "source_label": "迈瑞医疗（Mindray）中国官方网站 BeneHeart S 系列产品页",
+        "source_url": "https://www.mindray.com/cn/products/aed/beneheart-s-series",
+        "model_spec": "BeneHeart S1 / S2"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20223130739",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2022年6月15日医疗器械批准证明文件送达信息（上海微创冠脉雷帕霉素靶向洗脱支架系统）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20220615154818137.html",
+    "source_sha256": "202d8b59264eae243f9085bb762eb3805e26cefd5f72faed485e4cc813803e4e",
+    "published_date": "2022-06-13",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "上海微创医疗器械（集团）有限公司「冠脉雷帕霉素靶向洗脱支架系统」（型号规格：Firehawk（直径 2.25–4.0 mm / 长度 13–38 mm），注册证编号：国械注准20223130739）于 2022-06-13 获国家药监局常规第三类医疗器械注册批准。采用钴铬合金微盲槽靶向载药设计的冠脉药物洗脱支架系统，用于经皮冠状动脉介入术（PCI）改善原发冠状动脉狭窄血流。",
+    "parsed_json": {
+      "reg_no": "国械注准20223130739",
+      "model_spec": "Firehawk（直径 2.25–4.0 mm / 长度 13–38 mm）",
+      "product_name": "冠脉雷帕霉素靶向洗脱支架系统",
+      "applicant_name": "上海微创医疗器械（集团）有限公司",
+      "approval_date": "2022-06-13",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-microport-firehawk.webp",
+        "caption": "微创医疗 Firehawk® 火鹰冠脉雷帕霉素靶向洗脱支架系统",
+        "source_label": "微创医疗（MicroPort）官方网站",
+        "source_url": "https://microport.com/healthcare-professional/cardiovascular/percutaneous-coronary-intervention",
+        "model_spec": "Firehawk"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注进20203120345",
+    "doc_type": "nmpa_reg_cert",
+    "title": "国家药监局医疗器械公开信息文件（美敦力植入式心脏起搏器 国械注进20203120345）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/images/1775011667593075478.pdf",
+    "source_sha256": "df3b927e94d458532ebbe8f830400b45e5b5adf7b96f6dec98e18d8925b64011",
+    "published_date": "2020-07-08",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "美敦力公司 Medtronic Inc.「植入式心脏起搏器」（型号规格：Azure MRI（X2SR01 / X2DR01 / X3SR01 / X3DR01），注册证编号：国械注进20203120345）于 2020-07-08 获国家药监局常规第三类医疗器械注册批准。磁共振环境条件安全（支持 1.5T/3.0T 全身 MRI 扫描）的进口单腔/双腔植入式心脏起搏器，用于心动过缓及传导紊乱节律管理。",
+    "parsed_json": {
+      "reg_no": "国械注进20203120345",
+      "model_spec": "Azure MRI（X2SR01 / X2DR01 / X3SR01 / X3DR01）",
+      "product_name": "植入式心脏起搏器",
+      "applicant_name": "美敦力公司 Medtronic Inc.",
+      "approval_date": "2020-07-08",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-medtronic-azure.png",
+        "caption": "美敦力 Azure™ MRI SureScan™ 植入式心脏起搏器（BlueSync 无线远程监测）",
+        "source_label": "Medtronic Azure 官方发布配图（ETHealthworld）",
+        "source_url": "https://etimg.etb2bimg.com/photo/78549411.cms",
+        "model_spec": "Azure MRI SureScan"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20223061555",
+    "doc_type": "nmpa_reg_cert",
+    "title": "国家药监局关于批准注册172个医疗器械产品公告（2022年11月）（2022年第121号）（含开立 EU-10 内窥镜用超声诊断设备）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/xxgk/ggtg/ylqxggtg/ylqxpzhzhcchpgg/20221230090048194.html",
+    "source_sha256": "f0e4966239a5f56f2eee97fcad69c370b3ff597cde4b5ae5415a1e376ee5adcf",
+    "published_date": "2022-12-30",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「内窥镜用超声诊断设备」（型号规格：EU-10，注册证编号：国械注准20223061555）于 2022-11-24 获国家药监局常规第三类医疗器械注册批准。国产首台同时覆盖消化道（食管、胃、十二指肠、直肠、结肠）与支气管腔内超声成像检查的第三类超声内镜诊断主机。",
+    "parsed_json": {
+      "reg_no": "国械注准20223061555",
+      "model_spec": "EU-10",
+      "product_name": "内窥镜用超声诊断设备",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2022-11-24",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-sonoscape-eu10.png",
+        "caption": "开立医疗 EU-10 内窥镜用超声微探头诊断主机",
+        "source_label": "开立医疗（SonoScape）中国官方网站产品页",
+        "source_url": "https://www.sonoscape.com.cn/products/endoscopy/endoscopic-ultrasound/55",
+        "model_spec": "EU-10"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20253220056",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2025年1月13日医疗器械批准证明文件送达信息（青岛华大智造基因测序仪 DNBSEQ-E25）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20250113144726142.html",
+    "source_sha256": "b067137a08771be1bccab3c2cadae102c20923afa3f76afb4208e969e3fde1f2",
+    "published_date": "2025-01-10",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "青岛华大智造科技有限责任公司「基因测序仪」（型号规格：DNBSEQ-E25，注册证编号：国械注准20253220056）于 2025-01-10 获国家药监局常规第三类医疗器械注册批准。基于自发光测序生化原理的小型台式临床基因测序仪，适用于人体样本 DNA 测序以辅助疾病及易感性诊断。",
+    "parsed_json": {
+      "reg_no": "国械注准20253220056",
+      "model_spec": "DNBSEQ-E25",
+      "product_name": "基因测序仪",
+      "applicant_name": "青岛华大智造科技有限责任公司",
+      "approval_date": "2025-01-10",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-mgi-dnbseq-e25.png",
+        "caption": "华大智造 DNBSEQ-E25 便携式桌面基因测序仪",
+        "source_label": "华大智造（MGI Tech）官方网站产品页",
+        "source_url": "https://global-mgitech.com/seqall/dnbseq-e25/",
+        "model_spec": "DNBSEQ-E25"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20243131260",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2024年7月15日医疗器械批准证明文件送达信息（北京爱康宜诚膝关节假体组件）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20240715144526187.html",
+    "source_sha256": "1465dc2d8bf27387d449c81b6bdb0b53de9f9fd6fd2e5cea5677b201ba09443d",
+    "published_date": "2024-07-11",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "北京爱康宜诚医疗器材有限公司「膝关节假体组件」（型号规格：爱康膝关节假体组件系统，注册证编号：国械注准20243131260）于 2024-07-11 获国家药监局常规第三类医疗器械注册批准。国产第三类全膝关节置换植入假体组件，用于退行性骨关节炎及严重膝关节损伤患者的初次及复杂关节功能重建。",
+    "parsed_json": {
+      "reg_no": "国械注准20243131260",
+      "model_spec": "爱康膝关节假体组件系统",
+      "product_name": "膝关节假体组件",
+      "applicant_name": "北京爱康宜诚医疗器材有限公司",
+      "approval_date": "2024-07-11",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-ak-knee.png",
+        "caption": "爱康医疗 A3 人工膝关节假体组件系统",
+        "source_label": "爱康医疗（AK Medical）官方网站产品页",
+        "source_url": "https://www.ak-medical.net/en/product/detail-2082-20012.html",
+        "model_spec": "A3 膝关节假体组件"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20243160424",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2024年3月5日医疗器械批准证明文件送达信息（爱博诺德预装式非球面人工晶状体）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20240305153550137.html",
+    "source_sha256": "69567441793dbfd49836a308a3d6e9d1c76cc4c78c66cd78427e5a81e4f4ac38",
+    "published_date": "2024-03-04",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "爱博诺德（北京）医疗科技股份有限公司「预装式非球面人工晶状体」（型号规格：A1ULP22 / A1ULP24 / A1ULP28，注册证编号：国械注准20243160424）于 2024-03-04 获国家药监局常规第三类医疗器械注册批准。将疏水性可折叠一件式非球面人工晶状体预装于一次性植入系统，减少白内障术中手动装载污染风险并提升植入一致性。",
+    "parsed_json": {
+      "reg_no": "国械注准20243160424",
+      "model_spec": "A1ULP22 / A1ULP24 / A1ULP28",
+      "product_name": "预装式非球面人工晶状体",
+      "applicant_name": "爱博诺德（北京）医疗科技股份有限公司",
+      "approval_date": "2024-03-04",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-eyebright-iol.png",
+        "caption": "爱博诺德（爱博医疗）普诺明® A1ULP 预装式高次非球面人工晶状体系统",
+        "source_label": "爱博医疗（Eyebright Medical）官方网站 A1ULP 产品页",
+        "source_url": "http://ebmedical.com/en/proc/surgery/pnm/2024-05-08/53.html",
+        "model_spec": "A1ULP"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20203050387",
+    "doc_type": "nmpa_reg_cert",
+    "title": "国家药监局医疗器械批准证明文件送达信息（上海联影医用直线加速器系统 国械注准20203050387）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/zwfw/sdxx/sdxxylqx/qxpjfb/20241101134418124.html",
+    "source_sha256": "309aee79590765ca8df08b9fb57ea27ee216231d0a9fad6ad7b103026f8a9ada",
+    "published_date": "2020-04-16",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "上海联影医疗科技股份有限公司「医用直线加速器系统」（型号规格：uRT-linac 306，注册证编号：国械注准20203050387）于 2020-04-16 获国家药监局常规第三类医疗器械注册批准。国产第三类高能医用电子直线加速器放射治疗系统，面向全身各部位恶性肿瘤的精准调强放疗与影像引导放疗。",
+    "parsed_json": {
+      "reg_no": "国械注准20203050387",
+      "model_spec": "uRT-linac 306",
+      "product_name": "医用直线加速器系统",
+      "applicant_name": "上海联影医疗科技股份有限公司",
+      "approval_date": "2020-04-16",
+      "channel": "regular",
+      "product_image": {
+        "url": "/images/products/reg-urt-linac-306.png",
+        "caption": "联影医疗 uRT-linac 306 智能化图像引导医用直线加速器系统",
+        "source_label": "联影医疗（United Imaging）官方网站产品页",
+        "source_url": "https://global.united-imaging.com/zh-cn/product-service/products/rt/urt-linac-306",
+        "model_spec": "uRT-linac 306"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2026-12-09T04:30:00.000Z"
   }
 ]

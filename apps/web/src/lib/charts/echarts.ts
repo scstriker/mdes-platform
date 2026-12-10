@@ -7,12 +7,14 @@ import * as echartsCore from "echarts/core";
 import { BarChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
 import {
   AriaComponent,
+  AxisPointerComponent,
   DataZoomComponent,
   GridComponent,
   LegendComponent,
   MarkAreaComponent,
   MarkLineComponent,
   MarkPointComponent,
+  TitleComponent,
   TooltipComponent,
 } from "echarts/components";
 import {
@@ -29,12 +31,14 @@ import type {
 } from "echarts/charts";
 import type {
   AriaComponentOption,
+  AxisPointerComponentOption,
   DataZoomComponentOption,
   GridComponentOption,
   LegendComponentOption,
   MarkAreaComponentOption,
   MarkLineComponentOption,
   MarkPointComponentOption,
+  TitleComponentOption,
   TooltipComponentOption,
 } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
@@ -45,6 +49,8 @@ echartsCore.use([
   PieChart,
   ScatterChart,
   GridComponent,
+  TitleComponent,
+  AxisPointerComponent,
   TooltipComponent,
   LegendComponent,
   MarkPointComponent,
@@ -64,6 +70,8 @@ export type ChartOption = ComposeOption<
   | PieSeriesOption
   | ScatterSeriesOption
   | GridComponentOption
+  | TitleComponentOption
+  | AxisPointerComponentOption
   | TooltipComponentOption
   | LegendComponentOption
   | MarkPointComponentOption

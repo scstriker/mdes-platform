@@ -272,7 +272,7 @@ function tableColumns(
       key: "batch_id",
       title: "批次",
       type: "code",
-      cell: (r) => (r.batch_id ? <TextLink to={`/observations?batch_id=${r.batch_id}`}>{r.batch_id.slice(0, 8)}</TextLink> : "—"),
+      cell: (r) => (r.batch_id ? <TextLink to={`/admin/observations?batch_id=${r.batch_id}`}>{r.batch_id.slice(0, 8)}</TextLink> : "—"),
     },
     { key: "created_at", title: "导入时间", value: (r) => formatDateTime(r.created_at), hideOnCard: true },
   ];

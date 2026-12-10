@@ -4,6 +4,8 @@ import {
   normalizeAliasKey,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_IDS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
@@ -11,6 +13,8 @@ import {
   type CatalogRecord,
   type Statistic,
   type StatisticListItem,
+  type StatisticOutputForm,
+  type StatisticProvenanceTier,
   type UnifiedSearchHit,
 } from "@mdes/shared";
 import { parseJson } from "./db";
@@ -233,7 +237,8 @@ export function seedV2Statements(): string[] {
   const catalogFtsEntries: FtsEntryInput[] = [];
   const statFtsEntries: Array<{ stat: Statistic; fts: FtsEntryInput }> = [];
 
-  for (const stat of V2_SEED_STATISTICS) {
+  const retiredIdSet = new Set(V2_RETIRED_STATISTIC_IDS);
+  for (const stat of [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS]) {
     const item = toStatisticListItem(stat, stat.version);
     const payloadStr = JSON.stringify(stat);
     const statDefValues = [
@@ -273,8 +278,14 @@ export function seedV2Statements(): string[] {
         `WHERE (excluded.published_at > statistic_def.published_at OR (excluded.published_at = statistic_def.published_at AND excluded.latest_version >= statistic_def.latest_version)) ` +
         `AND EXISTS (SELECT 1 FROM statistic_version sv WHERE sv.statistic_id = excluded.statistic_id AND sv.version = excluded.latest_version AND sv.content_hash = excluded.latest_hash)`,
     );
-    statFtsEntries.push({ stat, fts: statisticToFtsEntry(stat) });
+    if (!retiredIdSet.has(stat.statistic_id)) {
+      statFtsEntries.push({ stat, fts: statisticToFtsEntry(stat) });
+    }
   }
+
+  out.push(
+    `DELETE FROM search_fts WHERE entry_group = 'statistics' AND entry_id IN (${V2_RETIRED_STATISTIC_IDS.map((id) => sqlLit(id)).join(", ")})`,
+  );
 
   for (const hist of V2_HISTORICAL_STATISTIC_VERSIONS) {
     out.push(
@@ -383,13 +394,17 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
   const catalogFtsEntries: FtsEntryInput[] = [];
   const statFtsPayload: Array<FtsEntryInput & { version: string; content_hash: string }> = [];
 
-  const statDefPayload = V2_SEED_STATISTICS.map((stat) => {
+  const retiredIdSet = new Set(V2_RETIRED_STATISTIC_IDS);
+  const allSeedDefs = [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS];
+  const statDefPayload = allSeedDefs.map((stat) => {
     const item = toStatisticListItem(stat, stat.version);
-    statFtsPayload.push({
-      ...statisticToFtsEntry(stat),
-      version: stat.version,
-      content_hash: stat.content_hash,
-    });
+    if (!retiredIdSet.has(stat.statistic_id)) {
+      statFtsPayload.push({
+        ...statisticToFtsEntry(stat),
+        version: stat.version,
+        content_hash: stat.content_hash,
+      });
+    }
     return {
       statistic_id: stat.statistic_id,
       slug: stat.slug,
@@ -411,7 +426,11 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
     };
   });
 
-  const statVersionsPayload = [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS].map((stat) => ({
+  const statVersionsPayload = [
+    ...V2_SEED_STATISTICS,
+    ...V2_HISTORICAL_STATISTIC_VERSIONS,
+    ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+  ].map((stat) => ({
     statistic_id: stat.statistic_id,
     version: stat.version,
     content_hash: stat.content_hash,
@@ -645,7 +664,12 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
          FROM json_each(?1)`,
       )
       .bind(JSON.stringify(catalogFtsEntries)),
-    // 5. 统计项的 search_fts 仅针对实际由当前种子胜出的 statistic_def 行刷新，绝不覆盖管理端已发布统计
+    // 5. 清除已退库原型统计的全局检索词条，并仅刷新当前活跃种子胜出的 statistic_def 检索词条
+    db
+      .prepare(
+        "DELETE FROM search_fts WHERE entry_group = 'statistics' AND entry_id IN (SELECT value FROM json_each(?1))",
+      )
+      .bind(JSON.stringify(V2_RETIRED_STATISTIC_IDS)),
     db
       .prepare(
         `DELETE FROM search_fts
@@ -687,7 +711,7 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
     await db.batch(statements.slice(i, i + BATCH_STMT_CHUNK));
   }
 
-  // 6. 若库中存在由管理端发布或手工灌入但尚未入库的 statistic_def 行，严格按库内实际胜出行补建 search_fts
+  // 6. 若库中存在由管理端发布或手工灌入但尚未入库的活跃 statistic_def 行，严格按库内实际胜出行补建 search_fts（排除已退库成果）
   const missingStatFts = await db
     .prepare(
       `SELECT sd.statistic_id, sd.slug, sd.title, sd.subtitle, sd.insight,
@@ -696,11 +720,13 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
        FROM statistic_def sd
        LEFT JOIN statistic_version sv
          ON sv.statistic_id = sd.statistic_id AND sv.version = sd.latest_version
-       WHERE NOT EXISTS (
-         SELECT 1 FROM search_fts f
-         WHERE f.entry_group = 'statistics' AND f.entry_id = sd.statistic_id
-       )`,
+       WHERE sd.statistic_id NOT IN (SELECT value FROM json_each(?1))
+         AND NOT EXISTS (
+           SELECT 1 FROM search_fts f
+           WHERE f.entry_group = 'statistics' AND f.entry_id = sd.statistic_id
+         )`,
     )
+    .bind(JSON.stringify(V2_RETIRED_STATISTIC_IDS))
     .all<{
       statistic_id: string;
       slug: string;
@@ -751,22 +777,39 @@ export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
   let pending = seededDbs.get(key);
   if (!pending) {
     pending = (async () => {
-      const expectedVersions = [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS].map((s) => ({
+      const expectedVersions = [
+        ...V2_SEED_STATISTICS,
+        ...V2_HISTORICAL_STATISTIC_VERSIONS,
+        ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+      ].map((s) => ({
         statistic_id: s.statistic_id,
         version: s.version,
       }));
-      const missing = await db
-        .prepare(
-          `SELECT COUNT(*) AS cnt
-           FROM json_each(?1) j
-           LEFT JOIN statistic_version v
-             ON v.statistic_id = json_extract(j.value, '$.statistic_id')
-            AND v.version = json_extract(j.value, '$.version')
-           WHERE v.version IS NULL`,
-        )
-        .bind(JSON.stringify(expectedVersions))
-        .first<{ cnt: number }>();
-      if (!missing || missing.cnt > 0) {
+      const expectedCatalogIds = V2_SEED_CATALOG_RECORDS.map((r) => r.id);
+      const [missingStats, missingCatalog] = await Promise.all([
+        db
+          .prepare(
+            `SELECT COUNT(*) AS cnt
+             FROM json_each(?1) j
+             LEFT JOIN statistic_version v
+               ON v.statistic_id = json_extract(j.value, '$.statistic_id')
+              AND v.version = json_extract(j.value, '$.version')
+             WHERE v.version IS NULL`,
+          )
+          .bind(JSON.stringify(expectedVersions))
+          .first<{ cnt: number }>(),
+        db
+          .prepare(
+            `SELECT COUNT(*) AS cnt
+             FROM json_each(?1) j
+             LEFT JOIN catalog_record c
+               ON c.id = j.value
+             WHERE c.id IS NULL`,
+          )
+          .bind(JSON.stringify(expectedCatalogIds))
+          .first<{ cnt: number }>(),
+      ]);
+      if (!missingStats || missingStats.cnt > 0 || !missingCatalog || missingCatalog.cnt > 0) {
         await seedV2PortalData(db);
       }
     })().catch((err) => {
@@ -887,6 +930,8 @@ export type StatisticDefRow = {
   subtitle: string;
   insight: string;
   template_type: StatisticListItem["template_type"];
+  output_form?: StatisticOutputForm | null;
+  provenance_tier?: StatisticProvenanceTier | null;
   topic_tags_json: string;
   v3_seqs_json: string;
   entity_refs_json: string;
@@ -912,6 +957,8 @@ export function mapStatisticDefRow(row: StatisticDefRow): StatisticListItem {
     subtitle: row.subtitle,
     insight: row.insight,
     template_type: row.template_type,
+    output_form: row.output_form ?? "chart",
+    provenance_tier: row.provenance_tier ?? "verified_filing",
     topic_tags: parseJson<string[]>(row.topic_tags_json, []),
     v3_seqs: parseJson<string[]>(row.v3_seqs_json, []),
     entity_refs: parseJson<Statistic["entity_refs"]>(row.entity_refs_json, {}),
@@ -1015,7 +1062,7 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
 
   const exactCatalogStmt = db
     .prepare(
-      `SELECT id, kind, slug, title, subtitle, code, region, period, legacy_aliases_json, detail_json, source_title
+      `SELECT id, kind, subkind, slug, title, subtitle, code, region, period, legacy_aliases_json, detail_json, source_title
        FROM catalog_record
        WHERE replace(replace(lower(coalesce(code, '')), ' ', ''), '　', '') = ?1
           OR lower(id) = ?2
@@ -1029,14 +1076,16 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
     )
     .bind(normQ, lowerTrimmed, limit);
 
+  const retiredIdsJson = JSON.stringify(V2_RETIRED_STATISTIC_IDS);
   const exactStatStmt = db
     .prepare(
       `SELECT statistic_id, slug, title, subtitle, entity_refs_json, summary_kpi_json, source_org
        FROM statistic_def
-       WHERE lower(statistic_id) = ?1 OR lower(slug) = ?1 OR lower(title) = ?1
+       WHERE (lower(statistic_id) = ?1 OR lower(slug) = ?1 OR lower(title) = ?1)
+         AND statistic_id NOT IN (SELECT value FROM json_each(?2))
        LIMIT 5`,
     )
-    .bind(lowerTrimmed);
+    .bind(lowerTrimmed, retiredIdsJson);
 
   const stmts: D1PreparedStatement[] = [exactCatalogStmt, exactStatStmt];
 
@@ -1045,6 +1094,9 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
       db
         .prepare(
           `SELECT f.entry_id, f.entry_group, f.href, f.title, f.subtitle, f.code, f.region, f.period,
+                  c.subkind AS subkind,
+                  c.slug AS slug,
+                  c.code AS catalog_code,
                   coalesce(s.source_org, c.source_title, '') AS source_label,
                   coalesce(c.legacy_aliases_json, '[]') AS legacy_aliases_json,
                   coalesce(c.detail_json, '{}') AS detail_json,
@@ -1053,10 +1105,11 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
            LEFT JOIN statistic_def s ON f.entry_group = 'statistics' AND s.statistic_id = f.entry_id
            LEFT JOIN catalog_record c ON f.entry_group != 'statistics' AND c.id = f.entry_id
            WHERE search_fts MATCH ?1
+             AND NOT (f.entry_group = 'statistics' AND f.entry_id IN (SELECT value FROM json_each(?3)))
            ORDER BY score ASC
            LIMIT ?2`,
         )
-        .bind(ftsExpr, limit),
+        .bind(ftsExpr, limit, retiredIdsJson),
     );
   }
 
@@ -1069,6 +1122,7 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
       const exactCatalogRows = (batchResults[0]?.results ?? []) as Array<{
         id: string;
         kind: CatalogKind;
+        subkind: string | null;
         slug: string;
         title: string;
         subtitle: string;
@@ -1089,12 +1143,19 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
         hits.push({
           id: r.id,
           group: r.kind,
+          ...(r.subkind ? { subkind: r.subkind } : {}),
           title: r.title,
           subtitle: r.subtitle,
           ...(r.code ? { code: r.code } : {}),
           ...(r.region ? { region: r.region } : {}),
           ...(r.period ? { period: r.period } : {}),
-          href: buildCatalogRecordHref({ kind: r.kind, slug: r.slug, code: r.code ?? undefined, title: r.title }),
+          href: buildCatalogRecordHref({
+            kind: r.kind,
+            slug: r.slug,
+            code: r.code ?? undefined,
+            title: r.title,
+            subkind: r.subkind ?? undefined,
+          }),
           source_label: r.source_title,
           ...(aliasNote ? { alias_note: aliasNote } : {}),
         });
@@ -1142,6 +1203,9 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
           code: string;
           region: string;
           period: string;
+          subkind: string | null;
+          slug: string | null;
+          catalog_code: string | null;
           source_label: string;
           legacy_aliases_json: string;
           detail_json: string;
@@ -1152,15 +1216,26 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
           const aliases = parseJson<string[]>(f.legacy_aliases_json, []);
           const detail = parseJson<Record<string, unknown>>(f.detail_json, {});
           const aliasNote = buildAliasNote(trimmed, f.code, f.title, aliases, detail);
+          const resolvedHref =
+            f.entry_group !== "statistics" && f.slug
+              ? buildCatalogRecordHref({
+                  kind: f.entry_group,
+                  slug: f.slug,
+                  code: f.catalog_code ?? undefined,
+                  title: f.title,
+                  subkind: f.subkind ?? undefined,
+                })
+              : f.href;
           hits.push({
             id: f.entry_id,
             group: f.entry_group,
+            ...(f.entry_group !== "statistics" && f.subkind ? { subkind: f.subkind } : {}),
             title: f.title,
             subtitle: f.subtitle,
             ...(f.code ? { code: f.code } : {}),
             ...(f.region ? { region: f.region } : {}),
             ...(f.period ? { period: f.period } : {}),
-            href: f.href,
+            href: resolvedHref,
             source_label: f.source_label,
             ...(aliasNote ? { alias_note: aliasNote } : {}),
           });

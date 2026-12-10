@@ -65,8 +65,16 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const uihRes = await h.request("/api/registrations/special-reviews?enterprise_slug=united-imaging");
     expect(uihRes.status).toBe(200);
     const uihBody = (await uihRes.json()) as RegSpecialReviewListResponse;
-    expect(uihBody.total).toBe(1);
-    expect(uihBody.items[0]?.id).toBe("innov:2022-CQZ2200057");
+    expect(uihBody.total).toBe(4);
+    expect(uihBody.items.some((i) => i.id === "innov:2022-CQZ2200057")).toBe(true);
+    expect(uihBody.items.some((i) => i.id === "regular:国械注准20213060700")).toBe(true);
+
+    // 常规通道筛选：14 条跨领域真实第三类注册证均为已获批
+    const regRes = await h.request("/api/registrations/special-reviews?channel=regular");
+    expect(regRes.status).toBe(200);
+    const regBody = (await regRes.json()) as RegSpecialReviewListResponse;
+    expect(regBody.total).toBe(14);
+    expect(regBody.items.every((i) => i.channel_type === "regular" && i.review_stage === "approved")).toBe(true);
 
     const pdfRes = await h.request("/api/registrations/special-reviews?has_review_report=true");
     expect(pdfRes.status).toBe(200);
@@ -77,7 +85,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const noPdfRes = await h.request("/api/registrations/special-reviews?has_review_report=0");
     expect(noPdfRes.status).toBe(200);
     const noPdfBody = (await noPdfRes.json()) as RegSpecialReviewListResponse;
-    expect(noPdfBody.total).toBe(20);
+    expect(noPdfBody.total).toBe(34);
     expect(noPdfBody.items.every((i) => i.review_report_summary === null)).toBe(true);
 
     const qBciRes = await h.request(`/api/registrations/special-reviews?q=${encodeURIComponent("脑机接口")}`);
@@ -118,6 +126,16 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const priorityApprovalSum = summary.priority.by_approval_year.reduce((acc, row) => acc + row.count, 0);
     expect(priorityApprovalSum).toBe(3);
 
+    expect(summary.regular.total).toBe(14);
+    expect(summary.regular.by_stage).toEqual({
+      publicized: 0,
+      under_review: 0,
+      approved: 14,
+      withdrawn: 0,
+    });
+    const regularApprovalSum = summary.regular.by_approval_year.reduce((acc, row) => acc + row.count, 0);
+    expect(regularApprovalSum).toBe(14);
+
     expect(summary.review_report_pdf_total).toBe(7);
     expect(summary.udi.total).toBe(5);
     expect(summary.udi.distinct_reg_nos).toBe(5);
@@ -139,6 +157,33 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(detail.review_report_doc?.excerpt_page).toBeTruthy();
     expect(detail.linked_udi).toHaveLength(1);
     expect(detail.linked_udi[0]?.udi_di).toBe("06971576830336");
+    expect(detail.product_image?.url).toBe("/images/products/innov-umr-jupiter.png");
+
+    // 共用公示文档按条目精确区分有图与无图（霆升有图、创心无图严格返回 null）
+    const tingshengRes = await h.request(
+      `/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-tingsheng")}`,
+    );
+    expect(tingshengRes.status).toBe(200);
+    const tingshengDetail = (await tingshengRes.json()) as RegSpecialReviewDetail;
+    expect(tingshengDetail.product_image?.url).toBe("/images/products/innov-tingsheng-4d-ice.png");
+
+    const chuangxinRes = await h.request(
+      `/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-chuangxin")}`,
+    );
+    expect(chuangxinRes.status).toBe(200);
+    const chuangxinDetail = (await chuangxinRes.json()) as RegSpecialReviewDetail;
+    expect(chuangxinDetail.product_image).toBeNull();
+
+    // 常规通道详情同步返回产品真源图与关联 UDI
+    const regularRes = await h.request(
+      `/api/registrations/special-reviews/${encodeURIComponent("regular:国械注准20213060700")}`,
+    );
+    expect(regularRes.status).toBe(200);
+    const regularDetail = (await regularRes.json()) as RegSpecialReviewDetail;
+    expect(regularDetail.item.channel_type).toBe("regular");
+    expect(regularDetail.product_image?.url).toBe("/images/products/reg-umr-880.png");
+    expect(regularDetail.linked_udi).toHaveLength(1);
+    expect(regularDetail.linked_udi[0]?.udi_di).toBe("06971576830268");
 
     // 未知 ID -> 404 NOT_FOUND
     const missRes = await h.request("/api/registrations/special-reviews/innov:does-not-exist");
@@ -452,7 +497,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(diBody.reg_hits?.[0]?.id).toBe("06971576830336");
     expect(diBody.reg_hits?.[0]?.kind).toBe("udi");
 
-    // 4. 精确受理号 CQZ2400150 优先首位命中鑫高益优先审批
+    // 4. 精确受理号 CQZ2400150 与小写 cqz2400150 均优先首位命中鑫高益优先审批
     const accRes = await h.request("/api/search?q=CQZ2400150");
     const accBody = (await accRes.json()) as GlobalSearchResult;
     expect(accBody.reg_hits?.[0]).toMatchObject({
@@ -461,6 +506,89 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
       stage: "approved",
       href: "/regulation/registrations?tab=priority&id=priority%3ACQZ2400150",
     });
+
+    const accLowerRes = await h.request("/api/search?q=cqz2400150");
+    expect(accLowerRes.status).toBe(200);
+    const accLowerBody = (await accLowerRes.json()) as GlobalSearchResult;
+    expect(accLowerBody.reg_hits?.[0]).toMatchObject({
+      id: "priority:CQZ2400150",
+      kind: "priority",
+      stage: "approved",
+      href: "/regulation/registrations?tab=priority&id=priority%3ACQZ2400150",
+    });
+
+    const specialLowerRes = await h.request("/api/registrations/special-reviews?q=cqz2400150");
+    expect(specialLowerRes.status).toBe(200);
+    const specialLowerBody = (await specialLowerRes.json()) as RegSpecialReviewListResponse;
+    expect(specialLowerBody.items[0]?.id).toBe("priority:CQZ2400150");
+    expect(specialLowerBody.items[0]?.acceptance_or_batch_no).toBe("CQZ2400150");
+
+    // 4b. 隔离库验证：即使存在更高 BM25 文本提及的干扰记录，小写 cqz2400150 仍凭 IN (?, ?) 精确索引命中（exact_rank=0）排第 1 位
+    const decoyHarness = await startHarness();
+    try {
+      // 先触发隔离库自举写入种子（含 priority:CQZ2400150），再写入高 BM25 文本提及的干扰项
+      expect((await decoyHarness.request("/api/registrations/special-reviews?channel=priority")).status).toBe(200);
+      const decoyDocBase = {
+        doc_id: "doc:cmde-pub:decoy-cqz2400150",
+        doc_type: "cmde_publicity" as const,
+        title: "CQZ2400150 参照提及公示",
+        source_org: "CMDE" as const,
+        source_url: "https://www.cmde.org.cn/xwdt/shpgzgg/yxsp/decoy-cqz2400150.html",
+        published_date: "2026-11-30",
+        page_count: null,
+        excerpt_page: null,
+        excerpt_text: "文本多次提及 CQZ2400150 CQZ2400150 对照条目",
+        parsed_json: { batch_no: "CQZ2699999" },
+        parser_version: "v1",
+        fetched_at: "2026-11-30T12:00:00.000Z",
+      };
+      const decoyDoc = { ...decoyDocBase, source_sha256: computeSourceDocSha256(decoyDocBase) };
+      const decoyRes = await decoyHarness.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "decoy_cqz2400150.json",
+        dry_run: false,
+        source_docs: [decoyDoc],
+        special_reviews: [
+          {
+            id: "priority:CQZ2699999",
+            channel_type: "priority" as const,
+            v3_seq: "03" as const,
+            indicator_id: "REG-025" as const,
+            acceptance_or_batch_no: "CQZ2699999",
+            product_name: "CQZ2400150 参照对比设备 CQZ2400150",
+            product_category: "医学影像",
+            applicant_name: "对照测试企业",
+            enterprise_slug: null,
+            region: "北京",
+            apply_year: 2026,
+            apply_or_publicity_date: "2026-11-30",
+            review_stage: "publicized" as const,
+            approval_year: null,
+            approval_date: null,
+            reg_no: null,
+            reason_or_highlight: "正文提及 CQZ2400150 用于检验精确索引排序",
+            primary_doc_id: decoyDoc.doc_id,
+            review_report_doc_id: null,
+            batch_id: null,
+            updated_at: "2026-11-30T12:00:00.000Z",
+          },
+        ],
+        udi_items: [],
+      });
+      expect(decoyRes.status).toBe(200);
+
+      const rankedSearchRes = await decoyHarness.request("/api/search?q=cqz2400150");
+      expect(rankedSearchRes.status).toBe(200);
+      const rankedSearchBody = (await rankedSearchRes.json()) as GlobalSearchResult;
+      expect(rankedSearchBody.reg_hits?.[0]?.id).toBe("priority:CQZ2400150");
+
+      const rankedSpecialRes = await decoyHarness.request("/api/registrations/special-reviews?q=cqz2400150");
+      expect(rankedSpecialRes.status).toBe(200);
+      const rankedSpecialBody = (await rankedSpecialRes.json()) as RegSpecialReviewListResponse;
+      expect(rankedSpecialBody.items[0]?.id).toBe("priority:CQZ2400150");
+    } finally {
+      await decoyHarness.dispose();
+    }
 
     // 5. 中文企业名「鑫高益」经 FTS5 召回 Spin MRI 优先审批
     const xgyRes = await h.request(`/api/search?q=${encodeURIComponent("鑫高益")}`);
@@ -509,10 +637,12 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(planCatYear).toContain("reg_special_category_year_idx");
     expect(planCatYear).not.toMatch(/SCAN reg_special_review\b/);
 
-    // 4. 精确注册证号 / 受理号查询命中双索引 MULTI-INDEX OR，不扫表
+    // 4. 精确注册证号 / 大小写无关受理号查询（IN (?, ?)）命中双索引 MULTI-INDEX OR，严禁全表扫描
     const planExactReview = await explain(
-      `SELECT id FROM reg_special_review WHERE reg_no = '国械注准20223061141' OR acceptance_or_batch_no = 'CQZ2400150'`,
+      `SELECT id FROM reg_special_review
+       WHERE reg_no = 'cqz2400150' OR acceptance_or_batch_no IN ('cqz2400150', 'CQZ2400150')`,
     );
+    expect(planExactReview).toContain("MULTI-INDEX OR");
     expect(planExactReview).toContain("reg_special_reg_no_idx");
     expect(planExactReview).toContain("reg_special_acceptance_idx");
     expect(planExactReview).not.toMatch(/SCAN reg_special_review\b/);
@@ -548,12 +678,12 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(planFts).not.toMatch(/SCAN r\b/);
     expect(planFts).not.toMatch(/SCAN u\b/);
 
-    // 7. 核验 /api/registrations/special-reviews?q=... 实际 CTE 查询计划：双索引精确匹配 + FTS5 虚表索引 + 主键回表，零全表扫描
+    // 7. 核验 /api/registrations/special-reviews?q=... 实际 CTE 查询计划：IN (?, ?) 双索引精确匹配 + FTS5 虚表索引 + 主键回表，零全表扫描
     const planSpecialReviewQ = await explain(
       `WITH matched AS (
          SELECT id AS entry_id, 0 AS exact_rank, 0.0 AS bm25_score
          FROM reg_special_review
-         WHERE reg_no = 'CQZ2400150' OR acceptance_or_batch_no = 'CQZ2400150'
+         WHERE reg_no = 'cqz2400150' OR acceptance_or_batch_no IN ('cqz2400150', 'CQZ2400150')
          UNION ALL
          SELECT entry_id, 1 AS exact_rank,
                 bm25(reg_search_fts, 0.0, 0.0, 0.0, 10.0, 15.0, 6.0, 4.0, 2.0, 5.0) AS bm25_score
@@ -573,6 +703,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
        ORDER BY m.best_rank ASC, m.best_score ASC, r.apply_or_publicity_date DESC, r.id ASC
        LIMIT 50 OFFSET 0`,
     );
+    expect(planSpecialReviewQ).toContain("MULTI-INDEX OR");
     expect(planSpecialReviewQ).toContain("VIRTUAL TABLE INDEX");
     expect(planSpecialReviewQ).toContain("reg_special_reg_no_idx");
     expect(planSpecialReviewQ).toContain("reg_special_acceptance_idx");
@@ -1015,6 +1146,106 @@ describe("PR8 Hardening · 注册准入写门禁、只读 dry_run、非破坏性
       ).toBe(true);
     } finally {
       await h5.dispose();
+    }
+  }, 30_000);
+
+  it("PR #9 任务3: 旧库种子原件缺失 product_image / product_images 时自动安全补齐，绝不覆盖自定义图或已导入修订记录", async () => {
+    const hImg = await startHarness();
+    try {
+      // 1. 先自举全量种子
+      const initRes = await hImg.request("/api/registrations/special-reviews?limit=5");
+      expect(initRes.status).toBe(200);
+
+      // 读取三条种子原件用于对照
+      const [jupiterBefore, tingshengBefore, regularBefore] = await Promise.all([
+        hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2022-CQZ2200057")}`),
+        hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-tingsheng")}`),
+        hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("regular:国械注准20213060700")}`),
+      ]);
+      const jupiterDetail = (await jupiterBefore.json()) as RegSpecialReviewDetail;
+      const tingshengDetail = (await tingshengBefore.json()) as RegSpecialReviewDetail;
+      const regularDetail = (await regularBefore.json()) as RegSpecialReviewDetail;
+      expect(jupiterDetail.product_image?.url).toBe("/images/products/innov-umr-jupiter.png");
+      expect(tingshengDetail.product_image?.url).toBe("/images/products/innov-tingsheng-4d-ice.png");
+      expect(regularDetail.product_image?.url).toBe("/images/products/reg-umr-880.png");
+
+      // 2. 构造三类旧库/人工修订场景：
+      // (a) 旧库未修订种子（batch_id IS NULL）：移除 doc:nmpa:2022-08-31-umr-jupiter 的 product_image 与 doc:cmde:2026-04-innov-19 的 product_images，保留其余业务字段
+      await hImg.sql([
+        `UPDATE reg_source_document SET parsed_json = json_remove(parsed_json, '$.product_image') WHERE doc_id = 'doc:nmpa:2022-08-31-umr-jupiter'`,
+        `UPDATE reg_source_document SET parsed_json = json_remove(parsed_json, '$.product_images') WHERE doc_id = 'doc:cmde:2026-04-innov-19'`,
+      ]);
+
+      // (b) 管理员修订过图片 URL 的文档：应完整保留管理员自定义图片，绝不被种子覆盖
+      const customImageUrl = "/images/products/custom-admin-umr-880.png";
+      await hImg.sql([
+        `UPDATE reg_source_document SET parsed_json = json_set(parsed_json, '$.product_image.url', '${customImageUrl}') WHERE doc_id = '${regularDetail.primary_doc.doc_id}'`,
+      ]);
+
+      // (c) 管理员通过导入接口（写 batch_id IS NOT NULL）修订并主动移除了某条记录原件的 product_image：绝不被回填
+      const prioBeforeRes = await hImg.request(
+        `/api/registrations/special-reviews/${encodeURIComponent("priority:CQZ2400150")}`,
+      );
+      const prioBefore = (await prioBeforeRes.json()) as RegSpecialReviewDetail;
+      const strippedDocBase = {
+        ...prioBefore.primary_doc,
+        parsed_json: Object.fromEntries(
+          Object.entries(prioBefore.primary_doc.parsed_json).filter(
+            ([k]) => k !== "product_image" && k !== "product_images",
+          ),
+        ),
+        fetched_at: "2026-12-08T10:00:00.000Z",
+      };
+      const importStripRes = await hImg.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "admin_strip_image.json",
+        dry_run: false,
+        source_docs: [
+          {
+            ...strippedDocBase,
+            source_sha256: computeSourceDocSha256(strippedDocBase),
+          },
+        ],
+        special_reviews: [
+          {
+            ...prioBefore.item,
+            updated_at: "2026-12-08T10:00:00.000Z",
+          },
+        ],
+      });
+      expect(importStripRes.status).toBe(200);
+
+      // 3. 重置进程内冷启动缓存并重新请求，触发 ensureRegSeededOnce 定向补缺
+      const coldRes = await hImg.request("/api/registrations/special-reviews?limit=5", {
+        headers: { "x-test-reset-reg-seed-cache": "1" },
+      });
+      expect(coldRes.status).toBe(200);
+
+      // 验证 (a)：旧库未修订种子的 product_image 与 product_images 均已自动补齐
+      const jupiterAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2022-CQZ2200057")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(jupiterAfter.product_image?.url).toBe("/images/products/innov-umr-jupiter.png");
+
+      const tingshengAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-tingsheng")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(tingshengAfter.product_image?.url).toBe("/images/products/innov-tingsheng-4d-ice.png");
+
+      // 验证 (b)：自定义图片原样保留
+      const regularAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("regular:国械注准20213060700")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(regularAfter.product_image?.url).toBe(customImageUrl);
+
+      // 验证 (c)：带 batch_id 的管理员修订文档未被回填旧种子图片
+      const prioAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("priority:CQZ2400150")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(prioAfter.item.batch_id).not.toBeNull();
+      expect(prioAfter.product_image).toBeNull();
+    } finally {
+      await hImg.dispose();
     }
   }, 30_000);
 });

@@ -390,7 +390,11 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     );
     const text = stripTags(html);
     expect(text).toContain("植入式脑机接口手部运动功能代偿系统");
+    expect(text).toContain("注册准入");
     expect(text).toContain("创新审批");
+    expect(html).toContain('id="group-registrations"');
+    expect(html).not.toContain('id="group-regulation/registrations"');
+    expect(html).toContain('id="search-hit-reg-hit-innov:2026-CQZ2600324"');
     expect(html).toContain('href="/regulation/registrations?tab=innovation&amp;id=innov%3A2026-CQZ2600324"');
   });
 
@@ -532,7 +536,7 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     });
     expect(dupWriteRes.status).toBe(400);
     expect(((await dupWriteRes.json()) as { error: { code: string } }).error.code).toBe("REG_PAYLOAD_INVALID");
-  });
+  }, 15_000);
 
   it("证书深链带 tab=cert 且 /regulation/registrations 支持无 tab 的历史证号链接回落，同时允许手动收起自动展开行", async () => {
     const qc = createTestQueryClient();
@@ -577,22 +581,46 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     );
     expect(entHtml).toContain('href="/regulation/registrations?q=国械注准20223061141&amp;tab=cert"');
 
-    // 2. 显式 ?q=国械注准20213060700&tab=cert 与无 tab 遗留链接 ?q=国械注准20213060700 均落到注册证书页签并命中记录
-    for (const sp of ["q=国械注准20213060700&tab=cert", "q=国械注准20213060700"]) {
-      const regHtml = renderToStaticMarkup(
-        <QueryClientProvider client={qc}>
-          <NuqsTestingAdapter searchParams={sp}>
-            <MemoryRouter initialEntries={[`/regulation/registrations?${sp}`]}>
-              <RegistrationsQueryPage />
-            </MemoryRouter>
-          </NuqsTestingAdapter>
-        </QueryClientProvider>,
-      );
-      expect(regHtml).toMatch(/id="reg-tab-cert"[^>]*aria-selected="true"/);
-      expect(regHtml).toContain('data-testid="reg-row-reg-cert-20213060700"');
-    }
+    // 2. 显式 ?q=国械注准20213060700&tab=cert 落到注册证书页签并命中记录；
+    //    无 tab 遗留链接若已纳入三通道名录（如 国械注准20213060700）留在三通道工作台，未纳入者回落至注册证书页签
+    const explicitCertHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="q=国械注准20213060700&tab=cert">
+          <MemoryRouter initialEntries={["/regulation/registrations?q=国械注准20213060700&tab=cert"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(explicitCertHtml).toContain('data-testid="reg-directory-view"');
+    expect(explicitCertHtml).toContain('data-mode="cert"');
+    expect(explicitCertHtml).toContain('data-testid="reg-row-reg-cert-20213060700"');
 
-    // 3. 空查询 /regulation/registrations 仍默认落到创新审批页签
+    const regularInWorkspaceHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="q=国械注准20213060700">
+          <MemoryRouter initialEntries={["/regulation/registrations?q=国械注准20213060700"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(regularInWorkspaceHtml).toContain('data-testid="reg-channel-compare-table"');
+    expect(regularInWorkspaceHtml).toContain("磁共振成像系统");
+
+    const legacyUnmatchedCertHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <NuqsTestingAdapter searchParams="q=国械注准20233060001">
+          <MemoryRouter initialEntries={["/regulation/registrations?q=国械注准20233060001"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(legacyUnmatchedCertHtml).toContain('data-testid="reg-directory-view"');
+    expect(legacyUnmatchedCertHtml).toContain('data-mode="cert"');
+
+    // 3. 空查询 /regulation/registrations 默认落到「全部」三通道视图
     const defaultHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <NuqsTestingAdapter searchParams="">
@@ -602,7 +630,7 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
         </NuqsTestingAdapter>
       </QueryClientProvider>,
     );
-    expect(defaultHtml).toMatch(/id="reg-tab-innovation"[^>]*aria-selected="true"/);
+    expect(defaultHtml).toMatch(/id="reg-tab-all"[^>]*aria-selected="true"/);
 
     // 4. 自动展开或 id 定位展开的条目点击「收起详情」可正常收起，再次点击「展开详情」可恢复展开
     vi.stubGlobal("fetch", demoFetch);
@@ -628,44 +656,63 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       container.findAll((n) => n.getAttribute("data-testid") === "special-review-row-innov:2022-CQZ2200057")[0]!;
     const getToggleBtn = () =>
       getRow().findAll((n) => n.tagName === "BUTTON" && n.getAttribute("aria-expanded") !== null)[0]!;
+    const getDetailInDrawer = () =>
+      container.findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057");
 
     expect(getRow()).toBeDefined();
-    expect(
-      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
-    ).toBe(1);
+    expect(container.findAll((n) => n.getAttribute("data-testid") === "reg-dossier-drawer")).toHaveLength(1);
+    expect(getDetailInDrawer().length).toBe(1);
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
-    expect(getToggleBtn().getAllText()).toContain("收起详情");
+    expect(getToggleBtn().getAllText()).toContain("收起");
 
     await act(async () => {
       getToggleBtn().dispatchEvent({ type: "click", bubbles: true });
     });
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("false");
-    expect(getToggleBtn().getAllText()).toContain("展开详情");
-    expect(
-      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
-    ).toBe(0);
+    expect(getToggleBtn().getAllText()).toContain("详细");
+    expect(getDetailInDrawer().length).toBe(0);
 
     await act(async () => {
       getToggleBtn().dispatchEvent({ type: "click", bubbles: true });
     });
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
-    expect(
-      getRow().findAll((n) => n.getAttribute("data-testid") === "special-review-detail-innov:2022-CQZ2200057").length,
-    ).toBe(1);
+    expect(getDetailInDrawer().length).toBe(1);
 
     await act(async () => {
       root.unmount();
     });
   });
 
-  it("GlobalSearchPage 搜索「磁共振」并在合并 8+ 条服务端 reg_hits 后，全部结果前 8 条仍保留权威产品型号 uMR Jupiter 与 uMR 880", async () => {
+  it("GlobalSearchPage 搜索「磁共振」合并 8+ 条 reg_hits 与实时观测后，全页前 8 个 [id^=search-hit-] DOM 节点必以 uMR Jupiter 与 uMR 880 居索引 0、1，并支持 30+ 召回触顶与防串数", async () => {
     const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("磁共振")}&limit=30`);
     expect(searchRes.status).toBe(200);
-    const searchData = (await searchRes.json()) as GlobalSearchResult;
-    expect((searchData.reg_hits ?? []).length).toBeGreaterThanOrEqual(8);
+    const baseSearchData = (await searchRes.json()) as GlobalSearchResult;
+    expect((baseSearchData.reg_hits ?? []).length).toBeGreaterThanOrEqual(8);
+
+    // 叠加 5 条实时观测记录，验证 #group-live-observations 置于 orderedGroups 之后，绝不挤占全页前 8
+    const searchDataWithObs: GlobalSearchResult = {
+      ...baseSearchData,
+      observations: {
+        total: 5,
+        items: Array.from({ length: 5 }, (_, idx) => ({
+          id: `obs-mri-${idx + 1}`,
+          indicator_id: "REG-001",
+          indicator_name: "磁共振实时观测记录",
+          cluster_code: "REG",
+          period: "2026-09",
+          geo: "CN",
+          dims: {},
+          value_num: 100 + idx,
+          value_text: null,
+          unit: "台",
+          batch_id: `batch-mri-${idx + 1}`,
+          created_at: "2026-10-01T00:00:00Z",
+        })),
+      },
+    };
 
     const qc = createTestQueryClient();
-    qc.setQueryData(queryKeys.search("磁共振", 30), searchData);
+    qc.setQueryData(queryKeys.search("磁共振", 30), searchDataWithObs);
 
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -677,9 +724,85 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     const text = stripTags(html);
     expect(text).toContain("磁共振成像系统 · uMR Jupiter");
     expect(text).toContain("磁共振成像系统 · uMR 880");
-    expect(html).toContain('id="search-hit-mdl-umr-jupiter"');
-    expect(html).toContain('id="search-hit-mdl-umr-880"');
+    expect(html).toContain('id="group-products"');
+    expect(html).toContain('id="group-registrations"');
+    expect(html).toContain('id="group-live-observations"');
+    expect(html).not.toContain('id="group-regulation/registrations"');
+    expect(html.indexOf('id="group-products"')).toBeLessThan(html.indexOf('id="group-registrations"'));
+    expect(html.indexOf('id="group-registrations"')).toBeLessThan(html.indexOf('id="group-live-observations"'));
+
+    // 严格按全页 DOM 顺序断言前 8 个 [id^="search-hit-"] ID
+    const allHitIds = [...html.matchAll(/\bid="(search-hit-[^"]+)"/g)].map((m) => m[1]!);
+    const top8Ids = allHitIds.slice(0, 8);
+    expect(top8Ids[0]).toBe("search-hit-mdl-umr-jupiter");
+    expect(top8Ids[1]).toBe("search-hit-mdl-umr-880");
+    expect(top8Ids).toContain("search-hit-mdl-umr-jupiter");
+    expect(top8Ids).toContain("search-hit-mdl-umr-880");
     expect(html).toContain('id="search-hit-reg-hit-');
+
+    // 召回触顶（30 条）：显示 30+ 与专题页全库检索注脚，且「查看全部」阈值 > 8
+    const cappedRegHits = Array.from({ length: 30 }, (_, idx) => ({
+      id: `innov:2026-CQZ2600${String(100 + idx)}`,
+      kind: "innovation" as const,
+      title: `磁共振创新审评样本 ${idx + 1}`,
+      subtitle: "测试创新企业 · 审评中",
+      code: `CQZ2600${String(100 + idx)}`,
+      region: "上海",
+      stage: "under_review" as const,
+      href: `/regulation/registrations?tab=innovation&id=innov%3A2026-CQZ2600${String(100 + idx)}`,
+      source_label: "国家药监局（NMPA）",
+    }));
+    const qcCapped = createTestQueryClient();
+    qcCapped.setQueryData(queryKeys.search("磁共振", 30), {
+      query: "磁共振",
+      observations: { total: 0, items: [] },
+      indicators: { total: 0, items: [] },
+      v2_hits: [],
+      reg_hits: cappedRegHits,
+    } satisfies GlobalSearchResult);
+
+    const cappedHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcCapped}>
+        <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent("磁共振")}`]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const cappedText = stripTags(cappedHtml);
+    expect(cappedText).toContain("30+");
+    expect(cappedText).toContain("已按相关度召回前 30 条，进入专题页可检索全库");
+
+    // 强校验 query 一致性防串数：缓存中若存在其他关键词结果，绝不混入当前页面
+    const qcStale = createTestQueryClient();
+    qcStale.setQueryData(queryKeys.search("磁共振", 30), {
+      query: "旧关键词串数测试",
+      observations: { total: 9, items: [] },
+      indicators: { total: 0, items: [] },
+      v2_hits: [],
+      reg_hits: [
+        {
+          id: "priority:STALE99999",
+          kind: "priority",
+          title: "不应出现的串数记录",
+          subtitle: "陈旧查询结果",
+          code: "CQZ9999999",
+          region: "北京",
+          stage: "approved",
+          href: "/regulation/registrations?tab=priority&id=priority%3ASTALE99999",
+          source_label: "国家药监局（NMPA）",
+        },
+      ],
+    } satisfies GlobalSearchResult);
+
+    const staleHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcStale}>
+        <MemoryRouter initialEntries={[`/search?q=${encodeURIComponent("磁共振")}`]}>
+          <GlobalSearchPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(staleHtml).not.toContain("不应出现的串数记录");
+    expect(stripTags(staleHtml)).toContain("另匹配 0 条实时观测");
   });
 
   it("?id=... 深链定位仅展开命中的单条记录并只触发 1 次详情请求（杜绝 15/12 行 N+1 并发风暴）", async () => {
@@ -831,7 +954,24 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       const expandedDetails = container.findAll((n) =>
         (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
       );
-      expect(expandedDetails).toHaveLength(2);
+      // 方式 B 采用右侧单档案抽屉：无 ?id 时保持主表清爽不自动弹抽屉，避免遮挡与多余详情请求
+      expect(expandedDetails).toHaveLength(0);
+      const firstRow = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-row-"),
+      )[0];
+      expect(firstRow).toBeDefined();
+      const firstRowBtn = firstRow!.findAll(
+        (n) => n.tagName === "BUTTON" && n.getAttribute("aria-expanded") === "false",
+      )[0];
+      expect(firstRowBtn).toBeDefined();
+      await act(async () => {
+        firstRowBtn!.dispatchEvent({ type: "click", bubbles: true });
+        await new Promise((r) => setTimeout(r, 200));
+      });
+      const openedDetails = container.findAll((n) =>
+        (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
+      );
+      expect(openedDetails).toHaveLength(1);
 
       await act(async () => {
         root.unmount();

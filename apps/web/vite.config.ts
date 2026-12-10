@@ -52,10 +52,11 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@mdes/shared": fileURLToPath(new URL("../../packages/shared/src/index.ts", import.meta.url)),
     },
   },
   optimizeDeps: {
-    exclude: ["@tabler/icons-react"],
+    exclude: ["@tabler/icons-react", "@mdes/shared"],
     include: [
       "react",
       "react-dom",

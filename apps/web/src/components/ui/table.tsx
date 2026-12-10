@@ -22,11 +22,19 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return <thead data-slot="table-header" className={className} {...props} />;
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+function TableBody({
+  className,
+  manualStripe = false,
+  ...props
+}: React.ComponentProps<"tbody"> & { manualStripe?: boolean }) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&>tr:nth-child(even):not([data-skeleton])]:bg-surface-sunken", className)}
+      data-manual-stripe={manualStripe || undefined}
+      className={cn(
+        !manualStripe && "[&>tr:nth-child(even):not([data-skeleton]):not([data-detail-row])]:bg-surface-sunken",
+        className,
+      )}
       {...props}
     />
   );

@@ -1,97 +1,114 @@
+import { useMemo } from "react";
 import { Link } from "react-router";
-import { IconArrowDownRight, IconArrowUpRight } from "@tabler/icons-react";
-import { formatNumber, Sparkline, Tag } from "@/components/itei";
+import {
+  REG_SEED_SOURCE_DOCS,
+  REG_SEED_SPECIAL_REVIEWS,
+  type RegSourceDocument,
+  type RegSpecialReviewListItem,
+  type TradeOverviewPublished,
+} from "@mdes/shared";
 import { HeroCarousel } from "@/components/layout/hero-carousel";
-import { ReportCoverThumb } from "@/components/layout/report-cover-thumb";
-import { ISSUE } from "@/content/issue";
-import { cn } from "@/lib/utils";
+import { buildHomepageInsights, ISSUE, SEED_REG_SUMMARY } from "@/content/issue";
+import { useRegSpecialReviews, useRegSummary, useTradeOverview } from "@/lib/api";
+import { ClusterShowcase } from "./cluster-showcase";
+
+const SEED_DOC_MAP = new Map<string, RegSourceDocument>(
+  REG_SEED_SOURCE_DOCS.map((d) => [d.doc_id, d]),
+);
+
+const SEED_REG_LIST_ITEMS: readonly RegSpecialReviewListItem[] = REG_SEED_SPECIAL_REVIEWS.map(
+  (r) => {
+    const primary = SEED_DOC_MAP.get(r.primary_doc_id);
+    const report = r.review_report_doc_id ? SEED_DOC_MAP.get(r.review_report_doc_id) : undefined;
+    return {
+      ...r,
+      primary_doc_summary: {
+        doc_id: primary?.doc_id ?? r.primary_doc_id,
+        doc_type: primary?.doc_type ?? "cmde_publicity",
+        title: primary?.title ?? r.product_name,
+        source_org: primary?.source_org ?? "CMDE",
+        source_url: primary?.source_url ?? "https://www.cmde.org.cn/",
+        published_date: primary?.published_date ?? r.apply_or_publicity_date,
+      },
+      review_report_summary: report
+        ? {
+            doc_id: report.doc_id,
+            doc_type: report.doc_type,
+            title: report.title,
+            source_org: report.source_org,
+            source_url: report.source_url,
+            published_date: report.published_date,
+            page_count: report.page_count,
+            excerpt_page: report.excerpt_page,
+          }
+        : null,
+    };
+  },
+);
 
 /**
- * 医疗器械产业数据平台首页（三段式门户结构）：
- * 1. 首屏图文轮播（左侧 7 列海报与趋势图及 4 枚可点击缩略图｜右侧 5 列标题、摘要、链接与分页控制）；
- * 2. 四列核心监测指标通栏（大号数值 + 同比变化 + 趋势微图，直达统计与贸易视图）；
- * 3. 7:5 双栏（「ITEI 研判」5 条核心观点｜「权威发布」2 份专题报告卡片）。
+ * 医疗器械产业数据平台首页（三段式门户结构，全页 7:5 纵轴对齐，零虚构数据与零 AI Slop KPI 卡片）：
+ * 1. 首屏图文轮播（7:5 现有架构，全部接入真实海关与注册准入数据）；
+ * 2. V3.0 六大指标簇联动实景橱窗（默认「六、进出口贸易」左 7 列本年度月度折线图 + 右 5 列公报话；
+ *    「一、注册准入」左 7 列三通道三线表与 3 款核验获批装备实拍图 + 右 5 列公报话；其余 4 簇诚实显示「正在建设」）；
+ * 3. 7:5 双栏（「ITEI 研判」5 条平实观察 ｜「权威发布」2 份专题报告，严控 2 档字号消除混排）。
  */
 export default function OverviewPage() {
+  const tradeOverview = useTradeOverview();
+  const regSummaryQuery = useRegSummary();
+  // 仅用于取样展示各通道 3 款核验获批装备实拍图卡片，绝不参与任何统计计数
+  const regListQuery = useRegSpecialReviews({ limit: 50 });
+
+  const publishedTradeSnap: TradeOverviewPublished | null =
+    tradeOverview.data?.status === "published" ? tradeOverview.data : null;
+
+  const regSummary = regSummaryQuery.data ?? SEED_REG_SUMMARY;
+  const regItems = regListQuery.data?.items ?? SEED_REG_LIST_ITEMS;
+
+  const insights = useMemo(
+    () => buildHomepageInsights(publishedTradeSnap, regSummary),
+    [publishedTradeSnap, regSummary],
+  );
+
   return (
     <div className="w-full overflow-x-clip bg-surface">
-      {/* 第 1 段：首屏图文轮播 */}
+      {/* 第 1 段：首屏焦点图文轮播（2 篇权威发布 + 2 个深度专题，严格 7:5 纵轴对齐） */}
       <HeroCarousel />
 
-      {/* 第 2 段：通栏核心监测指标 */}
-      <section aria-label="核心监测指标" className="bg-surface">
-        <div className="mx-auto w-full max-w-content px-4 md:px-8">
-          <div className="grid grid-cols-1 border-t-2 border-t-brand-navy border-b border-border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-border">
-            {ISSUE.homepageStats.map((stat, idx) => {
-              const ArrowIcon = stat.direction === "down" ? IconArrowDownRight : IconArrowUpRight;
-              return (
-                <Link
-                  key={stat.id}
-                  to={stat.href}
-                  className={cn(
-                    "group flex min-w-0 flex-col justify-between gap-2.5 px-4 py-4 transition-colors duration-150 hover:bg-surface-sunken focus-ring-inset lg:px-5 lg:first:pl-1 lg:last:pr-1",
-                    idx < 2 && "max-lg:border-b max-lg:border-border",
-                    idx % 2 === 0 && "sm:max-lg:border-r sm:max-lg:border-border",
-                    idx === 2 && "max-sm:border-b max-sm:border-border",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="body-sm font-semibold text-ink-muted transition-colors group-hover:text-brand-navy">
-                      {stat.label}
-                    </span>
-                    <span className="caption text-ink-muted">{stat.period}</span>
-                  </div>
+      {/* 第 2 段：V3.0 六大指标簇联动实景橱窗（7:5 左图右文，零大字 KPI 卡片） */}
+      <ClusterShowcase
+        tradeSnap={publishedTradeSnap}
+        tradeLoading={tradeOverview.isLoading}
+        regSummary={regSummary}
+        regItems={regItems}
+      />
 
-                  <div className="flex items-end justify-between gap-3">
-                    <div className="grid gap-1">
-                      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
-                        <span className="numeral-lg text-brand-navy">{formatNumber(stat.value, stat.digits)}</span>
-                        <span className="body-sm font-semibold text-ink-muted">{stat.unit}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 caption font-semibold text-ink">
-                        <ArrowIcon size={14} className="text-brand-navy" aria-hidden="true" />
-                        {stat.delta}
-                      </span>
-                    </div>
-                    <div className="w-20 shrink-0 pb-1">
-                      <Sparkline values={[...stat.trend]} label={stat.trendLabel} />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 第 3 段：7:5 双栏（ITEI 研判 ｜ 权威发布） */}
+      {/* 第 3 段：7:5 双栏（ITEI 研判 ｜ 权威发布，严控 2 档字号去混排） */}
       <section aria-label="研判观点与权威发布" className="bg-surface py-9 md:py-11">
-        <div className="mx-auto grid w-full max-w-content gap-10 px-4 md:px-8 lg:grid-cols-12 lg:gap-12">
+        <div className="mx-auto grid w-full max-w-content gap-10 px-4 md:px-8 lg:grid-cols-12 lg:gap-11">
           {/* 左 7 列：ITEI 研判 */}
           <div className="min-w-0 lg:col-span-7">
             <div className="mb-3 flex items-baseline justify-between border-b border-border pb-2.5">
-              <h2 className="-mb-2.75 border-b-2 border-brand-navy pb-2.5 title-sub text-brand-navy">ITEI 研判</h2>
+              <h2 className="-mb-2.75 border-b-2 border-brand-navy pb-2.5 title-sub text-brand-navy">
+                ITEI 研判
+              </h2>
               <Link
-                to="/reports#fig-reports-briefings"
+                to="/statistics"
                 className="body-sm text-ink-muted transition-colors duration-150 hover:text-link focus-ring"
               >
-                全部专题研判 &raquo;
+                进入统计成果库 &raquo;
               </Link>
             </div>
 
-            <ul className="divide-y divide-border/70">
-              {ISSUE.homepageInsights.map((item) => (
-                <li key={item.id} className="flex min-w-0 items-center gap-3 py-2.75">
-                  <span
-                    aria-hidden="true"
-                    className={cn("shrink-0", item.featured ? "size-2 bg-brand-red" : "size-1.5 bg-brand-navy")}
-                  />
-                  <Tag size="sm" tone={item.featured ? "info" : "neutral"} className="shrink-0">
+            <ul className="divide-y divide-border">
+              {insights.map((item) => (
+                <li key={item.id} className="flex min-w-0 items-baseline gap-3 py-3">
+                  <span className="w-16 shrink-0 body-sm font-semibold text-brand-navy">
                     {item.domainTag}
-                  </Tag>
+                  </span>
                   <Link
                     to={item.href}
-                    className="min-w-0 flex-1 truncate body text-ink transition-colors duration-150 hover:text-link focus-ring"
+                    className="min-w-0 flex-1 body text-ink tabular-nums transition-colors duration-150 hover:text-link focus-ring"
                   >
                     {item.title}
                   </Link>
@@ -100,10 +117,12 @@ export default function OverviewPage() {
             </ul>
           </div>
 
-          {/* 右 5 列：权威发布 */}
+          {/* 右 5 列：权威发布（去叠字封面与多色混排，仅 15px 标题 + 13px 日期与客观摘要） */}
           <div className="min-w-0 lg:col-span-5">
             <div className="mb-3 flex items-baseline justify-between border-b border-border pb-2.5">
-              <h2 className="-mb-2.75 border-b-2 border-brand-navy pb-2.5 title-sub text-brand-navy">权威发布</h2>
+              <h2 className="-mb-2.75 border-b-2 border-brand-navy pb-2.5 title-sub text-brand-navy">
+                权威发布
+              </h2>
               <Link
                 to="/reports"
                 className="body-sm text-ink-muted transition-colors duration-150 hover:text-link focus-ring"
@@ -112,25 +131,19 @@ export default function OverviewPage() {
               </Link>
             </div>
 
-            <div className="grid gap-4 pt-1">
+            <div className="divide-y divide-border">
               {ISSUE.homepageBriefings.map((pub) => (
                 <Link
                   key={pub.id}
                   to={pub.href}
-                  className="group flex items-start gap-4 border-b border-border pb-4 last:border-b-0 last:pb-0 focus-ring"
+                  className="group grid gap-1 py-2.5 first:pt-1.5 last:pb-0 focus-ring"
                 >
-                  <ReportCoverThumb variant={pub.coverVariant} label={pub.coverLabel} />
-                  <div className="grid min-w-0 flex-1 gap-1">
-                    <div className="flex flex-wrap items-center gap-2 caption text-ink-muted">
-                      <span className="font-semibold text-brand-navy">{pub.issueTag}</span>
-                      <span>·</span>
-                      <span className="tabular-nums">{pub.date}</span>
-                    </div>
-                    <h3 className="body font-semibold text-ink transition-colors duration-150 group-hover:text-link">
-                      {pub.title}
-                    </h3>
-                    <p className="line-clamp-2 body-sm text-ink-muted">{pub.takeaway}</p>
-                  </div>
+                  <h3 className="truncate body font-semibold text-ink transition-colors duration-150 group-hover:text-link">
+                    {pub.title}
+                  </h3>
+                  <p className="line-clamp-1 body-sm text-ink-muted tabular-nums">
+                    {pub.date} · {pub.takeaway}
+                  </p>
                 </Link>
               ))}
             </div>

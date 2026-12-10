@@ -7,18 +7,28 @@ import {
   detectCatalogAliasCorrection,
   formatStatisticCitation,
   formatTradeStatisticVersion,
+  LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+  LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
   parseTradeStatisticVersion,
   projectStatisticView,
+  resolveTradePublishedAt,
+  resolveTradeR2PublishedAt,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type Statistic,
   type TradeOverviewPublished,
 } from "../src";
 
+const ALL_FIXTURE_STATISTICS: readonly Statistic[] = [
+  ...V2_SEED_STATISTICS,
+  ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+];
+
 describe("projectStatisticView 单一事实源投影", () => {
   it("支持列式年度同比计算（yoy_growth），并在 non_comparable 口径断点处跳过强算同比", () => {
-    const regStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
+    const regStat = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-REG-CLASS3-TREND")!;
     // 构造含 non_comparable 2024 断点的统计对象
     const withHardBreak: Statistic = {
       ...regStat,
@@ -70,7 +80,7 @@ describe("projectStatisticView 单一事实源投影", () => {
   });
 
   it("超过 5 条序列时强制执行 Top 5 绘制上限，未绘制序列完整保留于 tableRows 并标注「未画出」", () => {
-    const base = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
+    const base = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-SEGMENTS")!;
     const sevenSeriesStat: Statistic = {
       ...base,
       dataset: {
@@ -103,7 +113,7 @@ describe("projectStatisticView 单一事实源投影", () => {
   });
 
   it("准确格式化预测值 F 与估算值 E 的冻结预测时点（forecast_as_of）及分母列", () => {
-    const mriMkt = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+    const mriMkt = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
     const proj = projectStatisticView(mriMkt);
     const row2024 = proj.tableRows.find((r) => r.period === "2024")!;
     const row2025 = proj.tableRows.find((r) => r.period === "2025")!;
@@ -116,7 +126,7 @@ describe("projectStatisticView 单一事实源投影", () => {
     expect(row2026.status).toBe("F");
     expect(row2026.status_label).toBe("预测值（截至 2025-12 预测）");
 
-    const density = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-DENSITY-PER100")!;
+    const density = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-REG-DENSITY-PER100")!;
     const densityProj = projectStatisticView(density);
     const bjRow = densityProj.tableRows.find((r) => r.period === "北京")!;
     expect(bjRow.denominator_text).toBe("980 家");
@@ -129,23 +139,23 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
   it("生成 gbt7714、apa7、brief 三种带 ?v= 版本锁定的标准引文", () => {
     const gbt = formatStatisticCitation(uihStat, "gbt7714", "https://mdes.example.org", "2026-11-27");
     expect(gbt).toContain("[DB/OL]");
-    expect(gbt).toContain("版本 2026.06.1");
+    expect(gbt).toContain("版本 2026.12.1");
     expect(gbt).toContain("[2026-11-27]");
-    expect(gbt).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
+    expect(gbt).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
 
     const apa = formatStatisticCitation(uihStat, "apa7", "https://mdes.example.org");
     expect(apa).toContain("ITEI. (2026).");
-    expect(apa).toContain("[Statistic, Version 2026.06.1]");
-    expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
+    expect(apa).toContain("[Statistic, Version 2026.12.1]");
+    expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
 
     const brief = formatStatisticCitation(uihStat, "brief", "https://mdes.example.org");
-    expect(brief).toContain("上海联影医疗科技股份有限公司《2025 年年度报告（研发投入情况表）》（正文第 87 页）");
-    expect(brief).toContain("版本 2026.06.1");
-    expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.06.1");
+    expect(brief).toContain("上海联影医疗科技股份有限公司《2022—2025 年年度报告及招股说明书》");
+    expect(brief).toContain("版本 2026.12.1");
+    expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
   });
 
   it("生成完整结构化 Copy for AI Markdown（含口径变更章节、来源定位与全部禁止推断红线）", () => {
-    const mriMkt = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+    const mriMkt = ALL_FIXTURE_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
     const md = buildCopyForAiMarkdown(mriMkt, {}, "https://mdes.example.org");
 
     expect(md).toContain("# 中国医用磁共振成像设备市场规模与预测（含历史预测对照）");
@@ -239,12 +249,30 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       hsItems: [],
     };
 
-    // 默认最新版（r2）分配新版本号、修订中文文案与内容派生的真实 SHA-256 哈希
+    expect(LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r1");
+    expect(LATEST_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r3");
+
+    // 默认最新版（r3）分配新版本号、四序列公报体文案与内容派生的真实 SHA-256 哈希
     const latestStat = adaptTradeSnapshotToStatistics(sampleSnap)[0]!;
-    expect(latestStat.version).toBe("2026-10.20bd2985.r2");
-    expect(latestStat.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
-    expect(latestStat.sources[0]?.document_title).toBe("海关统计数据在线查询平台（发布版本 20bd2985）");
-    expect(latestStat.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
+    expect(latestStat.version).toBe("2026-10.20bd2985.r3");
+    expect(latestStat.output_form).toBe("chart");
+    expect(latestStat.provenance_tier).toBe("live_derived");
+    expect(latestStat.workbench_drill?.[0]?.href).toBe("/trade");
+    expect(latestStat.dataset.series.map((s) => s.key)).toEqual([
+      "total_usd_100m",
+      "export_usd_100m",
+      "import_usd_100m",
+      "balance_usd_100m",
+    ]);
+    expect(latestStat.related_statistic_ids).toEqual([
+      "STAT-TRD-MONTHLY-BRIEFING",
+      "STAT-TRD-PARTNER-CR3",
+      "STAT-TRD-MRI-HS8",
+      "STAT-GROWTH-MEDTECH-YOY",
+    ]);
+    expect(latestStat.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号）");
+    expect(latestStat.coverage.sample_scope).toBe("覆盖 164 项 8 位医疗器械海关税号");
     expect(latestStat.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
     expect(latestStat.content_hash).not.toBe(`trd-annual-${sampleSnap.releaseId}`);
 
@@ -255,25 +283,62 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     expect(computeStatisticContentHash(latestStat)).toBe(expectedNodeHash);
     expect(latestStat.content_hash).toBe(expectedNodeHash);
 
-    // 任意正文变更必须自动产生不同 content_hash（防止强 ETag 陈旧复用）
+    // 任意底层实采数据变更必须自动产生不同 content_hash（防止强 ETag 陈旧复用）
     const mutatedSnap: TradeOverviewPublished = {
       ...sampleSnap,
-      narrativeSummary: { ...sampleSnap.narrativeSummary, multiYearParagraph: "修订后的多年度走势说明" },
+      annualTrend: sampleSnap.annualTrend.map((row, idx) =>
+        idx === 0 ? { ...row, totalUsd: row.totalUsd + 1_000_000_000 } : row,
+      ),
     };
     const mutatedStat = adaptTradeSnapshotToStatistics(mutatedSnap)[0]!;
     expect(mutatedStat.content_hash).not.toBe(latestStat.content_hash);
 
-    // 历史修订 r1 逐字保留 main@41c327e 版本号、原始文案与原强 ETag（trd-annual-<releaseId>）
-    const legacyStat = adaptTradeSnapshotToStatistics(sampleSnap, "r1")[0]!;
-    expect(legacyStat.version).toBe("2026-10.20bd2985");
-    expect(legacyStat.content_hash).toBe(`trd-annual-${sampleSnap.releaseId}`);
-    expect(legacyStat.subtitle).toBe("中国海关 202601 字典 164 项 HS8 汇总 · 单位：亿美元");
-    expect(legacyStat.sources[0]?.document_title).toBe("海关统计数据在线查询平台（MDES 发布批次 20bd2985）");
-    expect(legacyStat.coverage.sample_scope).toBe("164/164 项适用 8 位 HS 税号");
+    // 历史修订 r1 逐字节还原 4010198a（2 序列、无 output_form/provenance_tier/workbench_drill、原强 ETag）
+    const legacyR1 = adaptTradeSnapshotToStatistics(sampleSnap, "r1")[0]!;
+    expect(legacyR1.version).toBe("2026-10.20bd2985");
+    expect(legacyR1.content_hash).toBe(`trd-annual-${sampleSnap.releaseId}`);
+    expect(legacyR1.title).toBe("中国医疗器械海关进出口年度总额与顺逆差走势");
+    expect(legacyR1.subtitle).toBe("中国海关 202601 字典 164 项 HS8 汇总 · 单位：亿美元");
+    expect(legacyR1.insight).toBe("测试多年度走势");
+    expect(legacyR1.dataset.series.map((s) => s.key)).toEqual(["export_usd_100m", "import_usd_100m"]);
+    expect(legacyR1.related_statistic_ids).toEqual(["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"]);
+    expect(legacyR1.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械海关进出口年度总额走势");
+    expect(legacyR1.sources[0]?.document_title).toBe("海关统计数据在线查询平台（MDES 发布批次 20bd2985）");
+    expect(legacyR1.coverage.sample_scope).toBe("164/164 项适用 8 位 HS 税号");
+    expect("output_form" in legacyR1).toBe(false);
+    expect("provenance_tier" in legacyR1).toBe(false);
+    expect("workbench_drill" in legacyR1).toBe(false);
 
-    // 版本格式化与解析契约
+    // 历史修订 r2 逐字节还原 4010198a（2 序列、原标题/副标题/来源/样本范围、无 output_form/provenance_tier/workbench_drill、独立 SHA-256）
+    const legacyR2 = adaptTradeSnapshotToStatistics(sampleSnap, "r2")[0]!;
+    expect(legacyR2.version).toBe("2026-10.20bd2985.r2");
+    expect(legacyR2.title).toBe("中国医疗器械海关进出口年度总额与顺逆差走势");
+    expect(legacyR2.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
+    expect(legacyR2.insight).toBe("测试多年度走势");
+    expect(legacyR2.summary_kpi.period).toBe("2026-10");
+    expect(legacyR2.summary_kpi.headline_value).toBe("892.59");
+    expect(legacyR2.dataset.series.map((s) => s.key)).toEqual(["export_usd_100m", "import_usd_100m"]);
+    expect(legacyR2.related_statistic_ids).toEqual(["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"]);
+    expect(legacyR2.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械海关进出口年度总额走势");
+    expect(legacyR2.sources[0]?.document_title).toBe("海关统计数据在线查询平台（发布版本 20bd2985）");
+    expect(legacyR2.sources[0]?.page_or_section).toBe("覆盖期间 2026-10");
+    expect(legacyR2.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
+    expect("output_form" in legacyR2).toBe(false);
+    expect("provenance_tier" in legacyR2).toBe(false);
+    expect("workbench_drill" in legacyR2).toBe(false);
+    expect(legacyR2.content_hash).toBe(computeStatisticContentHash(legacyR2));
+    expect(legacyR2.content_hash).not.toBe(latestStat.content_hash);
+    expect(legacyR2.content_hash).not.toBe(legacyR1.content_hash);
+
+    // resolveTradePublishedAt 与 resolveTradeR2PublishedAt 导出兼容
+    expect(resolveTradePublishedAt(sampleSnap)).toBe("2026-10-01T00:00:00Z");
+    expect(resolveTradeR2PublishedAt(sampleSnap)).toBe(resolveTradePublishedAt(sampleSnap));
+
+    // 版本格式化与解析契约（r1 无后缀 / r2 / r3）
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r1")).toBe("2026-10.20bd2985");
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r2")).toBe("2026-10.20bd2985.r2");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r3")).toBe("2026-10.20bd2985.r3");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId)).toBe("2026-10.20bd2985.r3");
     expect(parseTradeStatisticVersion("2026-10.20bd2985")).toEqual({
       period: "2026-10",
       releaseToken: "20bd2985",
@@ -284,7 +349,13 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       releaseToken: "20bd2985",
       revision: "r2",
     });
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r3")).toEqual({
+      period: "2026-10",
+      releaseToken: "20bd2985",
+      revision: "r3",
+    });
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r1")).toBeNull();
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r4")).toBeNull();
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r99")).toBeNull();
   });
 

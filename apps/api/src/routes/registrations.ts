@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import {
   computeReviewStageStats,
   errorBody,
+  extractProductImageFromDocs,
   normalizeRegNo,
   REG_CHANNEL_TYPES,
   REG_REVIEW_STAGES,
@@ -239,14 +240,15 @@ export function registrationRoutes(app: Hono<AppEnv>) {
     if (rawQ) {
       const normReg = normalizeRegNo(rawQ);
       const exactRegNo = normReg.ok ? normReg.normalized : rawQ;
+      const upperRawQ = rawQ.toUpperCase();
       const ftsExpr = buildRegFtsMatchExpression(rawQ);
 
       const cteParts = [
         `SELECT id AS entry_id, 0 AS exact_rank, 0.0 AS bm25_score
          FROM reg_special_review
-         WHERE reg_no = ? OR acceptance_or_batch_no = ?`,
+         WHERE reg_no = ? OR acceptance_or_batch_no IN (?, ?)`,
       ];
-      const cteBindings: unknown[] = [exactRegNo, rawQ];
+      const cteBindings: unknown[] = [exactRegNo, rawQ, upperRawQ];
 
       if (ftsExpr) {
         cteParts.push(
@@ -254,7 +256,7 @@ export function registrationRoutes(app: Hono<AppEnv>) {
                   bm25(reg_search_fts, 0.0, 0.0, 0.0, 10.0, 15.0, 6.0, 4.0, 2.0, 5.0) AS bm25_score
            FROM reg_search_fts
            WHERE reg_search_fts MATCH ?
-             AND entry_kind IN ('innovation', 'priority')`,
+             AND entry_kind IN ('innovation', 'priority', 'regular')`,
         );
         cteBindings.push(ftsExpr);
       }
@@ -404,11 +406,13 @@ export function registrationRoutes(app: Hono<AppEnv>) {
           })
         : null;
 
+    const mappedPrimaryDoc = mapSourceDocRow(primaryDocRow);
     const body: RegSpecialReviewDetail = {
       item: mapSpecialReviewRow(row),
-      primary_doc: mapSourceDocRow(primaryDocRow),
+      primary_doc: mappedPrimaryDoc,
       review_report_doc: reviewReportDoc,
       linked_udi: (udiRes.results as unknown as RegUdiRow[]).map(mapUdiItemRow),
+      product_image: extractProductImageFromDocs(row.id, mappedPrimaryDoc, reviewReportDoc),
     };
     return c.json(body);
   });

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { unzipSync, strFromU8 } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { V2_SEED_STATISTICS, type Statistic } from "@mdes/shared";
+import { V2_RETIRED_STATISTIC_SNAPSHOTS, V2_SEED_STATISTICS, type Statistic } from "@mdes/shared";
 import { StatisticFigure } from "../src/components/layout/statista-figure";
 import Chart from "../src/lib/charts/chart";
 import { echarts, type ChartOption } from "../src/lib/charts/echarts";
@@ -14,8 +14,9 @@ import { buildXlsxBlob } from "../src/lib/charts/exporters/export-xlsx";
 import { PUBLICATION_LIGHT_THEME } from "../src/lib/charts/publication-theme";
 import { buildShareCompositionSlices, buildStatisticChartOption } from "../src/lib/charts/templates";
 
-const MRI_FORECAST_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
-const DENSITY_DENOM_STAT = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-REG-DENSITY-PER100")!;
+const ALL_FIXTURE_STATS = [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS];
+const MRI_FORECAST_STAT = ALL_FIXTURE_STATS.find((s) => s.statistic_id === "STAT-MKT-MRI-PROCUREMENT")!;
+const DENSITY_DENOM_STAT = ALL_FIXTURE_STATS.find((s) => s.statistic_id === "STAT-REG-DENSITY-PER100")!;
 
 /**
  * 在无 jsdom 的 Node Vitest 环境中提供精简 DOM 容器桩，供 React 19 createRoot 验证 Chart 三阶段生命周期
@@ -320,7 +321,7 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
     expect(growthJson).not.toContain(PUBLICATION_LIGHT_THEME.brandRed);
 
     // 3) share_composition 超过 6 个分类时将尾部合并为「其他」
-    const shareBase = V2_SEED_STATISTICS.find((s) => s.template_type === "share_composition")!;
+    const shareBase = ALL_FIXTURE_STATS.find((s) => s.template_type === "share_composition")!;
     const eightCatStat: Statistic = {
       ...shareBase,
       dataset: {
@@ -406,7 +407,7 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
   });
 
   it("buildPptxBlob 生成合法 16:9 ZIP/PPTX 二进制且内嵌原生可编辑 OOXML 图表 ppt/charts/chart1.xml", async () => {
-    const stat = V2_SEED_STATISTICS[1]!;
+    const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-TRD-MRI-HS8")!;
     const blob = await buildPptxBlob(stat, { chartType: "stacked_bar_100" });
     const bytes = new Uint8Array(await blob.arrayBuffer());
 

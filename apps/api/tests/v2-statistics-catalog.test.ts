@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  computeSourceDocSha256,
   formatStatisticCitation,
   V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_SEED_STATISTICS,
@@ -85,14 +86,24 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const res = await h.request("/api/statistics/STAT-ENT-UIH-RD-RATIO");
     expect(res.status).toBe(200);
     const etag = res.headers.get("etag");
-    expect(etag).toBe('"sha256-uih-rd-2026061"');
+    expect(etag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
 
     const body = (await res.json()) as StatisticDetailResponse;
-    expect(body.latest_version).toBe("2026.06.1");
+    expect(body.latest_version).toBe("2026.12.1");
     expect(body.is_historical_version).toBe(false);
     expect(body.statistic.summary_kpi.headline_value).toBe("18.99");
-    expect(body.statistic.summary_kpi.period).toBe("2025");
+    expect(body.statistic.summary_kpi.period).toBe("2025 年");
+
+    // GET /api/statistics 列表接口同步附带轻量 versions 清单（供目录页直切历史版本，零 N+1 请求）
+    const listRes = await h.request("/api/statistics?limit=50");
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as StatisticListPage;
+    const uihListItem = listBody.items.find((it) => it.statistic_id === "STAT-ENT-UIH-RD-RATIO");
+    expect(uihListItem?.versions?.length).toBeGreaterThanOrEqual(2);
+    expect(uihListItem?.versions?.[0]?.version).toBe("2026.12.1");
+    const idx2022 = body.statistic.dataset.periods.indexOf("2022");
+    expect(body.statistic.dataset.series[0]?.values[idx2022]).toBe(15.87);
     const idx2025 = body.statistic.dataset.periods.indexOf("2025");
     expect(body.statistic.dataset.series[0]?.values[idx2025]).toBe(18.99);
     expect(body.related.length).toBeGreaterThan(0);
@@ -187,11 +198,11 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(pinnedDetail.is_historical_version).toBe(true);
     expect(pinnedDetail.statistic.summary_kpi.headline_value).toBe("18.99");
 
-    // 版本列表按发布时间倒序包含 2026.09.1、2026.06.1、2025.06.1
+    // 版本列表按发布时间倒序包含 2026.12.1、2026.09.1、2026.06.1、2025.06.1
     const verListRes = await h.request("/api/statistics/STAT-ENT-UIH-RD-RATIO/versions");
     expect(verListRes.status).toBe(200);
     const verList = (await verListRes.json()) as StatisticVersionsResponse;
-    expect(verList.items.map((v) => v.version)).toEqual(["2026.09.1", "2026.06.1", "2025.06.1"]);
+    expect(verList.items.map((v) => v.version)).toEqual(["2026.12.1", "2026.09.1", "2026.06.1", "2025.06.1"]);
 
     // 请求不存在的历史版本返回结构化 404
     const missRes = await h.request("/api/statistics/STAT-ENT-UIH-RD-RATIO?v=9999");
@@ -343,14 +354,16 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(statsPage.items.some((i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL")).toBe(true);
 
     const release2 = snap2.releaseId;
-    const expectedLatestTradeVer = `2024-12.${release2.slice(0, 8)}.r2`;
+    const expectedLatestTradeVer = `2024-12.${release2.slice(0, 8)}.r3`;
+    const expectedLatestR2TradeVer = `2024-12.${release2.slice(0, 8)}.r2`;
     const expectedLegacyLatestTradeVer = `2024-12.${release2.slice(0, 8)}`;
+    const expectedHistR3TradeVer = `2024-12.${release1.slice(0, 8)}.r3`;
     const expectedHistR2TradeVer = `2024-12.${release1.slice(0, 8)}.r2`;
     const expectedHistR1TradeVer = `2024-12.${release1.slice(0, 8)}`;
     const legacyLatestEtag = `"trd-annual-${release2}"`;
     const legacyHistEtag = `"trd-annual-${release1}"`;
 
-    // 默认最新 URL 返回 r2 修订版、修订后中文正文与全新内容派生强 ETag
+    // 默认最新 URL 返回 r3 四序列公报版、修订后中文正文与全新内容派生强 ETag
     const trdLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
     expect(trdLatestRes.status).toBe(200);
     const latestTradeEtag = trdLatestRes.headers.get("etag");
@@ -360,10 +373,29 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdLatest.statistic.version).toBe(expectedLatestTradeVer);
     expect(trdLatest.latest_version).toBe(expectedLatestTradeVer);
     expect(trdLatest.is_historical_version).toBe(false);
-    expect(trdLatest.statistic.subtitle).toContain("8 位海关税号");
-    expect(trdLatest.statistic.sources[0]?.document_title).toContain("发布版本");
-    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位海关税号");
-    expect(trdLatest.statistic.summary_kpi.headline_value).toBe((snap2.totals.totalUsd / 1e8).toFixed(2));
+    expect(trdLatest.statistic.dataset.series).toHaveLength(4);
+    expect(trdLatest.statistic.subtitle).toContain("8 位医疗器械海关税号");
+    expect(trdLatest.statistic.sources[0]?.document_title).toContain("8 位医疗器械海关税号");
+    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位医疗器械海关税号");
+    const fullYears = snap2.annualTrend.filter((p) => !p.isPartial);
+    const latestFullYear = fullYears[fullYears.length - 1] ?? snap2.annualTrend[snap2.annualTrend.length - 1]!;
+    expect(trdLatest.statistic.summary_kpi.headline_value).toBe((latestFullYear.totalUsd / 1e8).toFixed(2));
+
+    // 同一 release2 的 r2 历史版仍可精确回放（双序列中文修订版，独立 ETag）
+    const trdLatestR2Res = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedLatestR2TradeVer)}`,
+    );
+    expect(trdLatestR2Res.status).toBe(200);
+    const trdLatestR2Etag = trdLatestR2Res.headers.get("etag");
+    expect(trdLatestR2Etag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
+    expect(trdLatestR2Etag).not.toBe(latestTradeEtag);
+    expect(trdLatestR2Etag).not.toBe(legacyLatestEtag);
+    const trdLatestR2 = (await trdLatestR2Res.json()) as StatisticDetailResponse;
+    expect(trdLatestR2.statistic.version).toBe(expectedLatestR2TradeVer);
+    expect(trdLatestR2.latest_version).toBe(expectedLatestTradeVer);
+    expect(trdLatestR2.is_historical_version).toBe(true);
+    expect(trdLatestR2.statistic.dataset.series).toHaveLength(2);
+    expect(trdLatestR2.statistic.subtitle).toContain("8 位海关税号汇总");
 
     // P1-2 核心回归：持有旧版强 ETag（trd-annual-<release2>）访问最新 URL 必须返回 200（绝不误返陈旧 304）
     const staleCacheLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
@@ -372,7 +404,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(staleCacheLatestRes.status).toBe(200);
     expect(staleCacheLatestRes.headers.get("etag")).toBe(latestTradeEtag);
 
-    // 持有最新 r2 强 ETag 访问最新 URL 正常命中 304
+    // 持有最新 r3 强 ETag 访问最新 URL 正常命中 304
     const freshCacheLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL", {
       headers: { "If-None-Match": latestTradeEtag! },
     });
@@ -400,7 +432,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     );
     expect(trdLegacyNotMod.status).toBe(304);
 
-    // 旧发布批次 release1 的历史 r1 与 r2 版本均可按 ?v= 精确锁版取回且各自独立 ETag
+    // 旧发布批次 release1 的历史 r1、r2、r3 版本均可按 ?v= 精确锁版取回且各自独立 ETag
     const trdHistRes = await h.request(
       `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistR1TradeVer)}`,
     );
@@ -427,24 +459,47 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdHistR2.statistic.version).toBe(expectedHistR2TradeVer);
     expect(trdHistR2.is_historical_version).toBe(true);
 
-    // /versions 列表包含新版与历史修订版本，且每条 content_hash 与对应 ETag 一致
+    const trdHistR3Res = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistR3TradeVer)}`,
+    );
+    expect(trdHistR3Res.status).toBe(200);
+    const trdHistR3 = (await trdHistR3Res.json()) as StatisticDetailResponse;
+    expect(trdHistR3.statistic.version).toBe(expectedHistR3TradeVer);
+    expect(trdHistR3.is_historical_version).toBe(true);
+    expect(trdHistR3.statistic.dataset.series).toHaveLength(4);
+
+    // /versions 列表包含 r3 / r2 / r1 全部修订版本，且每条 content_hash 与对应 ETag 一致
     const trdVersRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     expect(trdVersRes.status).toBe(200);
     const trdVers = (await trdVersRes.json()) as StatisticVersionsResponse;
     expect(trdVers.latest_version).toBe(expectedLatestTradeVer);
     expect(trdVers.items[0]?.version).toBe(expectedLatestTradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedLatestR2TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedLegacyLatestTradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR3TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR2TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR1TradeVer);
     expect(trdVers.items.find((v) => v.version === expectedLatestTradeVer)?.content_hash).toBe(
       trdLatest.statistic.content_hash,
     );
+    expect(trdVers.items.find((v) => v.version === expectedLatestR2TradeVer)?.content_hash).toBe(
+      trdLatestR2.statistic.content_hash,
+    );
     expect(trdVers.items.find((v) => v.version === expectedLegacyLatestTradeVer)?.content_hash).toBe(
       `trd-annual-${release2}`,
+    );
+    expect(trdVers.items.find((v) => v.version === expectedHistR3TradeVer)?.content_hash).toBe(
+      trdHistR3.statistic.content_hash,
     );
     expect(trdVers.items.find((v) => v.version === expectedHistR2TradeVer)?.content_hash).toBe(
       trdHistR2.statistic.content_hash,
     );
+
+    // 非 MRI 单税号（90181100）入库绝不覆盖 STAT-TRD-MRI-HS8 静态种子基线
+    const mriBaselineRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8");
+    expect(mriBaselineRes.status).toBe(200);
+    const mriBaseline = (await mriBaselineRes.json()) as StatisticDetailResponse;
+    expect(mriBaseline.statistic.version).toBe("2026.12.1");
 
     const trdMissRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2024-12.deadbeef");
     expect(trdMissRes.status).toBe(404);
@@ -494,11 +549,11 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       const upgradedLatestRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
       expect(upgradedLatestRes.status).toBe(200);
       const upgradedLatest = (await upgradedLatestRes.json()) as StatisticDetailResponse;
-      expect(upgradedLatest.statistic.version).toBe("2026.10.2");
-      expect(upgradedLatest.latest_version).toBe("2026.10.2");
+      expect(upgradedLatest.statistic.version).toBe("2026.12.1");
+      expect(upgradedLatest.latest_version).toBe("2026.12.1");
       expect(upgradedLatest.is_historical_version).toBe(false);
       expect(upgradedLatest.statistic.sources[0]?.document_title).toBe(
-        "中国海关统计数据在线查询平台（2024 年度对账参照）",
+        "中国海关统计数据在线查询平台（税号 90181310 / 90181390）",
       );
 
       // 持有旧版强 ETag 访问最新版 URL 必须返回 200 而非陈旧 304
@@ -524,18 +579,18 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       const freshParsedHist = (await freshHistRes.json()) as StatisticDetailResponse;
       expect(parsedHist.statistic).toEqual(freshParsedHist.statistic);
       expect(parsedHist.is_historical_version).toBe(true);
-      expect(parsedHist.latest_version).toBe("2026.10.2");
+      expect(parsedHist.latest_version).toBe("2026.12.1");
       expect(parsedHist.statistic.sources[0]?.document_title).toBe(
         "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
       );
 
-      // 核验全部 5 条修订统计在旧库升级后均保持最新修订版 + 历史原版双版本共存且与全新库快照逐字节一致
+      // 核验全部 5 条修订统计在旧库升级后均保持最新修订版 + 历史原版共存且与全新库快照逐字节一致
       for (const [sid, oldVer, newVer] of [
-        ["STAT-TRD-MRI-HS8", "2026.10.1", "2026.10.2"],
+        ["STAT-TRD-MRI-HS8", "2026.10.1", "2026.12.1"],
         ["STAT-REG-PROVINCE-STOCK", "2026.09.1", "2026.09.2"],
         ["STAT-MKT-MRI-PROCUREMENT", "2026.10.1", "2026.10.2"],
-        ["STAT-TRD-PARTNER-CR3", "2026.10.1", "2026.10.2"],
-        ["STAT-GROWTH-MEDTECH-YOY", "2026.09.1", "2026.09.2"],
+        ["STAT-TRD-PARTNER-CR3", "2026.10.1", "2026.12.1"],
+        ["STAT-GROWTH-MEDTECH-YOY", "2026.09.1", "2026.12.1"],
       ] as const) {
         const [legLatest, legHistRaw, frHistRaw] = await Promise.all([
           legacyHarness.request(`/api/statistics/${sid}`),
@@ -548,17 +603,17 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
         expect(await legHistRaw.text()).toBe(await frHistRaw.text());
       }
 
-      // 版本列表包含新旧两版
+      // 版本列表包含新旧三版（2026.12.1、2026.10.2、2026.10.1）
       const verRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8/versions");
       const verBody = (await verRes.json()) as StatisticVersionsResponse;
-      expect(verBody.items.map((v) => v.version)).toEqual(["2026.10.2", "2026.10.1"]);
+      expect(verBody.items.map((v) => v.version)).toEqual(["2026.12.1", "2026.10.2", "2026.10.1"]);
 
       // 管理员通过 /api/statistics/publish 发布更高版本后，重复执行离线 seedV2Statements() 绝不回退最新版本
       const futureStat: Statistic = {
         ...upgradedLatest.statistic,
-        version: "2026.12.1",
+        version: "2027.01.1",
         content_hash: "",
-        published_at: "2026-12-15T08:00:00Z",
+        published_at: "2027-01-15T08:00:00Z",
       };
       const pubRes = await legacyHarness.post("/api/statistics/publish", futureStat);
       expect(pubRes.status).toBe(200);
@@ -566,8 +621,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       await legacyHarness.sql(seedV2Statements());
       const afterReseedRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
       const afterReseed = (await afterReseedRes.json()) as StatisticDetailResponse;
-      expect(afterReseed.statistic.version).toBe("2026.12.1");
-      expect(afterReseed.latest_version).toBe("2026.12.1");
+      expect(afterReseed.statistic.version).toBe("2027.01.1");
+      expect(afterReseed.latest_version).toBe("2027.01.1");
     } finally {
       await legacyHarness.dispose();
     }
@@ -597,6 +652,51 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const bodyAlias = (await resAlias.json()) as GlobalSearchResult;
     expect(bodyAlias.v2_hits?.[0]?.code).toBe("YY 9706.233-2021");
     expect(bodyAlias.v2_hits?.[0]?.alias_note).toContain("YY 9706.233-2021");
+  });
+
+  it("GET /api/search 的 v2_hits 在精确与 FTS5 两条路径均透传 subkind 并动态生成规范 tab= 链接（覆盖陈旧 search_fts.href）", async () => {
+    // 1. 精确命中路径：注册证（innov / reg）、优先审批（priority）与审查指导原则（guideline）均透传 subkind 与规范 tab=
+    const innovRes = await h.request(`/api/search?q=${encodeURIComponent("国械注准20223061141")}`);
+    expect(innovRes.status).toBe(200);
+    const innovBody = (await innovRes.json()) as GlobalSearchResult;
+    expect(innovBody.v2_hits?.find((hit) => hit.id === "reg-cert-20223061141")).toMatchObject({
+      group: "registration",
+      subkind: "innov",
+      href: "/regulation/registrations?tab=innovation&q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620223061141",
+    });
+
+    const certRes = await h.request(`/api/search?q=${encodeURIComponent("国械注准20213060700")}`);
+    expect(certRes.status).toBe(200);
+    const certBody = (await certRes.json()) as GlobalSearchResult;
+    expect(certBody.v2_hits?.find((hit) => hit.id === "reg-cert-20213060700")).toMatchObject({
+      group: "registration",
+      subkind: "reg",
+      href: "/regulation/registrations?tab=cert&q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620213060700",
+    });
+
+    const priorityRes = await h.request(`/api/search?q=${encodeURIComponent("优先审批公示2024-09号")}`);
+    expect(priorityRes.status).toBe(200);
+    const priorityBody = (await priorityRes.json()) as GlobalSearchResult;
+    expect(priorityBody.v2_hits?.find((hit) => hit.id === "reg-priority-2024-01")).toMatchObject({
+      group: "registration",
+      subkind: "priority",
+      href: "/regulation/registrations?tab=priority&q=%E4%BC%98%E5%85%88%E5%AE%A1%E6%89%B9%E5%85%AC%E7%A4%BA2024-09%E5%8F%B7",
+    });
+
+    // 2. 模拟已种旧库中 search_fts.href 存量陈旧（缺 tab=），验证 FTS5 路径动态由 catalog_record 重算规范链接并透传 subkind
+    await h.sql([
+      `UPDATE search_fts SET href = '/regulation/registrations?q=stale-legacy' WHERE entry_id = 'reg-gd-mri-2024'`,
+    ]);
+    const ftsGuidelineRes = await h.request(`/api/search?q=${encodeURIComponent("注册审查指导原则")}`);
+    expect(ftsGuidelineRes.status).toBe(200);
+    const ftsGuidelineBody = (await ftsGuidelineRes.json()) as GlobalSearchResult;
+    const gdHit = ftsGuidelineBody.v2_hits?.find((hit) => hit.id === "reg-gd-mri-2024");
+    expect(gdHit).toBeDefined();
+    expect(gdHit).toMatchObject({
+      group: "registration",
+      subkind: "guideline",
+      href: "/regulation/registrations?tab=guideline&q=%E5%9B%BD%E5%AE%B6%E8%8D%AF%E7%9B%91%E5%B1%80%E9%80%9A%E5%91%8A2024%E5%B9%B4%E7%AC%AC18%E5%8F%B7",
+    });
   });
 
   it("P2-4 超过 20 个贸易发布批次时 /api/statistics/STAT-TRD-OVERALL-ANNUAL/versions 完整分页返回全部 25 批次版本（无 LIMIT 20 截断）", async () => {
@@ -668,6 +768,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     });
 
     const totalReleases = 25;
+    const expectedR3VersionsNewestFirst: string[] = [];
     const expectedR2VersionsNewestFirst: string[] = [];
     const expectedR1VersionsNewestFirst: string[] = [];
     const inserts: string[] = [];
@@ -697,6 +798,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
         );
       }
 
+      expectedR3VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}.r3`);
       expectedR2VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}.r2`);
       expectedR1VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}`);
       prevId = releaseId;
@@ -707,17 +809,20 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const res = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     expect(res.status).toBe(200);
     const body = (await res.json()) as StatisticVersionsResponse;
-    expect(body.items).toHaveLength(totalReleases * 2);
+    expect(body.items).toHaveLength(totalReleases * 3);
 
     const returnedVersions = body.items.map((v) => v.version);
+    for (const v of expectedR3VersionsNewestFirst) {
+      expect(returnedVersions).toContain(v);
+    }
     for (const v of expectedR2VersionsNewestFirst) {
       expect(returnedVersions).toContain(v);
     }
     for (const v of expectedR1VersionsNewestFirst) {
       expect(returnedVersions).toContain(v);
     }
-    // 首尾顺序确定：第 25 批位于最前，第 1 批（最早期发布）完整保留在末尾
-    expect(returnedVersions[0]).toBe(expectedR2VersionsNewestFirst[0]);
+    // 首尾顺序确定：第 25 批 r3 位于最前，第 1 批（最早期发布）r1 完整保留在末尾
+    expect(returnedVersions[0]).toBe(expectedR3VersionsNewestFirst[0]);
     expect(returnedVersions[returnedVersions.length - 1]).toBe(
       expectedR1VersionsNewestFirst[expectedR1VersionsNewestFirst.length - 1],
     );
@@ -800,29 +905,36 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (${sqlLit(DICT_VERSION)}, '2024-12', 1, ${sqlLit(releaseId)}, '["2024","2024-12"]', ${sqlLit(payloadJson)}, ${sqlLit(realPublishedAt)})`,
     ]);
 
+    const r3Version = `2024-12.${releaseId.slice(0, 8)}.r3`;
     const r2Version = `2024-12.${releaseId.slice(0, 8)}.r2`;
     const r1Version = `2024-12.${releaseId.slice(0, 8)}`;
 
-    // 1. 列表接口返回真实 published_at
+    // 1. 列表接口返回真实 published_at 与 r3 最新版
     const listRes = await h.request("/api/statistics?topic=trade");
     expect(listRes.status).toBe(200);
     const listItem = ((await listRes.json()) as StatisticListPage).items.find(
       (i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL",
     )!;
+    expect(listItem.version).toBe(r3Version);
     expect(listItem.published_at).toBe(realPublishedAt);
 
-    // 2. 最新详情与显式 ?v=<r2> 详情均返回真实 published_at、一致 content_hash/ETag 与准确 GB/T 7714 引文
+    // 2. 最新详情与显式 ?v=<r3> 详情均返回真实 published_at、一致 content_hash/ETag 与准确 GB/T 7714 引文
     const latestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
+    const pinnedR3Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r3Version)}`);
     const pinnedR2Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r2Version)}`);
     expect(latestRes.status).toBe(200);
+    expect(pinnedR3Res.status).toBe(200);
     expect(pinnedR2Res.status).toBe(200);
-    expect(pinnedR2Res.headers.get("etag")).toBe(latestRes.headers.get("etag"));
+    expect(pinnedR3Res.headers.get("etag")).toBe(latestRes.headers.get("etag"));
+    expect(pinnedR2Res.headers.get("etag")).not.toBe(latestRes.headers.get("etag"));
 
     const latestDetail = (await latestRes.json()) as StatisticDetailResponse;
+    const pinnedR3Detail = (await pinnedR3Res.json()) as StatisticDetailResponse;
     const pinnedR2Detail = (await pinnedR2Res.json()) as StatisticDetailResponse;
     expect(latestDetail.statistic.published_at).toBe(realPublishedAt);
+    expect(pinnedR3Detail.statistic.published_at).toBe(realPublishedAt);
     expect(pinnedR2Detail.statistic.published_at).toBe(realPublishedAt);
-    expect(latestDetail.statistic.content_hash).toBe(pinnedR2Detail.statistic.content_hash);
+    expect(latestDetail.statistic.content_hash).toBe(pinnedR3Detail.statistic.content_hash);
     expect(listItem.content_hash).toBe(latestDetail.statistic.content_hash);
 
     const gbtCitation = formatStatisticCitation(
@@ -835,13 +947,16 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(gbtCitation).not.toContain("2024-11-29");
     expect(gbtCitation).not.toContain("2026-11-29");
 
-    // 3. /versions 列表中 r2 条目的 published_at 与 content_hash 完全一致
+    // 3. /versions 列表中 r3 / r2 / r1 条目的 published_at 与 content_hash 完全一致
     const versRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     const vers = (await versRes.json()) as StatisticVersionsResponse;
+    const v3Entry = vers.items.find((v) => v.version === r3Version)!;
     const v2Entry = vers.items.find((v) => v.version === r2Version)!;
     const v1Entry = vers.items.find((v) => v.version === r1Version)!;
+    expect(v3Entry.published_at).toBe(realPublishedAt);
+    expect(v3Entry.content_hash).toBe(latestDetail.statistic.content_hash);
     expect(v2Entry.published_at).toBe(realPublishedAt);
-    expect(v2Entry.content_hash).toBe(latestDetail.statistic.content_hash);
+    expect(v2Entry.content_hash).toBe(pinnedR2Detail.statistic.content_hash);
     expect(v1Entry.published_at).toBe("2024-11-27T00:00:00Z");
     expect(v1Entry.content_hash).toBe(`trd-annual-${releaseId}`);
 
@@ -863,12 +978,12 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
         (s) => s.statistic_id === "STAT-TRD-MRI-HS8" && s.version === "2026.10.1",
       )!;
 
-      // 管理端为 Statistic A 发布了更新版本 2026.09.1，替换了标题并加入专属检索词「量子光谱特别修订」
+      // 管理端为 Statistic A 发布了更新版本 2027.01.1，替换了标题并加入专属检索词「量子光谱特别修订」
       const adminStatA: Statistic = {
         ...statASeed,
-        version: "2026.09.1",
-        content_hash: "sha256-admin-uih-quantum-2026091",
-        published_at: "2026-09-30T08:00:00Z",
+        version: "2027.01.1",
+        content_hash: "sha256-admin-uih-quantum-2027011",
+        published_at: "2027-01-30T08:00:00Z",
         title: "联影医疗研发强度（量子光谱特别修订版）",
         subtitle: "2021–2026Q3 管理端最新审定口径 · 单位：%",
         insight: "2026Q3 联影医疗量子光谱特别修订研发强度达 19.88%。",
@@ -906,10 +1021,10 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       }
       await legacyHarness.sql(seedSql);
 
-      // 触发 ensureV2SeededOnce 增量补种（检测到 STAT-TRD-MRI-HS8 缺 2026.10.2）
+      // 触发 ensureV2SeededOnce 增量补种（检测到 STAT-TRD-MRI-HS8 缺 2026.12.1）
       const statBRes = await legacyHarness.request("/api/statistics/STAT-TRD-MRI-HS8");
       expect(statBRes.status).toBe(200);
-      expect(((await statBRes.json()) as StatisticDetailResponse).statistic.version).toBe("2026.10.2");
+      expect(((await statBRes.json()) as StatisticDetailResponse).statistic.version).toBe("2026.12.1");
 
       // 搜索管理端新关键词必须仍命中 Statistic A 且返回管理端新标题
       const searchNewRes = await legacyHarness.request(
@@ -945,28 +1060,28 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     }
   }, 45_000);
 
-  it("P2-7 管理端已预发布同版本 2026.10.2 时，seedV2PortalData 与离线 seedV2Statements 均保持 statistic_def / statistic_version / search_fts 完全一致", async () => {
+  it("P2-7 管理端已预发布同版本 2026.12.1 时，seedV2PortalData 与离线 seedV2Statements 均保持 statistic_def / statistic_version / search_fts 完全一致", async () => {
     const collisionHarness = await startHarness();
     try {
       const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
       const mriSeed = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-TRD-MRI-HS8")!;
-      expect(mriSeed.version).toBe("2026.10.2");
+      expect(mriSeed.version).toBe("2026.12.1");
 
-      // 管理端早于种子日期预发布了同版本号 2026.10.2，带自定义标题与自定义哈希
+      // 管理端早于种子日期预发布了同版本号 2026.12.1，带自定义标题与自定义哈希
       const adminSameVerStat: Statistic = {
         ...mriSeed,
-        version: "2026.10.2",
-        content_hash: "sha256-admin-mri-collision-2026102",
-        published_at: "2026-11-10T08:00:00Z", // 故意早于种子 2026-11-29T08:00:00Z，验证不能仅靠时间戳守卫！
+        version: "2026.12.1",
+        content_hash: "sha256-admin-mri-collision-2026121",
+        published_at: "2026-11-10T08:00:00Z", // 故意早于种子 2026-12-09T08:00:00Z，验证不能仅靠时间戳守卫！
         title: "管理端预发布磁共振整机与零件定制口径",
-        subtitle: "管理端自定义同版本 2026.10.2 快照 · 单位：百万美元",
+        subtitle: "管理端自定义同版本 2026.12.1 快照 · 单位：百万美元",
       };
       const adminAliases = buildFtsAliasesText(
         [adminSameVerStat.slug],
         [adminSameVerStat.title, adminSameVerStat.subtitle, adminSameVerStat.insight],
       );
 
-      // 只预写 STAT-TRD-MRI-HS8 的同版本 2026.10.2（其余种子缺失，迫使 ensureV2SeededOnce 运行完整 seedV2PortalData）
+      // 只预写 STAT-TRD-MRI-HS8 的同版本 2026.12.1（其余种子缺失，迫使 ensureV2SeededOnce 运行完整 seedV2PortalData）
       await collisionHarness.sql([
         `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${sqlLit(adminSameVerStat.statistic_id)}, ${sqlLit(adminSameVerStat.slug)}, ${sqlLit(adminSameVerStat.title)}, ${sqlLit(adminSameVerStat.subtitle)}, ${sqlLit(adminSameVerStat.insight)}, ${sqlLit(adminSameVerStat.template_type)}, ${sqlLit(JSON.stringify(adminSameVerStat.topic_tags))}, ${sqlLit(JSON.stringify(adminSameVerStat.indicator_refs.v3_seqs))}, ${sqlLit(JSON.stringify(adminSameVerStat.entity_refs))}, ${sqlLit(JSON.stringify(adminSameVerStat.summary_kpi))}, ${sqlLit(adminSameVerStat.sources.map((x) => x.organization).join("、"))}, 0, 0, ${sqlLit(adminSameVerStat.version)}, ${sqlLit(adminSameVerStat.content_hash)}, ${sqlLit(adminSameVerStat.published_at)}, ${sqlLit(adminSameVerStat.published_at)})`,
         `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (${sqlLit(adminSameVerStat.statistic_id)}, ${sqlLit(adminSameVerStat.version)}, ${sqlLit(adminSameVerStat.content_hash)}, ${sqlLit(adminSameVerStat.published_at)}, ${sqlLit(JSON.stringify(adminSameVerStat))})`,
@@ -980,7 +1095,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
           (i) => i.statistic_id === "STAT-TRD-MRI-HS8",
         )!;
         expect(listItem, `${stage}: list item`).toBeDefined();
-        expect(listItem.version, `${stage}: list version`).toBe("2026.10.2");
+        expect(listItem.version, `${stage}: list version`).toBe("2026.12.1");
         expect(listItem.title, `${stage}: list title`).toBe(adminSameVerStat.title);
         expect(listItem.content_hash, `${stage}: list hash`).toBe(adminSameVerStat.content_hash);
 
@@ -1013,4 +1128,551 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       await collisionHarness.dispose();
     }
   }, 45_000);
+
+  it("DIKW 信息层多形态筛选（form/cluster）、已退库原型排除、?v= 只读兼容与深度报告反向溯源（cited_by_reports）", async () => {
+    const listRes = await h.request("/api/statistics");
+    expect(listRes.status).toBe(200);
+    const listPage = (await listRes.json()) as StatisticListPage;
+    const ids = new Set(listPage.items.map((i) => i.statistic_id));
+    expect(ids.has("STAT-REG-CLASS3-TREND")).toBe(false);
+    expect(ids.has("STAT-MKT-MRI-PROCUREMENT")).toBe(false);
+    expect(ids.has("STAT-ENT-BENCHMARK-POOL")).toBe(true);
+    expect(ids.has("STAT-REG-CHANNELS-MATRIX")).toBe(true);
+    expect(ids.has("STAT-PRD-5T-MRI-SPEC")).toBe(true);
+
+    const poolRes = await h.request("/api/statistics?form=enterprise_pool");
+    expect(poolRes.status).toBe(200);
+    const poolPage = (await poolRes.json()) as StatisticListPage;
+    expect(poolPage.items.map((i) => i.statistic_id)).toEqual(["STAT-ENT-BENCHMARK-POOL"]);
+    expect(poolPage.items[0]?.output_form).toBe("enterprise_pool");
+
+    const regClusterRes = await h.request("/api/statistics?cluster=l1-reg");
+    expect(regClusterRes.status).toBe(200);
+    const regClusterPage = (await regClusterRes.json()) as StatisticListPage;
+    const regClusterIds = new Set(regClusterPage.items.map((i) => i.statistic_id));
+    expect(regClusterIds.has("STAT-REG-CHANNELS-MATRIX")).toBe(true);
+    expect(regClusterIds.has("STAT-REG-INNOV-GALLERY")).toBe(true);
+    expect(regClusterIds.has("STAT-ENT-BENCHMARK-POOL")).toBe(false);
+
+    const mriRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8");
+    expect(mriRes.status).toBe(200);
+    const mriDetail = (await mriRes.json()) as StatisticDetailResponse;
+    expect(mriDetail.cited_by_reports?.some((r) => r.slug === "mdes-topic-5t-mri-clinical-chain")).toBe(true);
+
+    const retiredRes = await h.request("/api/statistics/STAT-MKT-MRI-PROCUREMENT?v=2026.10.2");
+    expect(retiredRes.status).toBe(200);
+    const retiredDetail = (await retiredRes.json()) as StatisticDetailResponse;
+    expect(retiredDetail.is_retired_archive).toBe(true);
+    expect(retiredDetail.statistic.version).toBe("2026.10.2");
+  });
+
+  it("PR #9 任务1: 月报/CR3/出口YoY/MRI 分流历史回放与版本枚举（无不存在的 r1/r2）+ MRI 税号 trade_fact 实时派生", async () => {
+    const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+    const rel1 = "aa112233-1111-2222-3333-444444444444";
+    const rel2 = "bb445566-1111-2222-3333-444444444444";
+    const created1 = "2026-12-10T01:00:00Z";
+    const created2 = "2026-12-10T02:00:00Z";
+
+    const months1 = [
+      ...Array.from({ length: 12 }, (_, i) => `2024-${String(i + 1).padStart(2, "0")}`),
+      "2025-01",
+    ];
+    const months2 = [...months1, "2025-02"];
+
+    const makeRichSnap = (
+      period: string,
+      releaseId: string,
+      totalUsd: number,
+      cr3Pct: number,
+      exportYoy2024: number,
+    ): TradeOverviewPublished => ({
+      status: "published",
+      period,
+      source: "china_customs",
+      dictVersion: DICT_VERSION,
+      releaseId,
+      units: { amount: "USD", displayAmount: "100M_USD", share: "PCT", cr: "PCT", hhi: "0_10000" },
+      availablePeriods: ["2024", "2025-YTD-01", period],
+      coverage: {
+        months: [period],
+        expectedMonths: 1,
+        coveredMonths: 1,
+        applicableHs8Count: 164,
+        coveredHs8Count: 164,
+        notApplicableHs8Count: 0,
+      },
+      sourceBatches: [],
+      totals: {
+        importUsd: totalUsd * 0.4,
+        exportUsd: totalUsd * 0.6,
+        totalUsd,
+        balanceUsd: totalUsd * 0.2,
+        importYoyPct: 2.1,
+        exportYoyPct: 4.5,
+        totalYoyPct: 3.4,
+      },
+      groupingTotals: {
+        product: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6 },
+        partner: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6, count: 10 },
+        regime: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6, count: 4 },
+        region: { importUsd: totalUsd * 0.4, exportUsd: totalUsd * 0.6, count: 5 },
+      },
+      concentration: {
+        import: { cr1: 30, cr3: cr3Pct, cr5: 78, hhi: 1700, partnerCount: 20 },
+        export: { cr1: 22, cr3: 45, cr5: 56, hhi: 950, partnerCount: 30 },
+      },
+      trend: [],
+      annualTrend: [
+        {
+          period: "2022",
+          year: 2022,
+          coveredMonths: 12,
+          importUsd: 40_000_000_000,
+          exportUsd: 60_000_000_000,
+          totalUsd: 100_000_000_000,
+          balanceUsd: 20_000_000_000,
+          importYoyPct: null,
+          exportYoyPct: null,
+          totalYoyPct: null,
+          isPartial: false,
+        },
+        {
+          period: "2023",
+          year: 2023,
+          coveredMonths: 12,
+          importUsd: 42_000_000_000,
+          exportUsd: 63_000_000_000,
+          totalUsd: 105_000_000_000,
+          balanceUsd: 21_000_000_000,
+          importYoyPct: 5.0,
+          exportYoyPct: 5.0,
+          totalYoyPct: 5.0,
+          isPartial: false,
+        },
+        {
+          period: "2024",
+          year: 2024,
+          coveredMonths: 12,
+          importUsd: 44_000_000_000,
+          exportUsd: 68_000_000_000,
+          totalUsd: 112_000_000_000,
+          balanceUsd: 24_000_000_000,
+          importYoyPct: 4.76,
+          exportYoyPct: exportYoy2024,
+          totalYoyPct: 6.67,
+          isPartial: false,
+        },
+      ],
+      narrativeSummary: {
+        headline: `${period} 贸易简报`,
+        scaleParagraph: "规模平稳",
+        multiYearParagraph: "多年度稳步增长",
+        structureParagraph: "结构优化",
+        concentrationAlert: "集中度可控",
+      },
+      categories: [
+        {
+          categoryId: "cat-ivd",
+          category: "IVD",
+          order: 1,
+          hs8Count: 20,
+          hsRange: "3002-3822",
+          importUsd: 12_000_000_000,
+          exportUsd: 8_000_000_000,
+          balanceUsd: -4_000_000_000,
+          importYoyPct: 1.2,
+          exportYoyPct: 3.4,
+          importConcentration: { cr1: 32, cr3: cr3Pct, cr5: 80, hhi: 1800, partnerCount: 18 },
+          exportConcentration: { cr1: 20, cr3: 45, cr5: 60, hhi: 950, partnerCount: 25 },
+          topImportPartners: ["美国", "德国", "日本"],
+          topExportPartners: ["美国", "德国", "印度"],
+        },
+        {
+          categoryId: "cat-imaging",
+          category: "医学影像设备",
+          order: 2,
+          hs8Count: 15,
+          hsRange: "9018-9022",
+          importUsd: 9_000_000_000,
+          exportUsd: 11_000_000_000,
+          balanceUsd: 2_000_000_000,
+          importYoyPct: -1.5,
+          exportYoyPct: 6.2,
+          importConcentration: { cr1: 28, cr3: cr3Pct - 8, cr5: 72, hhi: 1500, partnerCount: 15 },
+          exportConcentration: { cr1: 18, cr3: 42, cr5: 55, hhi: 880, partnerCount: 28 },
+          topImportPartners: ["德国", "美国", "荷兰"],
+          topExportPartners: ["美国", "俄罗斯", "巴西"],
+        },
+      ],
+      partners: [],
+      regimes: [],
+      regions: [],
+      hsItems: [],
+    });
+
+    const snap1Month = makeRichSnap("2025-01", rel1, 10_000_000_000, 66.5, 7.94);
+    const snap1Ytd = makeRichSnap("2025-YTD-01", rel1, 10_000_000_000, 66.5, 7.94);
+    const snap2Month = makeRichSnap("2025-02", rel2, 11_500_000_000, 71.2, 8.25);
+    const snap2Ytd = makeRichSnap("2025-YTD-02", rel2, 21_500_000_000, 71.2, 8.25);
+
+    const setupSql: string[] = [
+      `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLit(rel1)}, ${sqlLit(DICT_VERSION)}, NULL, 1, ${sqlLit(JSON.stringify(months1))}, ${sqlLit(JSON.stringify(["2024", "2025-01", "2025-YTD-01"]))}, ${sqlLit(created1)})`,
+      `INSERT INTO trade_release (release_id, dict_version, prev_release_id, version_seq, published_months_json, available_periods_json, created_at) VALUES (${sqlLit(rel2)}, ${sqlLit(DICT_VERSION)}, ${sqlLit(rel1)}, 2, ${sqlLit(JSON.stringify(months2))}, ${sqlLit(JSON.stringify(["2024", "2025-01", "2025-02", "2025-YTD-01", "2025-YTD-02"]))}, ${sqlLit(created2)})`,
+      `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r1-m', ${sqlLit(DICT_VERSION)}, '2025-01', ${sqlLit(rel1)}, '[]', ${sqlLit(JSON.stringify(snap1Month))}, ${sqlLit(created1)})`,
+      `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r1-ytd', ${sqlLit(DICT_VERSION)}, '2025-YTD-01', ${sqlLit(rel1)}, '[]', ${sqlLit(JSON.stringify(snap1Ytd))}, ${sqlLit(created1)})`,
+      `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r2-m', ${sqlLit(DICT_VERSION)}, '2025-02', ${sqlLit(rel2)}, '[]', ${sqlLit(JSON.stringify(snap2Month))}, ${sqlLit(created2)})`,
+      `INSERT INTO trade_period_snapshot (snapshot_id, dict_version, period, release_id, source_batches_json, payload_json, created_at) VALUES ('s-r2-ytd', ${sqlLit(DICT_VERSION)}, '2025-YTD-02', ${sqlLit(rel2)}, '[]', ${sqlLit(JSON.stringify(snap2Ytd))}, ${sqlLit(created2)})`,
+      `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (${sqlLit(DICT_VERSION)}, '2025-02', 1, ${sqlLit(rel2)}, ${sqlLit(JSON.stringify(["2024", "2025-01", "2025-02", "2025-YTD-01", "2025-YTD-02"]))}, ${sqlLit(JSON.stringify(snap2Month))}, ${sqlLit(created2)})`,
+      `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (${sqlLit(DICT_VERSION)}, '2025-YTD-02', 0, ${sqlLit(rel2)}, ${sqlLit(JSON.stringify(["2024", "2025-01", "2025-02", "2025-YTD-01", "2025-YTD-02"]))}, ${sqlLit(JSON.stringify(snap2Ytd))}, ${sqlLit(created2)})`,
+    ];
+
+    // 写入 2024 全年（12 个月）与 2025-01、2025-02 的 MRI 进口商品事实（90181310 / 90181390）
+    for (const m of months2) {
+      const batchId = `mri-batch-${m}`;
+      const relForMonth = m === "2025-02" ? rel2 : rel1;
+      const completeUsd = m.startsWith("2024-") ? 10_000_000 : 12_000_000; // 2024 全年 120M；2025 每月 12M
+      const partsUsd = m.startsWith("2024-") ? 15_000_000 : 20_000_000; // 2024 全年 180M；2025 每月 20M
+      setupSql.push(
+        `INSERT INTO import_batch (id, filename, status, row_ok, row_err, errors_json, created_at) VALUES (${sqlLit(batchId)}, 'mri.csv', 'completed', 2, 0, '[]', ${sqlLit(created1)})`,
+        `INSERT INTO trade_import_batch (batch_id, dict_version, month, flow, currency, grouping, scope_key, hs8_json, empty_hs8_json, received_hs8_json, confirmed_empty_hs8_json, missing_hs8_json, filename, source_sha256, evidence_sha256s_json, row_count, publish_state, created_at) VALUES (${sqlLit(batchId)}, ${sqlLit(DICT_VERSION)}, ${sqlLit(m)}, 'import', 'USD', 'product', ${sqlLit(`${DICT_VERSION}|${m}|import|USD|product|90181310,90181390`)}, '["90181310","90181390"]', '[]', '["90181310","90181390"]', '[]', '[]', 'mri.csv', 'sha', '[]', 2, 'published', ${sqlLit(created1)})`,
+        `INSERT INTO trade_active_scope (scope_key, dict_version, month, flow, grouping, batch_id, release_id, updated_at) VALUES (${sqlLit(`${DICT_VERSION}|${m}|import|USD|product|90181310,90181390`)}, ${sqlLit(DICT_VERSION)}, ${sqlLit(m)}, 'import', 'product', ${sqlLit(batchId)}, ${sqlLit(relForMonth)}, ${sqlLit(created2)})`,
+        `INSERT INTO trade_fact (batch_id, dict_version, month, flow, grouping, hs8, item_name, group_code, group_name, usd_scaled, usd_raw) VALUES (${sqlLit(batchId)}, ${sqlLit(DICT_VERSION)}, ${sqlLit(m)}, 'import', 'product', '90181310', '核磁共振成像装置', 'ALL', '全部', ${completeUsd * 10000}, '${completeUsd}')`,
+        `INSERT INTO trade_fact (batch_id, dict_version, month, flow, grouping, hs8, item_name, group_code, group_name, usd_scaled, usd_raw) VALUES (${sqlLit(batchId)}, ${sqlLit(DICT_VERSION)}, ${sqlLit(m)}, 'import', 'product', '90181390', '核磁共振成像装置零件', 'ALL', '全部', ${partsUsd * 10000}, '${partsUsd}')`,
+      );
+    }
+    await h.sql(setupSql);
+
+    // 1. 月度监测简报：多批次历史不 404，版本列表仅列 r3（绝不列 r1/r2）且哈希与 ETag 一致
+    const briefVersRes = await h.request("/api/statistics/STAT-TRD-MONTHLY-BRIEFING/versions");
+    expect(briefVersRes.status).toBe(200);
+    const briefVers = (await briefVersRes.json()) as StatisticVersionsResponse;
+    expect(briefVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(briefVers.items.map((v) => v.version)).toEqual([
+      `2025-02.${rel2.slice(0, 8)}.r3`,
+      `2025-01.${rel1.slice(0, 8)}.r3`,
+    ]);
+    expect(briefVers.items.some((v) => v.version.endsWith(".r2") || !v.version.endsWith(".r3"))).toBe(false);
+
+    const briefHistRes = await h.request(
+      `/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(briefHistRes.status).toBe(200);
+    const briefHist = (await briefHistRes.json()) as StatisticDetailResponse;
+    expect(briefHist.is_historical_version).toBe(true);
+    expect(briefHist.statistic.title).toContain("2025 年 1 月");
+    expect(briefVers.items[1]?.content_hash).toBe(briefHist.statistic.content_hash);
+
+    // 月报不存在 r2 / r1 版本 -> 404
+    expect(
+      (await h.request(`/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r2`)}`)).status,
+    ).toBe(404);
+    expect(
+      (await h.request(`/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}`)}`)).status,
+    ).toBe(404);
+
+    // 2. STAT-TRD-PARTNER-CR3：合并实时 YTD .r3 与 DB 历史种子版本，历史 ?v= 精确回放
+    const cr3VersRes = await h.request("/api/statistics/STAT-TRD-PARTNER-CR3/versions");
+    expect(cr3VersRes.status).toBe(200);
+    const cr3Vers = (await cr3VersRes.json()) as StatisticVersionsResponse;
+    expect(cr3Vers.latest_version).toBe(`2025-YTD-02.${rel2.slice(0, 8)}.r3`);
+    expect(cr3Vers.items.map((v) => v.version)).toContain(`2025-YTD-02.${rel2.slice(0, 8)}.r3`);
+    expect(cr3Vers.items.map((v) => v.version)).toContain(`2025-YTD-01.${rel1.slice(0, 8)}.r3`);
+    expect(cr3Vers.items.map((v) => v.version)).toContain("2026.12.1");
+    expect(cr3Vers.items.some((v) => v.version.endsWith(".r2"))).toBe(false);
+
+    const cr3HistRes = await h.request(
+      `/api/statistics/STAT-TRD-PARTNER-CR3?v=${encodeURIComponent(`2025-YTD-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(cr3HistRes.status).toBe(200);
+    const cr3Hist = (await cr3HistRes.json()) as StatisticDetailResponse;
+    expect(cr3Hist.is_historical_version).toBe(true);
+    expect(cr3Hist.statistic.summary_kpi.headline_value).toBe("66.50");
+    expect(cr3Vers.items.find((v) => v.version === `2025-YTD-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      cr3Hist.statistic.content_hash,
+    );
+
+    // 3. STAT-GROWTH-MEDTECH-YOY：合并实时 .r3 与 DB 种子，历史 ?v= 精确回放且无 r2
+    const yoyVersRes = await h.request("/api/statistics/STAT-GROWTH-MEDTECH-YOY/versions");
+    expect(yoyVersRes.status).toBe(200);
+    const yoyVers = (await yoyVersRes.json()) as StatisticVersionsResponse;
+    expect(yoyVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(yoyVers.items.map((v) => v.version)).toContain(`2025-01.${rel1.slice(0, 8)}.r3`);
+    expect(yoyVers.items.map((v) => v.version)).toContain("2026.12.1");
+    expect(yoyVers.items.some((v) => v.version.endsWith(".r2"))).toBe(false);
+
+    const yoyHistRes = await h.request(
+      `/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(yoyHistRes.status).toBe(200);
+    const yoyHist = (await yoyHistRes.json()) as StatisticDetailResponse;
+    expect(yoyHist.statistic.summary_kpi.headline_value).toBe("+7.94");
+    expect(yoyVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      yoyHist.statistic.content_hash,
+    );
+
+    // 4. STAT-TRD-MRI-HS8：按 trade_fact 实时派生（2024 完整年 + 2025-YTD-02），历史 rel1 按 2025-YTD-01 回放
+    const mriLatestRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8");
+    expect(mriLatestRes.status).toBe(200);
+    const mriLatest = (await mriLatestRes.json()) as StatisticDetailResponse;
+    expect(mriLatest.statistic.version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(mriLatest.statistic.dataset.periods).toEqual(["2024", "2025-YTD-02"]);
+    expect(mriLatest.statistic.dataset.series[0]?.values).toEqual([120, 24]); // 90181310 (M USD)
+    expect(mriLatest.statistic.dataset.series[1]?.values).toEqual([180, 40]); // 90181390 (M USD)
+
+    const mriVersRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8/versions");
+    expect(mriVersRes.status).toBe(200);
+    const mriVers = (await mriVersRes.json()) as StatisticVersionsResponse;
+    expect(mriVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(mriVers.items.map((v) => v.version)).toContain(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(mriVers.items.map((v) => v.version)).toContain(`2025-01.${rel1.slice(0, 8)}.r3`);
+    expect(mriVers.items.map((v) => v.version)).toContain("2026.12.1");
+    expect(mriVers.items.some((v) => v.version.endsWith(".r2"))).toBe(false);
+
+    const mriHistRes = await h.request(
+      `/api/statistics/STAT-TRD-MRI-HS8?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(mriHistRes.status).toBe(200);
+    const mriHist = (await mriHistRes.json()) as StatisticDetailResponse;
+    expect(mriHist.is_historical_version).toBe(true);
+    expect(mriHist.statistic.dataset.periods).toEqual(["2024", "2025-YTD-01"]);
+    expect(mriHist.statistic.dataset.series[0]?.values).toEqual([120, 12]);
+    expect(mriHist.statistic.dataset.series[1]?.values).toEqual([180, 20]);
+    expect(mriVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      mriHist.statistic.content_hash,
+    );
+  });
+
+  it("PR #9 任务2: 新导入带图注册记录实时进入图鉴并生成内容寻址不可变 ?v= 快照，管理员发布新版时目录/详情/版本统一选版", async () => {
+    const regHarness = await startHarness();
+    try {
+      // 1. 先自举注册种子（未改动内容时应直接复用 2026.12.2，不产生额外版本膨胀）
+      const warmReg = await regHarness.request("/api/registrations/special-reviews?limit=5");
+      expect(warmReg.status).toBe(200);
+
+      const seedGalleryRes = await regHarness.request("/api/statistics/STAT-REG-INNOV-GALLERY");
+      expect(seedGalleryRes.status).toBe(200);
+      const seedGallery = (await seedGalleryRes.json()) as StatisticDetailResponse;
+      expect(seedGallery.statistic.version).toBe("2026.12.2");
+      const seedGalleryCount =
+        seedGallery.statistic.artifact_payload?.kind === "product_gallery"
+          ? seedGallery.statistic.artifact_payload.total_count
+          : 0;
+
+      const versBefore = await regHarness.query<{ cnt: number }>(
+        "SELECT COUNT(*) AS cnt FROM statistic_version WHERE statistic_id = 'STAT-REG-INNOV-GALLERY'",
+      );
+      expect(Number(versBefore[0]?.cnt)).toBe(1);
+
+      // 2. 导入一条全新带 product_image 的创新器械记录
+      const newDocBase = {
+        doc_id: "doc:nmpa:2026-12-10-new-photon-ct",
+        doc_type: "nmpa_approval_notice" as const,
+        title: "国家药监局批准光子计数能谱CT上市公告",
+        source_org: "NMPA" as const,
+        source_url: "https://www.nmpa.gov.cn/zhuanti/cxylqx/cxylqxlb/20261210photon.html",
+        published_date: "2026-12-10",
+        page_count: 1,
+        excerpt_page: "第 1 页",
+        excerpt_text: "光子计数能谱CT系统通过创新医疗器械特别审查获批上市。",
+        parsed_json: {
+          channel: "innovation",
+          product_image: {
+            url: "/images/products/test-photon-ct.png",
+            caption: "光子计数能谱CT主机实拍图",
+            source_label: "注册人官方技术资料",
+            model_spec: "uCT Ultima Photon",
+          },
+        },
+        parser_version: "v1",
+        fetched_at: "2026-12-10T01:00:00.000Z",
+      };
+
+      const importRes = await regHarness.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "new_photon_ct.json",
+        dry_run: false,
+        source_docs: [{ ...newDocBase, source_sha256: computeSourceDocSha256(newDocBase) }],
+        special_reviews: [
+          {
+            id: "innov:2026-CQZ2699901",
+            channel_type: "innovation",
+            v3_seq: "02",
+            indicator_id: "INN-030",
+            acceptance_or_batch_no: "CQZ2699901",
+            product_name: "光子计数能谱X射线计算机体层摄影设备",
+            product_category: "医学影像设备",
+            applicant_name: "上海测试光子影像科技有限公司",
+            enterprise_slug: null,
+            region: "上海",
+            apply_year: 2026,
+            apply_or_publicity_date: "2026-12-10",
+            review_stage: "approved",
+            approval_year: 2026,
+            approval_date: "2026-12-10",
+            reg_no: "国械注准20263069901",
+            reason_or_highlight: "国产首台临床型光子计数能谱CT",
+            primary_doc_id: newDocBase.doc_id,
+            review_report_doc_id: null,
+            updated_at: "2026-12-10T01:05:00.000Z",
+          },
+        ],
+      });
+      expect(importRes.status).toBe(200);
+
+      // 3. 图鉴立即包含新导入图片并生成确定性内容寻址版本 2026.12.2-r.<8hex>
+      const updatedGalleryRes = await regHarness.request("/api/statistics/STAT-REG-INNOV-GALLERY");
+      expect(updatedGalleryRes.status).toBe(200);
+      const updatedGallery = (await updatedGalleryRes.json()) as StatisticDetailResponse;
+      expect(updatedGallery.statistic.version).toMatch(/^2026\.12\.2-r\.[0-9a-f]{8}$/);
+      expect(updatedGallery.latest_version).toBe(updatedGallery.statistic.version);
+      expect(updatedGallery.is_historical_version).toBe(false);
+      expect(updatedGallery.statistic.artifact_payload?.kind).toBe("product_gallery");
+      if (updatedGallery.statistic.artifact_payload?.kind === "product_gallery") {
+        expect(updatedGallery.statistic.artifact_payload.total_count).toBe(seedGalleryCount + 1);
+        expect(
+          updatedGallery.statistic.artifact_payload.items.some(
+            (item) => item.id === "innov:2026-CQZ2699901" && item.image_url === "/images/products/test-photon-ct.png",
+          ),
+        ).toBe(true);
+      }
+
+      const derivedVer1 = updatedGallery.statistic.version;
+      // 重复读取零版本膨胀
+      await regHarness.request("/api/statistics/STAT-REG-INNOV-GALLERY");
+      const versAfter1 = await regHarness.query<{ cnt: number }>(
+        "SELECT COUNT(*) AS cnt FROM statistic_version WHERE statistic_id = 'STAT-REG-INNOV-GALLERY'",
+      );
+      expect(Number(versAfter1[0]?.cnt)).toBe(2);
+
+      // 3b. 再导入第二条带图记录产生新版本，旧版 ?v=<derivedVer1> 与原种子 ?v=2026.12.2 均严格不可变
+      const secondDocBase = {
+        ...newDocBase,
+        doc_id: "doc:nmpa:2026-12-10-new-pet-mr",
+        title: "国家药监局批准一体化PET/MR上市公告",
+        parsed_json: {
+          channel: "innovation",
+          product_image: {
+            url: "/images/products/test-pet-mr.png",
+            caption: "一体化PET/MR实拍图",
+            source_label: "注册人官方技术资料",
+          },
+        },
+        fetched_at: "2026-12-10T02:00:00.000Z",
+      };
+      const importRes2 = await regHarness.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "new_pet_mr.json",
+        dry_run: false,
+        source_docs: [{ ...secondDocBase, source_sha256: computeSourceDocSha256(secondDocBase) }],
+        special_reviews: [
+          {
+            id: "innov:2026-CQZ2699902",
+            channel_type: "innovation",
+            v3_seq: "02",
+            indicator_id: "INN-030",
+            acceptance_or_batch_no: "CQZ2699902",
+            product_name: "一体化正电子发射及磁共振成像系统",
+            product_category: "医学影像设备",
+            applicant_name: "上海测试光子影像科技有限公司",
+            enterprise_slug: null,
+            region: "上海",
+            apply_year: 2026,
+            apply_or_publicity_date: "2026-12-10",
+            review_stage: "approved",
+            approval_year: 2026,
+            approval_date: "2026-12-10",
+            reg_no: "国械注准20263069902",
+            reason_or_highlight: "高灵敏度一体化PET/MR",
+            primary_doc_id: secondDocBase.doc_id,
+            review_report_doc_id: null,
+            updated_at: "2026-12-10T02:05:00.000Z",
+          },
+        ],
+      });
+      expect(importRes2.status).toBe(200);
+
+      const updatedGallery2 = (await (
+        await regHarness.request("/api/statistics/STAT-REG-INNOV-GALLERY")
+      ).json()) as StatisticDetailResponse;
+      const derivedVer2 = updatedGallery2.statistic.version;
+      expect(derivedVer2).toMatch(/^2026\.12\.2-r\.[0-9a-f]{8}$/);
+      expect(derivedVer2).not.toBe(derivedVer1);
+
+      // 复制引文 ?v=<derivedVer1> 与原种子 ?v=2026.12.2 均永久可复现当时数据
+      const pinnedDerivedRes = await regHarness.request(
+        `/api/statistics/STAT-REG-INNOV-GALLERY?v=${encodeURIComponent(derivedVer1)}`,
+      );
+      expect(pinnedDerivedRes.status).toBe(200);
+      expect(pinnedDerivedRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      const pinnedDerived = (await pinnedDerivedRes.json()) as StatisticDetailResponse;
+      expect(pinnedDerived.is_historical_version).toBe(true);
+      expect(pinnedDerived.latest_version).toBe(derivedVer2);
+      expect(pinnedDerived.statistic.content_hash).toBe(updatedGallery.statistic.content_hash);
+
+      const pinnedSeedRes = await regHarness.request("/api/statistics/STAT-REG-INNOV-GALLERY?v=2026.12.2");
+      expect(pinnedSeedRes.status).toBe(200);
+      const pinnedSeed = (await pinnedSeedRes.json()) as StatisticDetailResponse;
+      expect(pinnedSeed.is_historical_version).toBe(true);
+      expect(pinnedSeed.latest_version).toBe(derivedVer2);
+      expect(pinnedSeed.statistic.content_hash).toBe(seedGallery.statistic.content_hash);
+
+      // 4. 管理员发布更高版本 STAT-REG-CHANNELS-MATRIX（2027.01.1）后，目录、详情与 /versions 三处 latest_version 完全一致
+      const matrixBefore = (await (
+        await regHarness.request("/api/statistics/STAT-REG-CHANNELS-MATRIX")
+      ).json()) as StatisticDetailResponse;
+      const adminMatrix: Statistic = {
+        ...matrixBefore.statistic,
+        version: "2027.01.1",
+        content_hash: "",
+        published_at: "2027-01-15T08:00:00Z",
+        title: "中国医疗器械三通道注册审评审批情况对照表（2027 审定版）",
+      };
+      const pubMatrixRes = await regHarness.post("/api/statistics/publish", adminMatrix);
+      expect(pubMatrixRes.status).toBe(200);
+
+      const [catListRes, matDetailRes, matVersRes] = await Promise.all([
+        regHarness.request("/api/statistics?limit=50"),
+        regHarness.request("/api/statistics/STAT-REG-CHANNELS-MATRIX"),
+        regHarness.request("/api/statistics/STAT-REG-CHANNELS-MATRIX/versions"),
+      ]);
+      const catList = (await catListRes.json()) as StatisticListPage;
+      const matDetail = (await matDetailRes.json()) as StatisticDetailResponse;
+      const matVers = (await matVersRes.json()) as StatisticVersionsResponse;
+      const catItem = catList.items.find((i) => i.statistic_id === "STAT-REG-CHANNELS-MATRIX")!;
+
+      expect(catItem.version).toBe("2027.01.1");
+      expect(catItem.latest_version).toBe("2027.01.1");
+      expect(catItem.title).toBe(adminMatrix.title);
+      expect(matDetail.statistic.version).toBe("2027.01.1");
+      expect(matDetail.latest_version).toBe("2027.01.1");
+      expect(matDetail.is_historical_version).toBe(false);
+      expect(matDetail.statistic.title).toBe(adminMatrix.title);
+      expect(matVers.latest_version).toBe("2027.01.1");
+      expect(matVers.items[0]?.version).toBe("2027.01.1");
+    } finally {
+      await regHarness.dispose();
+    }
+  }, 45_000);
+
+  it("PR #9 任务4: 已退库成果彻底移出公开精确与全文搜索，同时保留 /api/statistics/:id 历史直链只读归档", async () => {
+    for (const query of [
+      "STAT-MKT-MRI-PROCUREMENT",
+      "STAT-REG-CLASS3-TREND",
+      "china-public-hospital-mri-procurement",
+    ]) {
+      const searchRes = await h.request(`/api/search?q=${encodeURIComponent(query)}`);
+      expect(searchRes.status).toBe(200);
+      const searchBody = (await searchRes.json()) as GlobalSearchResult;
+      const hitIds = (searchBody.v2_hits ?? []).map((hit) => hit.id);
+      expect(hitIds, `query=${query} 不应召回已退库统计`).not.toContain("STAT-MKT-MRI-PROCUREMENT");
+      expect(hitIds, `query=${query} 不应召回已退库统计`).not.toContain("STAT-REG-CLASS3-TREND");
+    }
+
+    // 历史直链只读归档仍可正常访问
+    const archiveRes = await h.request("/api/statistics/STAT-MKT-MRI-PROCUREMENT?v=2026.10.2");
+    expect(archiveRes.status).toBe(200);
+    const archiveDetail = (await archiveRes.json()) as StatisticDetailResponse;
+    expect(archiveDetail.is_retired_archive).toBe(true);
+    expect(archiveDetail.statistic.statistic_id).toBe("STAT-MKT-MRI-PROCUREMENT");
+  });
 });

@@ -265,4 +265,114 @@ describe("G3 / AC-015：四分组独立汇总、进出口月度与跨月 CR/HHI 
     const base2023 = (await (await h.request("/api/trade/overview?period=2023-YTD-02")).json()) as TradeOverviewPublished;
     expect(base2023.concentration.import).toEqual({ cr1: null, cr3: null, cr5: null, hhi: null, partnerCount: 0 });
   });
+
+  it("PR #9 P2-1：存在新增不可比税号时，月度趋势 trend[].totalYoyPct 必须按同一组可比税号计算（50% 而非混用全口径权重的 10%）", async () => {
+    const HS_B = "90181210";
+    // 保留两个税号：HS_A 两年均适用；HS_B 仅 2025 年新增适用（2024 年 applicable=0）
+    await h.reset();
+    await h.sql([
+      `delete from trade_hs_dict where dict_version = '${DICT_VERSION}' and hs8 not in ('${HS_A}', '${HS_B}')`,
+      `update trade_dict_meta set hs8_count = 2, hs6_count = 2, category_count = 1, scope_mode = 'isolated' where dict_version = '${DICT_VERSION}'`,
+      `INSERT INTO trade_hs_year_applicability (dict_version, year, hs8, applicable, basis_note) VALUES ('${DICT_VERSION}', 2024, '${HS_B}', 0, '2025年新增子目')`,
+    ]);
+
+    const uploadTwoCodes = async (
+      month: string,
+      flow: "import" | "export",
+      rows: Array<{ hs8: string; usd: number }>,
+      applicableCodes: string[],
+    ) => {
+      const prodLines = ["商品编码,商品名称,美元", ...rows.map((r) => `${r.hs8},测试器械,${r.usd}`)].join("\n");
+      const partLines = [
+        "商品编码,商品名称,贸易伙伴编码,贸易伙伴名称,美元",
+        ...rows.map((r) => `${r.hs8},测试器械,P_A,伙伴A,${r.usd}`),
+      ].join("\n");
+      const regmLines = [
+        "商品编码,商品名称,贸易方式编码,贸易方式名称,美元",
+        ...rows.map((r) => `${r.hs8},测试器械,10,一般贸易,${r.usd}`),
+      ].join("\n");
+      const regnLines = [
+        "商品编码,商品名称,收发货人注册地编码,收发货人注册地名称,美元",
+        ...rows.map((r) => `${r.hs8},测试器械,4403,广东深圳,${r.usd}`),
+      ].join("\n");
+
+      for (const [grouping, csvText] of [
+        ["product", prodLines],
+        ["partner", partLines],
+        ["regime", regmLines],
+        ["region", regnLines],
+      ] as const) {
+        const res = await h.request(
+          "/api/trade/import",
+          uploadCsv(
+            {
+              dictVersion: DICT_VERSION,
+              month,
+              flow,
+              currency: "USD",
+              grouping,
+              hs8: applicableCodes,
+              emptyHs8: [],
+            },
+            csvText,
+          ),
+        );
+        expect(res.status).toBe(200);
+      }
+    };
+
+    // 2024-01（仅 HS_A 适用）：进口 100、出口 100，可比总额基期 = 200
+    await uploadTwoCodes("2024-01", "import", [{ hs8: HS_A, usd: 100 }], [HS_A]);
+    await uploadTwoCodes("2024-01", "export", [{ hs8: HS_A, usd: 100 }], [HS_A]);
+
+    // 2025-01（HS_A + 新增 HS_B）：HS_A 进口 100 / 出口 200，新税号 HS_B 进口 800 / 出口 0
+    // 可比口径：进口 100 vs 100 (0%)，出口 200 vs 100 (+100%)，总额 300 vs 200 (+50%)
+    await uploadTwoCodes(
+      "2025-01",
+      "import",
+      [
+        { hs8: HS_A, usd: 100 },
+        { hs8: HS_B, usd: 800 },
+      ],
+      [HS_A, HS_B],
+    );
+    await uploadTwoCodes(
+      "2025-01",
+      "export",
+      [
+        { hs8: HS_A, usd: 200 },
+        { hs8: HS_B, usd: 0 },
+      ],
+      [HS_A, HS_B],
+    );
+
+    // 补 2025-02，使 2025-01 在 2025-02 快照中作为非当期月出现在 trend[]
+    await uploadTwoCodes(
+      "2025-02",
+      "import",
+      [
+        { hs8: HS_A, usd: 100 },
+        { hs8: HS_B, usd: 0 },
+      ],
+      [HS_A, HS_B],
+    );
+    await uploadTwoCodes(
+      "2025-02",
+      "export",
+      [
+        { hs8: HS_A, usd: 100 },
+        { hs8: HS_B, usd: 0 },
+      ],
+      [HS_A, HS_B],
+    );
+
+    const feb = (await (await h.request("/api/trade/overview?period=2025-02")).json()) as TradeOverviewPublished;
+    const janPoint = feb.trend.find((p) => p.period === "2025-01");
+    expect(janPoint).toBeDefined();
+    expect(janPoint?.importUsd).toBe(900);
+    expect(janPoint?.exportUsd).toBe(200);
+    expect(janPoint?.importYoyPct).toBe(0);
+    expect(janPoint?.exportYoyPct).toBe(100);
+    expect(janPoint?.totalYoyPct).toBe(50);
+  });
 });

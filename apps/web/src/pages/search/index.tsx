@@ -8,46 +8,40 @@ import { useGlobalSearch, useTradeOverview } from "@/lib/api";
 import {
   buildPublicSearchUrl,
   mapObservationHitToSuggestion,
+  parseScopeParam,
   PUBLIC_SCOPES,
   queryAllPublicGrouped,
+  resolveCatalogSearchScope,
   type PublicScopeParam,
   type SearchSuggestionItem,
 } from "@/lib/search/search-index";
+import { isFreshGlobalSearchData } from "@/lib/search/use-public-search";
 import { cn } from "@/lib/utils";
 
-const VALID_SCOPE_PARAMS = new Set<PublicScopeParam>([
-  "all",
-  "statistics",
-  "markets",
-  "products",
-  "enterprises",
-  "trade",
-  "reports",
-  "system",
-  "observations",
-]);
-
-function parseScopeParam(raw: string | null): PublicScopeParam {
-  if (raw && VALID_SCOPE_PARAMS.has(raw as PublicScopeParam)) {
-    return raw as PublicScopeParam;
-  }
-  return "all";
-}
+const SEARCH_SERVER_LIMIT = 30;
 
 const SUBPAGE_TABLE_ANCHOR: Record<string, string> = {
-  "/statistics": "",
-  "/markets": "",
+  "/regulation/registrations": "",
   "/products": "",
   "/enterprises": "",
-  "/trade": "#trade-directory-heading",
+  "/policies": "",
+  "/standards": "",
+  "/trade": "#trade-query",
+  "/statistics": "",
   "/reports": "",
   "/system": "",
 };
 
+function formatRecalledCount(count: number, capped: boolean): string {
+  if (!capped) return formatNumber(count);
+  return count >= SEARCH_SERVER_LIMIT ? "30+" : `${formatNumber(count)}+`;
+}
+
 /**
  * 独立全站搜索结果页（/search?q=...&scope=...&item=...）：
- * - 顶部挂载完整 ScopedSearchBar，主体直接呈现分组检索结果与结构化摘要；
- * - 合并本地目录与服务端实时检索结果，并对废止/误写标准号显示纠偏横幅。
+ * - 加载后绝不自动重定向离开，保持结果页稳定可核验；
+ * - 顶部挂载公开模式 ScopedSearchBar（无搜前下拉、useId 绑定可访问标签）；
+ * - 合并本地目录与经 `!isPlaceholderData && query.trim() === q` 校验的服务端结果，按 V3.0 六域与横向产出分栏呈现。
  */
 export default function GlobalSearchPage() {
   const [params, setParams] = useSearchParams();
@@ -56,7 +50,11 @@ export default function GlobalSearchPage() {
   const focusedItemId = params.get("item") ?? "";
 
   const liveTrade = useTradeOverview(undefined, undefined, true);
-  const liveSearch = useGlobalSearch(q, 30, q.length > 0);
+  const liveSearch = useGlobalSearch(q, SEARCH_SERVER_LIMIT, q.length > 0, false);
+
+  const freshLiveSearch = isFreshGlobalSearchData(liveSearch.data, q, liveSearch.isPlaceholderData)
+    ? liveSearch.data
+    : null;
 
   const aliasCorrection = useMemo(
     () => detectCatalogAliasCorrection(q, V2_SEED_CATALOG_RECORDS),
@@ -64,20 +62,41 @@ export default function GlobalSearchPage() {
   );
 
   const { total: benchmarkTotal, allGroups, groups } = useMemo(
-    () => queryAllPublicGrouped(q, liveTrade.data, liveSearch.data?.v2_hits, liveSearch.data?.reg_hits),
-    [q, liveTrade.data, liveSearch.data?.v2_hits, liveSearch.data?.reg_hits],
+    () => queryAllPublicGrouped(q, liveTrade.data, freshLiveSearch?.v2_hits, freshLiveSearch?.reg_hits),
+    [q, liveTrade.data, freshLiveSearch?.v2_hits, freshLiveSearch?.reg_hits],
   );
 
-  const liveObsTotal = q ? (liveSearch.data?.observations.total ?? 0) : 0;
+  const liveObsTotal = q && freshLiveSearch ? freshLiveSearch.observations.total : 0;
   const liveObsItems = useMemo(
     () =>
-      q
-        ? (liveSearch.data?.observations.items ?? []).map((hit) =>
-            mapObservationHitToSuggestion(hit, q),
-          )
+      q && freshLiveSearch
+        ? freshLiveSearch.observations.items.map((hit) => mapObservationHitToSuggestion(hit, q))
         : [],
-    [q, liveSearch.data],
+    [q, freshLiveSearch],
   );
+
+  const v2Capped = (freshLiveSearch?.v2_hits?.length ?? 0) >= SEARCH_SERVER_LIMIT;
+  const regCapped = (freshLiveSearch?.reg_hits?.length ?? 0) >= SEARCH_SERVER_LIMIT;
+  const anyServerCapped = v2Capped || regCapped;
+
+  const cappedScopes = useMemo(() => {
+    const set = new Set<string>();
+    if (v2Capped && freshLiveSearch?.v2_hits) {
+      for (const hit of freshLiveSearch.v2_hits) {
+        if (hit.group === "statistics") {
+          set.add("/statistics");
+        } else {
+          set.add(resolveCatalogSearchScope(hit.group, hit.subkind).scope);
+        }
+      }
+    }
+    if (regCapped && freshLiveSearch?.reg_hits) {
+      for (const hit of freshLiveSearch.reg_hits) {
+        set.add(hit.kind === "udi" ? "/products" : "/regulation/registrations");
+      }
+    }
+    return set;
+  }, [v2Capped, regCapped, freshLiveSearch]);
 
   const combinedTotal = benchmarkTotal + liveObsTotal;
   const hotQueries = PUBLIC_SCOPES[0].hotQueries;
@@ -113,15 +132,19 @@ export default function GlobalSearchPage() {
     setParams(next, { replace: true });
   }
 
-  const scopeTabs: { key: PublicScopeParam; label: string; count: number }[] = [
-    { key: "all", label: "全部结果", count: combinedTotal },
+  const scopeTabs: { key: PublicScopeParam; label: string; countLabel: string }[] = [
+    {
+      key: "all",
+      label: "全部结果",
+      countLabel: anyServerCapped ? "30+" : formatNumber(combinedTotal),
+    },
     ...allGroups.map((g) => ({
       key: g.param as PublicScopeParam,
       label: g.label,
-      count: g.items.length,
+      countLabel: formatRecalledCount(g.items.length, cappedScopes.has(g.scope)),
     })),
     ...(liveObsTotal > 0 || activeScope === "observations"
-      ? [{ key: "observations" as const, label: "实时入库观测", count: liveObsTotal }]
+      ? [{ key: "observations" as const, label: "实时观测", countLabel: formatNumber(liveObsTotal) }]
       : []),
   ];
 
@@ -135,16 +158,18 @@ export default function GlobalSearchPage() {
     return copy;
   }
 
-  // 若 URL 带有 ?item=xxx，将命中词条所在的分组置于最前，确保 /search?item=rep-ann-28 首屏即见
+  const focusLiveObservationsFirst = focusedItemId.startsWith("live-obs-");
+
+  // 若 URL 带有 ?item=xxx，将命中词条所在的分组置于最前，确保深链定位首屏即见
   const orderedGroups = useMemo(() => {
-    if (!focusedItemId) return groups;
+    if (!focusedItemId || focusLiveObservationsFirst) return groups;
     const idx = groups.findIndex((g) => g.items.some((i) => i.id === focusedItemId));
     if (idx <= 0) return groups;
     const copy = [...groups];
     const [target] = copy.splice(idx, 1);
     copy.unshift(target!);
     return copy;
-  }, [groups, focusedItemId]);
+  }, [groups, focusedItemId, focusLiveObservationsFirst]);
 
   const singleGroup =
     activeScope !== "all" && activeScope !== "observations"
@@ -164,6 +189,8 @@ export default function GlobalSearchPage() {
     if (item.subpageHref?.startsWith("/reports/")) return "阅读报告正文";
     if (item.subpageHref?.startsWith("/regulation/registrations?tab=innovation")) return "查看创新审批";
     if (item.subpageHref?.startsWith("/regulation/registrations?tab=priority")) return "查看优先审批";
+    if (item.subpageHref?.startsWith("/regulation/registrations?tab=regular")) return "查看常规注册";
+    if (item.subpageHref?.startsWith("/regulation/registrations?tab=guideline")) return "查看审查指导原则";
     if (item.subpageHref?.startsWith("/regulation/registrations")) return "查看注册与准入";
     if (item.subpageHref?.startsWith("/institutions")) return "查看机构名录";
     if (item.subpageHref?.startsWith("/standards")) return "查看技术标准";
@@ -272,6 +299,34 @@ export default function GlobalSearchPage() {
     );
   }
 
+  const liveObservationsAllSection =
+    liveObsTotal > 0 ? (
+      <section
+        id="group-live-observations"
+        className="grid gap-3 border-t-2 border-brand-navy pt-4"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="title-sub text-ink">
+            实时入库观测记录{" "}
+            <span className="body-sm font-normal tabular-nums text-ink-muted">
+              （共 {formatNumber(liveObsTotal)} 条）
+            </span>
+          </h2>
+          {q && (
+            <TextLink to={`/admin/observations?q=${encodeURIComponent(q)}`}>
+              在观测值核查中查看全部 {formatNumber(liveObsTotal)} 条 →
+            </TextLink>
+          )}
+        </div>
+
+        <ul className="divide-y divide-border border-y border-border">
+          {prioritizeFocused(liveObsItems)
+            .slice(0, 8)
+            .map((item) => renderResultItem(item, true))}
+        </ul>
+      </section>
+    ) : null;
+
   return (
     <>
       <ScopedSearchBar mode="public" />
@@ -284,22 +339,25 @@ export default function GlobalSearchPage() {
             <p className="body-sm text-ink-muted">
               {q ? (
                 <>
-                  共命中{" "}
-                  <strong className="font-semibold tabular-nums text-ink">{formatNumber(combinedTotal)}</strong>{" "}
-                  条记录（统计、名录与指标{" "}
-                  <span className="tabular-nums text-ink">{formatNumber(benchmarkTotal)}</span> 条
+                  已召回{" "}
+                  <strong className="font-semibold tabular-nums text-ink">
+                    {anyServerCapped ? "30+" : formatNumber(benchmarkTotal)}
+                  </strong>{" "}
+                  条档案与统计
                   {liveSearch.isPending ? (
-                    <span> · 同步实时库中…</span>
+                    <span>，正在同步实时观测…</span>
                   ) : (
                     <>
-                      {" "}
-                      · 实时入库观测 <span className="tabular-nums text-ink">{formatNumber(liveObsTotal)}</span> 条
+                      ，另匹配{" "}
+                      <strong className="font-semibold tabular-nums text-ink">
+                        {formatNumber(liveObsTotal)}
+                      </strong>{" "}
+                      条实时观测
                     </>
                   )}
-                  ）
                 </>
               ) : (
-                "覆盖统计成果、产品型号、注册准入、企业与机构、8 位海关税号、政策标准与官方来源"
+                "覆盖产品型号、注册准入、企业与机构、政策与监管、知产与标准、8 位海关税号及统计成果"
               )}
             </p>
           </div>
@@ -329,7 +387,7 @@ export default function GlobalSearchPage() {
                   )}
                 >
                   <span>{tab.label}</span>
-                  <span className="caption tabular-nums text-ink-muted">({formatNumber(tab.count)})</span>
+                  <span className="caption tabular-nums text-ink-muted">({tab.countLabel})</span>
                 </button>
               );
             })}
@@ -337,170 +395,163 @@ export default function GlobalSearchPage() {
         </header>
 
         <div id="search-results-panel" role="tabpanel" aria-labelledby={`search-tab-${activeScope}`} className="grid gap-6">
-        {/* 误写或废止标准/文号纠偏横幅 */}
-        {aliasCorrection && (
-          <Notice
-            tone="warning"
-            title={`标准编号纠偏提示：「${aliasCorrection.queried}」现行规范编号为 ${aliasCorrection.canonical_code}（${aliasCorrection.canonical_title}）`}
-            action={
-              <TextLink
-                to={`/standards?q=${encodeURIComponent(aliasCorrection.queried)}`}
-                className="body-sm font-semibold"
-              >
-                前往技术标准页 →
-              </TextLink>
-            }
-          >
-            {aliasCorrection.explanation}
-          </Notice>
-        )}
-
-        {q && combinedTotal === 0 && !liveSearch.isPending ? (
-          <EmptyState
-            title={`未找到与「${q}」直接匹配的记录`}
-            description="请尝试输入产品型号（如 uMR Jupiter）、注册证号、标准号（如 YY 9706.233-2021）或企业机构简称。"
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                {hotQueries.map((h) => (
-                  <Link
-                    key={h.label}
-                    to={buildPublicSearchUrl({ q: h.query })}
-                    className="border border-border bg-surface-sunken px-3 py-1.5 body-sm text-brand-navy hover:border-brand-navy hover:bg-info-bg focus-ring"
-                  >
-                    {h.label}
-                  </Link>
-                ))}
-              </div>
-            }
-          />
-        ) : activeScope === "observations" ? (
-          <section id="group-live-observations" className="grid gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="title-sub text-ink">
-                实时入库观测记录{" "}
-                <span className="body-sm font-normal tabular-nums text-ink-muted">
-                  （共 {formatNumber(liveObsTotal)} 条）
-                </span>
-              </h2>
-              {q && liveObsTotal > 0 && (
-                <TextLink to={`/admin/observations?q=${encodeURIComponent(q)}`}>
-                  在观测值核查中查看全部 {formatNumber(liveObsTotal)} 条 →
-                </TextLink>
-              )}
-            </div>
-            {liveObsItems.length === 0 ? (
-              <EmptyState
-                title="当前检索词未命中实时入库观测记录"
-                description="可切换至「全部结果」查看其他分组结果。"
-              />
-            ) : (
-              <ul className="divide-y divide-border border-y border-border">
-                {prioritizeFocused(liveObsItems).map((item) => renderResultItem(item, true))}
-              </ul>
-            )}
-          </section>
-        ) : singleGroup ? (
-          <section id={`group-${singleGroup.scope.slice(1)}`} className="grid gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="title-sub text-ink">
-                {singleGroup.label}{" "}
-                <span className="body-sm font-normal tabular-nums text-ink-muted">
-                  （共 {formatNumber(singleGroup.items.length)} 条）
-                </span>
-              </h2>
-              {q && singleGroup.items.length > 0 && (
+          {/* 误写或废止标准/文号纠偏横幅 */}
+          {aliasCorrection && (
+            <Notice
+              tone="warning"
+              title={`标准编号纠偏提示：「${aliasCorrection.queried}」现行规范编号为 ${aliasCorrection.canonical_code}（${aliasCorrection.canonical_title}）`}
+              action={
                 <TextLink
-                  to={`${singleGroup.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[singleGroup.scope] ?? ""}`}
+                  to={`/standards?q=${encodeURIComponent(aliasCorrection.queried)}`}
+                  className="body-sm font-semibold"
                 >
-                  进入{singleGroup.label}深入筛选 →
+                  前往技术标准页 →
                 </TextLink>
-              )}
-            </div>
-            {singleGroup.items.length === 0 ? (
-              <EmptyState
-                title={`「${singleGroup.label}」下没有匹配「${q}」的记录`}
-                description="可切换顶部「全部结果」查看其他领域命中结果。"
-              />
-            ) : (
-              <ul className="divide-y divide-border border-y border-border">
-                {prioritizeFocused(singleGroup.items).map((item) => renderResultItem(item))}
-              </ul>
-            )}
-          </section>
-        ) : (
-          <div className="grid gap-8">
-            {/* 实时入库观测记录分组 */}
-            {liveObsTotal > 0 && (
-              <section
-                id="group-live-observations"
-                className="grid gap-3 border-t-2 border-brand-navy pt-4"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="title-sub text-ink">
-                    实时入库观测记录{" "}
-                    <span className="body-sm font-normal tabular-nums text-ink-muted">
-                      （共 {formatNumber(liveObsTotal)} 条）
-                    </span>
-                  </h2>
-                  {q && (
-                    <TextLink to={`/admin/observations?q=${encodeURIComponent(q)}`}>
-                      在观测值核查中查看全部 {formatNumber(liveObsTotal)} 条 →
-                    </TextLink>
-                  )}
+              }
+            >
+              {aliasCorrection.explanation}
+            </Notice>
+          )}
+
+          {q && combinedTotal === 0 && !liveSearch.isPending ? (
+            <EmptyState
+              title={`未找到与「${q}」直接匹配的记录`}
+              description="请尝试输入产品型号（如 uMR Jupiter）、注册证号、受理号、标准号（如 YY 9706.233-2021）或企业机构简称。"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  {hotQueries.map((h) => (
+                    <Link
+                      key={h.label}
+                      to={buildPublicSearchUrl({ q: h.query })}
+                      className="border border-border bg-surface-sunken px-3 py-1.5 body-sm text-brand-navy hover:border-brand-navy hover:bg-info-bg focus-ring"
+                    >
+                      {h.label}
+                    </Link>
+                  ))}
                 </div>
-
+              }
+            />
+          ) : activeScope === "observations" ? (
+            <section id="group-live-observations" className="grid gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="title-sub text-ink">
+                  实时入库观测记录{" "}
+                  <span className="body-sm font-normal tabular-nums text-ink-muted">
+                    （共 {formatNumber(liveObsTotal)} 条）
+                  </span>
+                </h2>
+                {q && liveObsTotal > 0 && (
+                  <TextLink to={`/admin/observations?q=${encodeURIComponent(q)}`}>
+                    在观测值核查中查看全部 {formatNumber(liveObsTotal)} 条 →
+                  </TextLink>
+                )}
+              </div>
+              {liveObsItems.length === 0 ? (
+                <EmptyState
+                  title="当前检索词未命中实时入库观测记录"
+                  description="可切换至「全部结果」查看其他分组结果。"
+                />
+              ) : (
                 <ul className="divide-y divide-border border-y border-border">
-                  {prioritizeFocused(liveObsItems)
-                    .slice(0, 8)
-                    .map((item) => renderResultItem(item, true))}
+                  {prioritizeFocused(liveObsItems).map((item) => renderResultItem(item, true))}
                 </ul>
-              </section>
-            )}
-
-            {/* 各领域分组结果 */}
-            {orderedGroups.map((group) => {
-              const ordered = prioritizeFocused(group.items);
-              return (
-                <section
-                  key={group.scope}
-                  id={`group-${group.scope.slice(1)}`}
-                  className="grid gap-3 border-t-2 border-brand-navy pt-4"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="title-sub text-ink">
-                      {group.label}{" "}
-                      <span className="body-sm font-normal tabular-nums text-ink-muted">
-                        （共 {group.items.length} 条）
-                      </span>
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-4">
-                      {group.items.length > 6 && (
-                        <button
-                          type="button"
-                          onClick={() => selectScopeTab(group.param)}
-                          className="cursor-pointer body-sm font-semibold text-link hover:underline focus-ring"
-                        >
-                          查看全部 {group.items.length} 条
-                        </button>
-                      )}
-                      {q && (
-                        <TextLink
-                          to={`${group.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[group.scope] ?? ""}`}
-                        >
-                          进入{group.label}深入筛选 →
-                        </TextLink>
-                      )}
-                    </div>
-                  </div>
-
+              )}
+            </section>
+          ) : singleGroup ? (
+            <section id={`group-${singleGroup.param}`} className="grid gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="title-sub text-ink">
+                  {singleGroup.label}{" "}
+                  <span className="body-sm font-normal tabular-nums text-ink-muted">
+                    （共 {formatRecalledCount(singleGroup.items.length, cappedScopes.has(singleGroup.scope))} 条）
+                  </span>
+                </h2>
+                {q && singleGroup.items.length > 0 && (
+                  <TextLink
+                    to={`${singleGroup.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[singleGroup.scope] ?? ""}`}
+                  >
+                    进入{singleGroup.label}深入筛选 →
+                  </TextLink>
+                )}
+              </div>
+              {singleGroup.items.length === 0 ? (
+                <EmptyState
+                  title={`「${singleGroup.label}」下没有匹配「${q}」的记录`}
+                  description="可切换顶部「全部结果」查看其他领域命中结果。"
+                />
+              ) : (
+                <>
                   <ul className="divide-y divide-border border-y border-border">
-                    {ordered.slice(0, 8).map((item) => renderResultItem(item))}
+                    {prioritizeFocused(singleGroup.items).map((item) => renderResultItem(item))}
                   </ul>
-                </section>
-              );
-            })}
-          </div>
-        )}
+                  {cappedScopes.has(singleGroup.scope) && (
+                    <p className="caption text-ink-muted">
+                      已按相关度召回前 30 条，进入专题页可检索全库
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+          ) : (
+            <div className="grid gap-8">
+              {/* 仅当 ?item=live-obs-... 显式聚焦观测条目时提至第 1 位 */}
+              {focusLiveObservationsFirst && liveObservationsAllSection}
+
+              {/* 各领域分组结果（确定性 V3.0 顺序，确保产品权威型号稳居全页前 8） */}
+              {orderedGroups.map((group) => {
+                const ordered = prioritizeFocused(group.items);
+                const groupCapped = cappedScopes.has(group.scope);
+                const countDisplay = formatRecalledCount(group.items.length, groupCapped);
+                return (
+                  <section
+                    key={group.scope}
+                    id={`group-${group.param}`}
+                    className="grid gap-3 border-t-2 border-brand-navy pt-4"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="title-sub text-ink">
+                        {group.label}{" "}
+                        <span className="body-sm font-normal tabular-nums text-ink-muted">
+                          （共 {countDisplay} 条）
+                        </span>
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-4">
+                        {group.items.length > 8 && (
+                          <button
+                            type="button"
+                            onClick={() => selectScopeTab(group.param)}
+                            className="cursor-pointer body-sm font-semibold text-link hover:underline focus-ring"
+                          >
+                            查看全部 {countDisplay} 条
+                          </button>
+                        )}
+                        {q && (
+                          <TextLink
+                            to={`${group.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[group.scope] ?? ""}`}
+                          >
+                            进入{group.label}深入筛选 →
+                          </TextLink>
+                        )}
+                      </div>
+                    </div>
+
+                    <ul className="divide-y divide-border border-y border-border">
+                      {ordered.slice(0, 8).map((item) => renderResultItem(item))}
+                    </ul>
+
+                    {groupCapped && (
+                      <p className="caption text-ink-muted">
+                        已按相关度召回前 30 条，进入专题页可检索全库
+                      </p>
+                    )}
+                  </section>
+                );
+              })}
+
+              {/* 实时入库观测记录默认排在 orderedGroups 之后 */}
+              {!focusLiveObservationsFirst && liveObservationsAllSection}
+            </div>
+          )}
         </div>
       </div>
     </>

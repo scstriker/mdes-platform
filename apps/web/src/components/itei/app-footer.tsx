@@ -10,13 +10,13 @@ type AppFooterProps = {
 
 /**
  * 应用页脚（ITEI Footer）：高 40px 深蓝条，caption 文字；右端叠 brand-sky + brand-navy-deep 斜切装饰，
- * 宽 120px。右段文字留出 96px 内边距、并压在装饰之上，不再被斜切遮住。窄屏不显示，由 TabBar 承担。
+ * 宽 120px。右段文字留出 96px 内边距、并压在装饰之上，不再被斜切遮住。窄屏（<1024px）隐藏，由顶栏菜单抽屉承接。
  */
 export function AppFooter({ left, center, right, className }: AppFooterProps) {
   return (
     <footer
       className={cn(
-        "relative hidden h-10 items-center justify-between gap-6 overflow-hidden bg-brand-navy px-6 caption text-on-brand md:flex",
+        "relative hidden h-10 items-center justify-between gap-6 overflow-hidden bg-brand-navy px-6 caption text-on-brand lg:flex",
         className,
       )}
     >

@@ -412,7 +412,7 @@ export function buildUpsertRegBundleStatements(
       db
         .prepare(
           `DELETE FROM reg_search_fts
-           WHERE entry_kind IN ('innovation', 'priority')
+           WHERE entry_kind IN ('innovation', 'priority', 'regular')
              AND entry_id IN (SELECT value FROM json_each(?1))`,
         )
         .bind(JSON.stringify(ftsEntries.map((e) => e.entry_id))),
@@ -558,7 +558,8 @@ export function buildRefreshRegFtsStatements(
   chunkSize = DEFAULT_ROW_CHUNK,
 ): D1PreparedStatement[] {
   const stmts: D1PreparedStatement[] = [];
-  const kindFilter = kind === "reviews" ? "entry_kind IN ('innovation', 'priority')" : "entry_kind = 'udi'";
+  const kindFilter =
+    kind === "reviews" ? "entry_kind IN ('innovation', 'priority', 'regular')" : "entry_kind = 'udi'";
   for (const chunk of chunkArray(entries, chunkSize)) {
     stmts.push(
       db
@@ -590,6 +591,32 @@ export function buildRefreshRegFtsStatements(
   }
   return stmts;
 }
+
+type SeedDocImagePatch = {
+  doc_id: string;
+  patch_json: string;
+  fetched_at: string;
+};
+
+const SEED_DOC_IMAGE_PATCHES: readonly SeedDocImagePatch[] = REG_SEED_SOURCE_DOCS.flatMap((doc) => {
+  const parsed = doc.parsed_json;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+  const patchObj: Record<string, unknown> = {};
+  if ("product_image" in parsed && parsed.product_image != null) {
+    patchObj.product_image = parsed.product_image;
+  }
+  if ("product_images" in parsed && parsed.product_images != null) {
+    patchObj.product_images = parsed.product_images;
+  }
+  if (Object.keys(patchObj).length === 0) return [];
+  return [
+    {
+      doc_id: doc.doc_id,
+      patch_json: JSON.stringify(patchObj),
+      fetched_at: doc.fetched_at,
+    },
+  ];
+});
 
 export async function seedRegData(db: D1Database): Promise<void> {
   await upsertRegBundle(db, {
@@ -766,6 +793,26 @@ export async function backfillMissingRegSeedData(db: D1Database): Promise<void> 
     );
   }
 
+  for (const item of SEED_DOC_IMAGE_PATCHES) {
+    insertStmts.push(
+      db
+        .prepare(
+          `UPDATE reg_source_document
+           SET parsed_json = json_patch(parsed_json, ?2)
+           WHERE doc_id = ?1
+             AND json_extract(parsed_json, '$.product_image') IS NULL
+             AND json_extract(parsed_json, '$.product_images') IS NULL
+             AND fetched_at <= ?3
+             AND NOT EXISTS (
+               SELECT 1 FROM reg_special_review r
+               WHERE (r.primary_doc_id = reg_source_document.doc_id OR r.review_report_doc_id = reg_source_document.doc_id)
+                 AND r.batch_id IS NOT NULL
+             )`,
+        )
+        .bind(item.doc_id, item.patch_json, item.fetched_at),
+    );
+  }
+
   for (let i = 0; i < insertStmts.length; i += BATCH_STMT_CHUNK) {
     await db.batch(insertStmts.slice(i, i + BATCH_STMT_CHUNK));
   }
@@ -783,7 +830,7 @@ export async function backfillMissingRegSeedData(db: D1Database): Promise<void> 
        LEFT JOIN reg_source_document p ON p.doc_id = r.primary_doc_id
        LEFT JOIN reg_source_document rr ON rr.doc_id = r.review_report_doc_id
        WHERE r.id NOT IN (
-         SELECT entry_id FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority')
+         SELECT entry_id FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority', 'regular')
        )`,
     ),
     db.prepare(
@@ -855,6 +902,10 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
       const expectedDocIds = REG_SEED_SOURCE_DOCS.map((d) => d.doc_id);
       const expectedReviewIds = REG_SEED_SPECIAL_REVIEWS.map((r) => r.id);
       const expectedUdiIds = REG_SEED_MRI_UDI.map((u) => u.udi_di);
+      const expectedImageMeta = SEED_DOC_IMAGE_PATCHES.map((p) => ({
+        doc_id: p.doc_id,
+        fetched_at: p.fetched_at,
+      }));
 
       const probe = await db
         .prepare(
@@ -863,14 +914,26 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
              (SELECT COUNT(*) FROM json_each(?2) j LEFT JOIN reg_special_review r ON r.id = j.value WHERE r.id IS NULL) AS missing_reviews,
              (SELECT COUNT(*) FROM json_each(?3) j LEFT JOIN reg_udi_item u ON u.udi_di = j.value WHERE u.udi_di IS NULL) AS missing_udi,
              (SELECT COUNT(*) FROM reg_special_review r
-              WHERE r.id NOT IN (SELECT entry_id FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority'))) AS missing_review_fts,
+              WHERE r.id NOT IN (SELECT entry_id FROM reg_search_fts WHERE entry_kind IN ('innovation', 'priority', 'regular'))) AS missing_review_fts,
              (SELECT COUNT(*) FROM reg_udi_item u
-              WHERE u.udi_di NOT IN (SELECT entry_id FROM reg_search_fts WHERE entry_kind = 'udi')) AS missing_udi_fts`,
+              WHERE u.udi_di NOT IN (SELECT entry_id FROM reg_search_fts WHERE entry_kind = 'udi')) AS missing_udi_fts,
+             (SELECT COUNT(*)
+              FROM json_each(?4) j
+              JOIN reg_source_document d ON d.doc_id = json_extract(j.value, '$.doc_id')
+              WHERE json_extract(d.parsed_json, '$.product_image') IS NULL
+                AND json_extract(d.parsed_json, '$.product_images') IS NULL
+                AND d.fetched_at <= json_extract(j.value, '$.fetched_at')
+                AND NOT EXISTS (
+                  SELECT 1 FROM reg_special_review r
+                  WHERE (r.primary_doc_id = d.doc_id OR r.review_report_doc_id = d.doc_id)
+                    AND r.batch_id IS NOT NULL
+                )) AS missing_doc_images`,
         )
         .bind(
           JSON.stringify(expectedDocIds),
           JSON.stringify(expectedReviewIds),
           JSON.stringify(expectedUdiIds),
+          JSON.stringify(expectedImageMeta),
         )
         .first<{
           missing_docs: number;
@@ -878,6 +941,7 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
           missing_udi: number;
           missing_review_fts: number;
           missing_udi_fts: number;
+          missing_doc_images: number;
         }>();
 
       if (
@@ -886,7 +950,8 @@ export async function ensureRegSeededOnce(db: D1Database): Promise<void> {
         Number(probe.missing_reviews) > 0 ||
         Number(probe.missing_udi) > 0 ||
         Number(probe.missing_review_fts) > 0 ||
-        Number(probe.missing_udi_fts) > 0
+        Number(probe.missing_udi_fts) > 0 ||
+        Number(probe.missing_doc_images) > 0
       ) {
         await backfillMissingRegSeedData(db);
       }
@@ -1065,6 +1130,7 @@ export function prepareRegSearchStatements(
 
   const normReg = normalizeRegNo(trimmed);
   const exactRegNo = normReg.ok ? normReg.normalized : trimmed;
+  const upperTrimmed = trimmed.toUpperCase();
   const ftsExpr = buildRegFtsMatchExpression(trimmed);
 
   const exactReviewStmt = db
@@ -1074,11 +1140,11 @@ export function prepareRegSearchStatements(
               coalesce(d.source_org, 'CMDE') AS source_org
        FROM reg_special_review r
        LEFT JOIN reg_source_document d ON d.doc_id = r.primary_doc_id
-       WHERE r.reg_no = ?1 OR r.acceptance_or_batch_no = ?2
+       WHERE r.reg_no = ?1 OR r.acceptance_or_batch_no IN (?2, ?3)
        ORDER BY r.apply_or_publicity_date DESC, r.id ASC
-       LIMIT ?3`,
+       LIMIT ?4`,
     )
-    .bind(exactRegNo, trimmed, limit);
+    .bind(exactRegNo, trimmed, upperTrimmed, limit);
 
   const exactUdiStmt = db
     .prepare(
@@ -1112,7 +1178,7 @@ export function prepareRegSearchStatements(
                   u.model_slug AS udi_model_slug,
                   bm25(reg_search_fts, 0.0, 0.0, 0.0, 10.0, 15.0, 6.0, 4.0, 2.0, 5.0) AS score
            FROM reg_search_fts f
-           LEFT JOIN reg_special_review r ON f.entry_kind IN ('innovation', 'priority') AND r.id = f.entry_id
+           LEFT JOIN reg_special_review r ON f.entry_kind IN ('innovation', 'priority', 'regular') AND r.id = f.entry_id
            LEFT JOIN reg_source_document d ON d.doc_id = r.primary_doc_id
            LEFT JOIN reg_udi_item u ON f.entry_kind = 'udi' AND u.udi_di = f.entry_id
            WHERE reg_search_fts MATCH ?1
@@ -1231,7 +1297,7 @@ export function prepareRegSearchStatements(
               model_slug: f.udi_model_slug,
             });
           } else if (
-            (f.entry_kind === "innovation" || f.entry_kind === "priority") &&
+            (f.entry_kind === "innovation" || f.entry_kind === "priority" || f.entry_kind === "regular") &&
             f.rev_product_name &&
             f.rev_applicant_name &&
             f.rev_stage &&

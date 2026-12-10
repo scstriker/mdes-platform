@@ -44,6 +44,7 @@ import {
   ADMIN_SCOPES,
   buildPublicSearchUrl,
   paramToPublicScope,
+  parseScopeParam,
   PUBLIC_SCOPES,
   resolveDefaultAdminScope,
   resolveDefaultPublicScope,
@@ -62,6 +63,7 @@ export {
   buildPublicSearchUrl,
   matchesQuery,
   paramToPublicScope,
+  parseScopeParam,
   PUBLIC_SCOPES,
   resolveDefaultAdminScope,
   resolveDefaultPublicScope,
@@ -88,30 +90,36 @@ export function resolveV12SystemSeq(indicatorId: string): string | null {
   return V12_TO_SYSTEM_SEQ.get(indicatorId) ?? null;
 }
 
-export function resolveCatalogSearchScope(kind: CatalogRecord["kind"]): {
-  scope: PublicSearchScope;
+export function resolveCatalogSearchScope(
+  kind: CatalogRecord["kind"],
+  subkind?: string | null,
+): {
+  scope: Exclude<PublicSearchScope, "/search">;
   scopeLabel: string;
   badgeFallback: string;
 } {
   switch (kind) {
     case "model":
       return { scope: "/products", scopeLabel: "产品型号", badgeFallback: "产品型号" };
+    case "market_deal":
+      return { scope: "/products", scopeLabel: "产品与招采", badgeFallback: "公开招采" };
     case "registration":
-      return { scope: "/products", scopeLabel: "注册与准入", badgeFallback: "注册与准入" };
+      if (subkind?.trim().toLowerCase() === "guideline") {
+        return { scope: "/policies", scopeLabel: "政策与监管", badgeFallback: "审查指导原则" };
+      }
+      return { scope: "/regulation/registrations", scopeLabel: "注册准入", badgeFallback: "注册准入" };
     case "enterprise":
       return { scope: "/enterprises", scopeLabel: "企业研究档案", badgeFallback: "重点企业" };
     case "institution":
       return { scope: "/enterprises", scopeLabel: "机构名录", badgeFallback: "技术服务机构" };
-    case "market_deal":
-      return { scope: "/markets", scopeLabel: "市场与招采", badgeFallback: "公开招采" };
-    case "technology":
-      return { scope: "/markets", scopeLabel: "核心技术路线", badgeFallback: "技术路线" };
     case "policy":
-      return { scope: "/reports", scopeLabel: "产业政策", badgeFallback: "产业政策" };
-    case "standard":
-      return { scope: "/reports", scopeLabel: "技术标准", badgeFallback: "技术标准" };
+      return { scope: "/policies", scopeLabel: "产业政策", badgeFallback: "产业政策" };
     case "source":
-      return { scope: "/reports", scopeLabel: "官方来源", badgeFallback: "官方来源" };
+      return { scope: "/policies", scopeLabel: "官方来源", badgeFallback: "官方来源" };
+    case "standard":
+      return { scope: "/standards", scopeLabel: "技术标准", badgeFallback: "技术标准" };
+    case "technology":
+      return { scope: "/standards", scopeLabel: "核心技术路线", badgeFallback: "技术路线" };
     case "report":
       return { scope: "/reports", scopeLabel: "研究报告", badgeFallback: "研究报告" };
   }
@@ -123,12 +131,6 @@ export function resolveCatalogDirectHref(record: CatalogRecord): string {
   }
   if (record.kind === "technology") {
     return `/technologies/${encodeURIComponent(record.slug)}`;
-  }
-  if (record.kind === "registration" && record.subkind === "guideline") {
-    return `/regulation/registrations?subkind=guideline&q=${encodeURIComponent(record.code ?? record.title.slice(0, 8))}`;
-  }
-  if (record.kind === "registration") {
-    return `/regulation/registrations?q=${encodeURIComponent(record.code ?? record.title)}&tab=cert`;
   }
   return buildCatalogRecordHref(record);
 }
@@ -162,7 +164,7 @@ export function mapSeedStatisticToSuggestion(stat: Statistic): SearchSuggestionI
 }
 
 export function mapCatalogRecordToSuggestion(record: CatalogRecord): SearchSuggestionItem {
-  const { scope, scopeLabel, badgeFallback } = resolveCatalogSearchScope(record.kind);
+  const { scope, scopeLabel, badgeFallback } = resolveCatalogSearchScope(record.kind, record.subkind);
   const directHref = resolveCatalogDirectHref(record);
   const badge = record.subkind
     ? record.subkind === "innov"
@@ -189,9 +191,10 @@ export function mapCatalogRecordToSuggestion(record: CatalogRecord): SearchSugge
     scope,
     scopeLabel,
     badge,
-    title: record.code && record.kind === "standard" && !record.title.startsWith(record.code)
-      ? `${record.code} ${record.title}`
-      : record.title,
+    title:
+      record.code && record.kind === "standard" && !record.title.startsWith(record.code)
+        ? `${record.code} ${record.title}`
+        : record.title,
     subtitle: record.subtitle,
     href: buildPublicSearchUrl({ q: record.code ?? record.title.slice(0, 12), scope, item: record.id }),
     subpageHref: directHref,
@@ -210,8 +213,8 @@ export function mapCatalogRecordToSuggestion(record: CatalogRecord): SearchSugge
 export function mapUnifiedV2HitToSuggestion(hit: UnifiedSearchHit, rawQuery: string): SearchSuggestionItem {
   const mappedScope =
     hit.group === "statistics"
-      ? { scope: "/statistics" as PublicSearchScope, scopeLabel: "统计成果库" }
-      : resolveCatalogSearchScope(hit.group);
+      ? { scope: "/statistics" as const, scopeLabel: "统计成果库" }
+      : resolveCatalogSearchScope(hit.group, hit.subkind);
   const isStat = hit.group === "statistics";
 
   const resolvedHref =
@@ -235,7 +238,7 @@ export function mapUnifiedV2HitToSuggestion(hit: UnifiedSearchHit, rawQuery: str
       ...(hit.period ? [{ label: "统计期间", value: hit.period }] : []),
       { label: "来源归属", value: hit.source_label },
     ],
-    keywords: `${hit.id} ${hit.title} ${hit.subtitle} ${hit.code ?? ""} ${hit.region ?? ""} ${hit.period ?? ""}`.toLowerCase(),
+    keywords: `${hit.id} ${hit.title} ${hit.subtitle} ${hit.code ?? ""} ${hit.region ?? ""} ${hit.period ?? ""} ${hit.subkind ?? ""}`.toLowerCase(),
   };
 }
 
@@ -248,19 +251,28 @@ const REG_HIT_STAGE_LABEL: Record<RegReviewStage, string> = {
 
 export function mapRegSearchHitToSuggestion(hit: RegSearchHit, rawQuery: string): SearchSuggestionItem {
   const isUdi = hit.kind === "udi";
+  const scope: Exclude<PublicSearchScope, "/search"> = isUdi
+    ? "/products"
+    : "/regulation/registrations";
   const badge =
-    hit.kind === "innovation" ? "创新审批" : hit.kind === "priority" ? "优先审批" : "磁共振 UDI";
-  const scopeLabel = isUdi ? "产品与 UDI" : "注册与准入";
+    hit.kind === "innovation"
+      ? "创新审批"
+      : hit.kind === "priority"
+        ? "优先审批"
+        : hit.kind === "regular"
+          ? "常规注册"
+          : "磁共振 UDI";
+  const scopeLabel = isUdi ? "产品与 UDI" : "注册准入";
   const itemId = `reg-hit-${hit.id}`;
 
   return {
     id: itemId,
-    scope: "/products",
+    scope,
     scopeLabel,
     badge,
     title: hit.title,
     subtitle: hit.subtitle,
-    href: buildPublicSearchUrl({ q: rawQuery || hit.title, scope: "/products", item: itemId }),
+    href: buildPublicSearchUrl({ q: rawQuery || hit.title, scope, item: itemId }),
     subpageHref: hit.href,
     fields: [
       { label: isUdi ? "UDI-DI 产品标识" : "受理号 / 注册证号", value: hit.code },
@@ -324,22 +336,27 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
   ...V2_SEED_STATISTICS.map(mapSeedStatisticToSuggestion),
   ...V2_SEED_CATALOG_RECORDS.map(mapCatalogRecordToSuggestion),
 
-  // 1. 注册与产品补充代表名录
+  // 1. 注册准入与产品 UDI 补充代表名录
   ...PRODUCT_EXPLORER_ROWS.filter((r) => !V2_SEED_CODES.has(r.certOrCode.toLowerCase())).map(
     (r): SearchSuggestionItem => {
       const id = `prd-${r.id}`;
       const isRegCert = r.channel === "reg" || r.channel === "innov" || r.channel === "priority";
+      const scope: Exclude<PublicSearchScope, "/search"> = isRegCert
+        ? "/regulation/registrations"
+        : "/products";
+      const regTab =
+        r.channel === "priority" ? "priority" : r.channel === "innov" ? "innovation" : "cert";
       return {
         id,
-        scope: "/products",
-        scopeLabel: isRegCert ? "注册与准入" : "注册与产品",
+        scope,
+        scopeLabel: isRegCert ? "注册准入" : "产品与 UDI",
         badge: cleanLabel(r.channelLabel),
         title: r.productName,
         subtitle: `${r.registrant} · ${r.originRegion} · ${r.certOrCode}`,
-        href: buildPublicSearchUrl({ q: r.productName, scope: "/products", item: id }),
+        href: buildPublicSearchUrl({ q: r.productName, scope, item: id }),
         subpageHref: isRegCert
-          ? `/regulation/registrations?q=${encodeURIComponent(r.certOrCode)}&tab=${r.channel === "priority" ? "priority" : "cert"}`
-          : `/products?q=${encodeURIComponent(r.productName)}`,
+          ? `/regulation/registrations?tab=${regTab}&q=${encodeURIComponent(r.certOrCode)}`
+          : `/products?channel=udi&q=${encodeURIComponent(r.certOrCode)}`,
         fields: [
           { label: "编号 / 注册证号", value: r.certOrCode },
           { label: "准入通道", value: r.channelLabel },
@@ -438,7 +455,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       title: c.category,
       subtitle: `税号 ${c.hsRange} · 出口 ${c.exportUsd} 亿美元 / 进口 ${c.importUsd} 亿美元（CR3 ${c.importCr3}）`,
       href: buildPublicSearchUrl({ q: c.category, scope: "/trade", item: id }),
-      subpageHref: `/trade?q=${encodeURIComponent(c.category)}#trade-directory-heading`,
+      subpageHref: `/trade?q=${encodeURIComponent(c.category)}#trade-query`,
       fields: [
         { label: "海关税号范围", value: c.hsRange },
         { label: "出口额（2026 年前三季度）", value: `${c.exportUsd.toFixed(1)} 亿美元（同比 ${c.yoy}）` },
@@ -460,7 +477,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       title: `${h.hsCode} ${h.itemName}`,
       subtitle: `前三大来源国：${h.topOrigins}`,
       href: buildPublicSearchUrl({ q: h.hsCode, scope: "/trade", item: id }),
-      subpageHref: `/trade?tab=hs&q=${encodeURIComponent(h.hsCode)}#trade-directory-heading`,
+      subpageHref: `/trade?tab=hs&q=${encodeURIComponent(h.hsCode)}#trade-query`,
       fields: [
         { label: "8 位海关税号", value: h.hsCode },
         { label: "归属海关品类", value: h.category },
@@ -482,7 +499,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
       title: `${p.country}（进口占 ${p.importShare}% · 出口占 ${p.exportShare}%）`,
       subtitle: p.focusCategory,
       href: buildPublicSearchUrl({ q: p.country, scope: "/trade", item: id }),
-      subpageHref: `/trade?tab=partners&q=${encodeURIComponent(p.country)}#trade-directory-heading`,
+      subpageHref: `/trade?tab=partners&q=${encodeURIComponent(p.country)}#trade-query`,
       fields: [
         { label: "国家 / 地区代码", value: `${p.country}（${p.iso}）` },
         { label: "我国自该国进口额", value: `${p.importUsd.toFixed(1)} 亿美元（占进口 ${p.importShare.toFixed(1)}%）` },
@@ -493,7 +510,7 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
     };
   }),
 
-  // 4. 政策、指导原则、标准与报告补充条目（剔除已被 V2_SEED_CATALOG_RECORDS 规范纠偏的旧静态行）
+  // 4. 研究报告、政策与指导原则、技术标准、官方来源补充条目（严格按 V3.0 分域）
   ...BRIEFING_LEDGER.filter((b) => !V2_SEED_ID_SET.has(`rep-brf-${b.id}`) && !V2_SEED_CODES.has(`rep-brf-${b.id}`)).map(
     (b): SearchSuggestionItem => {
       const id = `rep-brf-${b.id}`;
@@ -521,12 +538,12 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
     const id = `rep-pol-${p.id}`;
     return {
       id,
-      scope: "/reports",
+      scope: "/policies",
       scopeLabel: "产业政策",
       badge: p.level,
       title: p.title,
       subtitle: `${p.docNo} · ${p.agency} · ${p.topic}`,
-      href: buildPublicSearchUrl({ q: p.topic, scope: "/reports", item: id }),
+      href: buildPublicSearchUrl({ q: p.topic, scope: "/policies", item: id }),
       subpageHref: `/policies?q=${encodeURIComponent(p.docNo)}`,
       fields: [
         { label: "发文字号", value: p.docNo },
@@ -542,13 +559,13 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
     const id = `rep-gd-${g.id}`;
     return {
       id,
-      scope: "/reports",
-      scopeLabel: "注册与准入",
+      scope: "/policies",
+      scopeLabel: "政策与监管",
       badge: "审查指导原则",
       title: g.title,
       subtitle: `${g.noticeNo} · ${g.category}（分类码 ${g.classCode}）`,
-      href: buildPublicSearchUrl({ q: g.title.slice(0, 8), scope: "/reports", item: id }),
-      subpageHref: `/regulation/registrations?subkind=guideline&q=${encodeURIComponent(g.title.slice(0, 8))}`,
+      href: buildPublicSearchUrl({ q: g.title.slice(0, 8), scope: "/policies", item: id }),
+      subpageHref: `/regulation/registrations?tab=guideline&q=${encodeURIComponent(g.title.slice(0, 8))}`,
       fields: [
         { label: "通告文号", value: g.noticeNo },
         { label: "审评类别", value: `${g.category}（分类目录 ${g.classCode}）` },
@@ -562,12 +579,12 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
     const id = `rep-std-${s.stdNo}`;
     return {
       id,
-      scope: "/reports",
+      scope: "/standards",
       scopeLabel: "技术标准",
       badge: s.nature,
       title: `${s.stdNo} ${s.stdName}`,
       subtitle: `${s.scope} · ${s.status}`,
-      href: buildPublicSearchUrl({ q: s.stdNo, scope: "/reports", item: id }),
+      href: buildPublicSearchUrl({ q: s.stdNo, scope: "/standards", item: id }),
       subpageHref: `/standards?q=${encodeURIComponent(s.stdNo)}`,
       fields: [
         { label: "标准编号", value: s.stdNo },
@@ -582,12 +599,12 @@ export const PUBLIC_SEARCH_ITEMS: readonly SearchSuggestionItem[] = [
     const id = `rep-ann-${a.seq}`;
     return {
       id,
-      scope: "/reports",
+      scope: "/policies",
       scopeLabel: "官方来源",
       badge: "官方统计年报",
       title: a.reportTitle,
       subtitle: `${a.publisher} · ${a.latestIssue}`,
-      href: buildPublicSearchUrl({ q: a.publisher, scope: "/reports", item: id }),
+      href: buildPublicSearchUrl({ q: a.publisher, scope: "/policies", item: id }),
       subpageHref: `/sources?q=${encodeURIComponent(a.publisher)}`,
       fields: [
         { label: "发布机构", value: a.publisher },
@@ -677,7 +694,7 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       title: c.category,
       subtitle: `出口 ${formatUsdToYi(c.exportUsd, 4)} 亿美元 / 进口 ${formatUsdToYi(c.importUsd, 4)} 亿美元（进口 CR3 ${cr3Text}）`,
       href: buildPublicSearchUrl({ q: c.category, scope: "/trade", item: id }),
-      subpageHref: `/trade?period=${periodParam}&tab=categories&q=${encodeURIComponent(c.category)}#trade-directory-heading`,
+      subpageHref: `/trade?period=${periodParam}&tab=categories&q=${encodeURIComponent(c.category)}#trade-query`,
       fields: [
         { label: "统计期间与字典", value: `${snap.period} · 字典 ${snap.dictVersion}` },
         { label: "发布版本", value: snap.releaseId },
@@ -703,7 +720,7 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       title: `${h.hs8} ${h.itemName}`,
       subtitle: `${h.category} · 进口 ${formatUsdToYi(h.importUsd, 4)} 亿美元 / 出口 ${formatUsdToYi(h.exportUsd, 4)} 亿美元`,
       href: buildPublicSearchUrl({ q: h.hs8, scope: "/trade", item: id }),
-      subpageHref: `/trade?period=${periodParam}&tab=hs&q=${encodeURIComponent(h.hs8)}#trade-directory-heading`,
+      subpageHref: `/trade?period=${periodParam}&tab=hs&q=${encodeURIComponent(h.hs8)}#trade-query`,
       fields: [
         { label: "8 位海关税号", value: `${h.hs8}（6 位税号 ${h.hs6}）` },
         { label: "归属一级类别", value: h.category },
@@ -728,7 +745,7 @@ export function buildLiveTradeSearchItems(snap: TradeOverviewPublished): SearchS
       title: `${p.partnerName}（进口占 ${formatSharePct(p.importSharePct)} · 出口占 ${formatSharePct(p.exportSharePct)}）`,
       subtitle: `海关原码 ${p.partnerCode} · 核心类别：${p.topCategory || "—"}`,
       href: buildPublicSearchUrl({ q: p.partnerName, scope: "/trade", item: id }),
-      subpageHref: `/trade?period=${periodParam}&tab=partners&q=${encodeURIComponent(p.partnerName)}#trade-directory-heading`,
+      subpageHref: `/trade?period=${periodParam}&tab=partners&q=${encodeURIComponent(p.partnerName)}#trade-query`,
       fields: [
         { label: "海关伙伴编码与名称", value: `${p.partnerName}（${p.partnerCode}）` },
         { label: "统计期间与版本", value: `${snap.period} · ${snap.releaseId}` },
@@ -892,6 +909,13 @@ export function queryAdminSuggestions(
   };
 }
 
+export type PublicSearchGroup = {
+  scope: Exclude<PublicSearchScope, "/search">;
+  param: Exclude<PublicScopeParam, "all" | "observations">;
+  label: string;
+  items: SearchSuggestionItem[];
+};
+
 export function queryAllPublicGrouped(
   rawQuery: string,
   liveTradeOverview?: TradeOverviewResponse | null,
@@ -901,59 +925,83 @@ export function queryAllPublicGrouped(
   const tokens = tokenizeQuery(rawQuery);
   const basePool = resolvePublicPool(liveTradeOverview);
 
-  const pool: SearchSuggestionItem[] = [...basePool];
-  const existingIds = new Set(pool.map((p) => p.id));
+  // 1. 本地目录与基准项按多词项过滤
+  const localMatched =
+    tokens.length === 0
+      ? [...basePool]
+      : basePool.filter((item) => matchesQuery(item.keywords, tokens));
+
+  // 2. 服务端已召回的 v2_hits（如标准废止别名或动态发布统计）直接入池按 id 去重，绝不再经客户端 matchesQuery 误杀
+  const matchedById = new Map<string, SearchSuggestionItem>();
+  const matched: SearchSuggestionItem[] = [];
+  for (const item of localMatched) {
+    if (!matchedById.has(item.id)) {
+      matchedById.set(item.id, item);
+      matched.push(item);
+    }
+  }
+
   if (extraServerV2Hits && extraServerV2Hits.length > 0) {
     for (const hit of extraServerV2Hits) {
-      if (!existingIds.has(hit.id)) {
-        pool.unshift(mapUnifiedV2HitToSuggestion(hit, rawQuery));
-        existingIds.add(hit.id);
+      const existing = matchedById.get(hit.id);
+      if (existing) {
+        if (hit.alias_note && !existing.aliasNote) {
+          const enriched: SearchSuggestionItem = { ...existing, aliasNote: hit.alias_note };
+          const idx = matched.indexOf(existing);
+          if (idx >= 0) matched[idx] = enriched;
+          matchedById.set(hit.id, enriched);
+        }
+        continue;
       }
+      const mapped = mapUnifiedV2HitToSuggestion(hit, rawQuery);
+      matchedById.set(mapped.id, mapped);
+      matched.push(mapped);
     }
   }
 
-  const matched =
-    tokens.length === 0
-      ? [...pool]
-      : pool.filter((item) => matchesQuery(item.keywords, tokens));
-
-  // 注册解析域与磁共振 UDI 由服务端 FTS5 / 精确索引直接召回，紧随产品型号之后合并：
-  // 既保留权威产品型号（如 uMR Jupiter / uMR 880）在「全部结果」前 8 条置顶，
-  // 又确保 reg_hits 优先于静态注册证与补充名录行且不被客户端关键词漏滤
-  const regSuggestions: SearchSuggestionItem[] = [];
+  // 3. 服务端 reg_hits 按领域拆域：kind === "udi" -> /products，kind === "innovation" | "priority" -> /regulation/registrations
+  const udiRegSuggestions: SearchSuggestionItem[] = [];
+  const reviewRegSuggestions: SearchSuggestionItem[] = [];
   if (extraServerRegHits && extraServerRegHits.length > 0) {
-    const matchedIds = new Set(matched.map((m) => m.id));
     for (const hit of extraServerRegHits) {
       const mapped = mapRegSearchHitToSuggestion(hit, rawQuery);
-      if (!matchedIds.has(mapped.id)) {
-        regSuggestions.push(mapped);
-        matchedIds.add(mapped.id);
+      if (matchedById.has(mapped.id)) continue;
+      matchedById.set(mapped.id, mapped);
+      if (mapped.scope === "/products") {
+        udiRegSuggestions.push(mapped);
+      } else {
+        reviewRegSuggestions.push(mapped);
       }
     }
   }
 
+  // 产品与招采组内顺序：权威产品型号（canonicalModel）最前 -> 真实 UDI reg_hits -> 招采与其余产品项
   const productMatches = matched.filter((m) => m.scope === "/products");
   const canonicalModelMatches = productMatches.filter((m) => m.scopeLabel === "产品型号");
   const otherProductMatches = productMatches.filter((m) => m.scopeLabel !== "产品型号");
-  const orderedProductItems = [...canonicalModelMatches, ...regSuggestions, ...otherProductMatches];
+  const orderedProductItems = [...canonicalModelMatches, ...udiRegSuggestions, ...otherProductMatches];
 
-  const allGroups: {
-    scope: Exclude<PublicSearchScope, "/search">;
-    param: Exclude<PublicScopeParam, "all" | "observations">;
-    label: string;
-    items: SearchSuggestionItem[];
-  }[] = [
-    { scope: "/statistics", param: "statistics", label: "统计成果库", items: matched.filter((m) => m.scope === "/statistics") },
-    { scope: "/products", param: "products", label: "注册与产品", items: orderedProductItems },
-    { scope: "/enterprises", param: "enterprises", label: "企业与机构", items: matched.filter((m) => m.scope === "/enterprises") },
-    { scope: "/markets", param: "markets", label: "市场与技术", items: matched.filter((m) => m.scope === "/markets") },
+  // 注册准入组内顺序：服务端创新/优先解析 reg_hits 最前 -> 本地注册证书与兜底记录
+  const localRegMatches = matched.filter((m) => m.scope === "/regulation/registrations");
+  const orderedRegistrationItems = [...reviewRegSuggestions, ...localRegMatches];
+
+  // V3.0 确定性跨组呈现顺序：保证「磁共振」搜索时 mdl-umr-jupiter 与 mdl-umr-880 稳居全页索引 0 与 1
+  const allGroups: PublicSearchGroup[] = [
+    { scope: "/products", param: "products", label: "产品与招采", items: orderedProductItems },
+    { scope: "/regulation/registrations", param: "registrations", label: "注册准入", items: orderedRegistrationItems },
     { scope: "/trade", param: "trade", label: "进出口贸易", items: matched.filter((m) => m.scope === "/trade") },
-    { scope: "/reports", param: "reports", label: "政策、标准与报告", items: matched.filter((m) => m.scope === "/reports") },
+    { scope: "/enterprises", param: "enterprises", label: "企业与机构", items: matched.filter((m) => m.scope === "/enterprises") },
+    { scope: "/policies", param: "policies", label: "政策与监管", items: matched.filter((m) => m.scope === "/policies") },
+    { scope: "/standards", param: "standards", label: "知产与标准", items: matched.filter((m) => m.scope === "/standards") },
+    { scope: "/statistics", param: "statistics", label: "统计成果库", items: matched.filter((m) => m.scope === "/statistics") },
+    { scope: "/reports", param: "reports", label: "研究报告", items: matched.filter((m) => m.scope === "/reports") },
     { scope: "/system", param: "system", label: "指标与口径", items: matched.filter((m) => m.scope === "/system") },
   ];
 
+  const total = allGroups.reduce((sum, g) => sum + g.items.length, 0);
+
   return {
-    total: matched.length + regSuggestions.length,
+    total,
     allGroups,
     groups: allGroups.filter((g) => g.items.length > 0),
   };

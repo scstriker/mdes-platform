@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  adaptTradeCategoryCr3Statistic,
+  adaptTradeExportYoyStatistic,
+  adaptTradeMonthlyBriefing,
+  adaptTradeMriHs8Statistic,
   adaptTradeSnapshotToStatistics,
   buildCopyForAiMarkdown,
   buildTradeReportHtml,
   buildTradeSummaryDualTableCsv,
   detectCatalogAliasCorrection,
+  STATISTIC_OUTPUT_FORM_LABEL,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
@@ -34,6 +40,23 @@ const FORBIDDEN_PROSE_TERMS = [
   "Copy for AI",
   "4-Sheet Excel",
   "R&D",
+  "结构化表单",
+  "核验表单",
+  "当期运行核心核算",
+  "reg_special_review",
+  "202601 字典",
+  "官网无损 Logo",
+  "官网无损标识",
+  "标杆企业池",
+  "核心规格与准入对照卡",
+  "第一层进出口贸易指标簇",
+  "第一层注册准入台账",
+  "NMPA-UDID",
+  "CMDE 公开审评概要",
+  "严禁将正负增长渲染为证券涨跌红绿色",
+  "月度实采归档台账",
+  "实采对账",
+  "实采快照",
 ] as const;
 
 const SAMPLE_RELEASE_ID = "20bd2985-1111-2222-3333-444455556666";
@@ -223,11 +246,68 @@ function collectStatisticDisplayText(stat: Statistic): string {
     ...stat.methodology.methodology_breaks.flatMap((b) => [b.short_label, b.explanation]),
     ...stat.methodology.prohibited_inferences,
     ...stat.sources.flatMap((s) => [s.organization, s.document_title, s.page_or_section ?? ""]),
+    ...(stat.workbench_drill ?? []).flatMap((d) => [d.label, d.cluster_label ?? ""]),
     stat.coverage.time_span,
     stat.coverage.geographic_scope,
     stat.coverage.sample_scope,
     stat.coverage.limitations ?? "",
   ];
+
+  const payload = stat.artifact_payload;
+  if (payload) {
+    if (payload.kind === "briefing") {
+      parts.push(
+        payload.period_label,
+        ...payload.summary_metrics.flatMap((m) => [m.label, m.unit ?? "", m.note ?? ""]),
+        ...payload.sections.flatMap((sec) => [
+          sec.heading,
+          ...sec.paragraphs,
+          ...(sec.metrics ?? []).flatMap((m) => [m.label, m.unit ?? "", m.note ?? ""]),
+        ]),
+      );
+    } else if (payload.kind === "matrix_table") {
+      parts.push(
+        ...payload.summary_metrics.flatMap((m) => [m.label, m.unit ?? "", m.note ?? ""]),
+        ...payload.tables.flatMap((tbl) => [
+          tbl.title,
+          tbl.caption ?? "",
+          ...tbl.columns.map((c) => c.label),
+          ...tbl.rows.flatMap((row) =>
+            Object.entries(row)
+              .filter(([k, v]) => k !== "_drill_href" && typeof v === "string")
+              .map(([, v]) => String(v)),
+          ),
+        ]),
+      );
+    } else if (payload.kind === "specification") {
+      parts.push(
+        payload.primary_model.name,
+        payload.primary_model.enterprise_name,
+        payload.primary_model.channel_label,
+        payload.compare_model?.name ?? "",
+        payload.compare_model?.enterprise_name ?? "",
+        payload.compare_model?.channel_label ?? "",
+        ...payload.spec_groups.flatMap((g) => [
+          g.group_title,
+          ...g.rows.flatMap((r) => [r.param, r.primary_value, r.compare_value ?? "", r.standard_ref ?? "", r.note ?? ""]),
+        ]),
+        ...payload.standards.map((s) => s.title),
+      );
+    } else if (payload.kind === "enterprise_pool") {
+      parts.push(...payload.groups.flatMap((g) => [g.title, g.subtitle]));
+    } else if (payload.kind === "product_gallery") {
+      parts.push(
+        ...payload.items.flatMap((it) => [
+          it.product_name,
+          it.channel_label,
+          it.stage_label,
+          it.image_caption,
+          it.source_label,
+        ]),
+      );
+    }
+  }
+
   return parts.join("\n");
 }
 
@@ -262,13 +342,20 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     const currentLatestStats = [
       ...V2_SEED_STATISTICS,
       ...adaptTradeSnapshotToStatistics(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeMonthlyBriefing(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeCategoryCr3Statistic(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeExportYoyStatistic(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeMriHs8Statistic([
+        { period: "2024", completeUsd: 263_110_996, partsUsd: 312_475_459, isPartial: false },
+      ]),
     ];
 
     for (const stat of currentLatestStats) {
-      const displayText = collectStatisticDisplayText(stat);
+      const displayText = `${collectStatisticDisplayText(stat)}\n${stat.methodology.prohibited_inferences.join("\n")}`;
       for (const term of FORBIDDEN_PROSE_TERMS) {
         expect(displayText, `${stat.statistic_id}@${stat.version} 不应包含禁用词 "${term}"`).not.toContain(term);
       }
+      expect(displayText, `${stat.statistic_id}@${stat.version} 显示文案不应包含 "赛道"`).not.toContain("赛道");
       expect(displayText, `${stat.statistic_id}@${stat.version} 显示文案不应包含 "HS8"`).not.toContain("HS8");
       expect(displayText, `${stat.statistic_id}@${stat.version} 显示文案不应包含 "USD"`).not.toContain("USD");
     }
@@ -357,13 +444,21 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       },
     ] as const;
 
+    const allStoredSnapshots = [
+      ...V2_SEED_STATISTICS,
+      ...V2_HISTORICAL_STATISTIC_VERSIONS,
+      ...V2_RETIRED_STATISTIC_SNAPSHOTS,
+    ];
+
     for (const spec of revisedSpecs) {
-      const latest = V2_SEED_STATISTICS.find((s) => s.statistic_id === spec.statistic_id);
+      const revisedVer = allStoredSnapshots.find(
+        (s) => s.statistic_id === spec.statistic_id && s.version === spec.newVersion,
+      );
       const historical = V2_HISTORICAL_STATISTIC_VERSIONS.find(
         (s) => s.statistic_id === spec.statistic_id && s.version === spec.oldVersion,
       );
 
-      expect(latest, `最新种子应包含 ${spec.statistic_id}`).toBeDefined();
+      expect(revisedVer, `历史与归档集合应保留修订版 ${spec.statistic_id}@${spec.newVersion}`).toBeDefined();
       expect(historical, `历史归档应保留 ${spec.statistic_id}@${spec.oldVersion}`).toBeDefined();
 
       // 历史快照必须与 main@41c327e 逐字节一致
@@ -372,17 +467,17 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       expect(sha256Prefix24(JSON.stringify(historical!))).toBe(spec.oldJsonSha24);
       spec.oldFieldCheck(historical!);
 
-      // 最新修订版必须具备新版本、更晚发布时间、真实 SHA-256 哈希且不复用旧哈希
-      expect(latest!.version).toBe(spec.newVersion);
-      expect(latest!.version).not.toBe(historical!.version);
-      expect(latest!.published_at > historical!.published_at).toBe(true);
-      expect(latest!.content_hash).not.toBe(historical!.content_hash);
-      expect(latest!.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
-      expect(latest!.content_hash).toBe(canonicalStatHash(latest!));
-      spec.newFieldCheck(latest!);
+      // 修订版必须具备新版本、更晚发布时间、真实 SHA-256 哈希且不复用旧哈希
+      expect(revisedVer!.version).toBe(spec.newVersion);
+      expect(revisedVer!.version).not.toBe(historical!.version);
+      expect(revisedVer!.published_at > historical!.published_at).toBe(true);
+      expect(revisedVer!.content_hash).not.toBe(historical!.content_hash);
+      expect(revisedVer!.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
+      expect(revisedVer!.content_hash).toBe(canonicalStatHash(revisedVer!));
+      spec.newFieldCheck(revisedVer!);
     }
 
-    // 未修改的 6 条统计继续逐字节保持 main@41c327e 原快照
+    // 历史基线中未修改的 6 条快照在只读历史/归档集合中继续逐字节保持 main@41c327e 原快照
     const unchangedSpecs = [
       { statistic_id: "STAT-ENT-UIH-RD-RATIO", version: "2026.06.1", jsonSha24: "bba4696e3e3cd0705f2f7129" },
       { statistic_id: "STAT-REG-CLASS3-TREND", version: "2026.09.1", jsonSha24: "177ed86cb30b8d2a2afeee32" },
@@ -393,15 +488,17 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     ] as const;
 
     for (const spec of unchangedSpecs) {
-      const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === spec.statistic_id);
+      const stat = allStoredSnapshots.find(
+        (s) => s.statistic_id === spec.statistic_id && s.version === spec.version,
+      );
       expect(stat).toBeDefined();
       expect(stat!.version).toBe(spec.version);
       expect(sha256Prefix24(JSON.stringify(stat!))).toBe(spec.jsonSha24);
     }
 
-    // 全部种子与历史版本组合 (statistic_id, version) 必须唯一，杜绝主键覆盖冲突
+    // 全部种子、历史与退库只读快照组合 (statistic_id, version) 必须唯一，杜绝主键覆盖冲突
     const seenKeys = new Set<string>();
-    for (const stat of [...V2_SEED_STATISTICS, ...V2_HISTORICAL_STATISTIC_VERSIONS]) {
+    for (const stat of allStoredSnapshots) {
       const key = `${stat.statistic_id}@${stat.version}`;
       expect(seenKeys.has(key), `重复的统计版本主键 ${key}`).toBe(false);
       seenKeys.add(key);
@@ -545,6 +642,45 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
 
     for (const fact of verifiedFacts) {
       expect(fullSeedJson, `核心核验事实 "${fact}" 必须保留`).toContain(fact);
+    }
+  });
+
+  it("成果类型标签、月度简报公报体同比副注与 4 项派生统计 2026.12.2 版本契约", () => {
+    expect(STATISTIC_OUTPUT_FORM_LABEL.matrix_table).toBe("统计报表");
+    for (const label of Object.values(STATISTIC_OUTPUT_FORM_LABEL)) {
+      expect(label.length, `成果类型标签 "${label}" 应为四字正式称谓`).toBe(4);
+      for (const term of FORBIDDEN_PROSE_TERMS) {
+        expect(label, `成果类型标签 "${label}" 不应包含禁用词 "${term}"`).not.toContain(term);
+      }
+    }
+
+    const briefing = adaptTradeMonthlyBriefing(SAMPLE_TRADE_SNAPSHOT);
+    expect(briefing.artifact_payload?.kind).toBe("briefing");
+    if (briefing.artifact_payload?.kind === "briefing") {
+      const metrics = briefing.artifact_payload.summary_metrics;
+      expect(metrics.map((m) => m.label)).toEqual(["进出口总额", "出口额", "进口额", "贸易顺差"]);
+      const totalNote = metrics[0]?.note ?? "";
+      const exportNote = metrics[1]?.note ?? "";
+      const importNote = metrics[2]?.note ?? "";
+      expect(totalNote).toBe("同比增长 3.60%");
+      expect(exportNote).toBe("同比增长 7.70%");
+      expect(importNote).toBe("同比下降 5.20%");
+      for (const note of [totalNote, exportNote, importNote]) {
+        expect(note).toMatch(/^同比(增长|下降) \d+\.\d{2}%$/);
+        expect(note).not.toMatch(/同比\s*[+-]/);
+      }
+    }
+
+    const expectedDerivedVersions: Record<string, string> = {
+      "STAT-REG-CHANNELS-MATRIX": "2026.12.2",
+      "STAT-REG-INNOV-GALLERY": "2026.12.2",
+      "STAT-PRD-5T-MRI-SPEC": "2026.12.3",
+      "STAT-ENT-BENCHMARK-POOL": "2026.12.2",
+    };
+    for (const [id, expectedVersion] of Object.entries(expectedDerivedVersions)) {
+      const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
+      expect(stat, `应存在派生统计 ${id}`).toBeDefined();
+      expect(stat!.version, `${id} 版本号应为 ${expectedVersion}`).toBe(expectedVersion);
     }
   });
 });

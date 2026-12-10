@@ -4,6 +4,9 @@
  * 导入用 @mdes/shared 的同一套解析器；数据只在内存里，刷新页面即重置。
  */
 import {
+  adaptTradeCategoryCr3Statistic,
+  adaptTradeExportYoyStatistic,
+  adaptTradeMonthlyBriefing,
   adaptTradeSnapshotToStatistics,
   buildCatalogRecordHref,
   canonicalizeDimsJson,
@@ -11,6 +14,7 @@ import {
   computeStatisticContentHash,
   detectCatalogAliasCorrection,
   errorBody,
+  extractProductImageFromDocs,
   formatTradeStatisticVersion,
   LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
   LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
@@ -28,9 +32,12 @@ import {
   REG_SEED_MRI_UDI,
   REG_SEED_SOURCE_DOCS,
   REG_SEED_SPECIAL_REVIEWS,
+  statMatchesCluster,
   tokenizeQuery,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
+  V2_RETIRED_STATISTIC_IDS,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
@@ -73,6 +80,7 @@ import {
   type Stats,
   type TradeOverviewEmpty,
   type TradeOverviewPublished,
+  type TradeStatisticAdapterRevision,
   type UnifiedSearchHit,
 } from "@mdes/shared";
 import seed from "../../../../data/indicators_seed.json";
@@ -125,8 +133,9 @@ let clock = Date.parse("2026-11-05T02:00:00Z");
 const latestStatById = new Map<string, Statistic>();
 const statIdBySlug = new Map<string, string>();
 const statVersionsById = new Map<string, Map<string, Statistic>>();
+const retiredStatIdSet = new Set<string>(V2_RETIRED_STATISTIC_IDS);
 
-for (const stat of V2_SEED_STATISTICS) {
+for (const stat of [...V2_SEED_STATISTICS, ...V2_RETIRED_STATISTIC_SNAPSHOTS]) {
   latestStatById.set(stat.statistic_id, stat);
   statIdBySlug.set(stat.slug, stat.statistic_id);
   const vMap = new Map<string, Statistic>();
@@ -339,10 +348,13 @@ type DemoTradeReleaseEntry = {
 function makeDemoTradeSnapshot(opts: {
   period: string;
   releaseId: string;
+  trendReleaseId?: string;
+  trendAnchorPeriod?: string;
   availablePeriods: string[];
   months: string[];
   totals: TradeOverviewPublished["totals"];
   annualTrend: TradeOverviewPublished["annualTrend"];
+  sameWindowTrend?: TradeOverviewPublished["sameWindowTrend"];
   headline: string;
   multiYearParagraph: string;
 }): TradeOverviewPublished {
@@ -352,6 +364,8 @@ function makeDemoTradeSnapshot(opts: {
     source: "china_customs",
     dictVersion: DEMO_DICT_VERSION,
     releaseId: opts.releaseId,
+    trendReleaseId: opts.trendReleaseId ?? opts.releaseId,
+    trendAnchorPeriod: opts.trendAnchorPeriod ?? opts.period,
     units: {
       amount: "USD",
       displayAmount: "100M_USD",
@@ -382,6 +396,7 @@ function makeDemoTradeSnapshot(opts: {
     },
     trend: [],
     annualTrend: opts.annualTrend,
+    sameWindowTrend: opts.sameWindowTrend ?? null,
     narrativeSummary: {
       headline: opts.headline,
       scaleParagraph: opts.headline,
@@ -533,16 +548,72 @@ const demoTradePeriodSnapshots = new Map<string, TradeOverviewPublished>([
   [`${DEMO_DICT_VERSION}|2024|${DEMO_TRADE_RELEASE_LATEST_ID}`, { ...demoTradeSnapshotLatest, period: "2024" }],
 ]);
 
+function adaptDemoTradeSnapshotForRevision(
+  normalized: TradeOverviewPublished,
+  revision: TradeStatisticAdapterRevision,
+  publishedAt?: string | null,
+): Statistic[] {
+  const annual = adaptTradeSnapshotToStatistics(normalized, revision, { publishedAt });
+  if (revision === "r1" || revision === "r2") {
+    // r1 / r2 仅对应年度总览历史不可变快照，绝不回放月报/CR3/YoY
+    return annual;
+  }
+  const results: Statistic[] = [
+    ...annual,
+    adaptTradeMonthlyBriefing(normalized, { publishedAt }, revision),
+  ];
+  if (normalized.annualTrend.filter((p) => !p.isPartial && p.exportYoyPct !== null).length >= 2) {
+    results.push(adaptTradeExportYoyStatistic(normalized, { publishedAt }, revision));
+  }
+  if (normalized.categories.length > 0) {
+    results.push(adaptTradeCategoryCr3Statistic(normalized, { publishedAt }, revision));
+  }
+  return results;
+}
+
 function loadDemoAdaptedTradeStatistics(dictVersion = DEMO_DICT_VERSION): Statistic[] {
   if (dictVersion !== DEMO_DICT_VERSION) return [];
   const latestRel = demoTradeReleases.find(
     (r) => r.dictVersion === dictVersion && r.releaseId === demoTradeSnapshotLatest.releaseId,
   );
-  return adaptTradeSnapshotToStatistics(
-    normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest }),
+  const normalized = normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest });
+  return adaptDemoTradeSnapshotForRevision(
+    normalized,
     LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-    { publishedAt: latestRel?.createdAt },
+    latestRel?.createdAt,
   );
+}
+
+function findDemoCitedByReports(statisticId: string) {
+  const cited: { slug: string; title: string; issue_label?: string; pinned_version?: string }[] = [];
+  for (const rec of catalogRecords) {
+    if (rec.kind !== "report") continue;
+    const detail = rec.detail as {
+      issue_label?: string;
+      chapters?: Array<{ pinned_statistics?: Array<{ statistic_id: string; version?: string }> }>;
+    };
+    let pinnedVersion: string | undefined;
+    let matched = false;
+    for (const ch of detail.chapters ?? []) {
+      for (const pin of ch.pinned_statistics ?? []) {
+        if (pin.statistic_id === statisticId) {
+          matched = true;
+          pinnedVersion = pin.version;
+          break;
+        }
+      }
+      if (matched) break;
+    }
+    if (matched) {
+      cited.push({
+        slug: rec.slug,
+        title: rec.title,
+        ...(detail.issue_label ? { issue_label: detail.issue_label } : {}),
+        ...(pinnedVersion ? { pinned_version: pinnedVersion } : {}),
+      });
+    }
+  }
+  return cited;
 }
 
 function loadDemoHistoricalAdaptedTradeStatistics(
@@ -565,11 +636,8 @@ function loadDemoHistoricalAdaptedTradeStatistics(
 
   const snap = demoTradePeriodSnapshots.get(`${dictVersion}|${targetPeriod}|${rel.releaseId}`);
   if (!snap) return [];
-  return adaptTradeSnapshotToStatistics(
-    normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods }),
-    parsed.revision,
-    { publishedAt: rel.createdAt },
-  );
+  const normalized = normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods });
+  return adaptDemoTradeSnapshotForRevision(normalized, parsed.revision, rel.createdAt);
 }
 
 function listDemoAdaptedTradeStatisticVersions(
@@ -578,6 +646,12 @@ function listDemoAdaptedTradeStatisticVersions(
 ): StatisticVersionEntry[] {
   const seen = new Set<string>();
   const entries: StatisticVersionEntry[] = [];
+  // 严格按成果类型生成适用修订版本：年报支持 r3/r2/r1，月报/CR3/YoY 仅支持 r3（不列 r1/r2）
+  const revisions: readonly TradeStatisticAdapterRevision[] =
+    latestAdapted.statistic_id === "STAT-TRD-OVERALL-ANNUAL"
+      ? [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r2", LEGACY_TRADE_STATISTIC_ADAPTER_REVISION]
+      : [LATEST_TRADE_STATISTIC_ADAPTER_REVISION];
+
   for (const rel of demoTradeReleases) {
     if (rel.dictVersion !== dictVersion) continue;
     const latestMonth = [...rel.publishedMonths].sort().at(-1);
@@ -587,45 +661,29 @@ function listDemoAdaptedTradeStatisticVersions(
       ? normalizeTradeOverviewSnapshot({ ...rawSnap, availablePeriods: rel.availablePeriods })
       : null;
 
-    const v2Version = formatTradeStatisticVersion(latestMonth, rel.releaseId, LATEST_TRADE_STATISTIC_ADAPTER_REVISION);
-    if (!seen.has(v2Version)) {
-      if (v2Version === latestAdapted.version) {
-        seen.add(v2Version);
+    for (const rev of revisions) {
+      const versionStr = formatTradeStatisticVersion(latestMonth, rel.releaseId, rev);
+      if (seen.has(versionStr)) continue;
+      if (versionStr === latestAdapted.version) {
+        seen.add(versionStr);
         entries.push({
-          version: v2Version,
+          version: versionStr,
           content_hash: latestAdapted.content_hash,
           published_at: latestAdapted.published_at,
         });
       } else if (normalizedSnap) {
-        const adaptedV2 = adaptTradeSnapshotToStatistics(
-          normalizedSnap,
-          LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-          { publishedAt: rel.createdAt },
-        ).find((s) => s.statistic_id === latestAdapted.statistic_id);
-        if (adaptedV2) {
-          seen.add(v2Version);
+        const adapted = adaptDemoTradeSnapshotForRevision(normalizedSnap, rev, rel.createdAt).find(
+          (s) => s.statistic_id === latestAdapted.statistic_id,
+        );
+        if (adapted) {
+          seen.add(versionStr);
           entries.push({
-            version: adaptedV2.version,
-            content_hash: adaptedV2.content_hash,
-            published_at: adaptedV2.published_at,
+            version: adapted.version,
+            content_hash: adapted.content_hash,
+            published_at: adapted.published_at,
           });
         }
       }
-    }
-
-    const v1Version = formatTradeStatisticVersion(latestMonth, rel.releaseId, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION);
-    if (!seen.has(v1Version)) {
-      const adaptedV1 = normalizedSnap
-        ? adaptTradeSnapshotToStatistics(normalizedSnap, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).find(
-            (s) => s.statistic_id === latestAdapted.statistic_id,
-          )
-        : undefined;
-      seen.add(v1Version);
-      entries.push({
-        version: v1Version,
-        content_hash: adaptedV1?.content_hash ?? `trd-annual-${rel.releaseId}`,
-        published_at: adaptedV1?.published_at ?? rel.createdAt,
-      });
     }
   }
   if (!seen.has(latestAdapted.version)) {
@@ -731,6 +789,7 @@ function searchDemoV2Hits(rawQ: string, limit: number): UnifiedSearchHit[] {
         hit: {
           id: rec.id,
           group: rec.kind,
+          ...(rec.subkind ? { subkind: rec.subkind } : {}),
           title: rec.title,
           subtitle: rec.subtitle,
           ...(rec.code ? { code: rec.code } : {}),
@@ -745,7 +804,7 @@ function searchDemoV2Hits(rawQ: string, limit: number): UnifiedSearchHit[] {
   }
 
   const demoStatsForSearch = [
-    ...latestStatById.values(),
+    ...[...latestStatById.values()].filter((s) => !retiredStatIdSet.has(s.statistic_id)),
     ...loadDemoAdaptedTradeStatistics().filter(
       (s) => !latestStatById.has(s.statistic_id) && !statIdBySlug.has(s.slug),
     ),
@@ -978,6 +1037,8 @@ async function handle(
     const tokens = tokenizeQuery(rawQ);
     const topic = text(q, "topic");
     const v3Seq = text(q, "v3_seq");
+    const form = text(q, "form");
+    const cluster = text(q, "cluster");
     const entity = text(q, "entity");
     const hasForecast = parseOptionalBool(q.get("has_forecast"));
     const hasBreak = parseOptionalBool(q.get("has_break"));
@@ -986,14 +1047,35 @@ async function handle(
 
     const paddedV3 = v3Seq && /^\d+$/.test(v3Seq) ? v3Seq.padStart(2, "0") : v3Seq;
     const mergedStats: Statistic[] = [
-      ...latestStatById.values(),
+      ...[...latestStatById.values()].filter((s) => !retiredStatIdSet.has(s.statistic_id)),
       ...loadDemoAdaptedTradeStatistics().filter(
         (s) => !latestStatById.has(s.statistic_id) && !statIdBySlug.has(s.slug),
       ),
     ];
     const allItems = mergedStats
-      .map((s) => toStatisticListItem(s, s.version))
+      .map((s) => {
+        const base = toStatisticListItem(s, s.version);
+        const vMap = statVersionsById.get(s.statistic_id);
+        const versions: StatisticVersionEntry[] = vMap
+          ? [...vMap.values()]
+              .map((v) => ({
+                version: v.version,
+                content_hash: v.content_hash,
+                published_at: v.published_at,
+              }))
+              .sort((a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version))
+          : listDemoAdaptedTradeStatisticVersions(s);
+        return {
+          ...base,
+          versions:
+            versions.length > 0
+              ? versions
+              : [{ version: s.version, content_hash: s.content_hash, published_at: s.published_at }],
+        };
+      })
       .filter((item) => {
+        if (form && (item.output_form ?? "chart") !== form) return false;
+        if (cluster && !statMatchesCluster(item.v3_seqs, cluster)) return false;
         if (topic && !item.topic_tags.some((t) => t.toLowerCase() === topic.toLowerCase())) return false;
         if (
           v3Seq &&
@@ -1100,7 +1182,7 @@ async function handle(
       }
       const related: StatisticListItem[] = targetAdapted.related_statistic_ids
         .map((rid) => latestStatById.get(rid))
-        .filter((s): s is Statistic => Boolean(s))
+        .filter((s): s is Statistic => s !== undefined && !retiredStatIdSet.has(s.statistic_id))
         .map((s) => toStatisticListItem(s, s.version));
 
       const detailBody: StatisticDetailResponse = {
@@ -1108,13 +1190,18 @@ async function handle(
         latest_version: latestVer,
         is_historical_version: targetAdapted.version !== latestVer,
         related,
+        cited_by_reports: findDemoCitedByReports(targetAdapted.statistic_id),
       };
       return json(detailBody, 200, { ETag: etag, "Cache-Control": cacheControl });
     }
 
     const latest = latestStatById.get(statId)!;
     const targetVersion = requestedVersion ?? latest.version;
-    const found = statVersionsById.get(statId)?.get(targetVersion);
+    const found =
+      statVersionsById.get(statId)?.get(targetVersion) ??
+      (requestedVersion
+        ? loadDemoHistoricalAdaptedTradeStatistics(requestedVersion).find((s) => s.statistic_id === statId)
+        : undefined);
     if (!found) {
       return fail(404, "NOT_FOUND", { resource: "statistic_version", id: rawId, version: targetVersion });
     }
@@ -1131,14 +1218,16 @@ async function handle(
 
     const related: StatisticListItem[] = found.related_statistic_ids
       .map((rid) => latestStatById.get(rid))
-      .filter((s): s is Statistic => Boolean(s))
+      .filter((s): s is Statistic => s !== undefined && !retiredStatIdSet.has(s.statistic_id))
       .map((s) => toStatisticListItem(s, s.version));
 
     const detailBody: StatisticDetailResponse = {
       statistic: found,
       latest_version: latest.version,
       is_historical_version: found.version !== latest.version,
+      is_retired_archive: retiredStatIdSet.has(statId),
       related,
+      cited_by_reports: findDemoCitedByReports(statId),
     };
     return json(detailBody, 200, { ETag: etag, "Cache-Control": cacheControl });
   }
@@ -1377,6 +1466,7 @@ async function handle(
       primary_doc: primaryDoc,
       review_report_doc: reportDoc,
       linked_udi: linkedUdi,
+      product_image: extractProductImageFromDocs(review.id, primaryDoc, reportDoc),
     };
     return json(detailResp);
   }
@@ -1787,6 +1877,7 @@ async function handle(
       concentration: null,
       trend: [],
       annualTrend: [],
+      sameWindowTrend: null,
       narrativeSummary: null,
       categories: [],
       partners: [],

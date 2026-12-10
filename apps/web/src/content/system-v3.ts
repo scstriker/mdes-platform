@@ -79,7 +79,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/regulation/registrations",
     subpageLabel: "进入注册与准入库",
     summary: "覆盖第一类备案、第二/三类注册证、创新特别审查、优先审批及临床试验登记。",
-    headlineMetric: "2025 年境内三类首次注册 2,386 件（同比 +12.87%）；创新获批 73 件",
+    headlineMetric: "三通道实采收录 41 项注册记录（已批准上市 26 个），配套 32 款本地托管实拍官图",
   },
   {
     id: "l1-prd",
@@ -89,7 +89,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/products",
     subpageLabel: "进入产品与型号库",
     summary: "覆盖医疗器械唯一标识（UDI）规格型号、产品技术档案、政府招采成交价与大型医用设备配置装机。",
-    headlineMetric: "2025 年医用磁共振市场规模 124.6 亿元；收录 3 项代表型号与公开采购记录",
+    headlineMetric: "收录 5.0T uMR Jupiter 等代表型号、5 条磁共振 UDI 与公开招标采购核验记录",
   },
   {
     id: "l1-ent",
@@ -99,7 +99,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/enterprises",
     subpageLabel: "进入企业研究库",
     summary: "覆盖生产经营主体、企业持证产品线、专精特新与制造业单项冠军、上市企业年报及研发检测临床机构。",
-    headlineMetric: "收录 6 家代表上市企业与 4 家服务机构；联影医疗研发投入占比 18.99%",
+    headlineMetric: "收录全球百强及 A股/港股 275 家标杆企业名录，联影医疗 2025 年研发占比 18.99%",
   },
   {
     id: "l1-pol",
@@ -109,7 +109,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     subpageHref: "/policies",
     subpageLabel: "进入产业政策库",
     summary: "覆盖国家及地方产业政策条款、注册审查指导原则、科技专项/首台套/揭榜挂帅及药监工信医保年度统计。",
-    headlineMetric: "现行注册审查指导原则 682 项；收录国务院设备更新等政策条款与官方年报",
+    headlineMetric: "收录国发〔2024〕7号设备更新、揭榜挂帅等政策条款及重点审查指导原则",
   },
   {
     id: "l1-ip",
@@ -736,7 +736,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     boundary: "注册审查指导原则属于技术审评指导性文件，法律约束层级不同于强制性国家/行业标准（37号）。",
     relatedSeqs: ["01", "02", "06", "37"],
     v12Codes: ["REG-024"],
-    subpageHref: "/regulation/registrations?subkind=guideline",
+    subpageHref: "/regulation/registrations?tab=guideline",
     subpageLabel: "注册与准入",
   },
   {

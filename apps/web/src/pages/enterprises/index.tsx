@@ -3,6 +3,7 @@ import { Navigate, useLocation, useSearchParams } from "react-router";
 import { IconRotate, IconX } from "@tabler/icons-react";
 import {
   matchesQuery,
+  V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type CatalogRecord,
@@ -33,7 +34,10 @@ function parseGroup(raw: string | null): EnterpriseGroup {
 }
 
 function findSeedStat(id: string) {
-  return V2_SEED_STATISTICS.find((s) => s.statistic_id === id)!;
+  return (
+    V2_SEED_STATISTICS.find((s) => s.statistic_id === id) ??
+    V2_RETIRED_STATISTIC_SNAPSHOTS.find((s) => s.statistic_id === id)!
+  );
 }
 
 /**
@@ -83,9 +87,9 @@ export default function EnterprisesPage() {
   });
 
   const allEnterprisesQuery = useCatalogList({ kind: "enterprise" });
-  const benchmarkStatQuery = useStatisticDetail("STAT-ENT-IMAGING-BENCHMARK");
+  const benchmarkStatQuery = useStatisticDetail("STAT-ENT-BENCHMARK-POOL");
 
-  const benchmarkStat = benchmarkStatQuery.data?.statistic ?? findSeedStat("STAT-ENT-IMAGING-BENCHMARK");
+  const benchmarkStat = benchmarkStatQuery.data?.statistic ?? findSeedStat("STAT-ENT-BENCHMARK-POOL");
 
   const allEnterprises = useMemo<CatalogRecord[]>(() => {
     if (allEnterprisesQuery.data && allEnterprisesQuery.data.items.length > 0) {
@@ -166,6 +170,12 @@ export default function EnterprisesPage() {
   }
 
   const hasActiveFilter = group !== "all" || Boolean(province) || Boolean(trimmedQ);
+  const hasQuickComparePair = useMemo(
+    () =>
+      allEnterprises.some((e) => e.slug === "united-imaging") &&
+      allEnterprises.some((e) => e.slug === "mindray"),
+    [allEnterprises],
+  );
 
   const columns = useMemo<DataTableColumn<CatalogRecord>[]>(
     () => [
@@ -330,6 +340,22 @@ export default function EnterprisesPage() {
         </div>
       </div>
 
+      {/* 未选择对标企业时前置轻量多选提示与快捷入口 */}
+      {comparedEnterprises.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 caption text-ink-muted">
+          <span>勾选 2–5 家企业可横向对比营收、研发占比与持证规模</span>
+          {hasQuickComparePair && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => updateParams({ compare: "united-imaging,mindray" })}
+            >
+              对比联影与迈瑞
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* 单选 1 家企业时的待对标提示 */}
       {comparedEnterprises.length === 1 && comparedEnterprises[0] && (
         <Notice
@@ -421,8 +447,8 @@ export default function EnterprisesPage() {
             {province ? ` · ${province}` : ""}
             {group !== "all" ? ` · ${GROUP_TABS.find((g) => g.id === group)?.label ?? group}` : ""}
           </span>
-          <TextLink to="/statistics/STAT-REG-PROVINCE-STOCK" className="caption font-semibold">
-            省域有效注册证统计
+          <TextLink to="/statistics/STAT-ENT-BENCHMARK-POOL" className="caption font-semibold">
+            275 家标杆企业池画廊
           </TextLink>
         </div>
 

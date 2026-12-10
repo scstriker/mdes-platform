@@ -31,6 +31,14 @@
   clip-path: polygon(var(--slash) 0, 100% 0, 100% 100%, 0 100%);
 }
 
+/* 紧凑单行刊头主标题：28px，明确高于 20px 栏目章头且与同行 15px 导语比例协调 */
+@utility title-page-compact {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
 /* AppHeader 标题：title-section 语义缩到 20px（AppHeader README） */
 @utility title-header {
   font-family: var(--font-sans);
@@ -108,6 +116,22 @@
 /* 底部安全区（iPhone 横条），TabBar 用 */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 克制的数据面板/代表品种切换淡入微动效（180ms，遵循 prefers-reduced-motion 全局降级） */
+@keyframes itei-panel-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-panel-reveal {
+  animation: itei-panel-reveal 180ms ease-out both;
 }
 
 /* 窄屏内容区给底部 TabBar 让位：TabBar 高 56px + 安全区 */
