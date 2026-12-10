@@ -164,6 +164,7 @@ export default function SystemPage() {
         cell: (r) => (
           <span className="caption whitespace-nowrap text-ink-muted">
             {r.dataForms.map((f) => DATA_FORM_LABEL[f]).join("·")}
+            {r.parsingMark ? ` ${r.parsingMark}` : ""}
           </span>
         ),
       },

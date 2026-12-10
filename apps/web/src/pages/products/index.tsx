@@ -3,14 +3,19 @@ import { Navigate, useLocation, useSearchParams } from "react-router";
 import { IconExternalLink, IconRotate, IconX } from "@tabler/icons-react";
 import {
   matchesQuery,
+  normalizeAliasKey,
+  normalizeRegNo,
+  REG_SEED_MRI_UDI,
   V2_SEED_CATALOG_RECORDS,
   type CatalogRecord,
   type ModelParameterItem,
+  type RegUdiItem,
   type UdiPackageSpec,
 } from "@mdes/shared";
 import {
   DataTable,
   Notice,
+  SectionTitle,
   TextLink,
   type DataTableColumn,
 } from "@/components/itei";
@@ -19,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { controlClass } from "@/components/ui/input";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useCatalogList } from "@/lib/api/queries";
+import { useCatalogList, useRegUdi } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_FILTER_OPTIONS = [
@@ -31,6 +36,7 @@ const CATEGORY_FILTER_OPTIONS = [
 const ENTERPRISE_FILTER_OPTIONS = [
   { value: "", label: "全部生产企业" },
   { value: "united-imaging", label: "上海联影医疗科技股份有限公司" },
+  { value: "wandong", label: "北京万东医疗科技股份有限公司" },
   { value: "microport", label: "上海微创医疗机器人（集团）股份有限公司" },
 ] as const;
 
@@ -140,6 +146,48 @@ export default function ProductsPage() {
 
   // 全量型号池用于渲染 ?compare= 双型号对照，不受局部搜索词隐藏影响
   const allModelsQuery = useCatalogList({ kind: "model" });
+
+  // 直连 /api/registrations/udi 获取真实磁共振 UDI-DI 列表
+  const udiQuery = useRegUdi(
+    {
+      reg_no: cert || undefined,
+      enterprise_slug: enterprise || undefined,
+      q: trimmedQ || undefined,
+      limit: 50,
+    },
+    category !== "surgical-robot",
+  );
+
+  const filteredUdiItems = useMemo<RegUdiItem[]>(() => {
+    if (category === "surgical-robot") return [];
+    if (udiQuery.data) return udiQuery.data.items;
+    const normCert = cert
+      ? (() => {
+          const parsed = normalizeRegNo(cert);
+          return parsed.ok ? parsed.normalized : normalizeAliasKey(cert);
+        })()
+      : null;
+    return REG_SEED_MRI_UDI.filter((u) => {
+      if (normCert && u.reg_no !== normCert && normalizeAliasKey(u.reg_no) !== normCert) return false;
+      if (enterprise && u.enterprise_slug !== enterprise) return false;
+      if (trimmedQ) {
+        const hay = `${u.udi_di} ${u.reg_no} ${u.product_name} ${u.model_spec} ${u.enterprise_name} ${u.category_code} ${u.package_level}`;
+        if (!matchesQuery(hay, trimmedQ)) return false;
+      }
+      return true;
+    });
+  }, [category, udiQuery.data, cert, enterprise, trimmedQ]);
+
+  const udiByModelSlug = useMemo(() => {
+    const map = new Map<string, RegUdiItem[]>();
+    for (const u of udiQuery.data?.items ?? REG_SEED_MRI_UDI) {
+      if (!u.model_slug) continue;
+      const list = map.get(u.model_slug) ?? [];
+      list.push(u);
+      map.set(u.model_slug, list);
+    }
+    return map;
+  }, [udiQuery.data]);
 
   const allModels = useMemo<CatalogRecord[]>(() => {
     if (allModelsQuery.data && allModelsQuery.data.items.length > 0) {
@@ -276,6 +324,7 @@ export default function ProductsPage() {
         title: "产品名称与规格型号",
         primary: true,
         cell: (row) => {
+          const realUdis = udiByModelSlug.get(row.slug) ?? [];
           const udiList = getModelUdiPackages(row);
           const params = getModelParameters(row);
           const firstParam = params[0];
@@ -292,14 +341,33 @@ export default function ProductsPage() {
                 {row.title}
               </TextLink>
               {metaLine && <p className="truncate caption text-ink-muted">{metaLine}</p>}
-              {udiViewActive && udiList.length > 0 && (
+              {udiViewActive && (realUdis.length > 0 || udiList.length > 0) && (
                 <div className="mt-1 grid gap-1 border-l-2 border-brand-sky bg-surface-sunken px-3 py-1.5 caption text-ink">
-                  <span className="font-semibold text-brand-navy">UDI-DI 包装层级（{udiList.length} 条）</span>
-                  {udiList.map((u) => (
-                    <span key={u.udi_di} className="code">
-                      {u.udi_di} · {u.package_level}（{u.spec_note}）
-                    </span>
-                  ))}
+                  <span className="font-semibold text-brand-navy">
+                    UDI-DI 包装层级（{realUdis.length > 0 ? realUdis.length : udiList.length} 条）
+                  </span>
+                  {realUdis.length > 0
+                    ? realUdis.map((u) => (
+                        <span key={u.udi_di} className="inline-flex flex-wrap items-center gap-2 code">
+                          <span>
+                            {u.udi_di} · {u.issuing_agency} · {u.package_level}
+                          </span>
+                          <a
+                            href={u.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-0.5 font-sans font-semibold text-link hover:underline focus-ring"
+                          >
+                            UDID 详情
+                            <IconExternalLink size={11} aria-hidden="true" />
+                          </a>
+                        </span>
+                      ))
+                    : udiList.map((u) => (
+                        <span key={u.udi_di} className="code">
+                          {u.udi_di} · {u.package_level}（{u.spec_note}）
+                        </span>
+                      ))}
                 </div>
               )}
             </div>
@@ -348,7 +416,7 @@ export default function ProductsPage() {
             <div className="grid gap-0.5">
               {certNo ? (
                 <TextLink
-                  to={`/regulation/registrations?q=${encodeURIComponent(certNo)}`}
+                  to={`/regulation/registrations?q=${encodeURIComponent(certNo)}&tab=cert`}
                   className="code font-semibold"
                 >
                   {certNo}
@@ -362,7 +430,88 @@ export default function ProductsPage() {
         },
       },
     ],
-    [selectedCompareSlugs, lockedCompareCategory, udiViewActive, toggleCompareSlug],
+    [selectedCompareSlugs, lockedCompareCategory, udiViewActive, toggleCompareSlug, udiByModelSlug],
+  );
+
+  const udiColumns = useMemo<DataTableColumn<RegUdiItem>[]>(
+    () => [
+      {
+        key: "udi_di",
+        title: "UDI-DI / 发码机构",
+        colClassName: "w-44",
+        cell: (u) => (
+          <div className="grid gap-0.5">
+            <span className="code font-semibold text-brand-navy">{u.udi_di}</span>
+            <span className="caption text-ink-muted">{u.issuing_agency} · {u.category_code}</span>
+          </div>
+        ),
+      },
+      {
+        key: "model_spec",
+        title: "规格型号与产品名称",
+        primary: true,
+        cell: (u) => (
+          <div className="grid gap-0.5">
+            {u.model_slug ? (
+              <TextLink to={`/products/${encodeURIComponent(u.model_slug)}`} className="font-semibold text-brand-navy">
+                {u.model_spec}
+              </TextLink>
+            ) : (
+              <span className="font-semibold text-ink">{u.model_spec}</span>
+            )}
+            <span className="caption text-ink-muted">
+              {u.product_name} · {u.package_level}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: "reg_no",
+        title: "关联注册证号",
+        colClassName: "w-48",
+        cell: (u) => (
+          <TextLink
+            to={`/regulation/registrations?q=${encodeURIComponent(u.reg_no)}&tab=cert`}
+            className="code font-semibold"
+          >
+            {u.reg_no}
+          </TextLink>
+        ),
+      },
+      {
+        key: "enterprise_name",
+        title: "生产企业 / 注册人",
+        colClassName: "w-56",
+        cell: (u) =>
+          u.enterprise_slug ? (
+            <TextLink to={`/enterprises/${encodeURIComponent(u.enterprise_slug)}`} className="body-sm font-semibold">
+              {u.enterprise_name}
+            </TextLink>
+          ) : (
+            <span className="body-sm text-ink">{u.enterprise_name}</span>
+          ),
+      },
+      {
+        key: "publish_date",
+        title: "发布与官方核验",
+        colClassName: "w-36",
+        cell: (u) => (
+          <div className="grid gap-0.5">
+            <span className="caption tabular-nums text-ink-muted">{u.publish_date ?? "—"}</span>
+            <a
+              href={u.source_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 caption font-semibold text-link hover:underline focus-ring"
+            >
+              <span>UDID 详情</span>
+              <IconExternalLink size={12} aria-hidden="true" />
+            </a>
+          </div>
+        ),
+      },
+    ],
+    [],
   );
 
   return (
@@ -538,7 +687,7 @@ export default function ProductsPage() {
                         <div className="grid gap-1">
                           {cNo ? (
                             <TextLink
-                              to={`/regulation/registrations?q=${encodeURIComponent(cNo)}`}
+                              to={`/regulation/registrations?q=${encodeURIComponent(cNo)}&tab=cert`}
                               className="code font-semibold"
                             >
                               {cNo}
@@ -606,7 +755,7 @@ export default function ProductsPage() {
             {cert && (
               <>
                 <span aria-hidden="true">·</span>
-                <TextLink to={`/regulation/registrations?q=${encodeURIComponent(cert)}`} className="caption font-semibold">
+                <TextLink to={`/regulation/registrations?q=${encodeURIComponent(cert)}&tab=cert`} className="caption font-semibold">
                   查看注册证 {cert}
                 </TextLink>
               </>
@@ -638,6 +787,32 @@ export default function ProductsPage() {
           getRowId={(r) => r.id}
           loading={listQuery.isLoading && !listQuery.data && filteredModels.length === 0}
           empty="未找到符合当前筛选条件的产品型号记录。"
+        />
+      </section>
+
+      {/* 磁共振 UDI-DI 规格型号库（直连 /api/registrations/udi） */}
+      <section
+        id="mri-udi-section"
+        aria-labelledby="mri-udi-heading"
+        className="grid gap-3 border-t border-border pt-6"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <SectionTitle level={2} as="h2">
+            <span id="mri-udi-heading">磁共振 UDI-DI 标识明细</span>
+          </SectionTitle>
+          <span className="caption tabular-nums text-ink-muted">
+            共 {filteredUdiItems.length} 条 · 国家药监局医疗器械唯一标识数据库（06-09-03）
+          </span>
+        </div>
+
+        <DataTable
+          caption="国家药监局磁共振 UDI-DI 规格型号明细表"
+          columns={udiColumns}
+          data={filteredUdiItems}
+          getRowId={(u) => u.udi_di}
+          loading={udiQuery.isLoading && !udiQuery.data && filteredUdiItems.length === 0}
+          empty="当前筛选条件下无匹配的磁共振 UDI-DI 记录。"
+          dense
         />
       </section>
     </div>

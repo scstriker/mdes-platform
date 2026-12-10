@@ -312,6 +312,10 @@ export function seedV2Statements(): string[] {
     catalogFtsEntries.push(catalogToFtsEntry(rec));
   }
 
+  out.push(
+    "DELETE FROM entity_relation WHERE from_id = 'reg-cert-20223061141' AND to_id = 'mdl-umr-880' AND rel_type = 'covers_model'",
+  );
+
   for (const rel of V2_SEED_ENTITY_RELATIONS) {
     out.push(
       `INSERT INTO entity_relation (from_id, to_id, rel_type, note) VALUES (${sqlLit(rel.from_id)}, ${sqlLit(rel.to_id)}, ${sqlLit(rel.rel_type)}, ${sqlLit(rel.note ?? null)}) ON CONFLICT(from_id, to_id, rel_type) DO UPDATE SET note = excluded.note`,
@@ -602,6 +606,9 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
            updated_at = excluded.updated_at`,
       )
       .bind(JSON.stringify(catalogPayload)),
+    db.prepare(
+      "DELETE FROM entity_relation WHERE from_id = 'reg-cert-20223061141' AND to_id = 'mdl-umr-880' AND rel_type = 'covers_model'",
+    ),
     db
       .prepare(
         `INSERT INTO entity_relation (from_id, to_id, rel_type, note)

@@ -33,6 +33,7 @@ import { showDemoChrome } from "@/lib/demo-chrome";
 import { getMapper, MAPPERS, type IndicatorMapper, type MapperField } from "@/lib/import-mappers";
 import { cn } from "@/lib/utils";
 import { CustomsTradeImportFlow } from "./customs-trade-import";
+import { RegJsonImportFlow } from "./reg-json-import";
 
 const TABLE_STEPS = ["选择指标", "上传文件", "校验", "写入", "结果"];
 const FILE_STEPS = ["选择指标", "上传文件", "校验", "写入", "结果"];
@@ -86,6 +87,8 @@ export default function AdminImportPage() {
   const mapper = seq ? getMapper(seq) : undefined;
   const initialTradeMode = params.get("mode") === "customs" ? "customs" : "generic";
   const [tradeMode, setTradeMode] = useState<"generic" | "customs">(initialTradeMode);
+  const initialRegMode = params.get("mode") === "csv" ? "generic" : "reg-json";
+  const [regMode, setRegMode] = useState<"reg-json" | "generic">(initialRegMode);
   const [autoDetectedFile, setAutoDetectedFile] = useState<File | null>(null);
   const [autoDetectedBytes, setAutoDetectedBytes] = useState<Uint8Array | null>(null);
   const [step, setStep] = useState(mapper ? 1 : 0);
@@ -93,6 +96,8 @@ export default function AdminImportPage() {
   useEffect(() => {
     setStep(mapper ? 1 : 0);
     if (params.get("mode") === "customs") setTradeMode("customs");
+    if (params.get("mode") === "csv") setRegMode("generic");
+    else if (params.get("mode") === "json") setRegMode("reg-json");
   }, [mapper, params]);
 
   function selectMapper(m: IndicatorMapper) {
@@ -135,6 +140,53 @@ export default function AdminImportPage() {
         <SelectIndicator query={rawQuery} onClearQuery={clearSearch} onSelect={selectMapper} />
       ) : mapper.channel === "file" ? (
         <FileImportFlow mapper={mapper} step={step} setStep={setStep} onReset={reset} />
+      ) : mapper.seq === "02" || mapper.seq === "03" || mapper.seq === "05" ? (
+        <div className="grid gap-4">
+          <div
+            role="group"
+            aria-label="注册与 UDI 导入模式切换"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <button
+              type="button"
+              aria-pressed={regMode === "reg-json"}
+              onClick={() => {
+                setRegMode("reg-json");
+                setStep(1);
+              }}
+              className={cn(
+                "cursor-pointer rounded-sm border px-3 py-1.5 body-sm font-semibold transition-colors focus-ring",
+                regMode === "reg-json"
+                  ? "border-brand-navy bg-brand-navy text-on-brand"
+                  : "border-border-strong bg-surface text-ink hover:border-brand-navy",
+              )}
+            >
+              {mapper.seq === "05" ? "UDI 最小字段 JSON（轻量导入）" : "解析 JSON（轻量导入）"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={regMode === "generic"}
+              onClick={() => {
+                setRegMode("generic");
+                setStep(1);
+              }}
+              className={cn(
+                "cursor-pointer rounded-sm border px-3 py-1.5 body-sm font-semibold transition-colors focus-ring",
+                regMode === "generic"
+                  ? "border-brand-navy bg-brand-navy text-on-brand"
+                  : "border-border-strong bg-surface text-ink hover:border-brand-navy",
+              )}
+            >
+              通用观测值 CSV（兼容模板）
+            </button>
+          </div>
+
+          {regMode === "reg-json" ? (
+            <RegJsonImportFlow mapper={mapper} step={step} setStep={setStep} onReset={reset} />
+          ) : (
+            <TableImportFlow mapper={mapper} step={step} setStep={setStep} onReset={reset} />
+          )}
+        </div>
       ) : mapper.seq === "38" ? (
         <div className="grid gap-4">
           <div
@@ -221,14 +273,26 @@ function SelectIndicator({
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("all");
   const q = query.toLowerCase();
 
-  const tableCount = useMemo(() => MAPPERS.filter((m) => m.channel === "table").length, []);
-  const fileCount = useMemo(() => MAPPERS.filter((m) => m.channel === "file").length, []);
+  const tableCount = useMemo(
+    () => MAPPERS.filter((m) => m.channel === "table" || m.channel === "mixed").length,
+    [],
+  );
+  const fileCount = useMemo(
+    () => MAPPERS.filter((m) => m.channel === "file" || m.channel === "mixed").length,
+    [],
+  );
 
   const filtered = useMemo(() => {
     return MAPPERS.filter((m) => {
-      if (channelFilter !== "all" && m.channel !== channelFilter) return false;
+      if (channelFilter === "table" && m.channel === "file") return false;
+      if (channelFilter === "file" && m.channel === "table") return false;
       if (!q) return true;
-      const channelWords = m.channel === "table" ? "表格 csv excel" : "原件 文件 解析 json pdf";
+      const channelWords =
+        m.channel === "table"
+          ? "表格 csv excel json"
+          : m.channel === "mixed"
+            ? "表格 csv 原件 文件 解析 json pdf"
+            : "原件 文件 解析 json pdf";
       return matchesQuery(`${m.seq} ${m.name} ${m.indicatorId ?? ""} ${channelWords}`, q);
     });
   }, [channelFilter, q]);
@@ -308,8 +372,14 @@ function SelectIndicator({
                   {m.indicatorId && <span className="code text-ink-muted">{m.indicatorId}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
-                  <Tag size="sm" tone={m.channel === "table" ? "info" : "warning"}>
-                    {m.channel === "table" ? "表格 CSV" : "原件+解析 JSON"}
+                  <Tag size="sm" tone={m.channel === "file" ? "warning" : "info"}>
+                    {m.channel === "table"
+                      ? m.seq === "05"
+                        ? "JSON / 表格 CSV"
+                        : "表格 CSV"
+                      : m.channel === "mixed"
+                        ? `解析 JSON ${m.parsingMark ?? "▲"} / CSV`
+                        : "原件+解析 JSON"}
                   </Tag>
                   {m.status === "pending" && (
                     <Tag size="sm" tone="neutral">
@@ -516,7 +586,14 @@ function MetaBar({
           指标 <strong>{mapper.seq}</strong> {mapper.name}
         </span>
         {mapper.indicatorId && <span className="code text-ink-muted">{mapper.indicatorId}</span>}
-        <span>通道：{mapper.channel === "table" ? "表格 CSV" : "原件+解析 JSON"}</span>
+        <span>
+          通道：
+          {mapper.channel === "table"
+            ? "表格 CSV"
+            : mapper.channel === "mixed"
+              ? `解析 JSON ${mapper.parsingMark ?? "▲"} / CSV`
+              : "原件+解析 JSON"}
+        </span>
         {file && <span>源文件：{file.name}</span>}
       </div>
       <button

@@ -8,6 +8,7 @@ import {
 import { parseJson } from "../db";
 import { intParam, textParam } from "../errors";
 import type { AppEnv } from "../env";
+import { ensureRegSeededOnce, prepareRegSearchStatements } from "../reg-store";
 import { ensureV2SeededOnce, prepareV2SearchStatements } from "../v2-store";
 import { bindIfNeeded, buildObservationWhere } from "./observations";
 
@@ -37,12 +38,14 @@ export function searchRoutes(app: Hono<AppEnv>) {
         observations: { items: [], total: 0 },
         indicators: { items: [], total: 0 },
         v2_hits: [],
+        reg_hits: [],
       };
       return c.json(empty);
     }
 
     const db = c.get("db");
     await ensureV2SeededOnce(db);
+    await ensureRegSeededOnce(db);
 
     const obsQuery = buildObservationWhere({ q: rawQ });
 
@@ -89,6 +92,7 @@ export function searchRoutes(app: Hono<AppEnv>) {
       .bind(...tokens);
 
     const v2Search = prepareV2SearchStatements(db, rawQ, limit);
+    const regSearch = prepareRegSearchStatements(db, rawQ, limit);
 
     const batchResults = await db.batch<Record<string, unknown>>([
       obsItemsStmt,
@@ -96,9 +100,12 @@ export function searchRoutes(app: Hono<AppEnv>) {
       indItemsStmt,
       indCountStmt,
       ...v2Search.stmts,
+      ...regSearch.stmts,
     ]);
 
     const [obsRows, obsCount, indRows, indCount] = batchResults;
+    const v2Start = 4;
+    const regStart = v2Start + v2Search.stmts.length;
 
     const body: GlobalSearchResult = {
       query: rawQ,
@@ -113,7 +120,8 @@ export function searchRoutes(app: Hono<AppEnv>) {
         items: indRows.results as unknown as IndicatorListItem[],
         total: Number(indCount.results[0]?.total ?? 0),
       },
-      v2_hits: v2Search.parseResults(batchResults.slice(4)),
+      v2_hits: v2Search.parseResults(batchResults.slice(v2Start, regStart)),
+      reg_hits: regSearch.parseResults(batchResults.slice(regStart)),
     };
     return c.json(body);
   });

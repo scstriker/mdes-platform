@@ -1,5 +1,6 @@
 export * from "./csv";
 export * from "./errors";
+export * from "./registration";
 export * from "./search";
 export * from "./statistics";
 export * from "./trade";

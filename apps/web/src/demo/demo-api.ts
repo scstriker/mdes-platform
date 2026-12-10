@@ -7,6 +7,7 @@ import {
   adaptTradeSnapshotToStatistics,
   buildCatalogRecordHref,
   canonicalizeDimsJson,
+  computeReviewStageStats,
   computeStatisticContentHash,
   detectCatalogAliasCorrection,
   errorBody,
@@ -15,17 +16,27 @@ import {
   LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
   matchesQuery,
   normalizeAliasKey,
+  normalizeRegNo,
   normalizeTradeOverviewSnapshot,
   observationMatchesQuery,
   parseObservationCsv,
   parseTradePeriod,
   parseTradeStatisticVersion,
+  REG_CHANNEL_TYPES,
+  REG_REVIEW_STAGES,
+  REG_SCOPE_NOTICE,
+  REG_SEED_MRI_UDI,
+  REG_SEED_SOURCE_DOCS,
+  REG_SEED_SPECIAL_REVIEWS,
   tokenizeQuery,
   toStatisticListItem,
   V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_ENTITY_RELATIONS,
   V2_SEED_STATISTICS,
+  validateSourceDocPayload,
+  validateSpecialReviewPayload,
+  validateUdiPayload,
   type CatalogDetailResponse,
   type CatalogPage,
   type CatalogRecord,
@@ -39,6 +50,20 @@ import {
   type Indicator,
   type Observation,
   type Phase,
+  type RegChannelType,
+  type RegImportErrorItem,
+  type RegImportResponse,
+  type RegReviewStage,
+  type RegSearchHit,
+  type RegSourceDocSummary,
+  type RegSourceDocument,
+  type RegSourceOrg,
+  type RegSpecialReview,
+  type RegSpecialReviewDetail,
+  type RegSpecialReviewListItem,
+  type RegSpecialReviewListResponse,
+  type RegUdiItem,
+  type RegUdiListResponse,
   type Statistic,
   type StatisticDetailResponse,
   type StatisticListItem,
@@ -121,6 +146,185 @@ for (const hist of V2_HISTORICAL_STATISTIC_VERSIONS) {
 }
 
 const catalogRecords: CatalogRecord[] = [...V2_SEED_CATALOG_RECORDS];
+
+// ==================== 0011 注册准入与磁共振 UDI 内存存储 ====================
+
+const regSourceDocs = new Map<string, RegSourceDocument>(
+  REG_SEED_SOURCE_DOCS.map((d) => [d.doc_id, { ...d, parsed_json: { ...d.parsed_json } }]),
+);
+const regSpecialReviews = new Map<string, RegSpecialReview>(
+  REG_SEED_SPECIAL_REVIEWS.map((r) => [r.id, { ...r }]),
+);
+const regUdiItems = new Map<string, RegUdiItem>(REG_SEED_MRI_UDI.map((u) => [u.udi_di, { ...u }]));
+
+const REG_IMPORT_MAX_ROWS = 200;
+
+const REG_STAGE_LABEL: Record<RegReviewStage, string> = {
+  publicized: "公示中",
+  under_review: "审评中",
+  approved: "已获批",
+  withdrawn: "已撤回",
+};
+
+const REG_SOURCE_ORG_LABEL: Record<RegSourceOrg, string> = {
+  CMDE: "国家药监局器审中心（CMDE）",
+  NMPA: "国家药监局（NMPA）",
+  "NMPA-UDID": "国家药监局 UDID",
+};
+
+function toRegSourceDocSummary(doc: RegSourceDocument): RegSourceDocSummary {
+  const base: RegSourceDocSummary = {
+    doc_id: doc.doc_id,
+    doc_type: doc.doc_type,
+    title: doc.title,
+    source_org: doc.source_org,
+    source_url: doc.source_url,
+    published_date: doc.published_date,
+  };
+  if (doc.doc_type === "cmde_review_report_pdf" || doc.page_count !== null || doc.excerpt_page !== null) {
+    base.page_count = doc.page_count;
+    base.excerpt_page = doc.excerpt_page;
+  }
+  return base;
+}
+
+function scoreRegReviewQuery(review: RegSpecialReview, rawQ: string): number {
+  const trimmed = rawQ.trim();
+  const tokens = tokenizeQuery(trimmed);
+  if (tokens.length === 0) return 1;
+
+  const normQ = normalizeAliasKey(trimmed);
+  const normRegRes = normalizeRegNo(trimmed);
+  const exactReg = normRegRes.ok ? normRegRes.normalized : null;
+
+  if (
+    (exactReg && review.reg_no === exactReg) ||
+    (review.reg_no && normalizeAliasKey(review.reg_no) === normQ) ||
+    normalizeAliasKey(review.acceptance_or_batch_no) === normQ ||
+    review.id.toLowerCase() === trimmed.toLowerCase()
+  ) {
+    return 100;
+  }
+
+  const primaryDoc = regSourceDocs.get(review.primary_doc_id);
+  const reportDoc = review.review_report_doc_id ? regSourceDocs.get(review.review_report_doc_id) : undefined;
+  const haystack = [
+    review.id,
+    review.acceptance_or_batch_no,
+    review.product_name,
+    review.product_category,
+    review.applicant_name,
+    review.enterprise_slug ?? "",
+    review.region,
+    review.reg_no ?? "",
+    review.reason_or_highlight,
+    REG_STAGE_LABEL[review.review_stage],
+    primaryDoc?.title ?? "",
+    primaryDoc?.excerpt_text ?? "",
+    reportDoc?.title ?? "",
+    reportDoc?.excerpt_text ?? "",
+  ].join(" ");
+
+  if (matchesQuery(haystack, tokens)) {
+    return review.product_name.toLowerCase().includes(trimmed.toLowerCase()) ? 70 : 50;
+  }
+  return 0;
+}
+
+function scoreRegUdiQuery(item: RegUdiItem, rawQ: string): number {
+  const trimmed = rawQ.trim();
+  const tokens = tokenizeQuery(trimmed);
+  if (tokens.length === 0) return 1;
+
+  const normQ = normalizeAliasKey(trimmed);
+  const normRegRes = normalizeRegNo(trimmed);
+  const exactReg = normRegRes.ok ? normRegRes.normalized : null;
+
+  if (
+    item.udi_di === trimmed ||
+    normalizeAliasKey(item.udi_di) === normQ ||
+    (exactReg && item.reg_no === exactReg) ||
+    normalizeAliasKey(item.reg_no) === normQ
+  ) {
+    return 100;
+  }
+
+  const haystack = [
+    item.udi_di,
+    item.issuing_agency,
+    item.reg_no,
+    item.product_name,
+    item.model_spec,
+    item.package_level,
+    item.enterprise_name,
+    item.enterprise_slug ?? "",
+    item.model_slug ?? "",
+    item.category_code,
+    item.category_label,
+  ].join(" ");
+
+  if (matchesQuery(haystack, tokens)) {
+    return item.model_spec.toLowerCase().includes(trimmed.toLowerCase()) ? 70 : 50;
+  }
+  return 0;
+}
+
+function searchDemoRegHits(rawQ: string, limit: number): RegSearchHit[] {
+  const trimmed = rawQ.trim();
+  if (!trimmed) return [];
+
+  const scored: Array<{ priority: number; hit: RegSearchHit }> = [];
+
+  for (const r of regSpecialReviews.values()) {
+    const score = scoreRegReviewQuery(r, trimmed);
+    if (score <= 0) continue;
+    const primaryDoc = regSourceDocs.get(r.primary_doc_id);
+    scored.push({
+      priority: score,
+      hit: {
+        id: r.id,
+        kind: r.channel_type,
+        title: r.product_name,
+        subtitle: `${r.applicant_name} · ${REG_STAGE_LABEL[r.review_stage]}`,
+        code: r.reg_no ?? r.acceptance_or_batch_no,
+        ...(r.region ? { region: r.region } : {}),
+        stage: r.review_stage,
+        href: `/regulation/registrations?tab=${r.channel_type}&id=${encodeURIComponent(r.id)}`,
+        source_label: REG_SOURCE_ORG_LABEL[primaryDoc?.source_org ?? "CMDE"],
+      },
+    });
+  }
+
+  for (const u of regUdiItems.values()) {
+    const score = scoreRegUdiQuery(u, trimmed);
+    if (score <= 0) continue;
+    scored.push({
+      priority: score,
+      hit: {
+        id: u.udi_di,
+        kind: "udi",
+        title: `${u.product_name}（${u.model_spec}）`,
+        subtitle: `${u.enterprise_name} · ${u.reg_no}`,
+        code: u.udi_di,
+        href: u.model_slug
+          ? `/products/${encodeURIComponent(u.model_slug)}`
+          : `/products?channel=udi&q=${encodeURIComponent(u.udi_di)}`,
+        source_label: REG_SOURCE_ORG_LABEL["NMPA-UDID"],
+      },
+    });
+  }
+
+  scored.sort((a, b) => b.priority - a.priority || a.hit.id.localeCompare(b.hit.id));
+  const seen = new Set<string>();
+  const out: RegSearchHit[] = [];
+  for (const entry of scored) {
+    if (seen.has(entry.hit.id)) continue;
+    seen.add(entry.hit.id);
+    out.push(entry.hit);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
 
 const DEMO_DICT_VERSION = "202601";
 
@@ -1046,6 +1250,429 @@ async function handle(
     return json(resp);
   }
 
+  // ==================== 注册与准入解析及磁共振 UDI API ====================
+
+  if (method === "GET" && path === "/api/registrations/special-reviews") {
+    const channelRaw = text(q, "channel");
+    if (channelRaw && !(REG_CHANNEL_TYPES as readonly string[]).includes(channelRaw)) {
+      return fail(400, "REG_QUERY_INVALID", { param: "channel", value: channelRaw });
+    }
+    const channel = channelRaw as RegChannelType | null;
+
+    const stageRaw = text(q, "stage");
+    if (stageRaw && !(REG_REVIEW_STAGES as readonly string[]).includes(stageRaw)) {
+      return fail(400, "REG_QUERY_INVALID", { param: "stage", value: stageRaw });
+    }
+    const stage = stageRaw as RegReviewStage | null;
+
+    const applyYearRaw = text(q, "apply_year");
+    let applyYear: number | null = null;
+    if (applyYearRaw) {
+      if (!/^\d{4}$/.test(applyYearRaw)) {
+        return fail(400, "REG_QUERY_INVALID", { param: "apply_year", value: applyYearRaw });
+      }
+      applyYear = Number(applyYearRaw);
+    }
+
+    const approvalYearRaw = text(q, "approval_year");
+    let approvalYear: number | null = null;
+    if (approvalYearRaw) {
+      if (!/^\d{4}$/.test(approvalYearRaw)) {
+        return fail(400, "REG_QUERY_INVALID", { param: "approval_year", value: approvalYearRaw });
+      }
+      approvalYear = Number(approvalYearRaw);
+    }
+
+    const hasReportRaw = text(q, "has_review_report");
+    let hasReviewReport: boolean | null = null;
+    if (hasReportRaw !== null) {
+      if (hasReportRaw === "1" || hasReportRaw === "true") hasReviewReport = true;
+      else if (hasReportRaw === "0" || hasReportRaw === "false") hasReviewReport = false;
+      else return fail(400, "REG_QUERY_INVALID", { param: "has_review_report", value: hasReportRaw });
+    }
+
+    const category = text(q, "category");
+    const region = text(q, "region");
+    const enterpriseSlug = text(q, "enterprise_slug");
+    const rawQ = text(q, "q");
+    const limit = int(q.get("limit"), 50, 1, 200);
+    const offset = int(q.get("offset"), 0, 0);
+
+    const scored: Array<{ score: number; review: RegSpecialReview }> = [];
+    for (const review of regSpecialReviews.values()) {
+      if (channel && review.channel_type !== channel) continue;
+      if (stage && review.review_stage !== stage) continue;
+      if (category && review.product_category !== category) continue;
+      if (region && review.region !== region) continue;
+      if (applyYear !== null && review.apply_year !== applyYear) continue;
+      if (approvalYear !== null && (review.review_stage !== "approved" || review.approval_year !== approvalYear)) {
+        continue;
+      }
+      if (enterpriseSlug && review.enterprise_slug !== enterpriseSlug) continue;
+      if (hasReviewReport === true && !review.review_report_doc_id) continue;
+      if (hasReviewReport === false && Boolean(review.review_report_doc_id)) continue;
+
+      const score = rawQ ? scoreRegReviewQuery(review, rawQ) : 0;
+      if (rawQ && score <= 0) continue;
+      scored.push({ score, review });
+    }
+
+    scored.sort((a, b) => {
+      if (rawQ && b.score !== a.score) return b.score - a.score;
+      return (
+        b.review.apply_or_publicity_date.localeCompare(a.review.apply_or_publicity_date) ||
+        a.review.id.localeCompare(b.review.id)
+      );
+    });
+
+    const items: RegSpecialReviewListItem[] = scored.slice(offset, offset + limit).map(({ review }) => {
+      const primary = regSourceDocs.get(review.primary_doc_id);
+      const report = review.review_report_doc_id ? regSourceDocs.get(review.review_report_doc_id) : undefined;
+      return {
+        ...review,
+        primary_doc_summary: primary
+          ? toRegSourceDocSummary(primary)
+          : {
+              doc_id: review.primary_doc_id,
+              doc_type: "cmde_publicity",
+              title: review.product_name,
+              source_org: "CMDE",
+              source_url: "https://www.cmde.org.cn/",
+              published_date: review.apply_or_publicity_date,
+            },
+        review_report_summary: report ? toRegSourceDocSummary(report) : null,
+      };
+    });
+
+    const bodyResp: RegSpecialReviewListResponse = {
+      items,
+      total: scored.length,
+      limit,
+      offset,
+      scope_notice: REG_SCOPE_NOTICE,
+    };
+    return json(bodyResp);
+  }
+
+  const regReviewDetailMatch = path.match(/^\/api\/registrations\/special-reviews\/([^/]+)$/);
+  if (method === "GET" && regReviewDetailMatch) {
+    const id = decodeURIComponent(regReviewDetailMatch[1]!);
+    const review = regSpecialReviews.get(id);
+    if (!review) {
+      return fail(404, "NOT_FOUND", { resource: "special_review", id });
+    }
+    const primaryDoc = regSourceDocs.get(review.primary_doc_id);
+    if (!primaryDoc) {
+      return fail(404, "NOT_FOUND", { resource: "special_review", id });
+    }
+    const reportDoc = review.review_report_doc_id ? (regSourceDocs.get(review.review_report_doc_id) ?? null) : null;
+    const linkedUdi = review.reg_no
+      ? [...regUdiItems.values()]
+          .filter((u) => u.reg_no === review.reg_no)
+          .sort((a, b) => (b.publish_date ?? "").localeCompare(a.publish_date ?? "") || a.udi_di.localeCompare(b.udi_di))
+      : [];
+
+    const detailResp: RegSpecialReviewDetail = {
+      item: review,
+      primary_doc: primaryDoc,
+      review_report_doc: reportDoc,
+      linked_udi: linkedUdi,
+    };
+    return json(detailResp);
+  }
+
+  if (method === "GET" && path === "/api/registrations/summary") {
+    const channelRaw = text(q, "channel");
+    if (channelRaw && !(REG_CHANNEL_TYPES as readonly string[]).includes(channelRaw)) {
+      return fail(400, "REG_QUERY_INVALID", { param: "channel", value: channelRaw });
+    }
+    return json(computeReviewStageStats([...regSpecialReviews.values()], [...regUdiItems.values()]));
+  }
+
+  if (method === "GET" && path === "/api/registrations/udi") {
+    const regNoRaw = text(q, "reg_no");
+    const enterpriseSlug = text(q, "enterprise_slug");
+    const modelSlug = text(q, "model_slug");
+    const categoryCode = text(q, "category_code");
+    const rawQ = text(q, "q");
+    const limit = int(q.get("limit"), 50, 1, 200);
+    const offset = int(q.get("offset"), 0, 0);
+
+    const normalizedReg = regNoRaw
+      ? (() => {
+          const parsed = normalizeRegNo(regNoRaw);
+          return parsed.ok ? parsed.normalized : normalizeAliasKey(regNoRaw);
+        })()
+      : null;
+
+    const scored: Array<{ score: number; item: RegUdiItem }> = [];
+    for (const item of regUdiItems.values()) {
+      if (normalizedReg && item.reg_no !== normalizedReg && normalizeAliasKey(item.reg_no) !== normalizedReg) {
+        continue;
+      }
+      if (enterpriseSlug && item.enterprise_slug !== enterpriseSlug) continue;
+      if (modelSlug && item.model_slug !== modelSlug) continue;
+      if (categoryCode && item.category_code !== categoryCode) continue;
+
+      const score = rawQ ? scoreRegUdiQuery(item, rawQ) : 0;
+      if (rawQ && score <= 0) continue;
+      scored.push({ score, item });
+    }
+
+    scored.sort((a, b) => {
+      if (rawQ && b.score !== a.score) return b.score - a.score;
+      return (
+        (b.item.publish_date ?? "").localeCompare(a.item.publish_date ?? "") ||
+        a.item.udi_di.localeCompare(b.item.udi_di)
+      );
+    });
+
+    const resp: RegUdiListResponse = {
+      items: scored.slice(offset, offset + limit).map((s) => s.item),
+      total: scored.length,
+      limit,
+      offset,
+    };
+    return json(resp);
+  }
+
+  if (method === "POST" && path === "/api/registrations/import") {
+    if (typeof body !== "string") {
+      return fail(400, "REG_PAYLOAD_INVALID", { field: "body", reason: "JSON body is required" });
+    }
+    let parsed: Record<string, unknown>;
+    try {
+      const raw = JSON.parse(body) as unknown;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return fail(400, "REG_PAYLOAD_INVALID", { field: "body", reason: "payload must be a JSON object" });
+      }
+      parsed = raw as Record<string, unknown>;
+    } catch {
+      return fail(400, "REG_PAYLOAD_INVALID", { field: "body", reason: "invalid JSON syntax" });
+    }
+
+    const target = parsed.target;
+    if (target !== "special_reviews" && target !== "udi" && target !== "bundle") {
+      return fail(400, "REG_PAYLOAD_INVALID", {
+        field: "target",
+        reason: "target must be special_reviews, udi, or bundle",
+      });
+    }
+
+    if (parsed.dry_run !== undefined && typeof parsed.dry_run !== "boolean") {
+      return fail(400, "REG_PAYLOAD_INVALID", { field: "dry_run", reason: "dry_run must be a boolean" });
+    }
+    const dryRun = parsed.dry_run === true;
+    const filename =
+      typeof parsed.filename === "string" && parsed.filename.trim()
+        ? parsed.filename.trim()
+        : "registrations_import.json";
+
+    const rawDocs = parsed.source_docs ?? [];
+    const rawReviews = parsed.special_reviews ?? [];
+    const rawUdi = parsed.udi_items ?? [];
+    if (!Array.isArray(rawDocs) || !Array.isArray(rawReviews) || !Array.isArray(rawUdi)) {
+      return fail(400, "REG_PAYLOAD_INVALID", {
+        field: "payload",
+        reason: "source_docs, special_reviews, and udi_items must be arrays",
+      });
+    }
+
+    const totalItems = rawDocs.length + rawReviews.length + rawUdi.length;
+    if (totalItems > REG_IMPORT_MAX_ROWS) {
+      return fail(400, "ROW_LIMIT_EXCEEDED", { max: REG_IMPORT_MAX_ROWS, actual: totalItems });
+    }
+
+    if (
+      (target === "special_reviews" && rawReviews.length === 0) ||
+      (target === "udi" && rawUdi.length === 0) ||
+      (target === "bundle" && totalItems === 0)
+    ) {
+      return fail(400, "REG_PAYLOAD_INVALID", {
+        field: target,
+        reason: `no records provided for target '${target}'`,
+      });
+    }
+
+    const errors: RegImportErrorItem[] = [];
+    const validDocs: RegSourceDocument[] = [];
+    const validReviews: RegSpecialReview[] = [];
+    const validUdi: RegUdiItem[] = [];
+    const incomingDocMap = new Map<string, RegSourceDocument>();
+    const incomingReviewIds = new Set<string>();
+    const incomingUdiIds = new Set<string>();
+
+    rawDocs.forEach((doc, index) => {
+      const res = validateSourceDocPayload(doc);
+      if (!res.ok) {
+        const docId =
+          doc && typeof doc === "object" && typeof (doc as { doc_id?: unknown }).doc_id === "string"
+            ? (doc as { doc_id: string }).doc_id
+            : null;
+        for (const err of res.errors) {
+          errors.push({ section: "source_docs", index, id: docId, field: err.field, reason: err.reason });
+        }
+      } else if (incomingDocMap.has(res.value.doc_id)) {
+        errors.push({
+          section: "source_docs",
+          index,
+          id: res.value.doc_id,
+          field: "doc_id",
+          reason: `duplicate doc_id in payload: ${res.value.doc_id}`,
+        });
+      } else {
+        incomingDocMap.set(res.value.doc_id, res.value);
+        validDocs.push(res.value);
+      }
+    });
+
+    rawReviews.forEach((rev, index) => {
+      const res = validateSpecialReviewPayload(rev);
+      if (!res.ok) {
+        const revId =
+          rev && typeof rev === "object" && typeof (rev as { id?: unknown }).id === "string"
+            ? (rev as { id: string }).id
+            : null;
+        for (const err of res.errors) {
+          errors.push({ section: "special_reviews", index, id: revId, field: err.field, reason: err.reason });
+        }
+      } else if (incomingReviewIds.has(res.value.id)) {
+        errors.push({
+          section: "special_reviews",
+          index,
+          id: res.value.id,
+          field: "id",
+          reason: `duplicate special review id in payload: ${res.value.id}`,
+        });
+      } else {
+        const val = res.value;
+        incomingReviewIds.add(val.id);
+        let fkOk = true;
+        if (!incomingDocMap.has(val.primary_doc_id) && !regSourceDocs.has(val.primary_doc_id)) {
+          errors.push({
+            section: "special_reviews",
+            index,
+            id: val.id,
+            field: "primary_doc_id",
+            reason: `referenced primary_doc_id '${val.primary_doc_id}' not found`,
+          });
+          fkOk = false;
+        }
+        if (val.review_report_doc_id) {
+          const reportDoc = incomingDocMap.get(val.review_report_doc_id) ?? regSourceDocs.get(val.review_report_doc_id);
+          if (!reportDoc) {
+            errors.push({
+              section: "special_reviews",
+              index,
+              id: val.id,
+              field: "review_report_doc_id",
+              reason: `referenced review_report_doc_id '${val.review_report_doc_id}' not found`,
+            });
+            fkOk = false;
+          } else if (reportDoc.doc_type !== "cmde_review_report_pdf") {
+            errors.push({
+              section: "special_reviews",
+              index,
+              id: val.id,
+              field: "review_report_doc_id",
+              reason: `referenced review report document '${val.review_report_doc_id}' must have doc_type 'cmde_review_report_pdf' (got '${reportDoc.doc_type}')`,
+            });
+            fkOk = false;
+          }
+        }
+        if (fkOk) validReviews.push(val);
+      }
+    });
+
+    rawUdi.forEach((item, index) => {
+      const res = validateUdiPayload(item);
+      if (!res.ok) {
+        const udiId =
+          item && typeof item === "object" && typeof (item as { udi_di?: unknown }).udi_di === "string"
+            ? (item as { udi_di: string }).udi_di
+            : null;
+        for (const err of res.errors) {
+          errors.push({ section: "udi_items", index, id: udiId, field: err.field, reason: err.reason });
+        }
+      } else if (incomingUdiIds.has(res.value.udi_di)) {
+        errors.push({
+          section: "udi_items",
+          index,
+          id: res.value.udi_di,
+          field: "udi_di",
+          reason: `duplicate udi_di in payload: ${res.value.udi_di}`,
+        });
+      } else {
+        incomingUdiIds.add(res.value.udi_di);
+        validUdi.push(res.value);
+      }
+    });
+
+    const counts = {
+      source_docs: rawDocs.length,
+      special_reviews: rawReviews.length,
+      udi_items: rawUdi.length,
+    };
+
+    if (dryRun) {
+      const resp: RegImportResponse = {
+        dry_run: true,
+        batch_id: null,
+        status: errors.length === 0 ? "valid" : "invalid",
+        counts,
+        errors,
+      };
+      return json(resp, 200);
+    }
+
+    if (errors.length > 0) {
+      const first = errors[0]!;
+      return json(
+        {
+          ...errorBody("REG_PAYLOAD_INVALID", {
+            field: `${first.section}[${first.index}].${first.field}`,
+            reason: first.reason,
+            error_count: errors.length,
+          }),
+          errors,
+        },
+        400,
+      );
+    }
+
+    clock = Math.max(clock + 60_000, Date.now());
+    const created_at = new Date(clock).toISOString();
+    const batchId = crypto.randomUUID();
+    batches.push({
+      id: batchId,
+      filename,
+      status: "completed",
+      row_ok: totalItems,
+      row_err: 0,
+      errors_json: [],
+      created_at,
+    });
+
+    for (const d of validDocs) {
+      regSourceDocs.set(d.doc_id, { ...d, parsed_json: { ...d.parsed_json } });
+    }
+    for (const r of validReviews) {
+      regSpecialReviews.set(r.id, { ...r, batch_id: batchId, updated_at: created_at });
+    }
+    for (const u of validUdi) {
+      regUdiItems.set(u.udi_di, { ...u, batch_id: batchId, updated_at: created_at });
+    }
+
+    const resp: RegImportResponse = {
+      dry_run: false,
+      batch_id: batchId,
+      status: "completed",
+      counts,
+      errors: [],
+    };
+    return json(resp, 200);
+  }
+
   if (method === "GET" && path === "/api/search") {
     const rawQ = text(q, "q") ?? "";
     const tokens = tokenizeQuery(rawQ);
@@ -1056,6 +1683,7 @@ async function handle(
         observations: { items: [], total: 0 },
         indicators: { items: [], total: 0 },
         v2_hits: [],
+        reg_hits: [],
       };
       return json(empty);
     }
@@ -1088,6 +1716,7 @@ async function handle(
       observations: { items: matchedObs.slice(0, limit), total: matchedObs.length },
       indicators: { items: matchedInds.slice(0, limit), total: matchedInds.length },
       v2_hits: searchDemoV2Hits(rawQ, limit),
+      reg_hits: searchDemoRegHits(rawQ, limit),
     };
     return json(searchBody);
   }

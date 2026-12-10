@@ -486,29 +486,56 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('aria-labelledby="model-activations-heading"');
     expect(html).toContain('id="model-activations-heading"');
 
-    // 顶部直接操作与首屏无占位图直列事实
+    // 顶部直接操作、写实产品配图与首屏直列核心事实
     expect(text).toContain("与 uMR 880 比较");
     expect(html).toContain('href="/products?compare=umr-jupiter,umr-880"');
     expect(text).toContain("5 T 超导磁体");
     expect(text).toContain("审评报告第 4 页");
     expect(html).toContain("1663555209371083806.pdf#page=4");
     expect(text).toContain("5.0 T 超导磁体系统");
-    expect(html).not.toContain("<img");
+    expect(html).toContain('data-testid="product-visual-umr-jupiter"');
+    expect(html).toContain('src="/images/products/umr-jupiter-5t.png"');
 
     // 核验关键事实
     expect(text).toContain("CQZ2200057");
     expect(text).toContain("国械注准20223061141");
     expect(text).toContain("YY 9706.233-2021");
 
-    // UDI-DI 包装层级默认折叠（无 open 属性）
+    // UDI-DI 包装层级默认折叠（无 open 属性）且使用真实国家药监局 UDI-DI 与官方直链
     const specsSection = html.match(/<section[^>]*aria-labelledby="model-specs-heading"[\s\S]*?<\/section>/);
     expect(specsSection).not.toBeNull();
     const detailsTag = specsSection![0].match(/<details\b[^>]*>/);
     expect(detailsTag).not.toBeNull();
     expect(detailsTag![0]).not.toMatch(/\bopen\b/);
     expect(specsSection![0]).toContain("UDI-DI");
-    expect(specsSection![0]).toContain("06971928370016");
-    expect(specsSection![0]).toContain("06971928370023");
+    expect(specsSection![0]).toContain("06971576830336");
+    expect(specsSection![0]).toContain("udi.nmpa.gov.cn/showDetailCX.html");
+    expect(specsSection![0]).not.toContain("06971928370016");
+
+    // uMR 880 渲染 3.0T 写实配图与真实 UDI-DI / 修正后的注册证号；无配图型号（图迈）不渲染 <img>
+    const umr880Html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/products/umr-880"]}>
+          <Routes>
+            <Route path="/products/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(umr880Html).toContain('src="/images/products/umr-880-3t.png"');
+    expect(umr880Html).toContain("06971576830268");
+    expect(umr880Html).toContain("国械注准20213060700");
+
+    const toumaiHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/products/toumai-mt-1000"]}>
+          <Routes>
+            <Route path="/products/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(toumaiHtml).not.toContain("<img");
 
     // 公开采购记录与实际应用严格分离
     const dealsSection = html.match(/<section[^>]*aria-labelledby="model-deals-heading"[\s\S]*?<\/section>/);
@@ -550,10 +577,15 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(text).toContain("经营与研发");
     expect(text).toContain("财报原文与口径说明");
 
-    // 核验事实与直链
+    // 核验事实与直链（含真实创新审批管线与 2 条磁共振 UDI-DI）
     expect(text).toContain("18.99%");
     expect(text).toContain("21.95%");
     expect(text).toContain("国械注准20223061141");
+    expect(text).toContain("国械注准20213060700");
+    expect(text).toContain("06971576830336");
+    expect(text).toContain("06971576830268");
+    expect(html).toContain('data-testid="enterprise-special-reviews"');
+    expect(html).toContain('data-testid="enterprise-udi-items"');
     expect(text).toContain("CQZ2200057");
     expect(text).toContain("YY 9706.233-2021");
     expect(html).toContain("2025-annual-report.pdf#page=87");

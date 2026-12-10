@@ -15,3 +15,11 @@ __pycache__/
 *.py[cod]
 data/customs-raw/
 data/customs-raw-pilot/
+
+# Local reference assets (not tracked in repo)
+inbox/
+docs/notes.md
+docs/Git分支清理与状态分析指南_OCR版.pdf
+docs/itei-design-system/
+docs/software-development-docs/
+

@@ -37,6 +37,35 @@ export type {
   ProjectedStatisticView,
   ProjectedTableRow,
   ReferenceLineSpec,
+  RegCategoryStageCount,
+  RegChannelSummary,
+  RegChannelType,
+  RegDocType,
+  RegErrorCode,
+  RegFieldValidationError,
+  RegImportCounts,
+  RegImportErrorItem,
+  RegImportPayload,
+  RegImportResponse,
+  RegImportTarget,
+  RegIndicatorId,
+  RegRegionStageCount,
+  RegReviewStage,
+  RegSearchEntryKind,
+  RegSearchHit,
+  RegSourceDocSummary,
+  RegSourceDocument,
+  RegSpecialReview,
+  RegSpecialReviewDetail,
+  RegSpecialReviewListItem,
+  RegSpecialReviewListResponse,
+  RegStageCounts,
+  RegSummaryResponse,
+  RegUdiItem,
+  RegUdiListResponse,
+  RegUdiSummary,
+  RegV3Seq,
+  RegYearCount,
   ReportChapterSpec,
   RowError,
   Statistic,
@@ -78,3 +107,29 @@ export type {
   UdiPackageSpec,
   UnifiedSearchHit,
 } from "@mdes/shared";
+
+import type { RegChannelType, RegReviewStage } from "@mdes/shared";
+
+export type RegSpecialReviewQuery = {
+  channel?: RegChannelType;
+  stage?: RegReviewStage;
+  category?: string;
+  region?: string;
+  apply_year?: number;
+  approval_year?: number;
+  enterprise_slug?: string;
+  has_review_report?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type RegUdiQuery = {
+  reg_no?: string;
+  enterprise_slug?: string;
+  model_slug?: string;
+  category_code?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
