@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import type { Statistic, StatisticMatrixTableBlock } from "@mdes/shared";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { downloadText, toCsv } from "@/lib/download";
+import { useResolveRouterHref } from "@/lib/router-href";
 import { cn } from "@/lib/utils";
 
 const ALL_TABLES_ID = "__ALL_TABLES__";
@@ -94,6 +95,7 @@ function MatrixBlock({
   openLinksInNewTab?: boolean;
 }) {
   const navigate = useNavigate();
+  const resolveRouterHref = useResolveRouterHref();
   const colWidths = resolveColWidthClasses(block);
   const summaryFooter = computeSummaryFooter(block);
 
@@ -137,7 +139,7 @@ function MatrixBlock({
                       ? (e) => {
                           if ((e.target as HTMLElement).closest("a")) return;
                           if (openLinksInNewTab && typeof window !== "undefined") {
-                            window.open(drillHref, "_blank", "noopener,noreferrer");
+                            window.open(resolveRouterHref(drillHref), "_blank", "noopener,noreferrer");
                           } else {
                             navigate(drillHref);
                           }

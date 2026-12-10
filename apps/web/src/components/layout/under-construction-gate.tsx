@@ -67,7 +67,7 @@ export function UnderConstructionGate({
               src={underConstructionImg}
               alt="栏目正在建设示意图"
               width={1024}
-              height={576}
+              height={682}
               className="block h-auto w-full object-cover"
             />
           </div>

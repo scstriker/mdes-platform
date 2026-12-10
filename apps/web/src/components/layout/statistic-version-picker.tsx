@@ -23,8 +23,6 @@ export type StatisticVersionPickerProps = {
   labelPrefix?: string;
   /** 视觉形态：header（详情页标题区 h-8 按钮）| inline（成果库列表页轻量行内触发） */
   variant?: "header" | "inline";
-  /** 可选：统一对齐现行版展示日期（YYYY-MM-DD），消除自动派生与手动修订的日期倒挂 */
-  latestDisplayDate?: string;
   /** 选中版本回调（isLatest 为 true 表示现行版） */
   onSelectVersion: (version: string, isLatest: boolean) => void;
 };
@@ -69,7 +67,6 @@ export function StatisticVersionPicker({
   latestVersion,
   labelPrefix,
   variant = "header",
-  latestDisplayDate,
   onSelectVersion,
 }: StatisticVersionPickerProps) {
   const [open, setOpen] = useState(false);
@@ -84,17 +81,8 @@ export function StatisticVersionPicker({
     for (const v of versions) {
       if (!map.has(v.version)) map.set(v.version, v);
     }
-    const list = [...map.values()].map((v) => {
-      if (latestDisplayDate && v.version === latestVersion) {
-        const day = v.published_at.slice(0, 10);
-        if (day < latestDisplayDate) {
-          return { ...v, published_at: `${latestDisplayDate}${v.published_at.slice(10) || "T00:00:00Z"}` };
-        }
-      }
-      return v;
-    });
-    return list.sort((a, b) => compareVersionEntries(a, b, latestVersion));
-  }, [versions, latestVersion, latestDisplayDate]);
+    return [...map.values()].sort((a, b) => compareVersionEntries(a, b, latestVersion));
+  }, [versions, latestVersion]);
 
   const dateCounts = useMemo(() => {
     const counts = new Map<string, number>();

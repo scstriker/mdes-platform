@@ -234,7 +234,7 @@ function statisticDefRowToFtsEntry(row: {
  */
 export function seedV2Statements(): string[] {
   const out: string[] = [];
-  const catalogFtsEntries: FtsEntryInput[] = [];
+  const catalogFtsEntries: Array<{ updated_at: string; fts: FtsEntryInput }> = [];
   const statFtsEntries: Array<{ stat: Statistic; fts: FtsEntryInput }> = [];
 
   const retiredIdSet = new Set(V2_RETIRED_STATISTIC_IDS);
@@ -318,9 +318,10 @@ export function seedV2Statements(): string[] {
           sqlLit(rec.source_url ?? null),
           sqlLit(rec.updated_at),
         ].join(", ") +
-        `) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, code = excluded.code, region = excluded.region, period = excluded.period, category = excluded.category, subkind = excluded.subkind, tags_json = excluded.tags_json, legacy_aliases_json = excluded.legacy_aliases_json, summary_fields_json = excluded.summary_fields_json, detail_json = excluded.detail_json, source_title = excluded.source_title, source_page = excluded.source_page, source_url = excluded.source_url, updated_at = excluded.updated_at`,
+        `) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, code = excluded.code, region = excluded.region, period = excluded.period, category = excluded.category, subkind = excluded.subkind, tags_json = excluded.tags_json, legacy_aliases_json = excluded.legacy_aliases_json, summary_fields_json = excluded.summary_fields_json, detail_json = excluded.detail_json, source_title = excluded.source_title, source_page = excluded.source_page, source_url = excluded.source_url, updated_at = excluded.updated_at ` +
+        `WHERE excluded.updated_at > catalog_record.updated_at OR (excluded.updated_at = catalog_record.updated_at AND (excluded.title != catalog_record.title OR excluded.slug != catalog_record.slug OR excluded.detail_json != catalog_record.detail_json OR excluded.subtitle != catalog_record.subtitle OR excluded.summary_fields_json != catalog_record.summary_fields_json OR excluded.tags_json != catalog_record.tags_json))`,
     );
-    catalogFtsEntries.push(catalogToFtsEntry(rec));
+    catalogFtsEntries.push({ updated_at: rec.updated_at, fts: catalogToFtsEntry(rec) });
   }
 
   out.push(
@@ -333,27 +334,28 @@ export function seedV2Statements(): string[] {
     );
   }
 
-  if (catalogFtsEntries.length > 0) {
-    const catalogEntryIds = catalogFtsEntries.map((e) => sqlLit(e.entry_id)).join(", ");
-    out.push(`DELETE FROM search_fts WHERE entry_group != 'statistics' AND entry_id IN (${catalogEntryIds})`);
-    for (const e of catalogFtsEntries) {
-      out.push(
-        `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) VALUES (` +
-          [
-            sqlLit(e.entry_id),
-            sqlLit(e.entry_group),
-            sqlLit(e.href),
-            sqlLit(e.title),
-            sqlLit(e.subtitle),
-            sqlLit(e.code),
-            sqlLit(e.tags),
-            sqlLit(e.region),
-            sqlLit(e.period),
-            sqlLit(e.aliases),
-          ].join(", ") +
-          `)`,
-      );
-    }
+  for (const { updated_at, fts } of catalogFtsEntries) {
+    const winningCatalogPredicate =
+      `EXISTS (SELECT 1 FROM catalog_record c WHERE c.id = ${sqlLit(fts.entry_id)} AND c.updated_at <= ${sqlLit(updated_at)})`;
+    out.push(
+      `DELETE FROM search_fts WHERE entry_group != 'statistics' AND entry_id = ${sqlLit(fts.entry_id)} AND ${winningCatalogPredicate}`,
+    );
+    out.push(
+      `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases) SELECT ` +
+        [
+          sqlLit(fts.entry_id),
+          sqlLit(fts.entry_group),
+          sqlLit(fts.href),
+          sqlLit(fts.title),
+          sqlLit(fts.subtitle),
+          sqlLit(fts.code),
+          sqlLit(fts.tags),
+          sqlLit(fts.region),
+          sqlLit(fts.period),
+          sqlLit(fts.aliases),
+        ].join(", ") +
+        ` WHERE ${winningCatalogPredicate}`,
+    );
   }
 
   for (const { stat, fts } of statFtsEntries) {
@@ -391,7 +393,7 @@ export function seedV2Statements(): string[] {
  * 2) 增量补种时绝不覆盖 search_fts 中管理端已发布统计的标题与检索词。
  */
 export async function seedV2PortalData(db: D1Database): Promise<void> {
-  const catalogFtsEntries: FtsEntryInput[] = [];
+  const catalogFtsEntries: Array<FtsEntryInput & { updated_at: string }> = [];
   const statFtsPayload: Array<FtsEntryInput & { version: string; content_hash: string }> = [];
 
   const retiredIdSet = new Set(V2_RETIRED_STATISTIC_IDS);
@@ -439,7 +441,10 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
   }));
 
   const catalogPayload = V2_SEED_CATALOG_RECORDS.map((rec) => {
-    catalogFtsEntries.push(catalogToFtsEntry(rec));
+    catalogFtsEntries.push({
+      ...catalogToFtsEntry(rec),
+      updated_at: rec.updated_at,
+    });
     return {
       id: rec.id,
       kind: rec.kind,
@@ -471,6 +476,7 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
 
   const statDefJson = JSON.stringify(statDefPayload);
   const statFtsJson = JSON.stringify(statFtsPayload);
+  const catalogFtsJson = JSON.stringify(catalogFtsEntries);
 
   const statements: D1PreparedStatement[] = [
     // 1. 若为全新统计项先补齐 statistic_def 父行满足外键，已有记录保持不动
@@ -622,7 +628,19 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
            source_title = excluded.source_title,
            source_page = excluded.source_page,
            source_url = excluded.source_url,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at
+         WHERE excluded.updated_at > catalog_record.updated_at
+            OR (
+              excluded.updated_at = catalog_record.updated_at
+              AND (
+                excluded.title != catalog_record.title
+                OR excluded.slug != catalog_record.slug
+                OR excluded.detail_json != catalog_record.detail_json
+                OR excluded.subtitle != catalog_record.subtitle
+                OR excluded.summary_fields_json != catalog_record.summary_fields_json
+                OR excluded.tags_json != catalog_record.tags_json
+              )
+            )`,
       )
       .bind(JSON.stringify(catalogPayload)),
     db.prepare(
@@ -641,29 +659,40 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
          ON CONFLICT(from_id, to_id, rel_type) DO UPDATE SET note = excluded.note`,
       )
       .bind(JSON.stringify(relationsPayload)),
-    // 4. 目录实体的 search_fts 刷新（与 statistics 隔离）
+    // 4. 目录实体的 search_fts 刷新（与 statistics 隔离，且绝不覆盖库内 updated_at 更新的目录记录）
     db
       .prepare(
-        "DELETE FROM search_fts WHERE entry_group != 'statistics' AND entry_id IN (SELECT value FROM json_each(?1))",
+        `DELETE FROM search_fts
+         WHERE entry_group != 'statistics'
+           AND entry_id IN (
+             SELECT json_extract(j.value, '$.entry_id')
+             FROM json_each(?1) j
+             JOIN catalog_record c
+               ON c.id = json_extract(j.value, '$.entry_id')
+              AND c.updated_at <= json_extract(j.value, '$.updated_at')
+           )`,
       )
-      .bind(JSON.stringify(catalogFtsEntries.map((e) => e.entry_id))),
+      .bind(catalogFtsJson),
     db
       .prepare(
         `INSERT INTO search_fts (entry_id, entry_group, href, title, subtitle, code, tags, region, period, aliases)
          SELECT
-           json_extract(value, '$.entry_id'),
-           json_extract(value, '$.entry_group'),
-           json_extract(value, '$.href'),
-           json_extract(value, '$.title'),
-           json_extract(value, '$.subtitle'),
-           json_extract(value, '$.code'),
-           json_extract(value, '$.tags'),
-           json_extract(value, '$.region'),
-           json_extract(value, '$.period'),
-           json_extract(value, '$.aliases')
-         FROM json_each(?1)`,
+           json_extract(j.value, '$.entry_id'),
+           json_extract(j.value, '$.entry_group'),
+           json_extract(j.value, '$.href'),
+           json_extract(j.value, '$.title'),
+           json_extract(j.value, '$.subtitle'),
+           json_extract(j.value, '$.code'),
+           json_extract(j.value, '$.tags'),
+           json_extract(j.value, '$.region'),
+           json_extract(j.value, '$.period'),
+           json_extract(j.value, '$.aliases')
+         FROM json_each(?1) j
+         JOIN catalog_record c
+           ON c.id = json_extract(j.value, '$.entry_id')
+          AND c.updated_at <= json_extract(j.value, '$.updated_at')`,
       )
-      .bind(JSON.stringify(catalogFtsEntries)),
+      .bind(catalogFtsJson),
     // 5. 清除已退库原型统计的全局检索词条，并仅刷新当前活跃种子胜出的 statistic_def 检索词条
     db
       .prepare(
@@ -812,9 +841,14 @@ export async function ensureV2SeededOnce(db: D1Database): Promise<void> {
                ON c.id = json_extract(j.value, '$.id')
              WHERE c.id IS NULL
                 OR c.updated_at < json_extract(j.value, '$.updated_at')
-                OR c.title != json_extract(j.value, '$.title')
-                OR c.slug != json_extract(j.value, '$.slug')
-                OR c.detail_json != json_extract(j.value, '$.detail_json')`,
+                OR (
+                  c.updated_at = json_extract(j.value, '$.updated_at')
+                  AND (
+                    c.title != json_extract(j.value, '$.title')
+                    OR c.slug != json_extract(j.value, '$.slug')
+                    OR c.detail_json != json_extract(j.value, '$.detail_json')
+                  )
+                )`,
           )
           .bind(JSON.stringify(expectedCatalogMeta))
           .first<{ cnt: number }>(),

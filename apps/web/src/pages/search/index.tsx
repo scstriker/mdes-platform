@@ -13,6 +13,7 @@ import {
   resolveCatalogSearchScope,
   scopeToParam,
   type PublicScopeParam,
+  type PublicSearchGroup,
   type SearchSuggestionItem,
 } from "@/lib/search/search-index";
 import { isFreshGlobalSearchData } from "@/lib/search/use-public-search";
@@ -36,6 +37,65 @@ const SUBPAGE_TABLE_ANCHOR: Record<string, string> = {
 function formatRecalledCount(count: number, capped: boolean): string {
   if (!capped) return String(count);
   return count >= SEARCH_SERVER_LIMIT ? "30+" : `${count}+`;
+}
+
+/**
+ * 解析分组页头的「进入筛选」跳转目标：
+ * - `reports-stats` 聚合了 `/reports`、`/statistics`、`/system` 三类命中，而 `/reports` 目录页仅展示旗舰出版物且不消费 `?q=`；
+ * - 命中含统计成果时直达 `/statistics?q=...`；仅命中指标体系时直达 `/system?q=...`；
+ * - 其余情形（如仅命中报告或报告+指标）在多分组总览页切至 `scope=reports-stats`，在单分组视图直达对应可筛选页或报告目录，避免拼出无效的 `/reports?q=`。
+ */
+function resolveGroupHeaderCta(
+  group: PublicSearchGroup,
+  q: string,
+  isSingleGroup: boolean,
+): { to: string; label: string } | null {
+  if (!q || group.items.length === 0) return null;
+
+  if (group.param === "reports-stats") {
+    const hasStats = group.items.some((item) => item.scope === "/statistics");
+    const hasSystem = group.items.some((item) => item.scope === "/system");
+    const hasReports = group.items.some((item) => item.scope === "/reports");
+
+    if (hasStats) {
+      return {
+        to: `/statistics?q=${encodeURIComponent(q)}`,
+        label: "进入统计成果库筛选 →",
+      };
+    }
+    if (hasSystem && !hasReports) {
+      return {
+        to: `/system?q=${encodeURIComponent(q)}`,
+        label: "进入指标体系筛选 →",
+      };
+    }
+    if (!isSingleGroup) {
+      if (group.items.length > 8) {
+        return hasSystem
+          ? { to: `/system?q=${encodeURIComponent(q)}`, label: "进入指标体系筛选 →" }
+          : null;
+      }
+      return {
+        to: buildPublicSearchUrl({ q, scope: "reports-stats" }),
+        label: "查看报告与统计结果 →",
+      };
+    }
+    if (hasSystem) {
+      return {
+        to: `/system?q=${encodeURIComponent(q)}`,
+        label: "进入指标体系筛选 →",
+      };
+    }
+    return {
+      to: "/reports",
+      label: "进入研究报告目录 →",
+    };
+  }
+
+  return {
+    to: `${group.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[group.scope] ?? ""}`,
+    label: `进入${group.label}筛选 →`,
+  };
 }
 
 /**
@@ -429,13 +489,10 @@ export default function GlobalSearchPage() {
                     （共 {formatRecalledCount(singleGroup.items.length, cappedParams.has(singleGroup.param))} 条）
                   </span>
                 </h2>
-                {q && singleGroup.items.length > 0 && (
-                  <TextLink
-                    to={`${singleGroup.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[singleGroup.scope] ?? ""}`}
-                  >
-                    进入{singleGroup.label}筛选 →
-                  </TextLink>
-                )}
+                {(() => {
+                  const cta = resolveGroupHeaderCta(singleGroup, q, true);
+                  return cta ? <TextLink to={cta.to}>{cta.label}</TextLink> : null;
+                })()}
               </div>
               {singleGroup.items.length === 0 ? (
                 <div className="p-6">
@@ -495,13 +552,10 @@ export default function GlobalSearchPage() {
                             查看全部 {countDisplay} 条
                           </button>
                         )}
-                        {q && (
-                          <TextLink
-                            to={`${group.scope}?q=${encodeURIComponent(q)}${SUBPAGE_TABLE_ANCHOR[group.scope] ?? ""}`}
-                          >
-                            进入{group.label}筛选 →
-                          </TextLink>
-                        )}
+                        {(() => {
+                          const cta = resolveGroupHeaderCta(group, q, false);
+                          return cta ? <TextLink to={cta.to}>{cta.label}</TextLink> : null;
+                        })()}
                       </div>
                     </div>
 

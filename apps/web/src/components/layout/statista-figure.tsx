@@ -37,6 +37,7 @@ import { LazyChart } from "@/lib/charts/lazy-chart";
 import { buildStatisticChartOption, makeLabelCoordKey, type ChartPointDatum } from "@/lib/charts/templates";
 import type { ChartTheme } from "@/lib/charts/theme";
 import { downloadText, toCsv } from "@/lib/download";
+import { useResolveRouterHref } from "@/lib/router-href";
 import { cn } from "@/lib/utils";
 
 export type StatistaTableColumn = {
@@ -442,10 +443,19 @@ export function StatistaFigure({
  * StatisticFigure：超轻双层标准统计容器（embedded / bare）
  * ============================================================================ */
 
-function RouterNavigateBridge({ navRef }: { navRef: MutableRefObject<((to: string) => void) | null> }) {
+type RouterBridge = {
+  navigate: (to: string) => void;
+  resolveHref: (to: string) => string;
+};
+
+function RouterNavigateBridge({ bridgeRef }: { bridgeRef: MutableRefObject<RouterBridge | null> }) {
   const navigate = useNavigate();
-  navRef.current = (to: string) => {
-    void navigate(to);
+  const resolveHref = useResolveRouterHref();
+  bridgeRef.current = {
+    navigate: (to: string) => {
+      void navigate(to);
+    },
+    resolveHref,
   };
   return null;
 }
@@ -512,7 +522,7 @@ export function StatisticFigure({
   className,
 }: StatisticFigureProps) {
   const inRouter = useInRouterContext();
-  const navRef = useRef<((to: string) => void) | null>(null);
+  const routerBridgeRef = useRef<RouterBridge | null>(null);
 
   const [internalMode, setInternalMode] = useState<StatisticFigureMode>(defaultViewMode);
   const [internalViewState, setInternalViewState] = useState<StatisticViewState>(() => defaultViewState ?? {});
@@ -607,9 +617,10 @@ export function StatisticFigure({
 
       if (drillHref) {
         if (openLinksInNewTab && typeof window !== "undefined") {
-          window.open(drillHref, "_blank", "noopener,noreferrer");
-        } else if (navRef.current) {
-          navRef.current(drillHref);
+          const targetHref = routerBridgeRef.current ? routerBridgeRef.current.resolveHref(drillHref) : drillHref;
+          window.open(targetHref, "_blank", "noopener,noreferrer");
+        } else if (routerBridgeRef.current) {
+          routerBridgeRef.current.navigate(drillHref);
         } else if (typeof window !== "undefined") {
           window.location.assign(drillHref);
         }
@@ -815,7 +826,7 @@ export function StatisticFigure({
         data-statistic-id={statistic.statistic_id}
         className={cn("min-w-0 max-w-full", className)}
       >
-        {inRouter && <RouterNavigateBridge navRef={navRef} />}
+        {inRouter && <RouterNavigateBridge bridgeRef={routerBridgeRef} />}
         {renderCanvasContent()}
       </div>
     );
@@ -830,7 +841,7 @@ export function StatisticFigure({
         className,
       )}
     >
-      {inRouter && <RouterNavigateBridge navRef={navRef} />}
+      {inRouter && <RouterNavigateBridge bridgeRef={routerBridgeRef} />}
 
       <div className="min-w-0">
         {/* 精简页头：结论标题 + 一行范围单位 + 图表/数据表切换 */}

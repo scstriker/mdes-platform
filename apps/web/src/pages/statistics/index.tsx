@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/itei";
 import { StatisticVersionPicker } from "@/components/layout/statistic-version-picker";
 import { Button } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LEVEL1_SECTIONS, SYSTEM_INDICATORS } from "@/content/system-v3";
 import { useStatisticDetail, useStatisticsList } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,6 @@ function formatCompactDomainLink(v3Seqs: readonly string[]): { text: string; hre
 
 function StatisticDirectoryRow({
   item,
-  latestDisplayDate,
   selectedVersion,
   isPreviewing,
   onSelectVersion,
@@ -71,7 +71,6 @@ function StatisticDirectoryRow({
   onCloseHover,
 }: {
   item: StatisticListItem;
-  latestDisplayDate?: string;
   selectedVersion?: string;
   isPreviewing: boolean;
   onSelectVersion: (statisticId: string, version: string, isLatest: boolean) => void;
@@ -85,9 +84,16 @@ function StatisticDirectoryRow({
     isHistoricalSelected ? selectedVersion : undefined,
     isHistoricalSelected,
   );
-  const activeKpi = isHistoricalSelected
-    ? (selectedDetailQuery.data?.statistic.summary_kpi ?? item.summary_kpi)
-    : item.summary_kpi;
+  const detailData = selectedDetailQuery.data;
+  const matchedHistoricalStat =
+    isHistoricalSelected && detailData && detailData.statistic.version === selectedVersion
+      ? detailData.statistic
+      : undefined;
+  const historicalKpiLoading =
+    isHistoricalSelected &&
+    (selectedDetailQuery.isPending || (selectedDetailQuery.isFetching && !matchedHistoricalStat));
+  const historicalKpiUnavailable =
+    isHistoricalSelected && !historicalKpiLoading && !matchedHistoricalStat;
   const activeVersion = selectedVersion ?? item.version;
   const baseHref = `/statistics/${encodeURIComponent(item.statistic_id)}`;
   const detailHref = isHistoricalSelected
@@ -95,7 +101,14 @@ function StatisticDirectoryRow({
     : baseHref;
   const itemForm = item.output_form ?? "chart";
   const formLabel = STATISTIC_OUTPUT_FORM_LABEL[itemForm] ?? "统计图表";
-  const kpiLine = formatKpiLine(activeKpi.headline_value, activeKpi.unit);
+  const kpiLine = isHistoricalSelected
+    ? matchedHistoricalStat
+      ? formatKpiLine(
+          matchedHistoricalStat.summary_kpi.headline_value,
+          matchedHistoricalStat.summary_kpi.unit,
+        )
+      : null
+    : formatKpiLine(item.summary_kpi.headline_value, item.summary_kpi.unit);
   const domainLink = formatCompactDomainLink(item.v3_seqs);
   const rowVersions =
     item.versions && item.versions.length > 0
@@ -137,7 +150,16 @@ function StatisticDirectoryRow({
       </td>
 
       <td className="px-3 py-3.5 text-right align-middle body-sm font-bold text-brand-navy tabular-nums whitespace-nowrap">
-        {kpiLine}
+        {historicalKpiLoading ? (
+          <div className="flex items-center justify-end" role="status" aria-label="加载中">
+            <Skeleton className="ml-auto h-4 w-16 rounded-sm" />
+            <span className="sr-only">加载中…</span>
+          </div>
+        ) : historicalKpiUnavailable ? (
+          <span className="font-normal text-ink-muted">数据暂不可用</span>
+        ) : (
+          kpiLine
+        )}
       </td>
 
       <td className="px-3 py-3.5 align-middle body-sm whitespace-nowrap">
@@ -160,7 +182,6 @@ function StatisticDirectoryRow({
           versions={rowVersions}
           currentVersion={activeVersion}
           latestVersion={item.latest_version}
-          latestDisplayDate={latestDisplayDate}
           labelPrefix={item.title}
           variant="inline"
           onSelectVersion={(ver, isLatest) => {
@@ -210,20 +231,6 @@ export default function StatisticsIndexPage() {
   const items = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
   const hasFilters = Boolean(q || activeForm || cluster || v3Seq || topic || entity);
-
-  // 统一全库现行发布日（取全库最新现行日期，消除周期自动派生与手动修订之间的日期倒挂）
-  const unifiedLatestDate = useMemo(() => {
-    let maxDay = "";
-    for (const it of items) {
-      const pubDay = it.published_at.slice(0, 10);
-      if (pubDay > maxDay) maxDay = pubDay;
-      for (const v of it.versions ?? []) {
-        const vd = v.published_at.slice(0, 10);
-        if (vd > maxDay) maxDay = vd;
-      }
-    }
-    return maxDay || undefined;
-  }, [items]);
 
   // 各行原地选中的版本号（切换版本仅刷新本行主要数据与悬停预览，绝不跳离本页）
   const [selectedVersions, setSelectedVersions] = useState<Record<string, string>>({});
@@ -522,7 +529,6 @@ export default function StatisticsIndexPage() {
                     <StatisticDirectoryRow
                       key={item.statistic_id}
                       item={item}
-                      latestDisplayDate={unifiedLatestDate}
                       selectedVersion={selectedVersions[item.statistic_id]}
                       isPreviewing={hovered?.item.statistic_id === item.statistic_id}
                       onSelectVersion={handleRowSelectVersion}

@@ -46,34 +46,21 @@ export default function ReportsPage() {
     }
   }, [rawQuery]);
 
-  if (explicitTab === "policies") {
-    const next = new URLSearchParams();
-    for (const [key, value] of searchParams.entries()) {
-      if (key === "tab") continue;
-      const normalized = key === "q" ? value.trim() : value;
-      if (!normalized) continue;
-      next.append(key, normalized);
-    }
-    const qs = next.toString();
-    return <Navigate to={qs ? `/policies?${qs}` : "/policies"} replace />;
-  }
-  if (explicitTab === "guidelines") {
-    const next = new URLSearchParams();
-    next.set("tab", "guideline");
-    for (const [key, value] of searchParams.entries()) {
-      if (key === "tab" || key === "subkind") continue;
-      const normalized = key === "q" ? value.trim() : value;
-      if (!normalized) continue;
-      next.append(key, normalized);
-    }
-    return <Navigate to={`/regulation/registrations?${next.toString()}`} replace />;
-  }
-
+  const isRedirectTab = explicitTab === "policies" || explicitTab === "guidelines";
   const isLegacyStandardsBookmark = explicitTab === "standards";
 
-  const allReportsQuery = useCatalogList({ kind: "report" }, !isLegacyStandardsBookmark);
-  const sourcesQuery = useCatalogList({ kind: "source", q: trimmedQ || undefined }, isLegacyStandardsBookmark);
-  const standardsQuery = useCatalogList({ kind: "standard", q: trimmedQ || undefined }, isLegacyStandardsBookmark);
+  const allReportsQuery = useCatalogList(
+    { kind: "report" },
+    !isRedirectTab && !isLegacyStandardsBookmark,
+  );
+  const sourcesQuery = useCatalogList(
+    { kind: "source", q: trimmedQ || undefined },
+    !isRedirectTab && isLegacyStandardsBookmark,
+  );
+  const standardsQuery = useCatalogList(
+    { kind: "standard", q: trimmedQ || undefined },
+    !isRedirectTab && isLegacyStandardsBookmark,
+  );
 
   const flagshipReports = useMemo<CatalogRecord[]>(() => {
     const sourceItems =
@@ -82,6 +69,11 @@ export default function ReportsPage() {
         : V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
     return sourceItems.filter((record) => record.detail?.featured_in_catalog !== false);
   }, [allReportsQuery.data]);
+
+  const latestIssue = useMemo<CatalogRecord | undefined>(
+    () => flagshipReports.find((r) => r.slug === "mdes-2026q3-high-end-imaging-report") ?? flagshipReports[0],
+    [flagshipReports],
+  );
 
   const legacySources = useMemo<CatalogRecord[]>(() => {
     if (sourcesQuery.data) return sourcesQuery.data.items;
@@ -177,6 +169,29 @@ export default function ReportsPage() {
     ],
     [],
   );
+
+  if (explicitTab === "policies") {
+    const next = new URLSearchParams();
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    const qs = next.toString();
+    return <Navigate to={qs ? `/policies?${qs}` : "/policies"} replace />;
+  }
+  if (explicitTab === "guidelines") {
+    const next = new URLSearchParams();
+    next.set("tab", "guideline");
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "tab" || key === "subkind") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    return <Navigate to={`/regulation/registrations?${next.toString()}`} replace />;
+  }
 
   // 旧书签 /reports?tab=standards 专用分流与双库索引视图
   if (isLegacyStandardsBookmark) {
@@ -290,11 +305,6 @@ export default function ReportsPage() {
       </div>
     );
   }
-
-  const latestIssue = useMemo<CatalogRecord | undefined>(
-    () => flagshipReports.find((r) => r.slug === "mdes-2026q3-high-end-imaging-report") ?? flagshipReports[0],
-    [flagshipReports],
-  );
 
   const latestChapters: ReportChapterSpec[] = Array.isArray(latestIssue?.detail?.chapters)
     ? (latestIssue.detail.chapters as ReportChapterSpec[])

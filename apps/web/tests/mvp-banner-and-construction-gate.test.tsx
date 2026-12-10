@@ -175,7 +175,7 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
     expect(gatedHtml).toContain("栏目建设中 · 底层数据持续归集");
     expect(gatedHtml).toContain('alt="栏目正在建设示意图"');
     expect(gatedHtml).toContain('width="1024"');
-    expect(gatedHtml).toContain('height="576"');
+    expect(gatedHtml).toContain('height="682"');
     expect(gatedHtml).toContain("返回产业总览");
     expect(gatedHtml).toContain("浏览统计成果库");
     expect(gatedHtml).toContain("优先体验一期已开放内容");
