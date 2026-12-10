@@ -7,8 +7,12 @@ import {
   detectCatalogAliasCorrection,
   formatStatisticCitation,
   formatTradeStatisticVersion,
+  LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+  LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
   parseTradeStatisticVersion,
   projectStatisticView,
+  resolveTradePublishedAt,
+  resolveTradeR2PublishedAt,
   V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_RETIRED_STATISTIC_SNAPSHOTS,
   V2_SEED_CATALOG_RECORDS,
@@ -245,9 +249,27 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       hsItems: [],
     };
 
-    // 默认最新版（r2）分配新版本号、修订中文文案与内容派生的真实 SHA-256 哈希
+    expect(LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r1");
+    expect(LATEST_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r3");
+
+    // 默认最新版（r3）分配新版本号、四序列公报体文案与内容派生的真实 SHA-256 哈希
     const latestStat = adaptTradeSnapshotToStatistics(sampleSnap)[0]!;
-    expect(latestStat.version).toBe("2026-10.20bd2985.r2");
+    expect(latestStat.version).toBe("2026-10.20bd2985.r3");
+    expect(latestStat.output_form).toBe("chart");
+    expect(latestStat.provenance_tier).toBe("live_derived");
+    expect(latestStat.workbench_drill?.[0]?.href).toBe("/trade");
+    expect(latestStat.dataset.series.map((s) => s.key)).toEqual([
+      "total_usd_100m",
+      "export_usd_100m",
+      "import_usd_100m",
+      "balance_usd_100m",
+    ]);
+    expect(latestStat.related_statistic_ids).toEqual([
+      "STAT-TRD-MONTHLY-BRIEFING",
+      "STAT-TRD-PARTNER-CR3",
+      "STAT-TRD-MRI-HS8",
+      "STAT-GROWTH-MEDTECH-YOY",
+    ]);
     expect(latestStat.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
     expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号）");
     expect(latestStat.coverage.sample_scope).toBe("覆盖 164 项 8 位医疗器械海关税号");
@@ -271,17 +293,52 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     const mutatedStat = adaptTradeSnapshotToStatistics(mutatedSnap)[0]!;
     expect(mutatedStat.content_hash).not.toBe(latestStat.content_hash);
 
-    // 历史修订 r1 逐字保留 main@41c327e 版本号、原始文案与原强 ETag（trd-annual-<releaseId>）
-    const legacyStat = adaptTradeSnapshotToStatistics(sampleSnap, "r1")[0]!;
-    expect(legacyStat.version).toBe("2026-10.20bd2985");
-    expect(legacyStat.content_hash).toBe(`trd-annual-${sampleSnap.releaseId}`);
-    expect(legacyStat.subtitle).toBe("中国海关 202601 字典 164 项 HS8 汇总 · 单位：亿美元");
-    expect(legacyStat.sources[0]?.document_title).toBe("海关统计数据在线查询平台（MDES 发布批次 20bd2985）");
-    expect(legacyStat.coverage.sample_scope).toBe("164/164 项适用 8 位 HS 税号");
+    // 历史修订 r1 逐字节还原 4010198a（2 序列、无 output_form/provenance_tier/workbench_drill、原强 ETag）
+    const legacyR1 = adaptTradeSnapshotToStatistics(sampleSnap, "r1")[0]!;
+    expect(legacyR1.version).toBe("2026-10.20bd2985");
+    expect(legacyR1.content_hash).toBe(`trd-annual-${sampleSnap.releaseId}`);
+    expect(legacyR1.title).toBe("中国医疗器械海关进出口年度总额与顺逆差走势");
+    expect(legacyR1.subtitle).toBe("中国海关 202601 字典 164 项 HS8 汇总 · 单位：亿美元");
+    expect(legacyR1.insight).toBe("测试多年度走势");
+    expect(legacyR1.dataset.series.map((s) => s.key)).toEqual(["export_usd_100m", "import_usd_100m"]);
+    expect(legacyR1.related_statistic_ids).toEqual(["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"]);
+    expect(legacyR1.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械海关进出口年度总额走势");
+    expect(legacyR1.sources[0]?.document_title).toBe("海关统计数据在线查询平台（MDES 发布批次 20bd2985）");
+    expect(legacyR1.coverage.sample_scope).toBe("164/164 项适用 8 位 HS 税号");
+    expect("output_form" in legacyR1).toBe(false);
+    expect("provenance_tier" in legacyR1).toBe(false);
+    expect("workbench_drill" in legacyR1).toBe(false);
 
-    // 版本格式化与解析契约
+    // 历史修订 r2 逐字节还原 4010198a（2 序列、原标题/副标题/来源/样本范围、无 output_form/provenance_tier/workbench_drill、独立 SHA-256）
+    const legacyR2 = adaptTradeSnapshotToStatistics(sampleSnap, "r2")[0]!;
+    expect(legacyR2.version).toBe("2026-10.20bd2985.r2");
+    expect(legacyR2.title).toBe("中国医疗器械海关进出口年度总额与顺逆差走势");
+    expect(legacyR2.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
+    expect(legacyR2.insight).toBe("测试多年度走势");
+    expect(legacyR2.summary_kpi.period).toBe("2026-10");
+    expect(legacyR2.summary_kpi.headline_value).toBe("892.59");
+    expect(legacyR2.dataset.series.map((s) => s.key)).toEqual(["export_usd_100m", "import_usd_100m"]);
+    expect(legacyR2.related_statistic_ids).toEqual(["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"]);
+    expect(legacyR2.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械海关进出口年度总额走势");
+    expect(legacyR2.sources[0]?.document_title).toBe("海关统计数据在线查询平台（发布版本 20bd2985）");
+    expect(legacyR2.sources[0]?.page_or_section).toBe("覆盖期间 2026-10");
+    expect(legacyR2.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
+    expect("output_form" in legacyR2).toBe(false);
+    expect("provenance_tier" in legacyR2).toBe(false);
+    expect("workbench_drill" in legacyR2).toBe(false);
+    expect(legacyR2.content_hash).toBe(computeStatisticContentHash(legacyR2));
+    expect(legacyR2.content_hash).not.toBe(latestStat.content_hash);
+    expect(legacyR2.content_hash).not.toBe(legacyR1.content_hash);
+
+    // resolveTradePublishedAt 与 resolveTradeR2PublishedAt 导出兼容
+    expect(resolveTradePublishedAt(sampleSnap)).toBe("2026-10-01T00:00:00Z");
+    expect(resolveTradeR2PublishedAt(sampleSnap)).toBe(resolveTradePublishedAt(sampleSnap));
+
+    // 版本格式化与解析契约（r1 无后缀 / r2 / r3）
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r1")).toBe("2026-10.20bd2985");
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r2")).toBe("2026-10.20bd2985.r2");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r3")).toBe("2026-10.20bd2985.r3");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId)).toBe("2026-10.20bd2985.r3");
     expect(parseTradeStatisticVersion("2026-10.20bd2985")).toEqual({
       period: "2026-10",
       releaseToken: "20bd2985",
@@ -292,7 +349,13 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       releaseToken: "20bd2985",
       revision: "r2",
     });
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r3")).toEqual({
+      period: "2026-10",
+      releaseToken: "20bd2985",
+      revision: "r3",
+    });
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r1")).toBeNull();
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r4")).toBeNull();
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r99")).toBeNull();
   });
 

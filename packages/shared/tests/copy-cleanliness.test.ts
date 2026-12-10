@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  adaptTradeCategoryCr3Statistic,
+  adaptTradeExportYoyStatistic,
   adaptTradeMonthlyBriefing,
+  adaptTradeMriHs8Statistic,
   adaptTradeSnapshotToStatistics,
   buildCopyForAiMarkdown,
   buildTradeReportHtml,
@@ -340,6 +343,11 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       ...V2_SEED_STATISTICS,
       ...adaptTradeSnapshotToStatistics(SAMPLE_TRADE_SNAPSHOT),
       adaptTradeMonthlyBriefing(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeCategoryCr3Statistic(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeExportYoyStatistic(SAMPLE_TRADE_SNAPSHOT),
+      adaptTradeMriHs8Statistic([
+        { period: "2024", completeUsd: 263_110_996, partsUsd: 312_475_459, isPartial: false },
+      ]),
     ];
 
     for (const stat of currentLatestStats) {
@@ -663,16 +671,16 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       }
     }
 
-    const derivedIds = [
-      "STAT-REG-CHANNELS-MATRIX",
-      "STAT-REG-INNOV-GALLERY",
-      "STAT-PRD-5T-MRI-SPEC",
-      "STAT-ENT-BENCHMARK-POOL",
-    ] as const;
-    for (const id of derivedIds) {
+    const expectedDerivedVersions: Record<string, string> = {
+      "STAT-REG-CHANNELS-MATRIX": "2026.12.2",
+      "STAT-REG-INNOV-GALLERY": "2026.12.2",
+      "STAT-PRD-5T-MRI-SPEC": "2026.12.3",
+      "STAT-ENT-BENCHMARK-POOL": "2026.12.2",
+    };
+    for (const [id, expectedVersion] of Object.entries(expectedDerivedVersions)) {
       const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
       expect(stat, `应存在派生统计 ${id}`).toBeDefined();
-      expect(stat!.version, `${id} 版本号应递增至 2026.12.2`).toBe("2026.12.2");
+      expect(stat!.version, `${id} 版本号应为 ${expectedVersion}`).toBe(expectedVersion);
     }
   });
 });

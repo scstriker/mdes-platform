@@ -56,7 +56,8 @@ const SEED_REG_LIST_ITEMS: readonly RegSpecialReviewListItem[] = REG_SEED_SPECIA
 export default function OverviewPage() {
   const tradeOverview = useTradeOverview();
   const regSummaryQuery = useRegSummary();
-  const regListQuery = useRegSpecialReviews({ limit: 200 });
+  // 仅用于取样展示各通道 3 款核验获批装备实拍图卡片，绝不参与任何统计计数
+  const regListQuery = useRegSpecialReviews({ limit: 50 });
 
   const publishedTradeSnap: TradeOverviewPublished | null =
     tradeOverview.data?.status === "published" ? tradeOverview.data : null;
@@ -65,8 +66,8 @@ export default function OverviewPage() {
   const regItems = regListQuery.data?.items ?? SEED_REG_LIST_ITEMS;
 
   const insights = useMemo(
-    () => buildHomepageInsights(publishedTradeSnap, regSummary, regItems),
-    [publishedTradeSnap, regSummary, regItems],
+    () => buildHomepageInsights(publishedTradeSnap, regSummary),
+    [publishedTradeSnap, regSummary],
   );
 
   return (

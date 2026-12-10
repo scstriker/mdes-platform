@@ -108,17 +108,19 @@ export function exportRegStatsCsv(
     `# 口径说明=${scopeNotice}`,
     `# 量词说明=已获批单位为「个」，审评中与公示中单位为「项」，涉及企业为去重口径`,
   ];
-  const header = [dimLabel, "涉及企业(家)", "已获批(个)", "审评中(项)", "公示中(项)", "附技术审评报告(份)"];
+  const header = [dimLabel, "合计(项)", "涉及企业(家)", "已获批(个)", "审评中(项)", "公示中(项)", "附技术审评报告(份)"];
   const bodyRows: (string | number)[][] = rows.map((r) => [
     r.key,
-    r.firmCount,
+    r.total,
+    r.firmCount ?? "—",
     r.approved,
     r.underReview,
     r.publicized,
-    r.reportCount,
+    r.reportCount ?? "—",
   ]);
   bodyRows.push([
     "合计（去重企业）",
+    totals.total,
     totals.firmCount,
     totals.approved,
     totals.underReview,
@@ -209,7 +211,7 @@ export function exportRegReportHtml(
         ${catRows
           .map(
             (r) =>
-              `<tr><td class="left">${escapeHtml(r.key)}</td><td>${r.firmCount}</td><td>${r.approved}</td><td>${r.underReview}</td><td>${r.publicized}</td><td>${r.reportCount || "—"}</td></tr>`,
+              `<tr><td class="left">${escapeHtml(r.key)}</td><td>${r.firmCount ?? "—"}</td><td>${r.approved}</td><td>${r.underReview}</td><td>${r.publicized}</td><td>${r.reportCount || "—"}</td></tr>`,
           )
           .join("")}
       </tbody>
@@ -221,7 +223,7 @@ export function exportRegReportHtml(
         ${regRows
           .map(
             (r) =>
-              `<tr><td class="left">${escapeHtml(r.key)}</td><td>${r.firmCount}</td><td>${r.approved}</td><td>${r.underReview}</td><td>${r.publicized}</td><td>${r.reportCount || "—"}</td></tr>`,
+              `<tr><td class="left">${escapeHtml(r.key)}</td><td>${r.firmCount ?? "—"}</td><td>${r.approved}</td><td>${r.underReview}</td><td>${r.publicized}</td><td>${r.reportCount || "—"}</td></tr>`,
           )
           .join("")}
       </tbody>

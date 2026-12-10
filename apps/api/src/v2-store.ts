@@ -711,7 +711,7 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
     await db.batch(statements.slice(i, i + BATCH_STMT_CHUNK));
   }
 
-  // 6. 若库中存在由管理端发布或手工灌入但尚未入库的 statistic_def 行，严格按库内实际胜出行补建 search_fts
+  // 6. 若库中存在由管理端发布或手工灌入但尚未入库的活跃 statistic_def 行，严格按库内实际胜出行补建 search_fts（排除已退库成果）
   const missingStatFts = await db
     .prepare(
       `SELECT sd.statistic_id, sd.slug, sd.title, sd.subtitle, sd.insight,
@@ -720,11 +720,13 @@ export async function seedV2PortalData(db: D1Database): Promise<void> {
        FROM statistic_def sd
        LEFT JOIN statistic_version sv
          ON sv.statistic_id = sd.statistic_id AND sv.version = sd.latest_version
-       WHERE NOT EXISTS (
-         SELECT 1 FROM search_fts f
-         WHERE f.entry_group = 'statistics' AND f.entry_id = sd.statistic_id
-       )`,
+       WHERE sd.statistic_id NOT IN (SELECT value FROM json_each(?1))
+         AND NOT EXISTS (
+           SELECT 1 FROM search_fts f
+           WHERE f.entry_group = 'statistics' AND f.entry_id = sd.statistic_id
+         )`,
     )
+    .bind(JSON.stringify(V2_RETIRED_STATISTIC_IDS))
     .all<{
       statistic_id: string;
       slug: string;
@@ -1074,14 +1076,16 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
     )
     .bind(normQ, lowerTrimmed, limit);
 
+  const retiredIdsJson = JSON.stringify(V2_RETIRED_STATISTIC_IDS);
   const exactStatStmt = db
     .prepare(
       `SELECT statistic_id, slug, title, subtitle, entity_refs_json, summary_kpi_json, source_org
        FROM statistic_def
-       WHERE lower(statistic_id) = ?1 OR lower(slug) = ?1 OR lower(title) = ?1
+       WHERE (lower(statistic_id) = ?1 OR lower(slug) = ?1 OR lower(title) = ?1)
+         AND statistic_id NOT IN (SELECT value FROM json_each(?2))
        LIMIT 5`,
     )
-    .bind(lowerTrimmed);
+    .bind(lowerTrimmed, retiredIdsJson);
 
   const stmts: D1PreparedStatement[] = [exactCatalogStmt, exactStatStmt];
 
@@ -1101,10 +1105,11 @@ export function prepareV2SearchStatements(db: D1Database, rawQ: string, limit: n
            LEFT JOIN statistic_def s ON f.entry_group = 'statistics' AND s.statistic_id = f.entry_id
            LEFT JOIN catalog_record c ON f.entry_group != 'statistics' AND c.id = f.entry_id
            WHERE search_fts MATCH ?1
+             AND NOT (f.entry_group = 'statistics' AND f.entry_id IN (SELECT value FROM json_each(?3)))
            ORDER BY score ASC
            LIMIT ?2`,
         )
-        .bind(ftsExpr, limit),
+        .bind(ftsExpr, limit, retiredIdsJson),
     );
   }
 

@@ -150,6 +150,10 @@ export interface RegStageCounts {
 export interface RegYearCount {
   year: number;
   count: number;
+  publicized?: number;
+  under_review?: number;
+  approved?: number;
+  withdrawn?: number;
 }
 
 export interface RegCategoryStageCount {
@@ -165,12 +169,18 @@ export interface RegRegionStageCount {
   region: string;
   total: number;
   approved: number;
+  publicized?: number;
+  under_review?: number;
+  withdrawn?: number;
 }
 
 export interface RegChannelSummary {
   total: number;
   by_stage: RegStageCounts;
   with_review_report: number;
+  unique_applicants: number;
+  domestic_count: number;
+  import_count: number;
   by_apply_year: RegYearCount[];
   by_approval_year: RegYearCount[];
   by_category: RegCategoryStageCount[];
@@ -187,6 +197,7 @@ export interface RegUdiSummary {
 
 export interface RegSummaryResponse {
   scope_notice: string;
+  all: RegChannelSummary;
   innovation: RegChannelSummary;
   priority: RegChannelSummary;
   regular: RegChannelSummary;
@@ -842,6 +853,16 @@ export function validateUdiPayload(input: unknown): RegValidationResult<RegUdiIt
   };
 }
 
+function isImportReview(review: Pick<RegSpecialReview, "region" | "indicator_id" | "reg_no">): boolean {
+  if (review.region.trim().startsWith("进口")) return true;
+  if (review.indicator_id === "REG-013") return true;
+  if (review.reg_no) {
+    const normalized = normalizeRegNo(review.reg_no);
+    if (normalized.ok && normalized.originType === "IMPORT") return true;
+  }
+  return false;
+}
+
 function summarizeChannelReviews(reviews: readonly RegSpecialReview[]): RegChannelSummary {
   const by_stage: RegStageCounts = {
     publicized: 0,
@@ -850,8 +871,11 @@ function summarizeChannelReviews(reviews: readonly RegSpecialReview[]): RegChann
     withdrawn: 0,
   };
   let with_review_report = 0;
-  const applyYearMap = new Map<number, number>();
-  const approvalYearMap = new Map<number, number>();
+  let domestic_count = 0;
+  let import_count = 0;
+  const applicantSet = new Set<string>();
+  const applyYearMap = new Map<number, RegYearCount>();
+  const approvalYearMap = new Map<number, RegYearCount>();
   const categoryMap = new Map<string, RegCategoryStageCount>();
   const regionMap = new Map<string, RegRegionStageCount>();
 
@@ -861,11 +885,48 @@ function summarizeChannelReviews(reviews: readonly RegSpecialReview[]): RegChann
       with_review_report += 1;
     }
 
-    applyYearMap.set(r.apply_year, (applyYearMap.get(r.apply_year) ?? 0) + 1);
+    const applicantKey = r.applicant_name.trim();
+    if (applicantKey) {
+      applicantSet.add(applicantKey);
+    }
+
+    if (isImportReview(r)) {
+      import_count += 1;
+    } else {
+      domestic_count += 1;
+    }
+
+    let applyEntry = applyYearMap.get(r.apply_year);
+    if (!applyEntry) {
+      applyEntry = {
+        year: r.apply_year,
+        count: 0,
+        publicized: 0,
+        under_review: 0,
+        approved: 0,
+        withdrawn: 0,
+      };
+      applyYearMap.set(r.apply_year, applyEntry);
+    }
+    applyEntry.count += 1;
+    applyEntry[r.review_stage] = (applyEntry[r.review_stage] ?? 0) + 1;
 
     // 严格隔离阶段口径：仅 review_stage === 'approved' 且 approval_year 非空时计入获批年度
     if (r.review_stage === "approved" && r.approval_year !== null) {
-      approvalYearMap.set(r.approval_year, (approvalYearMap.get(r.approval_year) ?? 0) + 1);
+      let approvalEntry = approvalYearMap.get(r.approval_year);
+      if (!approvalEntry) {
+        approvalEntry = {
+          year: r.approval_year,
+          count: 0,
+          publicized: 0,
+          under_review: 0,
+          approved: 0,
+          withdrawn: 0,
+        };
+        approvalYearMap.set(r.approval_year, approvalEntry);
+      }
+      approvalEntry.count += 1;
+      approvalEntry.approved = (approvalEntry.approved ?? 0) + 1;
     }
 
     let cat = categoryMap.get(r.product_category);
@@ -886,25 +947,29 @@ function summarizeChannelReviews(reviews: readonly RegSpecialReview[]): RegChann
     const regionKey = r.region.trim() || "未标注";
     let reg = regionMap.get(regionKey);
     if (!reg) {
-      reg = { region: regionKey, total: 0, approved: 0 };
+      reg = {
+        region: regionKey,
+        total: 0,
+        approved: 0,
+        publicized: 0,
+        under_review: 0,
+        withdrawn: 0,
+      };
       regionMap.set(regionKey, reg);
     }
     reg.total += 1;
-    if (r.review_stage === "approved") {
-      reg.approved += 1;
-    }
+    reg[r.review_stage] = (reg[r.review_stage] ?? 0) + 1;
   }
 
   return {
     total: reviews.length,
     by_stage,
     with_review_report,
-    by_apply_year: [...applyYearMap.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([year, count]) => ({ year, count })),
-    by_approval_year: [...approvalYearMap.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([year, count]) => ({ year, count })),
+    unique_applicants: applicantSet.size,
+    domestic_count,
+    import_count,
+    by_apply_year: [...applyYearMap.values()].sort((a, b) => a.year - b.year),
+    by_approval_year: [...approvalYearMap.values()].sort((a, b) => a.year - b.year),
     by_category: [...categoryMap.values()].sort(
       (a, b) => b.total - a.total || a.category.localeCompare(b.category, "zh-CN"),
     ),
@@ -1041,6 +1106,7 @@ export function computeReviewStageStats(
 
   return {
     scope_notice: REG_SCOPE_NOTICE,
+    all: summarizeChannelReviews(reviews),
     innovation: summarizeChannelReviews(innovationReviews),
     priority: summarizeChannelReviews(priorityReviews),
     regular: summarizeChannelReviews(regularReviews),

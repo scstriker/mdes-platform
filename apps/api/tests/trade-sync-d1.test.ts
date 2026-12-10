@@ -895,7 +895,7 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
       });
       expect(report.ok).toBe(true);
       expect(report.checks.statisticsV2.matchedTradeCount).toBeGreaterThanOrEqual(1);
-      expect(report.checks.statisticsV2.overallAnnualVersion).toBe("2024-01.11112222.r2");
+      expect(report.checks.statisticsV2.overallAnnualVersion).toBe("2024-01.11112222.r3");
     } finally {
       serveDb.close();
     }
@@ -1632,7 +1632,7 @@ describe("sync-trade-release-to-d1 (TDD)", () => {
       expect(verify.checks.periods.releaseId).toBe(rel2);
       expect(verify.checks.overviewLatest.releaseId).toBe(rel1);
       expect(verify.checks.overviewYear?.releaseId).toBe(rel2);
-      expect(verify.checks.statisticsV2.overallAnnualVersion).toBe(`2026-10.${rel1.slice(0, 8)}.r2`);
+      expect(verify.checks.statisticsV2.overallAnnualVersion).toBe(`2026-10.${rel1.slice(0, 8)}.r3`);
     } finally {
       serveDb.close();
     }

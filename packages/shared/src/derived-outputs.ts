@@ -48,11 +48,37 @@ import {
 export const V3_CLUSTER_SEQ_MAP: Record<string, readonly string[]> = {
   "l1-reg": ["01", "02", "03", "04"],
   "l1-prd": ["05", "06", "07", "08"],
-  "l1-ent": ["09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"],
-  "l1-pol": ["23", "24", "25", "26", "27", "28", "29", "30", "31", "34"],
+  "l1-ent": ["09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"],
+  "l1-pol": ["23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "34"],
   "l1-ip": ["35", "36", "37"],
   "l1-trd": ["38"],
 };
+
+const ALWAYS_PREFER_LIVE_DERIVED_IDS = new Set<string>([
+  "STAT-TRD-OVERALL-ANNUAL",
+  "STAT-TRD-MONTHLY-BRIEFING",
+]);
+
+/**
+ * 判定运行时实时派生统计对象是否优先于持久化存储中的最新版本：
+ * - 海关年度总览与月度监测简报始终以已发布海关快照实时派生为准；
+ * - 若持久化行仅是内置静态兜底种子（非管理员人工发布的新修订），实时业务库派生始终胜出，
+ *   避免种子固定时间戳晚于实际发布批次时间戳时压过实时数据；
+ * - 其余人工发布的自定义版本仅当其发布时间晚于实时派生项时胜出，
+ *   确保管理员发布更新版本时列表、详情与版本清单统一选择人工新版。
+ */
+export function shouldPreferLiveDerivedStatistic(
+  existing: { published_at: string; version: string; is_seed_baseline?: boolean },
+  live: { statistic_id: string; published_at: string; version: string },
+): boolean {
+  if (ALWAYS_PREFER_LIVE_DERIVED_IDS.has(live.statistic_id)) {
+    return true;
+  }
+  if (existing.is_seed_baseline) {
+    return true;
+  }
+  return !(existing.published_at > live.published_at);
+}
 
 export function statMatchesCluster(v3Seqs: readonly string[], clusterId: string): boolean {
   const allowed = V3_CLUSTER_SEQ_MAP[clusterId];
@@ -486,17 +512,37 @@ export function buildRegProductGalleryOutput(
   };
 }
 
+const MRI_PRIMARY_REG_NO = "国械注准20223061141";
+const MRI_COMPARE_REG_NO = "国械注准20213060700";
+
+function resolveRegApprovalDate(
+  items: readonly Pick<RegSpecialReview, "reg_no" | "approval_date">[],
+  regNo: string,
+  fallback: string,
+): string {
+  const matched = items.find(
+    (item) => item.reg_no === regNo && typeof item.approval_date === "string" && item.approval_date.trim().length > 0,
+  );
+  return matched?.approval_date?.trim() || fallback;
+}
+
 /**
  * 3. 产品与注册/标准指标簇（02/04/05/37）→ 技术规格对照（STAT-PRD-5T-MRI-SPEC）
  */
-export function buildMriSpecificationOutput(publishedAt = "2026-12-09T12:00:00Z"): Statistic {
+export function buildMriSpecificationOutput(
+  publishedAt = "2026-12-10T00:00:00Z",
+  items: readonly Pick<RegSpecialReview, "reg_no" | "approval_date">[] = REG_SEED_SPECIAL_REVIEWS,
+): Statistic {
+  const primaryApprovalDate = resolveRegApprovalDate(items, MRI_PRIMARY_REG_NO, "2022-08-31");
+  const compareApprovalDate = resolveRegApprovalDate(items, MRI_COMPARE_REG_NO, "2021-09-05");
+
   const insight =
     "依据国家药监局 UDI 数据库、医疗器械技术审评中心公开技术审评报告及现行强制性行业标准 YY 9706.233-2021，对 5.0T 超导磁共振 uMR Jupiter（国械注准20223061141）与 3.0T 机型 uMR 880（国械注准20213060700）的核心注册信息、技术参数及临床应用情况作逐项对照。";
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-PRD-5T-MRI-SPEC",
     slug: "superconducting-mri-5t-vs-3t-specification",
-    version: "2026.12.2",
+    version: "2026.12.3",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["02", "04", "05", "37"] },
     entity_refs: {
@@ -556,9 +602,9 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T12:00:00Z"
         name: "磁共振成像系统（超高场全身临床型）",
         code: "uMR Jupiter",
         enterprise_name: "上海联影医疗科技股份有限公司",
-        reg_no: "国械注准20223061141",
+        reg_no: MRI_PRIMARY_REG_NO,
         channel_label: "创新医疗器械特别审查程序（CQZ2200057）",
-        approval_date: "2022-08-29",
+        approval_date: primaryApprovalDate,
         image_url: "/images/products/umr-jupiter-5t.png",
         drill_href: "/products/umr-jupiter",
       },
@@ -566,9 +612,9 @@ export function buildMriSpecificationOutput(publishedAt = "2026-12-09T12:00:00Z"
         name: "磁共振成像系统（3.0T 科研与临床型）",
         code: "uMR 880",
         enterprise_name: "上海联影医疗科技股份有限公司",
-        reg_no: "国械注准20213060700",
+        reg_no: MRI_COMPARE_REG_NO,
         channel_label: "常规第三类医疗器械注册",
-        approval_date: "2021-08-19",
+        approval_date: compareApprovalDate,
         image_url: "/images/products/umr-880-3t.png",
         drill_href: "/products/umr-880",
       },

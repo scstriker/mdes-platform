@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   adaptTradeCategoryCr3Statistic,
@@ -12,9 +13,15 @@ import {
   ENTERPRISE_POOL_ITEMS,
   formatStatNumber,
   formatStatPeriodLabel,
+  formatTradeBalanceSummary,
+  formatTradeStatisticVersion,
   REG_SEED_SPECIAL_REVIEWS,
+  shouldPreferLiveDerivedStatistic,
+  V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_RETIRED_STATISTIC_SNAPSHOTS,
+  V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
+  V3_CLUSTER_SEQ_MAP,
   type TradeOverviewPublished,
 } from "../src";
 
@@ -240,6 +247,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
   it("adaptTradeMonthlyBriefing 生成单一指标簇月度监测简报（STAT-TRD-MONTHLY-BRIEFING）", () => {
     const briefing = adaptTradeMonthlyBriefing(MOCK_TRADE_2026_10);
     expect(briefing.statistic_id).toBe("STAT-TRD-MONTHLY-BRIEFING");
+    expect(briefing.version).toBe("2026-10.e1091ec8.r3");
     expect(briefing.output_form).toBe("briefing");
     expect(briefing.provenance_tier).toBe("live_derived");
     expect(briefing.workbench_drill?.[0]?.label).toBe("查看 2026 年 10 月进出口明细");
@@ -269,6 +277,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
   it("adaptTradeCategoryCr3Statistic / MRI HS8 / Export YoY 全部忠实派生真实海关数据", () => {
     const cr3 = adaptTradeCategoryCr3Statistic({ ...MOCK_TRADE_2026_10, period: "2026-YTD-10" });
     expect(cr3.statistic_id).toBe("STAT-TRD-PARTNER-CR3");
+    expect(cr3.version).toBe("2026-YTD-10.e1091ec8.r3");
     expect(cr3.provenance_tier).toBe("live_derived");
     const ivdIdx = cr3.dataset.periods.indexOf("IVD");
     expect(ivdIdx).toBeGreaterThanOrEqual(0);
@@ -284,13 +293,23 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
       { period: "2026-YTD-10", completeUsd: 73187727, partsUsd: 230210757, isPartial: true },
     ]);
     expect(mri.statistic_id).toBe("STAT-TRD-MRI-HS8");
+    expect(mri.version).toBe("2026.12.1");
     expect(mri.dataset.series[0]!.values[0]).toBe(535.31);
     expect(mri.dataset.series[1]!.values[3]).toBe(284.8);
     expect(mri.insight).toContain("2024 年起");
     expect(mri.methodology.prohibited_inferences.join(" ")).not.toContain("2026-YTD-10");
 
+    const mriBatchVersion = formatTradeStatisticVersion("2026-10", MOCK_TRADE_2026_10.releaseId);
+    const mriLive = adaptTradeMriHs8Statistic(
+      [{ period: "2025", completeUsd: 171458019, partsUsd: 284799833, isPartial: false }],
+      "2026-12-10T00:00:00Z",
+      mriBatchVersion,
+    );
+    expect(mriLive.version).toBe("2026-10.e1091ec8.r3");
+
     const yoy = adaptTradeExportYoyStatistic(MOCK_TRADE_2026_10);
     expect(yoy.statistic_id).toBe("STAT-GROWTH-MEDTECH-YOY");
+    expect(yoy.version).toBe("2026-10.e1091ec8.r3");
     expect(yoy.indicator_refs.v3_seqs).toEqual(["38"]);
     expect(yoy.dataset.series[0]!.values).toEqual([-19.79, 7.7, 2.3]);
     expect(yoy.sources[0]!.document_title).not.toContain("20bd2985");
@@ -317,10 +336,14 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
 
     const spec = buildMriSpecificationOutput();
     expect(spec.statistic_id).toBe("STAT-PRD-5T-MRI-SPEC");
-    expect(spec.version).toBe("2026.12.2");
+    expect(spec.version).toBe("2026.12.3");
     expect(spec.title).toBe("5.0T 超导磁共振 uMR Jupiter 与 3.0T uMR 880 核心规格对照");
     expect(spec.output_form).toBe("specification");
     expect(spec.artifact_payload?.kind).toBe("specification");
+    if (spec.artifact_payload?.kind === "specification") {
+      expect(spec.artifact_payload.primary_model.approval_date).toBe("2022-08-31");
+      expect(spec.artifact_payload.compare_model?.approval_date).toBe("2021-09-05");
+    }
     expect(JSON.stringify(spec)).toContain("国械注准20223061141");
     expect(JSON.stringify(spec)).toContain("YY 9706.233-2021");
 
@@ -355,5 +378,215 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     for (const id of retiredIds) {
       expect(retiredArchiveIds.has(id), `只读归档表应保留 ${id} 以兼容旧直链`).toBe(true);
     }
+  });
+
+  it("formatTradeBalanceSummary 与贸易文案边界：逆差、零差额、无完整年度与负增长均严格符合公报体", () => {
+    expect(formatTradeBalanceSummary(2_441_500_734)).toEqual({
+      label: "贸易顺差",
+      shortLabel: "顺差",
+      absYi: "24.42",
+      clause: "贸易顺差 24.42 亿美元",
+    });
+    expect(formatTradeBalanceSummary(-520_000_000)).toEqual({
+      label: "贸易逆差",
+      shortLabel: "逆差",
+      absYi: "5.20",
+      clause: "贸易逆差 5.20 亿美元",
+    });
+    expect(formatTradeBalanceSummary(0)).toEqual({
+      label: "贸易平衡",
+      shortLabel: "基本平衡",
+      absYi: "0.00",
+      clause: "进出口基本平衡",
+    });
+    expect(formatTradeBalanceSummary(-100_000)).toEqual({
+      label: "贸易平衡",
+      shortLabel: "基本平衡",
+      absYi: "0.00",
+      clause: "进出口基本平衡",
+    });
+
+    // 1. 仅含非完整期间（fullYears.length === 0）且贸易逆差：严禁标为“YYYY 年全年”，严禁出现“顺差 -”
+    const partialOnlyDeficitSnap: TradeOverviewPublished = {
+      ...MOCK_TRADE_2026_10,
+      period: "2026-03",
+      totals: {
+        ...MOCK_TRADE_2026_10.totals,
+        importUsd: 6_500_000_000,
+        exportUsd: 5_200_000_000,
+        totalUsd: 11_700_000_000,
+        balanceUsd: -1_300_000_000,
+      },
+      annualTrend: [
+        {
+          period: "2026-YTD-03",
+          year: 2026,
+          coveredMonths: 3,
+          importUsd: 18_500_000_000,
+          exportUsd: 16_000_000_000,
+          totalUsd: 34_500_000_000,
+          balanceUsd: -2_500_000_000,
+          importYoyPct: 3.2,
+          exportYoyPct: -4.8,
+          totalYoyPct: -0.9,
+          isPartial: true,
+        },
+      ],
+    };
+    const [annualPartial] = adaptTradeSnapshotToStatistics(partialOnlyDeficitSnap);
+    expect(annualPartial).toBeDefined();
+    expect(annualPartial!.summary_kpi.period).toBe("2026 年 1–3 月");
+    expect(annualPartial!.summary_kpi.period).not.toContain("全年");
+    expect(annualPartial!.summary_kpi.delta_label).toBe("贸易逆差 25.00 亿美元");
+    expect(annualPartial!.insight).toContain("2026 年 1–3 月");
+    expect(annualPartial!.insight).toContain("贸易逆差 25.00 亿美元");
+    expect(annualPartial!.insight).not.toContain("顺差 -");
+
+    // 2. 月度简报在逆差与零差额下全部使用 formatTradeBalanceSummary
+    const deficitBriefing = adaptTradeMonthlyBriefing(partialOnlyDeficitSnap);
+    expect(deficitBriefing.version).toBe("2026-03.e1091ec8.r3");
+    expect(deficitBriefing.insight).toContain("贸易逆差 13.00 亿美元");
+    expect(deficitBriefing.insight).not.toContain("顺差 -");
+    if (deficitBriefing.artifact_payload?.kind === "briefing") {
+      expect(deficitBriefing.artifact_payload.summary_metrics[3]).toEqual({
+        label: "贸易逆差",
+        value: "13.00",
+        unit: "亿美元",
+      });
+      const sec0 = deficitBriefing.artifact_payload.sections[0]!;
+      expect(sec0.paragraphs[0]).toContain("贸易逆差 13.00 亿美元");
+      expect(sec0.paragraphs[1]).toContain("累计贸易逆差 25.00 亿美元");
+      expect(sec0.paragraphs.join("\n")).not.toContain("顺差 -");
+    }
+
+    const balancedSnap: TradeOverviewPublished = {
+      ...partialOnlyDeficitSnap,
+      totals: { ...partialOnlyDeficitSnap.totals, importUsd: 5_000_000_000, exportUsd: 5_000_000_000, totalUsd: 10_000_000_000, balanceUsd: 0 },
+      annualTrend: [{ ...partialOnlyDeficitSnap.annualTrend[0]!, balanceUsd: 0 }],
+    };
+    const balancedBriefing = adaptTradeMonthlyBriefing(balancedSnap);
+    expect(balancedBriefing.insight).toContain("进出口基本平衡");
+    if (balancedBriefing.artifact_payload?.kind === "briefing") {
+      expect(balancedBriefing.artifact_payload.summary_metrics[3]).toEqual({
+        label: "贸易平衡",
+        value: "0.00",
+        unit: "亿美元",
+      });
+      expect(balancedBriefing.artifact_payload.sections[0]!.paragraphs[1]).toContain("累计进出口基本平衡");
+    }
+
+    // 3. 出口同比增速负增长与零增长：绝不硬编码“恢复正增长”/“继续保持稳步增长”或“+-”双符号
+    const negativeYoySnap: TradeOverviewPublished = {
+      ...MOCK_TRADE_2026_10,
+      annualTrend: [
+        { ...MOCK_TRADE_2026_10.annualTrend[1]!, year: 2023, period: "2023", exportYoyPct: -19.79 },
+        { ...MOCK_TRADE_2026_10.annualTrend[2]!, year: 2024, period: "2024", exportYoyPct: -5.4 },
+        { ...MOCK_TRADE_2026_10.annualTrend[3]!, year: 2025, period: "2025", exportYoyPct: -1.25 },
+      ],
+    };
+    const negYoy = adaptTradeExportYoyStatistic(negativeYoySnap);
+    expect(negYoy.insight).not.toContain("恢复正增长");
+    expect(negYoy.insight).not.toContain("继续保持稳步增长");
+    expect(negYoy.insight).not.toContain("+-");
+    expect(negYoy.insight).toContain("2023 年同比下降 19.79%");
+    expect(negYoy.insight).toContain("2024 年下降 5.40%");
+    expect(negYoy.insight).toContain("2025 年下降 1.25%");
+
+    const zeroYoySnap: TradeOverviewPublished = {
+      ...MOCK_TRADE_2026_10,
+      annualTrend: [
+        { ...MOCK_TRADE_2026_10.annualTrend[1]!, year: 2023, period: "2023", exportYoyPct: 4.1 },
+        { ...MOCK_TRADE_2026_10.annualTrend[2]!, year: 2024, period: "2024", exportYoyPct: 0 },
+        { ...MOCK_TRADE_2026_10.annualTrend[3]!, year: 2025, period: "2025", exportYoyPct: -2.5 },
+      ],
+    };
+    const zeroYoy = adaptTradeExportYoyStatistic(zeroYoySnap);
+    expect(zeroYoy.insight).toContain("2023 年同比增长 4.10%");
+    expect(zeroYoy.insight).toContain("基本持平（0.00%）");
+    expect(zeroYoy.insight).toContain("2025 年下降 2.50%");
+    expect(zeroYoy.insight).not.toContain("+-");
+  });
+
+  it("V3_CLUSTER_SEQ_MAP 补齐、5.0T MRI 规格表批准日期单一真源与冻结历史快照、shouldPreferLiveDerivedStatistic 仲裁规则", () => {
+    expect(V3_CLUSTER_SEQ_MAP["l1-ent"]).toContain("21");
+    expect(V3_CLUSTER_SEQ_MAP["l1-ent"]).toContain("22");
+    expect(V3_CLUSTER_SEQ_MAP["l1-pol"]).toContain("32");
+
+    // 自定义注册台账输入时，buildMriSpecificationOutput 实时读取 approval_date
+    const customSpec = buildMriSpecificationOutput("2026-12-11T00:00:00Z", [
+      { reg_no: "国械注准20223061141", approval_date: "2022-09-01" },
+      { reg_no: "国械注准20213060700", approval_date: "2021-09-10" },
+    ]);
+    expect(customSpec.version).toBe("2026.12.3");
+    if (customSpec.artifact_payload?.kind === "specification") {
+      expect(customSpec.artifact_payload.primary_model.approval_date).toBe("2022-09-01");
+      expect(customSpec.artifact_payload.compare_model?.approval_date).toBe("2021-09-10");
+    }
+
+    // V2_HISTORICAL_STATISTIC_VERSIONS 冻结保留原 2026.12.2 快照（逐字节一致）
+    const hist2026122 = V2_HISTORICAL_STATISTIC_VERSIONS.find(
+      (s) => s.statistic_id === "STAT-PRD-5T-MRI-SPEC" && s.version === "2026.12.2",
+    );
+    expect(hist2026122).toBeDefined();
+    expect(hist2026122!.content_hash).toBe("sha256-5d7e5b21df4b5263cec0c4ba");
+    expect(createHash("sha256").update(JSON.stringify(hist2026122!)).digest("hex").slice(0, 24)).toBe(
+      "78df130ae78a285332099ec5",
+    );
+    if (hist2026122!.artifact_payload?.kind === "specification") {
+      expect(hist2026122!.artifact_payload.primary_model.approval_date).toBe("2022-08-29");
+      expect(hist2026122!.artifact_payload.compare_model?.approval_date).toBe("2021-08-19");
+    }
+
+    // rep-topic-5t-mri 锁定与摘要同步更新为 2026.12.3
+    const mriReport = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-topic-5t-mri")!;
+    expect(mriReport.summary_fields.find((f) => f.label === "锁定统计版本")?.value).toContain("2026.12.3");
+    const chapters = mriReport.detail.chapters as { pinned_statistics: { statistic_id: string; version: string }[] }[];
+    const pinnedSpec = chapters.flatMap((c) => c.pinned_statistics).find((p) => p.statistic_id === "STAT-PRD-5T-MRI-SPEC");
+    expect(pinnedSpec?.version).toBe("2026.12.3");
+
+    // shouldPreferLiveDerivedStatistic 仲裁规则
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2099-01-01T00:00:00Z", version: "2099.01.1" },
+        { statistic_id: "STAT-TRD-OVERALL-ANNUAL", published_at: "2026-12-10T00:00:00Z", version: "2026-10.e1091ec8.r3" },
+      ),
+    ).toBe(true);
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2099-01-01T00:00:00Z", version: "2099.01.1" },
+        { statistic_id: "STAT-TRD-MONTHLY-BRIEFING", published_at: "2026-12-10T00:00:00Z", version: "2026-10.e1091ec8.r3" },
+      ),
+    ).toBe(true);
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2026-12-12T00:00:00Z", version: "2026.12.4" },
+        { statistic_id: "STAT-PRD-5T-MRI-SPEC", published_at: "2026-12-10T00:00:00Z", version: "2026.12.3" },
+      ),
+    ).toBe(false);
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2026-12-10T00:00:00Z", version: "2026.12.3" },
+        { statistic_id: "STAT-PRD-5T-MRI-SPEC", published_at: "2026-12-10T00:00:00Z", version: "2026.12.3" },
+      ),
+    ).toBe(true);
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2026-12-09T00:00:00Z", version: "2026.12.2" },
+        { statistic_id: "STAT-REG-CHANNELS-MATRIX", published_at: "2026-12-10T00:00:00Z", version: "2026.12.2" },
+      ),
+    ).toBe(true);
+    // 内置兜底静态种子（is_seed_baseline: true）即使发布时间晚于海关发布批次，实时派生仍应胜出；人工新版则保留人工新版
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2026-12-09T08:00:00Z", version: "2026.12.1", is_seed_baseline: true },
+        { statistic_id: "STAT-TRD-MRI-HS8", published_at: "2026-12-03T03:00:21Z", version: "2026-10.e1091ec8.r3" },
+      ),
+    ).toBe(true);
+    expect(
+      shouldPreferLiveDerivedStatistic(
+        { published_at: "2026-12-09T08:00:00Z", version: "2026.12.9", is_seed_baseline: false },
+        { statistic_id: "STAT-TRD-MRI-HS8", published_at: "2026-12-03T03:00:21Z", version: "2026-10.e1091ec8.r3" },
+      ),
+    ).toBe(false);
   });
 });

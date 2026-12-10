@@ -4,6 +4,8 @@
  * 导入用 @mdes/shared 的同一套解析器；数据只在内存里，刷新页面即重置。
  */
 import {
+  adaptTradeCategoryCr3Statistic,
+  adaptTradeExportYoyStatistic,
   adaptTradeMonthlyBriefing,
   adaptTradeSnapshotToStatistics,
   buildCatalogRecordHref,
@@ -78,6 +80,7 @@ import {
   type Stats,
   type TradeOverviewEmpty,
   type TradeOverviewPublished,
+  type TradeStatisticAdapterRevision,
   type UnifiedSearchHit,
 } from "@mdes/shared";
 import seed from "../../../../data/indicators_seed.json";
@@ -545,18 +548,40 @@ const demoTradePeriodSnapshots = new Map<string, TradeOverviewPublished>([
   [`${DEMO_DICT_VERSION}|2024|${DEMO_TRADE_RELEASE_LATEST_ID}`, { ...demoTradeSnapshotLatest, period: "2024" }],
 ]);
 
+function adaptDemoTradeSnapshotForRevision(
+  normalized: TradeOverviewPublished,
+  revision: TradeStatisticAdapterRevision,
+  publishedAt?: string | null,
+): Statistic[] {
+  const annual = adaptTradeSnapshotToStatistics(normalized, revision, { publishedAt });
+  if (revision === "r1" || revision === "r2") {
+    // r1 / r2 仅对应年度总览历史不可变快照，绝不回放月报/CR3/YoY
+    return annual;
+  }
+  const results: Statistic[] = [
+    ...annual,
+    adaptTradeMonthlyBriefing(normalized, { publishedAt }, revision),
+  ];
+  if (normalized.annualTrend.filter((p) => !p.isPartial && p.exportYoyPct !== null).length >= 2) {
+    results.push(adaptTradeExportYoyStatistic(normalized, { publishedAt }, revision));
+  }
+  if (normalized.categories.length > 0) {
+    results.push(adaptTradeCategoryCr3Statistic(normalized, { publishedAt }, revision));
+  }
+  return results;
+}
+
 function loadDemoAdaptedTradeStatistics(dictVersion = DEMO_DICT_VERSION): Statistic[] {
   if (dictVersion !== DEMO_DICT_VERSION) return [];
   const latestRel = demoTradeReleases.find(
     (r) => r.dictVersion === dictVersion && r.releaseId === demoTradeSnapshotLatest.releaseId,
   );
   const normalized = normalizeTradeOverviewSnapshot({ ...demoTradeSnapshotLatest });
-  return [
-    ...adaptTradeSnapshotToStatistics(normalized, LATEST_TRADE_STATISTIC_ADAPTER_REVISION, {
-      publishedAt: latestRel?.createdAt,
-    }),
-    adaptTradeMonthlyBriefing(normalized, { publishedAt: latestRel?.createdAt }),
-  ];
+  return adaptDemoTradeSnapshotForRevision(
+    normalized,
+    LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
+    latestRel?.createdAt,
+  );
 }
 
 function findDemoCitedByReports(statisticId: string) {
@@ -611,11 +636,8 @@ function loadDemoHistoricalAdaptedTradeStatistics(
 
   const snap = demoTradePeriodSnapshots.get(`${dictVersion}|${targetPeriod}|${rel.releaseId}`);
   if (!snap) return [];
-  return adaptTradeSnapshotToStatistics(
-    normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods }),
-    parsed.revision,
-    { publishedAt: rel.createdAt },
-  );
+  const normalized = normalizeTradeOverviewSnapshot({ ...snap, availablePeriods: rel.availablePeriods });
+  return adaptDemoTradeSnapshotForRevision(normalized, parsed.revision, rel.createdAt);
 }
 
 function listDemoAdaptedTradeStatisticVersions(
@@ -624,6 +646,12 @@ function listDemoAdaptedTradeStatisticVersions(
 ): StatisticVersionEntry[] {
   const seen = new Set<string>();
   const entries: StatisticVersionEntry[] = [];
+  // 严格按成果类型生成适用修订版本：年报支持 r3/r2/r1，月报/CR3/YoY 仅支持 r3（不列 r1/r2）
+  const revisions: readonly TradeStatisticAdapterRevision[] =
+    latestAdapted.statistic_id === "STAT-TRD-OVERALL-ANNUAL"
+      ? [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r2", LEGACY_TRADE_STATISTIC_ADAPTER_REVISION]
+      : [LATEST_TRADE_STATISTIC_ADAPTER_REVISION];
+
   for (const rel of demoTradeReleases) {
     if (rel.dictVersion !== dictVersion) continue;
     const latestMonth = [...rel.publishedMonths].sort().at(-1);
@@ -633,45 +661,29 @@ function listDemoAdaptedTradeStatisticVersions(
       ? normalizeTradeOverviewSnapshot({ ...rawSnap, availablePeriods: rel.availablePeriods })
       : null;
 
-    const v2Version = formatTradeStatisticVersion(latestMonth, rel.releaseId, LATEST_TRADE_STATISTIC_ADAPTER_REVISION);
-    if (!seen.has(v2Version)) {
-      if (v2Version === latestAdapted.version) {
-        seen.add(v2Version);
+    for (const rev of revisions) {
+      const versionStr = formatTradeStatisticVersion(latestMonth, rel.releaseId, rev);
+      if (seen.has(versionStr)) continue;
+      if (versionStr === latestAdapted.version) {
+        seen.add(versionStr);
         entries.push({
-          version: v2Version,
+          version: versionStr,
           content_hash: latestAdapted.content_hash,
           published_at: latestAdapted.published_at,
         });
       } else if (normalizedSnap) {
-        const adaptedV2 = adaptTradeSnapshotToStatistics(
-          normalizedSnap,
-          LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-          { publishedAt: rel.createdAt },
-        ).find((s) => s.statistic_id === latestAdapted.statistic_id);
-        if (adaptedV2) {
-          seen.add(v2Version);
+        const adapted = adaptDemoTradeSnapshotForRevision(normalizedSnap, rev, rel.createdAt).find(
+          (s) => s.statistic_id === latestAdapted.statistic_id,
+        );
+        if (adapted) {
+          seen.add(versionStr);
           entries.push({
-            version: adaptedV2.version,
-            content_hash: adaptedV2.content_hash,
-            published_at: adaptedV2.published_at,
+            version: adapted.version,
+            content_hash: adapted.content_hash,
+            published_at: adapted.published_at,
           });
         }
       }
-    }
-
-    const v1Version = formatTradeStatisticVersion(latestMonth, rel.releaseId, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION);
-    if (!seen.has(v1Version)) {
-      const adaptedV1 = normalizedSnap
-        ? adaptTradeSnapshotToStatistics(normalizedSnap, LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).find(
-            (s) => s.statistic_id === latestAdapted.statistic_id,
-          )
-        : undefined;
-      seen.add(v1Version);
-      entries.push({
-        version: v1Version,
-        content_hash: adaptedV1?.content_hash ?? `trd-annual-${rel.releaseId}`,
-        published_at: adaptedV1?.published_at ?? rel.createdAt,
-      });
     }
   }
   if (!seen.has(latestAdapted.version)) {
@@ -792,7 +804,7 @@ function searchDemoV2Hits(rawQ: string, limit: number): UnifiedSearchHit[] {
   }
 
   const demoStatsForSearch = [
-    ...latestStatById.values(),
+    ...[...latestStatById.values()].filter((s) => !retiredStatIdSet.has(s.statistic_id)),
     ...loadDemoAdaptedTradeStatistics().filter(
       (s) => !latestStatById.has(s.statistic_id) && !statIdBySlug.has(s.slug),
     ),
@@ -1044,16 +1056,15 @@ async function handle(
       .map((s) => {
         const base = toStatisticListItem(s, s.version);
         const vMap = statVersionsById.get(s.statistic_id);
-        const rawVersions: StatisticVersionEntry[] = vMap
-          ? [...vMap.values()].map((v) => ({
-              version: v.version,
-              content_hash: v.content_hash,
-              published_at: v.published_at,
-            }))
+        const versions: StatisticVersionEntry[] = vMap
+          ? [...vMap.values()]
+              .map((v) => ({
+                version: v.version,
+                content_hash: v.content_hash,
+                published_at: v.published_at,
+              }))
+              .sort((a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version))
           : listDemoAdaptedTradeStatisticVersions(s);
-        const versions = rawVersions
-          .slice()
-          .sort((a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version));
         return {
           ...base,
           versions:
@@ -1171,7 +1182,7 @@ async function handle(
       }
       const related: StatisticListItem[] = targetAdapted.related_statistic_ids
         .map((rid) => latestStatById.get(rid))
-        .filter((s): s is Statistic => Boolean(s))
+        .filter((s): s is Statistic => s !== undefined && !retiredStatIdSet.has(s.statistic_id))
         .map((s) => toStatisticListItem(s, s.version));
 
       const detailBody: StatisticDetailResponse = {
@@ -1186,7 +1197,11 @@ async function handle(
 
     const latest = latestStatById.get(statId)!;
     const targetVersion = requestedVersion ?? latest.version;
-    const found = statVersionsById.get(statId)?.get(targetVersion);
+    const found =
+      statVersionsById.get(statId)?.get(targetVersion) ??
+      (requestedVersion
+        ? loadDemoHistoricalAdaptedTradeStatistics(requestedVersion).find((s) => s.statistic_id === statId)
+        : undefined);
     if (!found) {
       return fail(404, "NOT_FOUND", { resource: "statistic_version", id: rawId, version: targetVersion });
     }

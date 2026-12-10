@@ -22,10 +22,7 @@ import {
   type ChartTheme,
 } from "@/lib/charts/theme";
 import { formatTradePeriodLabel, usdToYiNumber } from "@/lib/trade-format";
-import {
-  computeRegStatGroups,
-  formatCompactProductTitle,
-} from "@/pages/registrations/reg-briefing";
+import { formatCompactProductTitle } from "@/pages/registrations/reg-briefing";
 import { cn } from "@/lib/utils";
 
 type ClusterKey =
@@ -166,7 +163,10 @@ function formatMonthAxisLabel(period: string): string {
 
 function buildCurrentYearMonthlyPoints(snap: TradeOverviewPublished | null): TradeTrendPoint[] {
   if (!snap) return [];
-  const completeTrend = snap.trend.filter((p) => !p.isPartial);
+  const completeTrend = snap.trend
+    .filter((p) => !p.isPartial)
+    .slice()
+    .sort((a, b) => a.period.localeCompare(b.period));
   if (completeTrend.length > 0) return completeTrend;
   if (
     snap.coverage.coveredMonths >= snap.coverage.expectedMonths &&
@@ -293,10 +293,48 @@ export function ClusterShowcase({
 
   const tradeDerived = useMemo(() => {
     if (!tradeSnap) return null;
-    const firstPt = monthlyPoints[0];
-    const lastPt = monthlyPoints[monthlyPoints.length - 1];
-    const yearStr = lastPt ? lastPt.period.slice(0, 4) : tradeSnap.period.slice(0, 4);
-    const endMonth = lastPt ? Number(lastPt.period.slice(5, 7)) : null;
+    const parsedMonths = monthlyPoints
+      .map((p) => {
+        const m = /^(\d{4})-(\d{2})$/.exec(p.period.trim());
+        return m ? { year: m[1]!, month: Number(m[2]!), period: p.period } : null;
+      })
+      .filter((x): x is { year: string; month: number; period: string } => x !== null);
+
+    let monthRangeTitle: string;
+    let ytdSummaryPrefix: string;
+
+    if (parsedMonths.length <= 1) {
+      const singleLabel = formatTradePeriodLabel(parsedMonths[0]?.period ?? tradeSnap.period);
+      monthRangeTitle = `${singleLabel}医疗器械进出口规模`;
+      ytdSummaryPrefix = singleLabel;
+    } else {
+      const yearStr = parsedMonths[0]!.year;
+      const allSameYear = parsedMonths.every((m) => m.year === yearStr);
+      if (allSameYear) {
+        const months = parsedMonths.map((m) => m.month);
+        const startMonth = months[0]!;
+        const endMonth = months[months.length - 1]!;
+        const isContinuous = months.every((m, idx) => idx === 0 || m === months[idx - 1]! + 1);
+        const isContinuousFromJan = isContinuous && startMonth === 1;
+
+        if (isContinuousFromJan) {
+          monthRangeTitle = `${yearStr} 年 1—${endMonth} 月医疗器械月度进出口走势`;
+          ytdSummaryPrefix = `${yearStr} 年 1—${endMonth} 月累计`;
+        } else if (isContinuous) {
+          monthRangeTitle = `${yearStr} 年 ${startMonth}—${endMonth} 月医疗器械月度进出口走势`;
+          ytdSummaryPrefix = `${yearStr} 年 ${startMonth}—${endMonth} 月合计`;
+        } else {
+          const monthListText = months.join("、");
+          monthRangeTitle = `${yearStr} 年 ${monthListText} 月医疗器械进出口走势`;
+          ytdSummaryPrefix = `${yearStr} 年 ${monthListText} 月合计`;
+        }
+      } else {
+        const periodListText = parsedMonths.map((p) => formatTradePeriodLabel(p.period)).join("、");
+        monthRangeTitle = `${periodListText}医疗器械进出口走势`;
+        ytdSummaryPrefix = `${periodListText}合计`;
+      }
+    }
+
     const ytdExportUsd = monthlyPoints.reduce((acc, p) => acc + p.exportUsd, 0);
     const ytdImportUsd = monthlyPoints.reduce((acc, p) => acc + p.importUsd, 0);
     const ytdTotalUsd = ytdExportUsd + ytdImportUsd;
@@ -314,19 +352,9 @@ export function ClusterShowcase({
     );
     const topPartner = sortedPartners[0] ?? null;
 
-    const monthRangeTitle =
-      firstPt && lastPt && firstPt.period !== lastPt.period && endMonth
-        ? `${yearStr} 年 1—${endMonth} 月医疗器械月度进出口走势`
-        : `${formatTradePeriodLabel(tradeSnap.period)}医疗器械进出口规模`;
-
-    const ytdLabel =
-      firstPt && lastPt && firstPt.period !== lastPt.period && endMonth
-        ? `${yearStr} 年 1—${endMonth} 月`
-        : formatTradePeriodLabel(tradeSnap.period);
-
     return {
       monthRangeTitle,
-      ytdLabel,
+      ytdSummaryPrefix,
       ytdExportUsd,
       ytdImportUsd,
       ytdTotalUsd,
@@ -339,26 +367,24 @@ export function ClusterShowcase({
   }, [monthlyPoints, tradeSnap]);
 
   const regDerived = useMemo(() => {
-    const regTotal =
-      regSummary.regular.total + regSummary.innovation.total + regSummary.priority.total;
-    const regApproved =
-      regSummary.regular.by_stage.approved +
-      regSummary.innovation.by_stage.approved +
-      regSummary.priority.by_stage.approved;
-    const regUnderReview =
-      regSummary.innovation.by_stage.under_review + regSummary.priority.by_stage.under_review;
-    const regPublicized =
-      regSummary.innovation.by_stage.publicized + regSummary.priority.by_stage.publicized;
+    const regAll = regSummary.all;
+    const regTotal = regAll.total;
+    const regApproved = regAll.by_stage.approved;
+    const regUnderReview = regAll.by_stage.under_review;
+    const regPublicized = regAll.by_stage.publicized;
     const regInTransit = regUnderReview + regPublicized;
-    const reportTotal =
-      regSummary.innovation.with_review_report + regSummary.priority.with_review_report;
+    const reportTotal = regAll.with_review_report;
+    const firmCount = regAll.unique_applicants;
+    const domesticCount = regAll.domestic_count;
+    const importCount = regAll.import_count;
 
-    const { rows: catRows, totals } = computeRegStatGroups(regItems, "category");
-    const { rows: regionRows } = computeRegStatGroups(regItems, "region");
-    const topCats = catRows.slice(0, 2);
-    const domesticRegions = regionRows.filter((r) => !r.key.startsWith("进口")).slice(0, 3);
-    const importCount = regItems.filter((it) => it.region.startsWith("进口")).length;
-    const domesticCount = Math.max(0, regItems.length - importCount);
+    const topCats = [...regAll.by_category]
+      .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category, "zh-CN"))
+      .slice(0, 2);
+    const domesticRegions = [...regAll.by_region]
+      .filter((r) => !r.region.startsWith("进口"))
+      .sort((a, b) => b.total - a.total || a.region.localeCompare(b.region, "zh-CN"))
+      .slice(0, 3);
 
     const featuredByChannel: Record<
       RegChannelKey,
@@ -406,7 +432,7 @@ export function ClusterShowcase({
       regPublicized,
       regInTransit,
       reportTotal,
-      firmCount: totals.firmCount,
+      firmCount,
       topCats,
       domesticRegions,
       domesticCount,
@@ -523,7 +549,7 @@ export function ClusterShowcase({
                     </div>
                   ) : tradeDerived && tradeSnap ? (
                     <p className="body leading-7 text-ink tabular-nums">
-                      依据中国海关医疗器械税号统计，{tradeDerived.ytdLabel}累计进出口总额{" "}
+                      依据中国海关医疗器械税号统计，{tradeDerived.ytdSummaryPrefix}进出口总额{" "}
                       <strong className="font-semibold text-ink">
                         {formatYi2(tradeDerived.ytdTotalUsd)}
                       </strong>{" "}
@@ -673,10 +699,10 @@ export function ClusterShowcase({
                     {regDerived.firmCount} 家企业（境内 {regDerived.domesticCount} 项、进口{" "}
                     {regDerived.importCount} 项）
                     {regDerived.topCats.length >= 2
-                      ? `，按技术领域以${regDerived.topCats[0]!.key}与${regDerived.topCats[1]!.key}数量居前`
+                      ? `，按技术领域以${regDerived.topCats[0]!.category}与${regDerived.topCats[1]!.category}数量居前`
                       : ""}
                     {regDerived.domesticRegions.length > 0
-                      ? `，境内主要分布于${regDerived.domesticRegions.map((r) => formatOfficialRegionName(r.key)).join("、")}等地`
+                      ? `，境内主要分布于${regDerived.domesticRegions.map((r) => formatOfficialRegionName(r.region)).join("、")}等地`
                       : ""}
                     。
                   </p>

@@ -14,16 +14,22 @@ const IMAGE_MIME_BY_EXT = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
+  svg: "image/svg+xml",
 };
 
 export function inlinePublicProductImages(code, baseDir = DEFAULT_DIST_DIR) {
-  return code.replace(/\/images\/products\/([a-z0-9_-]+\.(png|jpe?g|webp))/gi, (full, filename, ext) => {
-    const filePath = path.join(baseDir, "images", "products", filename);
-    if (!existsSync(filePath)) return full;
-    const mime = IMAGE_MIME_BY_EXT[String(ext).toLowerCase()] ?? "application/octet-stream";
-    const b64 = readFileSync(filePath).toString("base64");
-    return `data:${mime};base64,${b64}`;
-  });
+  return code.replace(
+    /\/images\/(products|enterprises)\/([a-z0-9_./-]+\.(png|jpe?g|webp|svg))/gi,
+    (full, folder, relPath, ext) => {
+      const normalizedRel = path.posix.normalize(relPath);
+      if (normalizedRel.startsWith("..") || normalizedRel.startsWith("/")) return full;
+      const filePath = path.join(baseDir, "images", folder, ...normalizedRel.split("/"));
+      if (!existsSync(filePath)) return full;
+      const mime = IMAGE_MIME_BY_EXT[String(ext).toLowerCase()] ?? "application/octet-stream";
+      const b64 = readFileSync(filePath).toString("base64");
+      return `data:${mime};base64,${b64}`;
+    },
+  );
 }
 
 export function buildInlineDemo(distDir = DEFAULT_DIST_DIR) {
@@ -36,7 +42,7 @@ export function buildInlineDemo(distDir = DEFAULT_DIST_DIR) {
   });
   html = html.replace(
     /<link rel="stylesheet" crossorigin href="([^"]+)">/g,
-    (_, href) => `<style>${read(href)}</style>`,
+    (_, href) => `<style>${inlinePublicProductImages(read(href), distDir)}</style>`,
   );
   if (/src="\/assets|href="\/assets/.test(html)) throw new Error("仍有未内联的资源");
 

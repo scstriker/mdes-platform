@@ -26,9 +26,10 @@ import {
   type RegSourceDocument,
   type RegSpecialReviewDetail,
   type RegSpecialReviewListItem,
+  type RegSpecialReviewListResponse,
   type RegSummaryResponse,
 } from "@mdes/shared";
-import { EmptyState, formatNumber, TextLink } from "@/components/itei";
+import { EmptyState, formatNumber, Notice, TextLink } from "@/components/itei";
 import { PageHead } from "@/components/layout/page-head";
 import { QueryError } from "@/components/layout/query-error";
 import { Button } from "@/components/ui/button";
@@ -49,8 +50,8 @@ import {
   IconSearch,
 } from "@tabler/icons-react";
 import {
-  buildRegBriefing,
-  computeRegStatGroups,
+  buildRegBriefingFromSummary,
+  buildRegStatGroupsFromSummary,
   exportRegBriefingText,
   formatCompactProductTitle,
   formatRegChannelName,
@@ -100,43 +101,6 @@ const CHANNEL_FILTER_LABEL_MAP: Record<RegChannelFilter, string> = {
   innovation: "创新审批",
   priority: "优先审批",
 };
-
-function mergeChannelSummaries(summaries: readonly RegChannelSummary[]): RegChannelSummary {
-  const applyYearMap = new Map<number, number>();
-  const approvalYearMap = new Map<number, number>();
-  let total = 0;
-  let withReport = 0;
-  const byStage = { publicized: 0, under_review: 0, approved: 0, withdrawn: 0 };
-
-  for (const s of summaries) {
-    total += s.total;
-    withReport += s.with_review_report;
-    byStage.publicized += s.by_stage.publicized;
-    byStage.under_review += s.by_stage.under_review;
-    byStage.approved += s.by_stage.approved;
-    byStage.withdrawn += s.by_stage.withdrawn;
-    for (const row of s.by_apply_year) {
-      applyYearMap.set(row.year, (applyYearMap.get(row.year) ?? 0) + row.count);
-    }
-    for (const row of s.by_approval_year) {
-      approvalYearMap.set(row.year, (approvalYearMap.get(row.year) ?? 0) + row.count);
-    }
-  }
-
-  return {
-    total,
-    by_stage: byStage,
-    with_review_report: withReport,
-    by_apply_year: [...applyYearMap.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([year, count]) => ({ year, count })),
-    by_approval_year: [...approvalYearMap.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([year, count]) => ({ year, count })),
-    by_category: [],
-    by_region: [],
-  };
-}
 
 const CN_NUMERALS = ["一", "二", "三", "四", "五", "六"] as const;
 const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
@@ -289,29 +253,62 @@ function parsePositivePage(raw: string): number {
 const EXPORT_FETCH_PAGE_SIZE = 200;
 const EXPORT_MAX_PAGES = 100;
 
-async function fetchAllRegSpecialReviews(
+export class RegExportIncompleteError extends Error {
+  readonly fetched: number;
+  readonly total: number | null;
+
+  constructor(fetched: number, total: number | null, cause?: unknown) {
+    const countText = total !== null ? `已获取 ${fetched}/${total} 条` : `已获取 ${fetched} 条`;
+    super(`导出中止：数据拉取不完整（${countText}），请重试或缩小筛选范围`);
+    this.name = "RegExportIncompleteError";
+    this.fetched = fetched;
+    this.total = total;
+    if (cause !== undefined) {
+      (this as { cause?: unknown }).cause = cause;
+    }
+  }
+}
+
+export async function fetchAllRegSpecialReviews(
   query: Omit<RegSpecialReviewQuery, "limit" | "offset">,
-  fallback: readonly RegSpecialReviewListItem[],
+  expectedTotalHint?: number,
 ): Promise<RegSpecialReviewListItem[]> {
-  try {
-    const collected: RegSpecialReviewListItem[] = [];
-    let offset = 0;
-    for (let page = 0; page < EXPORT_MAX_PAGES; page += 1) {
-      const resp = await api.regSpecialReviews({
+  const collected: RegSpecialReviewListItem[] = [];
+  let offset = 0;
+  let serverTotal: number | null =
+    typeof expectedTotalHint === "number" && Number.isFinite(expectedTotalHint) && expectedTotalHint >= 0
+      ? expectedTotalHint
+      : null;
+
+  for (let page = 0; page < EXPORT_MAX_PAGES; page += 1) {
+    let resp: RegSpecialReviewListResponse;
+    try {
+      resp = await api.regSpecialReviews({
         ...query,
         limit: EXPORT_FETCH_PAGE_SIZE,
         offset,
       });
-      collected.push(...resp.items);
-      if (collected.length >= resp.total || resp.items.length === 0) {
-        break;
-      }
-      offset += resp.items.length;
+    } catch (err) {
+      throw new RegExportIncompleteError(collected.length, serverTotal, err);
     }
-    return collected;
-  } catch {
-    return [...fallback];
+
+    serverTotal = resp.total;
+    if (resp.items.length === 0) {
+      break;
+    }
+
+    collected.push(...resp.items);
+    if (collected.length >= serverTotal) {
+      break;
+    }
+    offset += resp.items.length;
   }
+
+  if (serverTotal === null || collected.length !== serverTotal) {
+    throw new RegExportIncompleteError(collected.length, serverTotal);
+  }
+
+  return collected;
 }
 
 function stageDotClass(stage: RegReviewStage): string {
@@ -446,6 +443,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
 
   // 顶部「导出」与栏目 02「下载简报」下拉菜单
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const exportPanelId = useId();
   const exportContainerRef = useRef<HTMLDivElement>(null);
   const exportTriggerRef = useRef<HTMLButtonElement>(null);
@@ -469,13 +467,9 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
 
   const summaryQuery = useRegSummary(undefined, true);
   const summary = summaryQuery.data ?? SEED_SUMMARY;
-  const allChannelsSummary = useMemo(
-    () => mergeChannelSummaries([summary.regular, summary.innovation, summary.priority]),
-    [summary.regular, summary.innovation, summary.priority],
-  );
-  const channelSummary =
+  const channelSummary: RegChannelSummary =
     activeChannel === "all"
-      ? allChannelsSummary
+      ? summary.all
       : activeChannel === "regular"
         ? summary.regular
         : activeChannel === "priority"
@@ -483,13 +477,6 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
           : summary.innovation;
 
   const apiChannelParam = activeChannel === "all" ? undefined : activeChannel;
-
-  // 当前通道（或全部三通道）完整样本（驱动分面计数与 02 态势研判，避免受局部筛选干扰）
-  const channelAllQuery = useRegSpecialReviews({ channel: apiChannelParam, limit: 200 }, true);
-  const allChannelItems = useMemo<RegSpecialReviewListItem[]>(() => {
-    if (channelAllQuery.data) return channelAllQuery.data.items;
-    return buildSeedReviewListItems({ channel: activeChannel });
-  }, [channelAllQuery.data, activeChannel]);
 
   const hasSpecialQueryFilter = Boolean(
     q.trim() || stageFilter || categoryParam || regionParam || applyYearFilter || approvalYearFilter || hasReportOnly,
@@ -549,14 +536,20 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
 
   const scopeNotice = activeSpecialQuery.data?.scope_notice ?? summary.scope_notice ?? REG_SCOPE_NOTICE;
 
-  // 分面聚合与通道研判
+  // 分面聚合与通道研判（全部直接消费后端全量聚合 channelSummary / summary，零 200 条截断）
   const { rows: facetRows, totals: facetTotals } = useMemo(
-    () => computeRegStatGroups(allChannelItems, facetDim),
-    [allChannelItems, facetDim],
+    () => buildRegStatGroupsFromSummary(channelSummary, facetDim),
+    [channelSummary, facetDim],
   );
+  const briefingHighlightSamples = useMemo<RegSpecialReviewListItem[]>(() => {
+    if (listSpecialQuery.data) {
+      return hasSpecialQueryFilter ? [] : listSpecialQuery.data.items;
+    }
+    return buildSeedReviewListItems({ channel: activeChannel });
+  }, [listSpecialQuery.data, hasSpecialQueryFilter, activeChannel]);
   const regBriefing = useMemo(
-    () => buildRegBriefing(activeChannel, allChannelItems),
-    [activeChannel, allChannelItems],
+    () => buildRegBriefingFromSummary(activeChannel, summary, briefingHighlightSamples),
+    [activeChannel, summary, briefingHighlightSamples],
   );
 
   // 当前抽屉选中条：优先本地交互覆写，否则跟随 URL ?id= 深链（支持跨页记录独立按需加载）
@@ -804,7 +797,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
   const isRegularOnly = activeChannel === "regular";
 
   const channelTabs: readonly { key: RegChannelFilter; label: string; count: number }[] = [
-    { key: "all", label: "全部", count: allChannelsSummary.total },
+    { key: "all", label: "全部", count: summary.all.total },
     { key: "regular", label: "常规注册", count: summary.regular.total },
     { key: "innovation", label: "创新审批", count: summary.innovation.total },
     { key: "priority", label: "优先审批", count: summary.priority.total },
@@ -813,55 +806,77 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
   const handleExportChannelReport = useCallback(async () => {
     setExportOpen(false);
     setBriefingMenuOpen(false);
-    const data = channelAllQuery.data;
-    if (!data || data.items.length >= data.total) {
-      exportRegReportHtml(activeChannel, allChannelItems, scopeNotice);
+    setExportError(null);
+    const listData = listSpecialQuery.data;
+    if (
+      !hasSpecialQueryFilter &&
+      listData &&
+      currentOffset === 0 &&
+      listData.items.length === listData.total
+    ) {
+      exportRegReportHtml(activeChannel, listData.items, scopeNotice);
       return;
     }
-    const allRows = await fetchAllRegSpecialReviews({ channel: apiChannelParam }, allChannelItems);
-    exportRegReportHtml(activeChannel, allRows, scopeNotice);
-  }, [activeChannel, allChannelItems, apiChannelParam, channelAllQuery.data, scopeNotice]);
+    try {
+      const allRows = await fetchAllRegSpecialReviews(
+        { channel: apiChannelParam },
+        channelSummary.total,
+      );
+      exportRegReportHtml(activeChannel, allRows, scopeNotice);
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : "导出中止：数据拉取不完整，请重试或缩小筛选范围",
+      );
+    }
+  }, [
+    activeChannel,
+    apiChannelParam,
+    channelSummary.total,
+    currentOffset,
+    hasSpecialQueryFilter,
+    listSpecialQuery.data,
+    scopeNotice,
+  ]);
 
   const handleExportFilteredCsv = useCallback(async () => {
     setExportOpen(false);
+    setExportError(null);
     const listData = listSpecialQuery.data;
-    if (!listData) {
-      exportRegItemsCsv(activeChannelLabel, seedSpecialMatches, scopeNotice, hasSpecialQueryFilter);
-      return;
-    }
-    if (
-      !hasSpecialQueryFilter &&
-      channelAllQuery.data &&
-      channelAllQuery.data.items.length >= channelAllQuery.data.total
-    ) {
-      exportRegItemsCsv(activeChannelLabel, channelAllQuery.data.items, scopeNotice, false);
-      return;
-    }
-    if (currentOffset === 0 && listData.items.length >= listData.total) {
+    if (listData && currentOffset === 0 && listData.items.length === listData.total) {
       exportRegItemsCsv(activeChannelLabel, listData.items, scopeNotice, hasSpecialQueryFilter);
       return;
     }
-    const allRows = await fetchAllRegSpecialReviews(
-      {
-        channel: apiChannelParam,
-        stage: stageFilter,
-        category: categoryParam || undefined,
-        region: regionParam || undefined,
-        apply_year: applyYearFilter,
-        approval_year: approvalYearFilter,
-        has_review_report: hasReportOnly ? true : undefined,
-        q: q.trim() || undefined,
-      },
-      specialItems,
-    );
-    exportRegItemsCsv(activeChannelLabel, allRows, scopeNotice, hasSpecialQueryFilter);
+    try {
+      const allRows = await fetchAllRegSpecialReviews(
+        {
+          channel: apiChannelParam,
+          stage: stageFilter,
+          category: categoryParam || undefined,
+          region: regionParam || undefined,
+          apply_year: applyYearFilter,
+          approval_year: approvalYearFilter,
+          has_review_report: hasReportOnly ? true : undefined,
+          q: q.trim() || undefined,
+        },
+        listData?.total ?? channelSummary.total,
+      );
+      exportRegItemsCsv(activeChannelLabel, allRows, scopeNotice, hasSpecialQueryFilter);
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : "导出中止：数据拉取不完整，请重试或缩小筛选范围",
+      );
+    }
   }, [
     activeChannelLabel,
     apiChannelParam,
     applyYearFilter,
     approvalYearFilter,
     categoryParam,
-    channelAllQuery.data,
+    channelSummary.total,
     currentOffset,
     hasReportOnly,
     hasSpecialQueryFilter,
@@ -869,8 +884,6 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
     q,
     regionParam,
     scopeNotice,
-    seedSpecialMatches,
-    specialItems,
     stageFilter,
   ]);
 
@@ -989,6 +1002,18 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
               </div>
             }
           />
+
+          {exportError && (
+            <Notice
+              tone="danger"
+              title={exportError}
+              action={
+                <Button variant="ghost" size="sm" onClick={() => setExportError(null)}>
+                  关闭提示
+                </Button>
+              }
+            />
+          )}
 
           {/* 风格 2：单句政务总起 + 三通道制度与进展对照三线表（常规 / 创新 / 优先，点行切通道、点数字直筛名录） */}
           <div className="grid gap-3.5 border-t-2 border-t-brand-navy pt-4">
@@ -1275,7 +1300,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                 >
                   <span>全部</span>
                   <span className={cn("tabular-nums", !activeFacetValue ? "text-on-brand" : "text-ink-muted")}>
-                    {formatNumber(allChannelItems.length)}
+                    {formatNumber(channelSummary.total)}
                   </span>
                 </button>
                 {facetRows.map((row) => {

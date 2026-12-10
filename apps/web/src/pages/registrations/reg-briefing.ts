@@ -1,4 +1,10 @@
-import { isRegListOrColumnUrl, type RegChannelType, type RegSpecialReviewListItem } from "@mdes/shared";
+import {
+  isRegListOrColumnUrl,
+  type RegChannelSummary,
+  type RegChannelType,
+  type RegSpecialReviewListItem,
+  type RegSummaryResponse,
+} from "@mdes/shared";
 import { downloadText } from "@/lib/download";
 
 export type RegChannelFilter = "all" | RegChannelType;
@@ -25,12 +31,12 @@ export type RegStatGroupDimension = "category" | "region";
 export type RegStatGroupRow = {
   key: string;
   total: number;
-  firmCount: number;
+  firmCount: number | null;
   approved: number;
   underReview: number;
   publicized: number;
   withdrawn: number;
-  reportCount: number;
+  reportCount: number | null;
 };
 
 export type RegStatGroupTotals = {
@@ -257,6 +263,52 @@ export function computeRegStatGroups(
       publicized,
       withdrawn,
       reportCount,
+    },
+  };
+}
+
+/**
+ * 直接消费后端全量聚合 RegChannelSummary 构造分面统计表（彻底避免客户端 limit=200 截断导致超 200 条后分面丢失）。
+ */
+export function buildRegStatGroupsFromSummary(
+  channelSummary: RegChannelSummary,
+  dimension: RegStatGroupDimension,
+): { rows: RegStatGroupRow[]; totals: RegStatGroupTotals } {
+  const rows: RegStatGroupRow[] =
+    dimension === "region"
+      ? channelSummary.by_region.map((r) => ({
+          key: r.region.trim() || "未标注",
+          total: r.total,
+          firmCount: null,
+          approved: r.approved,
+          underReview: r.under_review ?? 0,
+          publicized: r.publicized ?? 0,
+          withdrawn: r.withdrawn ?? 0,
+          reportCount: null,
+        }))
+      : channelSummary.by_category.map((c) => ({
+          key: c.category.trim() || "未标注",
+          total: c.total,
+          firmCount: null,
+          approved: c.approved,
+          underReview: c.under_review,
+          publicized: c.publicized,
+          withdrawn: c.withdrawn,
+          reportCount: null,
+        }));
+
+  rows.sort((a, b) => b.total - a.total || b.approved - a.approved || a.key.localeCompare(b.key, "zh-CN"));
+
+  return {
+    rows,
+    totals: {
+      total: channelSummary.total,
+      firmCount: channelSummary.unique_applicants,
+      approved: channelSummary.by_stage.approved,
+      underReview: channelSummary.by_stage.under_review,
+      publicized: channelSummary.by_stage.publicized,
+      withdrawn: channelSummary.by_stage.withdrawn,
+      reportCount: channelSummary.with_review_report,
     },
   };
 }
@@ -548,6 +600,197 @@ export function buildRegBriefing(
       {
         key: "evidence",
         heading: isRegular ? "注册证核验与唯一标识公开情况" : "法定纳入情形与技术审评公开情况",
+        spans: sourceSpans,
+      },
+    ],
+  };
+}
+
+/**
+ * 直接基于后端全量聚合 RegSummaryResponse 生成注册审批统计综述（与列表 total / 顶表 100% 一致，不受 200 条分页上限影响）。
+ */
+export function buildRegBriefingFromSummary(
+  channel: RegChannelFilter,
+  summary: RegSummaryResponse,
+  sampleItems?: readonly RegSpecialReviewListItem[],
+): RegBriefingDocument {
+  const isAll = channel === "all";
+  const isRegular = channel === "regular";
+  const isInnovation = channel === "innovation";
+  const channelLabel = isAll
+    ? "三通道医疗器械注册审批"
+    : isRegular
+      ? "第三类常规医疗器械注册"
+      : isInnovation
+        ? "创新医疗器械特别审查"
+        : "医疗器械优先审批";
+  const title = isAll
+    ? "注册审批统计综述"
+    : isRegular
+      ? "常规注册统计综述"
+      : isInnovation
+        ? "创新审批统计综述"
+        : "优先审批统计综述";
+
+  const ch = isAll ? summary.all : summary[channel];
+  const inTransit = ch.by_stage.under_review + ch.by_stage.publicized;
+  const latestYearEntry = [...ch.by_apply_year].sort((a, b) => b.year - a.year)[0];
+  const latestYear = latestYearEntry?.year ?? 0;
+  const latestYearCount = latestYearEntry?.count ?? 0;
+
+  // 一、审批通道与审评阶段统计
+  const progressSpans: RegBriefingSpan[] = isAll
+    ? [
+        { text: "截至目前，监测名录共统计国家药监局医疗器械注册审批样本 " },
+        { text: `${ch.total} 项`, strong: true },
+        { text: "，其中" },
+        { text: `已批准上市 ${ch.by_stage.approved} 个`, strong: true },
+        { text: "，特殊通道在途 " },
+        { text: `${inTransit} 项`, strong: true },
+        {
+          text: `（审评中 ${ch.by_stage.under_review} 项、公示中 ${ch.by_stage.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${summary.regular.by_stage.approved} 个；创新医疗器械特别审查已批准上市 ${summary.innovation.by_stage.approved} 个、审评中 ${summary.innovation.by_stage.under_review} 项、公示中 ${summary.innovation.by_stage.publicized} 项；医疗器械优先审批已批准上市 ${summary.priority.by_stage.approved} 个、审评中 ${summary.priority.by_stage.under_review} 项、公示中 ${summary.priority.by_stage.publicized} 项。`,
+        },
+        ...(latestYear > 0 && latestYearCount > 0
+          ? [
+              { text: `按申请或批准时间统计，${latestYear} 年新增记录 ` },
+              { text: `${latestYearCount} 项`, strong: true },
+              { text: "。" },
+            ]
+          : []),
+      ]
+    : isRegular
+      ? [
+          { text: "截至目前，常规注册名录共统计国家药监局第三类常规医疗器械已批准上市样本 " },
+          { text: `${ch.by_stage.approved} 个`, strong: true },
+          { text: `，涵盖 ${ch.by_category.length} 个产品技术领域，全部依常规技术审评与行政审批程序核发正式注册证。` },
+          ...(latestYear > 0 && latestYearCount > 0
+            ? [
+                { text: `按批准时间统计，${latestYear} 年获批 ` },
+                { text: `${latestYearCount} 个`, strong: true },
+                { text: "。" },
+              ]
+            : []),
+        ]
+      : [
+          { text: `截至目前，${channelLabel}监测名录共统计样本 ` },
+          { text: `${ch.total} 项`, strong: true },
+          { text: "，其中" },
+          { text: `已批准上市 ${ch.by_stage.approved} 个`, strong: true },
+          { text: "，在途 " },
+          { text: `${inTransit} 项`, strong: true },
+          {
+            text: `（审评中 ${ch.by_stage.under_review} 项、公示中 ${ch.by_stage.publicized} 项），进入特别审查或优先审批程序与正式批准上市严格分列统计。`,
+          },
+          ...(latestYear > 0 && latestYearCount > 0
+            ? [
+                { text: `按申请或公示时间统计，${latestYear} 年新增 ` },
+                { text: `${latestYearCount} 项`, strong: true },
+                { text: "。" },
+              ]
+            : []),
+        ];
+
+  // 二、产品技术领域与代表已获批品种
+  const topCats = [...ch.by_category]
+    .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category, "zh-CN"))
+    .slice(0, 3);
+  const catText = topCats
+    .map((c) => `${c.category}（${c.total} 项，占 ${formatSharePct(c.total, ch.total)}）`)
+    .join("、");
+  const featuredNames =
+    sampleItems && sampleItems.length > 0 && ch.by_stage.approved > 0
+      ? pickRegHighlights(sampleItems)
+          .featuredApproved.slice(0, 3)
+          .map((item) => formatCompactProductTitle(item))
+          .join("、")
+      : "";
+  const trackSpans: RegBriefingSpan[] = [
+    ...(catText
+      ? [
+          { text: "按医疗器械产品技术领域分类，" },
+          { text: catText, strong: true },
+          { text: `数量居前，共覆盖 ${ch.by_category.length} 个技术领域。` },
+        ]
+      : [{ text: "涵盖多个第三类医疗器械重点技术领域。" }]),
+    ...(featuredNames
+      ? [
+          { text: "已批准上市的代表性品种包括" },
+          { text: featuredNames, strong: true },
+          {
+            text: isAll
+              ? "，覆盖第三类常规医疗器械及特殊审批通道获批品种。"
+              : isRegular
+                ? "，均已取得第三类医疗器械注册证。"
+                : "。",
+          },
+        ]
+      : []),
+  ];
+
+  // 三、注册主体与地区来源分布
+  const topDomesticRegs = [...ch.by_region]
+    .filter((r) => !r.region.startsWith("进口"))
+    .sort((a, b) => b.total - a.total || a.region.localeCompare(b.region, "zh-CN"))
+    .slice(0, 4);
+  const domesticRegText = topDomesticRegs
+    .map((r) => `${formatOfficialRegionName(r.region)} ${r.total} 项（已获批 ${r.approved} 个）`)
+    .join("、");
+  const regionSpans: RegBriefingSpan[] = [
+    { text: `上述 ${ch.total} 项样本共涉及境内外申报及注册企业 ` },
+    { text: `${ch.unique_applicants} 家`, strong: true },
+    { text: "。按产品来源统计，" },
+    { text: `境内医疗器械 ${ch.domestic_count} 项（占 ${formatSharePct(ch.domestic_count, ch.total)}）`, strong: true },
+    ...(ch.import_count > 0
+      ? [
+          { text: "，" },
+          { text: `进口医疗器械 ${ch.import_count} 项（占 ${formatSharePct(ch.import_count, ch.total)}）`, strong: true },
+          { text: "。" },
+        ]
+      : [{ text: "，均为境内自主注册品种。" }]),
+    ...(domesticRegText
+      ? [
+          { text: "境内分布主要集中于" },
+          { text: domesticRegText, strong: true },
+          { text: "。" },
+        ]
+      : []),
+  ];
+
+  // 四、注册证核验与技术审评公开情况
+  const specialApprovedTotal = summary.innovation.by_stage.approved + summary.priority.by_stage.approved;
+  const sourceSpans: RegBriefingSpan[] = isRegular
+    ? [
+        { text: `上述 ${ch.by_stage.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗器械注册证编号及官方送达或唯一标识公开信息，` },
+        { text: `其中 ${summary.udi.distinct_reg_nos} 个磁共振成像系统注册证已关联国家药监局医疗器械唯一标识（UDID）档案。` },
+      ]
+    : isAll
+      ? [
+          {
+            text: `在已批准上市的 ${specialApprovedTotal} 个特殊通道品种中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 `,
+          },
+          { text: `${ch.with_review_report} 个`, strong: true },
+          {
+            text: `（创新特别审查 ${summary.innovation.with_review_report} 个、优先审批 ${summary.priority.with_review_report} 个）。全部已批准上市品种均已核验标准注册证编号，部分磁共振成像系统已关联医疗器械唯一标识（UDID）档案。`,
+          },
+        ]
+      : [
+          {
+            text: `在已批准上市的 ${ch.by_stage.approved} 个${isInnovation ? "创新医疗器械" : "优先审批品种"}中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 `,
+          },
+          { text: `${ch.with_review_report} 个`, strong: true },
+          { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间。" },
+        ];
+
+  return {
+    title,
+    channelLabel,
+    items: [
+      { key: "progress", heading: "审批通道与审评阶段统计", spans: progressSpans },
+      { key: "tracks", heading: "产品技术领域与代表已获批品种", spans: trackSpans },
+      { key: "regions", heading: "注册主体与地区来源分布", spans: regionSpans },
+      {
+        key: "evidence",
+        heading: isRegular ? "注册证核验与唯一标识公开情况" : "技术审评报告与注册证核验情况",
         spans: sourceSpans,
       },
     ],

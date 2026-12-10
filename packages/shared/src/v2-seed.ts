@@ -1160,16 +1160,51 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   buildEnterprisePoolOutput(),
 ];
 
+const CURRENT_MRI_SPEC_BASE = buildMriSpecificationOutput();
+
+const HISTORICAL_MRI_SPEC_2026122_DRAFT: Omit<Statistic, "content_hash"> = (() => {
+  const { content_hash: _omit, ...rest } = CURRENT_MRI_SPEC_BASE;
+  void _omit;
+  const specPayload =
+    rest.artifact_payload?.kind === "specification"
+      ? {
+          ...rest.artifact_payload,
+          primary_model: {
+            ...rest.artifact_payload.primary_model,
+            approval_date: "2022-08-29",
+          },
+          compare_model: rest.artifact_payload.compare_model
+            ? {
+                ...rest.artifact_payload.compare_model,
+                approval_date: "2021-08-19",
+              }
+            : undefined,
+        }
+      : rest.artifact_payload;
+  return {
+    ...rest,
+    version: "2026.12.2",
+    published_at: "2026-12-09T12:00:00Z",
+    artifact_payload: specPayload,
+  };
+})();
+
+const HISTORICAL_MRI_SPEC_2026122: Statistic = {
+  ...HISTORICAL_MRI_SPEC_2026122_DRAFT,
+  content_hash: computeStatisticContentHash(HISTORICAL_MRI_SPEC_2026122_DRAFT),
+};
+
 /**
  * 历史归档版本快照：
  * 1) STAT-ENT-UIH-RD-RATIO@2025.06.1 与 @2026.06.1 用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”；
- * 2) 其余快照逐字保留 main@41c327e 及 2026.10.2/2026.09.2 已发布版本与原始 content_hash，确保历史版本绝对不可变。
+ * 2) 其余快照逐字保留 main@41c327e、2026.10.2/2026.09.2 及 STAT-PRD-5T-MRI-SPEC@2026.12.2 已发布版本与原始 content_hash，确保历史版本绝对不可变。
  */
 export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
   SEED_UIH_RD_LEGACY,
   SEED_MRI_HS8,
   SEED_PARTNER_CR3,
   SEED_GROWTH_YOY,
+  HISTORICAL_MRI_SPEC_2026122,
   {
     ...SEED_UIH_RD_LEGACY,
     version: "2025.06.1",
@@ -2388,7 +2423,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       { label: "发布日期", value: "2026-11-20" },
       {
         label: "锁定统计版本",
-        value: "磁共振整机与零件进口（2026.12.1）、联影医疗研发投入占比（2026.12.1）、超导磁共振核心规格对照（2026.12.2）",
+        value: "磁共振整机与零件进口（2026.12.1）、联影医疗研发投入占比（2026.12.1）、超导磁共振核心规格对照（2026.12.3）",
       },
     ],
     detail: {
@@ -2431,7 +2466,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
           judgment:
             "西安交通大学第二附属医院以 4980 万元完成 WXZB(2024)-016 公开招标成交，深圳市龙华区中心医院亦由区卫健局公告完成开机启用；5.0T 与 3.0T 超导磁共振已形成完整注册与规格对照基线。",
           body: "为审慎区分采购成交与实际装机投用两个不同阶段，本专题将公开招标中标与院端临床启用两类证据分别列示核验。在公开招标采购侧，2024 年 12 月 13 日西安交通大学第二附属医院发布成交结果公告（项目编号 WXZB(2024)-016），采购 1 套联影 uMR Jupiter 5.0T 磁共振成像系统，成交金额为人民币 4,980 万元；此前 2023 年 11 月河南省政府采购网结果公示（HN-ZFCG-2043880）亦同步载明国械注准20223061141 与 uMR Jupiter 型号（1 套，4650 万元）。在院端临床启用侧，深圳市龙华区卫生健康局于 2024 年 8 月 15 日发布投用公告，明确深圳市龙华区中心医院已于 2024 年 8 月 10 日正式开机启用 5.0T 全身磁共振成像系统并投入临床诊疗服务。结合型号注册与技术规格对照，uMR Jupiter（5.0T）与 uMR 880（3.0T）均已落库 UDI-DI 唯一标识与现行安全标准条款；鉴于全国范围医疗机构招采总额仍处于分省采集建设阶段，本专题仅基于已核验单笔公开中标记录与院端启用公告展开分析，不作未经实采证实的全国市场规模外推。",
-          pinned_statistics: [{ statistic_id: "STAT-PRD-5T-MRI-SPEC", version: "2026.12.2" }],
+          pinned_statistics: [{ statistic_id: "STAT-PRD-5T-MRI-SPEC", version: "2026.12.3" }],
           source_refs: [
             { label: "陕西省磁共振公开招采记录（WXZB(2024)-016）", href: "/markets?category=mri&region=陕西&period=2024" },
             { label: "uMR Jupiter 型号档案与临床启用公告核验", href: "/products/umr-jupiter" },

@@ -1148,4 +1148,104 @@ describe("PR8 Hardening · 注册准入写门禁、只读 dry_run、非破坏性
       await h5.dispose();
     }
   }, 30_000);
+
+  it("PR #9 任务3: 旧库种子原件缺失 product_image / product_images 时自动安全补齐，绝不覆盖自定义图或已导入修订记录", async () => {
+    const hImg = await startHarness();
+    try {
+      // 1. 先自举全量种子
+      const initRes = await hImg.request("/api/registrations/special-reviews?limit=5");
+      expect(initRes.status).toBe(200);
+
+      // 读取三条种子原件用于对照
+      const [jupiterBefore, tingshengBefore, regularBefore] = await Promise.all([
+        hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2022-CQZ2200057")}`),
+        hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-tingsheng")}`),
+        hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("regular:国械注准20213060700")}`),
+      ]);
+      const jupiterDetail = (await jupiterBefore.json()) as RegSpecialReviewDetail;
+      const tingshengDetail = (await tingshengBefore.json()) as RegSpecialReviewDetail;
+      const regularDetail = (await regularBefore.json()) as RegSpecialReviewDetail;
+      expect(jupiterDetail.product_image?.url).toBe("/images/products/innov-umr-jupiter.png");
+      expect(tingshengDetail.product_image?.url).toBe("/images/products/innov-tingsheng-4d-ice.png");
+      expect(regularDetail.product_image?.url).toBe("/images/products/reg-umr-880.png");
+
+      // 2. 构造三类旧库/人工修订场景：
+      // (a) 旧库未修订种子（batch_id IS NULL）：移除 doc:nmpa:2022-08-31-umr-jupiter 的 product_image 与 doc:cmde:2026-04-innov-19 的 product_images，保留其余业务字段
+      await hImg.sql([
+        `UPDATE reg_source_document SET parsed_json = json_remove(parsed_json, '$.product_image') WHERE doc_id = 'doc:nmpa:2022-08-31-umr-jupiter'`,
+        `UPDATE reg_source_document SET parsed_json = json_remove(parsed_json, '$.product_images') WHERE doc_id = 'doc:cmde:2026-04-innov-19'`,
+      ]);
+
+      // (b) 管理员修订过图片 URL 的文档：应完整保留管理员自定义图片，绝不被种子覆盖
+      const customImageUrl = "/images/products/custom-admin-umr-880.png";
+      await hImg.sql([
+        `UPDATE reg_source_document SET parsed_json = json_set(parsed_json, '$.product_image.url', '${customImageUrl}') WHERE doc_id = '${regularDetail.primary_doc.doc_id}'`,
+      ]);
+
+      // (c) 管理员通过导入接口（写 batch_id IS NOT NULL）修订并主动移除了某条记录原件的 product_image：绝不被回填
+      const prioBeforeRes = await hImg.request(
+        `/api/registrations/special-reviews/${encodeURIComponent("priority:CQZ2400150")}`,
+      );
+      const prioBefore = (await prioBeforeRes.json()) as RegSpecialReviewDetail;
+      const strippedDocBase = {
+        ...prioBefore.primary_doc,
+        parsed_json: Object.fromEntries(
+          Object.entries(prioBefore.primary_doc.parsed_json).filter(
+            ([k]) => k !== "product_image" && k !== "product_images",
+          ),
+        ),
+        fetched_at: "2026-12-08T10:00:00.000Z",
+      };
+      const importStripRes = await hImg.post("/api/registrations/import", {
+        target: "bundle",
+        filename: "admin_strip_image.json",
+        dry_run: false,
+        source_docs: [
+          {
+            ...strippedDocBase,
+            source_sha256: computeSourceDocSha256(strippedDocBase),
+          },
+        ],
+        special_reviews: [
+          {
+            ...prioBefore.item,
+            updated_at: "2026-12-08T10:00:00.000Z",
+          },
+        ],
+      });
+      expect(importStripRes.status).toBe(200);
+
+      // 3. 重置进程内冷启动缓存并重新请求，触发 ensureRegSeededOnce 定向补缺
+      const coldRes = await hImg.request("/api/registrations/special-reviews?limit=5", {
+        headers: { "x-test-reset-reg-seed-cache": "1" },
+      });
+      expect(coldRes.status).toBe(200);
+
+      // 验证 (a)：旧库未修订种子的 product_image 与 product_images 均已自动补齐
+      const jupiterAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2022-CQZ2200057")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(jupiterAfter.product_image?.url).toBe("/images/products/innov-umr-jupiter.png");
+
+      const tingshengAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("innov:2026-19-tingsheng")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(tingshengAfter.product_image?.url).toBe("/images/products/innov-tingsheng-4d-ice.png");
+
+      // 验证 (b)：自定义图片原样保留
+      const regularAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("regular:国械注准20213060700")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(regularAfter.product_image?.url).toBe(customImageUrl);
+
+      // 验证 (c)：带 batch_id 的管理员修订文档未被回填旧种子图片
+      const prioAfter = (await (
+        await hImg.request(`/api/registrations/special-reviews/${encodeURIComponent("priority:CQZ2400150")}`)
+      ).json()) as RegSpecialReviewDetail;
+      expect(prioAfter.item.batch_id).not.toBeNull();
+      expect(prioAfter.product_image).toBeNull();
+    } finally {
+      await hImg.dispose();
+    }
+  }, 30_000);
 });

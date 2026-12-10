@@ -836,7 +836,7 @@
   - **全 6 类二级详情页彻底根治“不塞满不罢休”**：详情页页头统一精简为 2 行（面包屑 + 唯一明细入口；标题 + 导出与引文），彻底删除所有复述导语与重复抄写的 `统计期间 / 覆盖范围` 行；企业名录 `标识` 格删去 `#001`、国家地区与重复英文名，仅留居中 Logo + 1 行简称；产品图鉴每格仅留实拍图 + 产品名 + 企业名；MRI 规格 `<thead>` 删除与第 1 行重复的注册证号；月度简报删除数字带上方与大标题重复的 `统计期间` 行。
 - **涉及文件**：`packages/shared/src/statistics.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`apps/web/src/content/issue.ts`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/src/pages/statistics/hover-preview-card.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistic-detail/output-renderers/*`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/core-query-pages-minimal.test.tsx`
 - **验收状态**：已通过全仓测试（shared 84 / api 119 / web 166，含 `style-rules.test.ts` 13/13）、`npm run build`、`build:demo`（18.23 MB）及 1440×900 实机复测（全 4 页抽查 0 报错、2 行极简页头、极简 Logo 格实拍验收）
-- **所属方向 Commit SHA**：待用户确认提交
+- **所属方向 Commit SHA**：`bd8905c`
 
 ### `MVP-STAT-13`　智能版本选择器前置至详情页标题行与成果库第 5 列「发布版本」（零 N+1 列表附带版本清单）
 
@@ -849,7 +849,7 @@
   - **成果库列表页新增第 5 列「发布版本」**：五列表头为 `成果名称 | 成果类型 | 主要数据 | 所属领域 | 发布版本`，多版本行渲染轻量行内下拉触发（选中即直达 `/statistics/:id?v=...`），单版本行纯文本静默显示日期；表格容器改为 `overflow-x-auto md:overflow-visible` 避免桌面端行内下拉弹层被裁切。
 - **涉及文件**：`packages/shared/src/statistics.ts`、`apps/api/src/routes/statistics.ts`、`apps/api/tests/v2-statistics-catalog.test.ts`、`apps/web/src/demo/demo-api.ts`、`apps/web/src/components/layout/statistic-version-picker.tsx`、`apps/web/src/pages/statistic-detail/index.tsx`、`apps/web/src/pages/statistics/index.tsx`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/header-search-and-brief.test.tsx`
 - **验收状态**：已通过全仓测试（shared 84 / api 119 / web 167，含 `style-rules.test.ts` 13/13）、`npm run build`、`build:demo`（18.24 MB）及 1440×900 实机双页联调（详情页标题区与列表页第 5 列历史版本直切 `?v=` 零裁切、0 控制台/网络报错）
-- **所属方向 Commit SHA**：待用户确认提交
+- **所属方向 Commit SHA**：`bd8905c`
 
 ### `MVP-STAT-14`　详情页页尾「关联信息 / 统计说明」政务公报体精简与全库开发期/数仓黑话清零
 
@@ -862,7 +862,21 @@
   - **全库公报体文案与门禁加严**：全面重写 `STAT-GROWTH-MEDTECH-YOY`、`STAT-TRD-OVERALL-ANNUAL`、`STAT-TRD-PARTNER-CR3`、`STAT-TRD-MRI-HS8`、`STAT-ENT-UIH-RD-RATIO` 及两篇深度专题中残留的内规/数仓文案，`copy-cleanliness.test.ts` 新增 4 项禁用词强门禁，并刷新本地隔离库 `.wrangler/state-v3-local` 的 `STAT-ENT-UIH-RD-RATIO@2026.12.1`（保留全部历史版本）。
 - **涉及文件**：`apps/web/src/pages/statistic-detail/index.tsx`、`packages/shared/src/statistics.ts`、`packages/shared/src/v2-seed.ts`、`packages/shared/tests/copy-cleanliness.test.ts`、`packages/shared/tests/statistics.test.ts`、`apps/web/tests/dikw-statistics-workbench.test.tsx`、`apps/web/tests/header-search-and-brief.test.tsx`
 - **验收状态**：已通过全仓测试（shared 84 / api 119 / web 167，含 `style-rules.test.ts` 13/13 与 `copy-cleanliness.test.ts` 8/8）、`npm run build`、`build:demo`（18.24 MB）及 1440×900 实机三页（`STAT-GROWTH-MEDTECH-YOY` / `STAT-ENT-UIH-RD-RATIO` / `STAT-TRD-PARTNER-CR3`）抽查核验（0 报错）
-- **所属方向 Commit SHA**：待用户确认提交
+- **所属方向 Commit SHA**：`bd8905c`
+
+### `MVP-STAT-15`　PR #9 两次静态审查 12 类 P1/P2 缺陷全面收口（海关 `.r1/.r2/.r3` 不可变回放、多成果按型版本与快照、注册全量聚合与 fail-closed 导出、退库搜索屏蔽及离线包全量内联）
+
+- **所属页面与位置**：共享层（[statistics.ts](../packages/shared/src/statistics.ts)、[derived-outputs.ts](../packages/shared/src/derived-outputs.ts)、[registration.ts](../packages/shared/src/registration.ts)、[v2-seed.ts](../packages/shared/src/v2-seed.ts)）、服务端与 D1 存储（[routes/statistics.ts](../apps/api/src/routes/statistics.ts)、[reg-store.ts](../apps/api/src/reg-store.ts)、[v2-store.ts](../apps/api/src/v2-store.ts)）、前端工作台与首页（[registrations/index.tsx](../apps/web/src/pages/registrations/index.tsx)、[overview/index.tsx](../apps/web/src/pages/overview/index.tsx)、[cluster-showcase.tsx](../apps/web/src/pages/overview/cluster-showcase.tsx)、[issue.ts](../apps/web/src/content/issue.ts)）及离线演示（[demo-api.ts](../apps/web/src/demo/demo-api.ts)、[inline-demo.mjs](../apps/web/scripts/inline-demo.mjs)）
+- **修改意图**：彻底解决 PR #9 在 `2cf558d` 与 `bd8905c` 两次代码审查中暴露的全部 P1 版本不可变性阻断项与 P2 事实/边界/聚合/导出/离线包问题。
+- **改前状态**：年度贸易 `.r2` 被四序列改版原地覆盖；月度简报历史版本返回 404 且版本清单混入无效 `.r1`；四项实时派生统计共用固定版本号导致引文 `?v=` 无法复现；管理员人工新版在详情页被 `liveMatch` 覆盖；注册工作台与首页存在 `limit: 200` 截断与导出静默缺行；规格表与台账批准日期差两天；退库原型仍能被精确搜索命中；`V3_CLUSTER_SEQ_MAP` 漏掉 `21/22/32`；离线演示包缺失 `/images/enterprises/` 标志与地图。
+- **改后方案**：
+  - **版本不可变性与统一选版**：海关适配器升级至 `LATEST_TRADE_STATISTIC_ADAPTER_REVISION = "r3"`，完整保留 `.r1`/`.r2` 逐字节历史回放；月报、CR3、出口增速及接入 `trade_fact` 实时聚合的 MRI 税号对比均按批次生成 `.r3` 版本并按成果类型分流回放与枚举；注册矩阵/图鉴在内容变化时自动落盘确定性内容寻址版本 `2026.12.2-r.<8hex>` 进 `statistic_version`；目录、详情、版本三处统一调用 `shouldPreferLiveDerivedStatistic`（区分内置兜底静态种子与管理员人工新版）；
+  - **事实纠偏、边界文案与搜索/集群补齐**：5.0T/3.0T 规格表按证号直读注册台账批准日期（`2022-08-31` / `2021-09-05`），升版 `2026.12.3` 并归档 `2026.12.2`；补齐 `V3_CLUSTER_SEQ_MAP` 的 `21/22/32`；修正逆差文案、无完整年度“全年”标签、出口负增长句式与首页缺月累计标签；公开精确搜索与 FTS 彻底过滤 `V2_RETIRED_STATISTIC_IDS`（保留 `/statistics/:id` 只读归档直链）；
+  - **注册全量聚合、安全导出与图片补齐**：`/api/registrations/summary` 扩展全量 `all` 与分阶段分面统计，工作台分面、统计 CSV 与首页全面移除 `limit: 200` 截断；导出改为 fail-closed（校验 `collected.length === total`，异常即报错中止，绝不静默产出残缺文件）；图鉴关联读取 `reg_source_document.parsed_json` 新导入图片，旧 D1 库冷启动通过 `json_patch` 安全补齐缺失种子图片而不覆盖人工修订；
+  - **离线演示同构与全量内联**：`demo-api.ts` 全量对齐 `.r1/.r2/.r3`、按型版本清单与退库搜索屏蔽；`inline-demo.mjs` 支持 `/images/enterprises/` 与 `.svg` 全量 Base64 内联（`mdes-demo.html` 约 `25.56 MB`，残余未内联图片路径 0 处）。
+- **涉及文件**：`packages/shared/src/{statistics,derived-outputs,registration,v2-seed}.ts`、`packages/shared/tests/{statistics,dikw-outputs,registration,copy-cleanliness}.test.ts`、`apps/api/src/{routes/statistics,reg-store,v2-store}.ts`、`apps/api/tests/{v2-statistics-catalog,reg-api,trade-sync-d1}.test.ts`、`apps/web/src/pages/registrations/{index,reg-briefing,reg-export}.ts(x)`、`apps/web/src/pages/overview/{index,cluster-showcase}.tsx`、`apps/web/src/content/issue.ts`、`apps/web/src/demo/demo-api.ts`、`apps/web/scripts/inline-demo.mjs`、`apps/web/tests/{pr9-round2-review-fixes,demo-api-and-report-lock,trade-g9-visualizations-report}.test.tsx`
+- **验收状态**：已通过全仓 385/385 单测（shared 86 / api 123 / web 176，含 `style-rules.test.ts` 13/13 与 `copy-cleanliness.test.ts` 8/8）、`npm run build`、`build:demo`（25.56 MB）及 1440×900 实机 6 页终验（0 控制台报错、0 HTTP 4xx/5xx）
+- **所属方向 Commit SHA**：本批次提交
 
 ---
 

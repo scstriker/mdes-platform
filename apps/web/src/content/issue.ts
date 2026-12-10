@@ -4,7 +4,6 @@ import {
   REG_SEED_SPECIAL_REVIEWS,
   V2_SEED_CATALOG_RECORDS,
   type CatalogRecord,
-  type RegSpecialReviewListItem,
   type RegSummaryResponse,
   type TradeOverviewPublished,
 } from "@mdes/shared";
@@ -172,7 +171,6 @@ export function buildHeroSlides(): readonly HeroCarouselSlide[] {
 export function buildHomepageInsights(
   tradeSnap: TradeOverviewPublished | null,
   regSummary: RegSummaryResponse = SEED_REG_SUMMARY,
-  regItems: readonly Pick<RegSpecialReviewListItem, "applicant_name" | "product_category" | "region">[] = REG_SEED_SPECIAL_REVIEWS,
 ): readonly HomepageInsight[] {
   const fullYears = (tradeSnap?.annualTrend ?? []).filter((p) => !p.isPartial);
   const latestFullYear = fullYears[fullYears.length - 1] ?? null;
@@ -184,19 +182,15 @@ export function buildHomepageInsights(
     : [];
   const topCat = sortedCats[0] ?? null;
 
-  const regTotal =
-    regSummary.regular.total + regSummary.innovation.total + regSummary.priority.total;
-  const firmCount = new Set(regItems.map((it) => it.applicant_name.trim()).filter(Boolean)).size;
-  const catCountMap = new Map<string, number>();
-  for (const it of regItems) {
-    catCountMap.set(it.product_category, (catCountMap.get(it.product_category) ?? 0) + 1);
-  }
-  const topRegCats = [...catCountMap.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"))
+  const regAll = regSummary.all;
+  const regTotal = regAll.total;
+  const firmCount = regAll.unique_applicants;
+  const topRegCats = [...regAll.by_category]
+    .sort((a, b) => b.total - a.total || a.category.localeCompare(b.category, "zh-CN"))
     .slice(0, 2);
   const topRegCatPhrase =
     topRegCats.length >= 2
-      ? `${topRegCats[0]![0]}（${topRegCats[0]![1]} 项）与${topRegCats[1]![0]}（${topRegCats[1]![1]} 项）数量居前`
+      ? `${topRegCats[0]!.category}（${topRegCats[0]!.total} 项）与${topRegCats[1]!.category}（${topRegCats[1]!.total} 项）数量居前`
       : "覆盖医学影像、体外诊断等多个第三类器械领域";
 
   // DIKW 第二层（ITEI 研判 · 成果库）5 条严格一一对齐五类真实多形态成果页
@@ -263,7 +257,7 @@ export const ISSUE = {
   heroSlides: buildHeroSlides(),
 
   /** 默认无实时贸易快照时的 5 条平实研判（全部指向第二层统计成果库，随实时快照升级） */
-  homepageInsights: buildHomepageInsights(null, SEED_REG_SUMMARY, REG_SEED_SPECIAL_REVIEWS),
+  homepageInsights: buildHomepageInsights(null, SEED_REG_SUMMARY),
 
   /** 首页「权威发布」4 篇深度研究报告与专题（按发布日期倒序，同步 V2 种子报告库） */
   homepageBriefings: [

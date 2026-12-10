@@ -319,6 +319,9 @@ function installMinimalDom() {
     get firstChild() {
       return this.children[0] ?? null;
     }
+    get options() {
+      return this.children.filter((c) => c.tagName === "OPTION");
+    }
     appendChild(child: StubElement) {
       child.parentNode = this;
       this.children.push(child);
