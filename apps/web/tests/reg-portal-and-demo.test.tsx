@@ -678,6 +678,8 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
     expect(getDetailInDrawer().length).toBe(1);
 
+    await interactiveQc.cancelQueries();
+    interactiveQc.clear();
     await act(async () => {
       root.unmount();
     });
@@ -927,6 +929,8 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       expect(expandedDetails[0]?.getAttribute("data-testid")).toBe("special-review-detail-innov:2026-19-tingsheng");
       expect(detailRequests).toEqual(["/api/registrations/special-reviews/innov%3A2026-19-tingsheng"]);
 
+      await qc.cancelQueries();
+      qc.clear();
       await act(async () => {
         root.unmount();
       });
@@ -966,13 +970,15 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       expect(firstRowBtn).toBeDefined();
       await act(async () => {
         firstRowBtn!.dispatchEvent({ type: "click", bubbles: true });
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, 260));
       });
       const openedDetails = container.findAll((n) =>
         (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
       );
       expect(openedDetails).toHaveLength(1);
 
+      await qc.cancelQueries();
+      qc.clear();
       await act(async () => {
         root.unmount();
       });

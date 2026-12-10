@@ -481,110 +481,106 @@ describe("resolveRegistrationTab（共享注册页签解析）", () => {
   });
 });
 
-describe("V3.0 八槽顶栏导航定义与 resolveActiveNavKey", () => {
-  it("定义 8 个顶栏槽位、5 个 Disclosure 面板与准确的一期范围真值提示", () => {
+describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统一修订）", () => {
+  it("定义 9 个顶栏槽位、6 个纯中文 Disclosure 面板（零工程黑话、零灰头描述）", () => {
     expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
       ["overview", "总览", "link"],
-      ["registration", "注册准入", "link"],
-      ["product", "产品", "disclosure"],
-      ["enterprise", "企业机构", "disclosure"],
+      ["reports-stats", "报告与统计", "disclosure"],
+      ["registration", "注册准入", "disclosure"],
+      ["product", "产品与采购", "disclosure"],
+      ["enterprise", "企业与机构", "disclosure"],
       ["policy", "政策监管", "disclosure"],
-      ["ip-standard", "知产标准", "disclosure"],
+      ["ip", "知识产权", "disclosure"],
       ["trade", "进出口贸易", "link"],
-      ["report-system", "报告与口径", "disclosure"],
+      ["swg26", "SWG26 工作组", "link"],
     ]);
 
     const disclosures = TOP_NAV_SLOTS.filter((s) => s.kind === "disclosure");
-    expect(disclosures).toHaveLength(5);
+    expect(disclosures).toHaveLength(6);
 
-    // 右侧两槽右对齐（right-0）
-    expect(disclosures.find((d) => d.key === "ip-standard")?.align).toBe("end");
-    expect(disclosures.find((d) => d.key === "report-system")?.align).toBe("end");
+    // 右侧分组右对齐（right-0），左侧分组左对齐（left-0）
+    expect(disclosures.find((d) => d.key === "reports-stats")?.align).toBe("start");
+    expect(disclosures.find((d) => d.key === "registration")?.align).toBe("start");
     expect(disclosures.find((d) => d.key === "product")?.align).toBe("start");
     expect(disclosures.find((d) => d.key === "enterprise")?.align).toBe("start");
-    expect(disclosures.find((d) => d.key === "policy")?.align).toBe("start");
+    expect(disclosures.find((d) => d.key === "policy")?.align).toBe("end");
+    expect(disclosures.find((d) => d.key === "ip")?.align).toBe("end");
 
-    // 校验各 Disclosure 子项路由与 §2.1 真值表口径（绝不把 06、14-16 误标为一期，23 标「一期部分」）
     const allChildren = disclosures.flatMap((d) => d.children);
     expect(allChildren.map((c) => [c.label, c.href])).toEqual([
-      ["产品型号与 UDI", "/products"],
-      ["招采与临床装机", "/markets"],
-      ["企业研究档案", "/enterprises"],
-      ["研发与服务机构", "/institutions"],
-      ["产业政策条款", "/policies"],
-      ["注册审查指导原则", "/regulation/registrations?tab=guideline"],
-      ["官方年报与来源", "/sources"],
-      ["国家与行业标准", "/standards"],
-      ["技术路线与前沿文献", "/technologies"],
+      ["研究报告", "/reports"],
       ["统计成果库", "/statistics"],
-      ["深度研究报告", "/reports"],
-      ["V3.0 指标与口径", "/system"],
+      ["指标与统计口径", "/system"],
+      ["注册与审批查询", "/regulation/registrations"],
+      ["注册审查指导原则", "/regulation/registrations?tab=guideline"],
+      ["产品型号与唯一标识", "/products"],
+      ["采购成交与临床启用", "/markets"],
+      ["企业档案", "/enterprises"],
+      ["研发与服务机构", "/institutions"],
+      ["产业政策", "/policies"],
+      ["监管年报与官方文件", "/sources"],
+      ["论文", "/papers"],
+      ["专利", "/patents"],
+      ["标准", "/standards"],
     ]);
 
-    const policyItem = allChildren.find((c) => c.href === "/policies")!;
-    expect(policyItem.description).toContain("23");
-    expect(policyItem.description).toContain("一期部分");
-
-    const productsItem = allChildren.find((c) => c.href === "/products")!;
-    expect(productsItem.description).toContain("05");
-    expect(productsItem.description).not.toMatch(/06.*一期/);
-
-    const enterprisesItem = allChildren.find((c) => c.href === "/enterprises")!;
-    expect(enterprisesItem.description).toContain("12");
-    expect(enterprisesItem.description).toContain("13");
-    expect(enterprisesItem.description).not.toMatch(/14.*一期/);
-
-    const standardsItem = allChildren.find((c) => c.href === "/standards")!;
-    expect(standardsItem.description).toContain("非一期");
+    // 菜单文案零工程黑话与内部编号
+    const serialized = JSON.stringify(TOP_NAV_SLOTS);
+    expect(serialized).not.toContain("实采对账");
+    expect(serialized).not.toContain("非一期");
+    expect(serialized).not.toContain("底座");
+    expect(serialized).not.toContain("V3.0");
   });
 
-  it("resolveActiveNavKey 全路径与注册页 query 感知互斥高亮，/search、/__design、/admin*、404 返回 null", () => {
+  it("resolveActiveNavKey 全路径互斥高亮（指导原则归注册准入、论文/专利/标准归知识产权、SWG26 直达），/search、/__design、/admin*、404 返回 null", () => {
     expect(resolveActiveNavKey("/", "")).toBe("overview");
 
-    // 注册页：仅 guideline 归 policy，其余全部归 registration
+    // 报告与统计
+    expect(resolveActiveNavKey("/reports", "")).toBe("reports-stats");
+    expect(resolveActiveNavKey("/reports/mdes-2026q3-high-end-imaging-report", "")).toBe("reports-stats");
+    expect(resolveActiveNavKey("/statistics", "")).toBe("reports-stats");
+    expect(resolveActiveNavKey("/statistics/STAT-ENT-UIH-RD-RATIO", "")).toBe("reports-stats");
+    expect(resolveActiveNavKey("/system", "")).toBe("reports-stats");
+    expect(resolveActiveNavKey("/system/38", "")).toBe("reports-stats");
+
+    // 注册准入：注册与审批查询及注册审查指导原则统一高亮 registration
     expect(resolveActiveNavKey("/regulation/registrations", "")).toBe("registration");
     expect(resolveActiveNavKey("/regulation/registrations", "?tab=innovation")).toBe("registration");
     expect(resolveActiveNavKey("/regulation/registrations", "?tab=priority")).toBe("registration");
     expect(resolveActiveNavKey("/regulation/registrations", "?tab=cert")).toBe("registration");
     expect(resolveActiveNavKey("/regulation/registrations", "?tab=cert&subkind=guideline")).toBe("registration");
-    expect(resolveActiveNavKey("/regulation/registrations", "?q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620223061141&tab=cert")).toBe("registration");
-    expect(resolveActiveNavKey("/regulation/registrations", "?tab=cert&q=%E5%9B%BD%E6%A2%B0%E6%B3%A8%E5%87%8620223061141")).toBe("registration");
-    expect(resolveActiveNavKey("/regulation/registrations", "?id=priority:CQZ2400150")).toBe("registration");
-    expect(resolveActiveNavKey("/regulation/registrations", "?id=reg-cert-01")).toBe("registration");
-    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("policy");
-    expect(resolveActiveNavKey("/regulation/registrations", "?subkind=guideline")).toBe("policy");
-    expect(resolveActiveNavKey("/regulation/registrations", "?id=gd-01")).toBe("policy");
-    expect(resolveActiveNavKey("/regulation/registrations", "?id=reg-gd-mri-2024")).toBe("policy");
-    // 独立专页路由：注册证书归 registration，注册审查指导原则归 policy
+    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("registration");
+    expect(resolveActiveNavKey("/regulation/registrations", "?subkind=guideline")).toBe("registration");
+    expect(resolveActiveNavKey("/regulation/registrations", "?id=gd-01")).toBe("registration");
+    expect(resolveActiveNavKey("/regulation/registrations", "?id=reg-gd-mri-2024")).toBe("registration");
     expect(resolveActiveNavKey("/regulation/certificates", "")).toBe("registration");
-    expect(resolveActiveNavKey("/policies/guidelines", "")).toBe("policy");
+    expect(resolveActiveNavKey("/policies/guidelines", "")).toBe("registration");
 
-    // 其他六域与报告口径
+    // 产品与采购
     expect(resolveActiveNavKey("/products", "")).toBe("product");
     expect(resolveActiveNavKey("/products/umr-jupiter", "")).toBe("product");
     expect(resolveActiveNavKey("/markets", "")).toBe("product");
     expect(resolveActiveNavKey("/markets/mri", "")).toBe("product");
+    expect(resolveActiveNavKey("/technologies", "")).toBe("product");
 
+    // 企业与机构
     expect(resolveActiveNavKey("/enterprises", "")).toBe("enterprise");
     expect(resolveActiveNavKey("/enterprises/united-imaging", "")).toBe("enterprise");
     expect(resolveActiveNavKey("/institutions", "")).toBe("enterprise");
 
+    // 政策监管
     expect(resolveActiveNavKey("/policies", "")).toBe("policy");
     expect(resolveActiveNavKey("/sources", "")).toBe("policy");
 
-    expect(resolveActiveNavKey("/standards", "")).toBe("ip-standard");
-    expect(resolveActiveNavKey("/technologies", "")).toBe("ip-standard");
-    expect(resolveActiveNavKey("/technologies/mri", "")).toBe("ip-standard");
+    // 知识产权
+    expect(resolveActiveNavKey("/papers", "")).toBe("ip");
+    expect(resolveActiveNavKey("/patents", "")).toBe("ip");
+    expect(resolveActiveNavKey("/standards", "")).toBe("ip");
 
+    // 进出口贸易 & SWG26 工作组
     expect(resolveActiveNavKey("/trade", "")).toBe("trade");
     expect(resolveActiveNavKey("/trade", "?period=2025")).toBe("trade");
-
-    expect(resolveActiveNavKey("/reports", "")).toBe("report-system");
-    expect(resolveActiveNavKey("/reports/mdes-2026q3-high-end-imaging-report", "")).toBe("report-system");
-    expect(resolveActiveNavKey("/statistics", "")).toBe("report-system");
-    expect(resolveActiveNavKey("/statistics/STAT-ENT-UIH-RD-RATIO", "")).toBe("report-system");
-    expect(resolveActiveNavKey("/system", "")).toBe("report-system");
-    expect(resolveActiveNavKey("/system/38", "")).toBe("report-system");
+    expect(resolveActiveNavKey("/swg26", "")).toBe("swg26");
 
     // 非业务路由返回 null
     expect(resolveActiveNavKey("/search", "?q=磁共振")).toBeNull();
@@ -595,11 +591,13 @@ describe("V3.0 八槽顶栏导航定义与 resolveActiveNavKey", () => {
     expect(resolveActiveNavKey("/products-unknown", "")).toBeNull();
   });
 
-  it("isNavDestinationCurrent 精确区分注册准入与指导原则，移动端抽屉覆盖全部 14 公开目的地及 /admin", () => {
+  it("isNavDestinationCurrent 精确区分注册与审批查询和注册审查指导原则，移动端抽屉覆盖全部 17 项公开入口及底部 /admin", () => {
     expect(isNavDestinationCurrent("/regulation/registrations", "/regulation/registrations", "")).toBe(true);
     expect(isNavDestinationCurrent("/regulation/registrations", "/regulation/registrations", "?tab=guideline")).toBe(false);
     expect(isNavDestinationCurrent("/regulation/registrations?tab=guideline", "/regulation/registrations", "?tab=guideline")).toBe(true);
     expect(isNavDestinationCurrent("/regulation/registrations?tab=guideline", "/regulation/registrations", "?id=reg-gd-mri-2024")).toBe(true);
+    expect(isNavDestinationCurrent("/regulation/registrations?tab=guideline", "/policies/guidelines", "")).toBe(true);
+    expect(isNavDestinationCurrent("/policies", "/policies/guidelines", "")).toBe(false);
     expect(isNavDestinationCurrent("/regulation/registrations?tab=guideline", "/regulation/registrations", "?tab=cert&subkind=guideline")).toBe(false);
 
     const groups = buildMobileDrawerGroups("/regulation/registrations", "?tab=guideline");
@@ -607,23 +605,24 @@ describe("V3.0 八槽顶栏导航定义与 resolveActiveNavKey", () => {
     const hrefs = allItems.map((i) => i.href);
     expect(hrefs).toEqual([
       "/",
+      "/reports",
+      "/statistics",
+      "/system",
       "/regulation/registrations",
+      "/regulation/registrations?tab=guideline",
       "/products",
       "/markets",
       "/enterprises",
       "/institutions",
       "/policies",
-      "/regulation/registrations?tab=guideline",
       "/sources",
+      "/papers",
+      "/patents",
       "/standards",
-      "/technologies",
       "/trade",
-      "/statistics",
-      "/reports",
-      "/system",
+      "/swg26",
       "/admin",
     ]);
-    // 当前仅精确高亮「注册审查指导原则」一项
     expect(allItems.filter((i) => i.current).map((i) => i.href)).toEqual([
       "/regulation/registrations?tab=guideline",
     ]);
@@ -801,7 +800,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     return renderToStaticMarkup(<RouterProvider router={router} />);
   };
 
-  it("AppShell 渲染 V3.0 八槽顶栏与 §2.2 容量类，移除公开 TabBar 与 pb-tabbar，AppFooter 切换 lg:flex", () => {
+  it("AppShell 渲染两行紧凑九槽顶栏（仅第 2 行吸顶）、原生 Disclosure 主题菜单与 1200px 对齐 AppFooter（移除公开 /admin）", () => {
     const homeHtml = renderAppShellHtml("/");
 
     // 不再渲染公开 TabBar 与 pb-tabbar
@@ -811,35 +810,48 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     const outsideHeader = homeHtml.replace(headerMatch![0], "");
     expect(outsideHeader).not.toMatch(/<nav\b[^>]*aria-label="主导航"/);
 
-    // 校验 §2.2 生产容量标准 Tailwind 类
-    expect(headerMatch![0]).toContain("mx-auto flex h-14 w-full max-w-content items-center gap-2 px-3 md:px-4 xl:gap-4 xl:px-8");
+    // 校验桌面两行紧凑页眉与仅第 2 行吸顶类，以及无 role="menu"
+    expect(headerMatch![0]).toContain("lg:sticky lg:-top-12");
     expect(headerMatch![0]).toContain("min-w-0 flex-1 truncate title-nav text-brand-navy md:title-header");
-    expect(headerMatch![0]).toContain("hidden h-full shrink-0 items-center lg:flex lg:gap-1.5 xl:gap-4");
-    expect(headerMatch![0]).toContain("flex shrink-0 items-center gap-0 md:gap-1");
     expect(headerMatch![0]).toContain('aria-label="打开全站导航菜单"');
+    expect(headerMatch![0]).not.toContain('role="menu"');
 
-    // 校验 8 槽文案与唯一高亮
+    // 校验 9 槽文案与唯一高亮
     const navHtml = headerMatch![0].match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
     const slotTexts = [...navHtml.matchAll(/<(?:a|button)\b[^>]*>([\s\S]*?)<\/(?:a|button)>/g)].map((m) =>
       m[1]!.replace(/<[^>]+>/g, "").trim(),
     );
-    expect(slotTexts).toEqual(["总览", "注册准入", "产品", "企业机构", "政策监管", "知产标准", "进出口贸易", "报告与口径"]);
+    expect(slotTexts).toEqual([
+      "总览",
+      "报告与统计",
+      "注册准入",
+      "产品与采购",
+      "企业与机构",
+      "政策监管",
+      "知识产权",
+      "进出口贸易",
+      "SWG26 工作组",
+    ]);
 
-    // AppFooter 使用 hidden ... lg:flex 而非 md:flex
-    const footerMatch = homeHtml.match(/<footer\b[^>]*>/);
+    // AppFooter 对齐 max-w-content（1200px）、窄屏隐藏，公开页脚不含 /admin 而含 SWG26 工作组
+    const footerMatch = homeHtml.match(/<footer\b[\s\S]*?<\/footer>/);
     expect(footerMatch).not.toBeNull();
     expect(footerMatch![0]).toContain("hidden");
-    expect(footerMatch![0]).toContain("lg:flex");
-    expect(footerMatch![0]).not.toContain("md:flex");
+    expect(footerMatch![0]).toContain("lg:block");
+    expect(footerMatch![0]).toContain("max-w-content");
+    expect(footerMatch![0]).toContain("统计成果库");
+    expect(footerMatch![0]).toContain("指标与统计口径");
+    expect(footerMatch![0]).toContain("SWG26 工作组");
+    expect(footerMatch![0]).not.toContain('href="/admin"');
 
-    // /regulation/registrations?tab=guideline 仅高亮「政策监管」；?tab=cert&subkind=guideline 仅高亮「注册准入」
+    // 注册与审批查询及指导原则均唯一高亮「注册准入」
     const extractCurrentLabels = (html: string) => {
       const nav = html.match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
       return [...nav.matchAll(/<(?:a|button)\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/(?:a|button)>/g)].map((m) =>
         m[1]!.replace(/<[^>]+>/g, "").trim(),
       );
     };
-    expect(extractCurrentLabels(renderAppShellHtml("/regulation/registrations?tab=guideline"))).toEqual(["政策监管"]);
+    expect(extractCurrentLabels(renderAppShellHtml("/regulation/registrations?tab=guideline"))).toEqual(["注册准入"]);
     expect(extractCurrentLabels(renderAppShellHtml("/regulation/registrations?tab=cert&subkind=guideline"))).toEqual([
       "注册准入",
     ]);
@@ -850,7 +862,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect(extractCurrentLabels(renderAppShellHtml("/not-a-real-route"))).toEqual([]);
   });
 
-  it("窄屏菜单抽屉直达全部 14 公开目的地与 /statistics、/system、/admin，标注 aria-current 并在关闭时焦点归还菜单按钮", async () => {
+  it("窄屏菜单抽屉直达全部 17 项公开入口与底部 /admin，标注 aria-current 并在关闭时焦点归还菜单按钮", async () => {
     const { doc, bodyEl, container } = installDomStub();
     const router = createMemoryRouter(
       [
@@ -887,8 +899,11 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     const drawerHrefs = drawerLinks.map((a) => a.getAttribute("href"));
     expect(drawerHrefs).toContain("/statistics");
     expect(drawerHrefs).toContain("/system");
+    expect(drawerHrefs).toContain("/papers");
+    expect(drawerHrefs).toContain("/patents");
+    expect(drawerHrefs).toContain("/swg26");
     expect(drawerHrefs).toContain("/admin");
-    expect(drawerHrefs).toHaveLength(16);
+    expect(drawerHrefs).toHaveLength(18);
 
     const currentDrawerLinks = drawerLinks.filter((a) => a.getAttribute("aria-current") === "page");
     expect(currentDrawerLinks.map((a) => a.getAttribute("href"))).toEqual(["/regulation/registrations?tab=guideline"]);
@@ -907,7 +922,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     });
   });
 
-  it("AppShell 与 AdminShell 的 useDocumentTitle 不重复追加平台名，AdminShell 读取 handle.title 并对齐 max-w-content，#main 跳链兼容 HashRouter", async () => {
+  it("AppShell 与 AdminShell 的 useDocumentTitle 统一使用「ITEI 医疗器械产业数据平台」后缀不重复拼接，AdminShell 对齐 max-w-content，#main 跳链兼容 HashRouter", async () => {
     const { win, doc, container } = installDomStub();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -929,8 +944,23 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       root.render(<RouterProvider router={pubRouter} />);
     });
 
-    expect(doc.title).toBe("进出口贸易 · ITEI 医疗器械产业数据系统");
-    expect(doc.title).not.toContain("医疗器械产业数据平台");
+    expect(doc.title).toBe("进出口贸易 · ITEI 医疗器械产业数据平台");
+
+    // 1b. 验证原生 Disclosure ThemeMenu：无 role="menu"，展开 -> Escape 关闭焦点回触发器，选定主题后焦点回触发器
+    const themeBtn = container.findAll((n) => (n.getAttribute("aria-label") ?? "").startsWith("主题："))[0]!;
+    expect(themeBtn).toBeDefined();
+    expect(themeBtn.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      themeBtn.focus();
+      themeBtn.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(themeBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(container.findAll((n) => n.getAttribute("role") === "menu" || n.getAttribute("role") === "menuitem")).toHaveLength(0);
+    await act(async () => {
+      themeBtn.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+    });
+    expect(themeBtn.getAttribute("aria-expanded")).toBe("false");
+    expect(doc.activeElement).toBe(themeBtn);
 
     const skipLink = container.findAll((n) => n.tagName === "A" && n.getAllText().includes("跳到主要内容"))[0]!;
     const mainEl = doc.getElementById("main") as typeof skipLink;
@@ -967,8 +997,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       );
     });
 
-    expect(doc.title).toBe("导入记录 · 数据后台 · ITEI 医疗器械产业数据系统");
-    expect(doc.title).not.toContain("医疗器械产业数据平台");
+    expect(doc.title).toBe("导入记录 · 数据后台 · ITEI 医疗器械产业数据平台");
     const adminShellContainers = container.findAll((n) => n.className.includes("max-w-content"));
     expect(adminShellContainers.length).toBeGreaterThanOrEqual(2); // AppHeader + AdminShell body
     expect(container.findAll((n) => n.className.includes("max-w-7xl"))).toHaveLength(0);
@@ -985,7 +1014,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect(adminMain.scrolledCount).toBeGreaterThan(0);
     expect(win.location.hash).toBe("#/admin/batches");
 
-    // 3. 验证 useDocumentTitle 即使被传入平台名或完整后缀也不重复拼接
+    // 3. 验证 useDocumentTitle 即使被传入旧后缀或完整后缀也不重复拼接
     function TitleProbe({ value }: { value: string | undefined }) {
       useDocumentTitle(value);
       return null;
@@ -993,15 +1022,16 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     await act(async () => {
       root.render(<TitleProbe value="产业总览 · 医疗器械产业数据平台" />);
     });
-    expect(doc.title).toBe("产业总览 · ITEI 医疗器械产业数据系统");
+    expect(doc.title).toBe("产业总览 · ITEI 医疗器械产业数据平台");
 
     await act(async () => {
       root.render(<TitleProbe value="ITEI 医疗器械产业数据系统" />);
     });
-    expect(doc.title).toBe("ITEI 医疗器械产业数据系统");
+    expect(doc.title).toBe("ITEI 医疗器械产业数据平台");
 
     await act(async () => {
       root.unmount();
     });
+    qc.clear();
   });
 });

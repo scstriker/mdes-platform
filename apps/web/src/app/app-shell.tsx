@@ -101,14 +101,11 @@ export function AppShell() {
           key: slot.key,
           label: slot.label,
           kind: "disclosure",
-          heading: slot.v3Domain,
           align: slot.align,
           current: activeNavKey === slot.key,
           items: slot.children.map((child) => ({
             href: child.href,
             label: child.label,
-            description: child.description,
-            icon: child.icon,
             current: isNavDestinationCurrent(child.href, pathname, search),
           })),
         };
@@ -155,11 +152,11 @@ export function AppShell() {
             </Link>
             {" · "}
             <Link to="/system" className="text-on-brand underline-offset-4 hover:underline focus-ring">
-              统计口径
+              指标与统计口径
             </Link>
             {" · "}
-            <Link to="/admin" className="text-on-brand underline-offset-4 hover:underline focus-ring">
-              数据管理
+            <Link to="/swg26" className="text-on-brand underline-offset-4 hover:underline focus-ring">
+              SWG26 工作组
             </Link>
           </>
         }

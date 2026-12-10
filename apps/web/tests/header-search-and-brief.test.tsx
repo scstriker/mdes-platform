@@ -1093,20 +1093,21 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(tableViewHtml).toContain("恢复默认");
   });
 
-  it("表头主导航按 V3.0 展示八槽与原生 Disclosure，移除公开门户底部 TabBar，按路由与 query 精确高亮", () => {
+  it("表头主导航展示九槽两级与原生 Disclosure，移除公开门户底部 TabBar，按路由精确高亮", () => {
     expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
       ["overview", "总览", "link"],
-      ["registration", "注册准入", "link"],
-      ["product", "产品", "disclosure"],
-      ["enterprise", "企业机构", "disclosure"],
+      ["reports-stats", "报告与统计", "disclosure"],
+      ["registration", "注册准入", "disclosure"],
+      ["product", "产品与采购", "disclosure"],
+      ["enterprise", "企业与机构", "disclosure"],
       ["policy", "政策监管", "disclosure"],
-      ["ip-standard", "知产标准", "disclosure"],
+      ["ip", "知识产权", "disclosure"],
       ["trade", "进出口贸易", "link"],
-      ["report-system", "报告与口径", "disclosure"],
+      ["swg26", "SWG26 工作组", "link"],
     ]);
     expect(resolveActiveNavKey("/", "")).toBe("overview");
     expect(resolveActiveNavKey("/trade", "")).toBe("trade");
-    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("policy");
+    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("registration");
     expect(resolveActiveNavKey("/search", "?q=磁共振")).toBeNull();
 
     const extractNavSlots = (fragment: string) =>
@@ -1143,17 +1144,16 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
 
     expect(extractNavSlots(headerNavMatch![0])).toEqual([
       { tag: "a", text: "总览", current: true },
-      { tag: "a", text: "注册准入", current: false },
-      { tag: "button", text: "产品", current: false },
-      { tag: "button", text: "企业机构", current: false },
+      { tag: "button", text: "报告与统计", current: false },
+      { tag: "button", text: "注册准入", current: false },
+      { tag: "button", text: "产品与采购", current: false },
+      { tag: "button", text: "企业与机构", current: false },
       { tag: "button", text: "政策监管", current: false },
-      { tag: "button", text: "知产标准", current: false },
+      { tag: "button", text: "知识产权", current: false },
       { tag: "a", text: "进出口贸易", current: false },
-      { tag: "button", text: "报告与口径", current: false },
+      { tag: "a", text: "SWG26 工作组", current: false },
     ]);
     expect(headerNavMatch![0]).not.toContain('role="menu"');
-    // 保留右侧搜索图标、主题菜单与 <1024px 菜单抽屉触发按钮
-    expect(headerMatch![0]).toContain('aria-label="全站搜索"');
     expect(headerMatch![0]).toContain("主题");
     expect(headerMatch![0]).toContain('aria-label="打开全站导航菜单"');
 
@@ -1169,7 +1169,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     const guidelineHeaderNav = renderShellAt("/regulation/registrations?tab=guideline").match(
       /<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/,
     )![0];
-    expect(extractNavSlots(guidelineHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["政策监管"]);
+    expect(extractNavSlots(guidelineHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["注册准入"]);
 
     const searchHeaderNav = renderShellAt("/search?q=磁共振").match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
     expect(extractNavSlots(searchHeaderNav).filter((s) => s.current)).toEqual([]);

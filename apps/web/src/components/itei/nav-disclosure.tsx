@@ -7,7 +7,7 @@ export type NavDisclosureItem = {
   href: string;
   label: string;
   description?: string;
-  icon: Icon;
+  icon?: Icon;
   current?: boolean;
 };
 
@@ -175,7 +175,8 @@ export function NavDisclosure({
         <div
           id={panelId}
           className={cn(
-            "absolute top-full z-(--z-dropdown) mt-px w-80 border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal",
+            "absolute top-full z-(--z-dropdown) mt-px border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal",
+            heading || items.some((i) => Boolean(i.description)) ? "w-80" : "min-w-44 w-max",
             align === "end" ? "right-0" : "left-0",
           )}
         >
@@ -192,15 +193,22 @@ export function NavDisclosure({
                     aria-current={item.current ? "page" : undefined}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      "group flex items-start gap-2.5 px-4 py-2.5 transition-colors duration-150 ease-out hover:bg-info-bg focus-ring-inset",
+                      "group flex items-center gap-2.5 px-4 py-2.5 transition-colors duration-150 ease-out hover:bg-info-bg focus-ring-inset",
+                      item.description && "items-start",
                       item.current && "bg-info-bg",
                     )}
                   >
-                    <ItemIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                    {ItemIcon && (
+                      <ItemIcon
+                        size={16}
+                        aria-hidden="true"
+                        className={cn("shrink-0 text-brand-navy", item.description && "mt-0.5")}
+                      />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span
                         className={cn(
-                          "block body-sm font-semibold text-ink group-hover:text-brand-navy",
+                          "block whitespace-nowrap body-sm font-semibold text-ink group-hover:text-brand-navy",
                           item.current && "text-brand-navy",
                         )}
                       >

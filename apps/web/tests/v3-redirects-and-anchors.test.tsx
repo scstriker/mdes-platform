@@ -690,7 +690,7 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
     expect(html).not.toContain('href="/observations?batch_id=');
   });
 
-  it("DesignPage（/__design）展示 NavDisclosure 与新版 8 槽 AppHeader，且全部后台示例路径均已更新为 /admin/*", () => {
+  it("DesignPage（/__design）展示 NavDisclosure 与新版 9 槽 AppHeader，且全部后台示例路径均已更新为 /admin/*", () => {
     const qc = createTestQueryClient();
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -700,9 +700,19 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
       </QueryClientProvider>,
     );
 
-    // 新版 8 槽 AppHeader 与 NavDisclosure 验收样例
+    // 新版 9 槽 AppHeader 与 NavDisclosure 验收样例
     expect(html).toContain("NavDisclosure");
-    for (const label of ["总览", "注册准入", "产品", "企业机构", "政策监管", "知产标准", "进出口贸易", "报告与口径"]) {
+    for (const label of [
+      "总览",
+      "报告与统计",
+      "注册准入",
+      "产品与采购",
+      "企业与机构",
+      "政策监管",
+      "知识产权",
+      "进出口贸易",
+      "SWG26 工作组",
+    ]) {
       expect(html).toContain(label);
     }
     expect(html).toContain('aria-label="打开全站导航菜单"');

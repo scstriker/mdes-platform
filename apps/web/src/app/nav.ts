@@ -1,11 +1,12 @@
 import {
   IconArchive,
+  IconBook2,
   IconBuildingFactory2,
   IconBuildingHospital,
   IconCertificate,
   IconChartBar,
   IconChartLine,
-  IconCpu,
+  IconFileCertificate,
   IconFileDescription,
   IconFileText,
   IconHome,
@@ -14,6 +15,7 @@ import {
   IconScale,
   IconSettings,
   IconShieldCheck,
+  IconUsersGroup,
   IconWorld,
   type Icon,
 } from "@tabler/icons-react";
@@ -23,18 +25,18 @@ export const PRODUCT_NAME = "医疗器械产业数据平台";
 
 export type TopNavKey =
   | "overview"
+  | "reports-stats"
   | "registration"
   | "product"
   | "enterprise"
   | "policy"
-  | "ip-standard"
+  | "ip"
   | "trade"
-  | "report-system";
+  | "swg26";
 
 export type TopNavChild = {
   href: string;
   label: string;
-  description: string;
   icon: Icon;
 };
 
@@ -46,7 +48,6 @@ export type TopNavLinkSlot = {
   icon: Icon;
   drawerGroupTitle: string;
   drawerLabel?: string;
-  drawerDescription?: string;
 };
 
 export type TopNavDisclosureSlot = {
@@ -54,7 +55,6 @@ export type TopNavDisclosureSlot = {
   label: string;
   kind: "disclosure";
   align: "start" | "end";
-  v3Domain: string;
   drawerGroupTitle: string;
   children: readonly TopNavChild[];
 };
@@ -64,8 +64,7 @@ export type TopNavSlot = TopNavLinkSlot | TopNavDisclosureSlot;
 export type MobileDrawerItem = {
   href: string;
   label: string;
-  description?: string;
-  icon: Icon;
+  icon?: Icon;
   current?: boolean;
 };
 
@@ -76,9 +75,9 @@ export type MobileDrawerGroup = {
 };
 
 /**
- * V3.0 八槽顶栏导航定义（严格对齐 ADR-008 与《指标体系 V3.0》一期范围真值表）。
- * 面板内范围提示严格区分「指标一期范围」与「当前页面已有展示功能」：
- * 一期 √（9 项）：01, 02, 03, 05, 12, 13, 24, 28, 38；一期部分（1 项）：23；其余非一期。
+ * 全站公共页九槽两级导航定义（阶段 5 统一修订版）：
+ * - 一级按「总览、报告与统计、注册准入、产品与采购、企业与机构、政策监管、知识产权、进出口贸易、SWG26 工作组」排列；
+ * - 顶部菜单最多展示两级，展开项仅列纯中文资料或页面名称（指标编号、建设阶段与覆盖范围归入页内说明）。
  */
 export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
   {
@@ -87,60 +86,86 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     kind: "link",
     href: "/",
     icon: IconHome,
-    drawerGroupTitle: "门户首页",
-    drawerLabel: "产业总览",
-    drawerDescription: "跨领域总览与产业动态",
+    drawerGroupTitle: "总览",
+    drawerLabel: "总览",
+  },
+  {
+    key: "reports-stats",
+    label: "报告与统计",
+    kind: "disclosure",
+    align: "start",
+    drawerGroupTitle: "报告与统计",
+    children: [
+      {
+        href: "/reports",
+        label: "研究报告",
+        icon: IconFileDescription,
+      },
+      {
+        href: "/statistics",
+        label: "统计成果库",
+        icon: IconChartLine,
+      },
+      {
+        href: "/system",
+        label: "指标与统计口径",
+        icon: IconListDetails,
+      },
+    ],
   },
   {
     key: "registration",
     label: "注册准入",
-    kind: "link",
-    href: "/regulation/registrations",
-    icon: IconShieldCheck,
-    drawerGroupTitle: "一、审评注册与上市准入",
-    drawerLabel: "注册与准入",
-    drawerDescription: "01–03 审评注册与证书检索（一期）；04 非一期扩展",
+    kind: "disclosure",
+    align: "start",
+    drawerGroupTitle: "注册准入",
+    children: [
+      {
+        href: "/regulation/registrations",
+        label: "注册与审批查询",
+        icon: IconShieldCheck,
+      },
+      {
+        href: "/regulation/registrations?tab=guideline",
+        label: "注册审查指导原则",
+        icon: IconFileText,
+      },
+    ],
   },
   {
     key: "product",
-    label: "产品",
+    label: "产品与采购",
     kind: "disclosure",
     align: "start",
-    v3Domain: "二、产品（05–08）",
-    drawerGroupTitle: "二、产品",
+    drawerGroupTitle: "产品与采购",
     children: [
       {
         href: "/products",
-        label: "产品型号与 UDI",
-        description: "05 真实磁共振 UDI-DI（一期），当前页附型号技术档案与双型号对比展示",
+        label: "产品型号与唯一标识",
         icon: IconCertificate,
       },
       {
         href: "/markets",
-        label: "招采与临床装机",
-        description: "07 政府招采成交、08 配置许可（非一期扩展，当前页提供示范记录）",
+        label: "采购成交与临床启用",
         icon: IconChartBar,
       },
     ],
   },
   {
     key: "enterprise",
-    label: "企业机构",
+    label: "企业与机构",
     kind: "disclosure",
     align: "start",
-    v3Domain: "三、企业与机构（09–22）",
-    drawerGroupTitle: "三、企业与机构",
+    drawerGroupTitle: "企业与机构",
     children: [
       {
         href: "/enterprises",
-        label: "企业研究档案",
-        description: "12 单项冠军、13 上市企业名录（一期），当前页附代表企业年报样例与多企对标",
+        label: "企业档案",
         icon: IconBuildingFactory2,
       },
       {
         href: "/institutions",
         label: "研发与服务机构",
-        description: "19–22 创新平台、临床医学中心与检验机构（非一期扩展）",
         icon: IconBuildingHospital,
       },
     ],
@@ -149,49 +174,42 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     key: "policy",
     label: "政策监管",
     kind: "disclosure",
-    align: "start",
-    v3Domain: "四、政策与监管（23–32）",
-    drawerGroupTitle: "四、政策与监管",
+    align: "end",
+    drawerGroupTitle: "政策监管",
     children: [
       {
         href: "/policies",
-        label: "产业政策条款",
-        description: "23 国家及地方产业政策条款（一期部分）",
+        label: "产业政策",
         icon: IconScale,
       },
       {
-        href: "/regulation/registrations?tab=guideline",
-        label: "注册审查指导原则",
-        description: "24 国家药监局现行注册审查指导原则（一期）",
-        icon: IconFileText,
-      },
-      {
         href: "/sources",
-        label: "官方年报与来源",
-        description: "28 官方注册年报、运行报告及原件溯源（一期）",
+        label: "监管年报与官方文件",
         icon: IconArchive,
       },
     ],
   },
   {
-    key: "ip-standard",
-    label: "知产标准",
+    key: "ip",
+    label: "知识产权",
     kind: "disclosure",
     align: "end",
-    v3Domain: "五、知识产权与标准（35–37）",
-    drawerGroupTitle: "五、知识产权与标准",
+    drawerGroupTitle: "知识产权",
     children: [
       {
-        href: "/standards",
-        label: "国家与行业标准",
-        description: "37 医疗器械国家标准与行业标准（非一期扩展，含废止别名纠偏）",
-        icon: IconRulerMeasure,
+        href: "/papers",
+        label: "论文",
+        icon: IconBook2,
       },
       {
-        href: "/technologies",
-        label: "技术路线与前沿文献",
-        description: "35–36 专利、临床文献与核心技术路线（非一期扩展）",
-        icon: IconCpu,
+        href: "/patents",
+        label: "专利",
+        icon: IconFileCertificate,
+      },
+      {
+        href: "/standards",
+        label: "标准",
+        icon: IconRulerMeasure,
       },
     ],
   },
@@ -201,44 +219,23 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     kind: "link",
     href: "/trade",
     icon: IconWorld,
-    drawerGroupTitle: "六、进出口贸易",
+    drawerGroupTitle: "进出口贸易",
     drawerLabel: "进出口贸易",
-    drawerDescription: "38 中国海关实采月度对账发布（一期核心）",
   },
   {
-    key: "report-system",
-    label: "报告与口径",
-    kind: "disclosure",
-    align: "end",
-    v3Domain: "跨领域产出与口径底座",
-    drawerGroupTitle: "报告与口径",
-    children: [
-      {
-        href: "/statistics",
-        label: "统计成果库",
-        description: "基于监测指标定期生成的运行简报、统计图表、技术规格与企业名录",
-        icon: IconChartLine,
-      },
-      {
-        href: "/reports",
-        label: "深度研究报告",
-        description: "产业链格局、关键技术原理与产业政策专题研究报告",
-        icon: IconFileDescription,
-      },
-      {
-        href: "/system",
-        label: "V3.0 指标与口径",
-        description: "33 项三级指标释义、采数来源与一期统计边界",
-        icon: IconListDetails,
-      },
-    ],
+    key: "swg26",
+    label: "SWG26 工作组",
+    kind: "link",
+    href: "/swg26",
+    icon: IconUsersGroup,
+    drawerGroupTitle: "SWG26 工作组",
+    drawerLabel: "SWG26 工作组",
   },
 ];
 
 export const PLATFORM_ADMIN_DRAWER_ITEM: Omit<MobileDrawerItem, "current"> = {
   href: "/admin",
   label: "数据管理",
-  description: "数据导入、工程指标库与观测值核查",
   icon: IconSettings,
 };
 
@@ -251,19 +248,31 @@ function matchRoutePrefix(normalizedPath: string, prefix: string): boolean {
 }
 
 /**
- * 计算当前 URL 对应的顶栏高亮槽位（query 感知互斥）。
+ * 计算当前 URL 对应的顶栏高亮槽位（九槽互斥）。
  * `/search`、`/__design`、`/admin*` 及未匹配 404 返回 `null`。
  */
-export function resolveActiveNavKey(pathname: string, search = ""): TopNavKey | null {
+export function resolveActiveNavKey(pathname: string, _search = ""): TopNavKey | null {
   const normalized = normalizePath(pathname);
   if (normalized === "/") return "overview";
-  if (matchRoutePrefix(normalized, "/regulation/registrations")) {
-    return resolveRegistrationTab(search) === "guideline" ? "policy" : "registration";
+  if (
+    matchRoutePrefix(normalized, "/reports") ||
+    matchRoutePrefix(normalized, "/statistics") ||
+    matchRoutePrefix(normalized, "/system")
+  ) {
+    return "reports-stats";
   }
-  if (matchRoutePrefix(normalized, "/regulation/certificates")) {
+  if (
+    matchRoutePrefix(normalized, "/regulation/registrations") ||
+    matchRoutePrefix(normalized, "/regulation/certificates") ||
+    matchRoutePrefix(normalized, "/policies/guidelines")
+  ) {
     return "registration";
   }
-  if (matchRoutePrefix(normalized, "/products") || matchRoutePrefix(normalized, "/markets")) {
+  if (
+    matchRoutePrefix(normalized, "/products") ||
+    matchRoutePrefix(normalized, "/markets") ||
+    matchRoutePrefix(normalized, "/technologies")
+  ) {
     return "product";
   }
   if (matchRoutePrefix(normalized, "/enterprises") || matchRoutePrefix(normalized, "/institutions")) {
@@ -272,24 +281,24 @@ export function resolveActiveNavKey(pathname: string, search = ""): TopNavKey | 
   if (matchRoutePrefix(normalized, "/policies") || matchRoutePrefix(normalized, "/sources")) {
     return "policy";
   }
-  if (matchRoutePrefix(normalized, "/standards") || matchRoutePrefix(normalized, "/technologies")) {
-    return "ip-standard";
+  if (
+    matchRoutePrefix(normalized, "/papers") ||
+    matchRoutePrefix(normalized, "/patents") ||
+    matchRoutePrefix(normalized, "/standards")
+  ) {
+    return "ip";
   }
   if (matchRoutePrefix(normalized, "/trade")) {
     return "trade";
   }
-  if (
-    matchRoutePrefix(normalized, "/reports") ||
-    matchRoutePrefix(normalized, "/statistics") ||
-    matchRoutePrefix(normalized, "/system")
-  ) {
-    return "report-system";
+  if (matchRoutePrefix(normalized, "/swg26")) {
+    return "swg26";
   }
   return null;
 }
 
 /**
- * 判断单个目的地链接是否为当前页（精确区分注册准入与指导原则 query）。
+ * 判断单个目的地链接是否为当前页（精确区分注册与审批查询、注册审查指导原则及独立兼容路径）。
  */
 export function isNavDestinationCurrent(href: string, pathname: string, search = ""): boolean {
   if (href.startsWith("#")) return false;
@@ -299,12 +308,21 @@ export function isNavDestinationCurrent(href: string, pathname: string, search =
   const targetSearch = qIdx >= 0 ? href.slice(qIdx) : "";
 
   if (targetPath === "/regulation/registrations") {
-    if (!matchRoutePrefix(normalizedPath, "/regulation/registrations")) return false;
-    const activeTab = resolveRegistrationTab(search);
-    if (targetSearch) {
-      return activeTab === resolveRegistrationTab(targetSearch);
+    const isGuidelineTarget = Boolean(targetSearch) && resolveRegistrationTab(targetSearch) === "guideline";
+    if (isGuidelineTarget) {
+      if (matchRoutePrefix(normalizedPath, "/policies/guidelines")) return true;
+      return (
+        matchRoutePrefix(normalizedPath, "/regulation/registrations") &&
+        resolveRegistrationTab(search) === "guideline"
+      );
     }
-    return activeTab !== "guideline";
+    if (matchRoutePrefix(normalizedPath, "/regulation/certificates")) return true;
+    if (!matchRoutePrefix(normalizedPath, "/regulation/registrations")) return false;
+    return resolveRegistrationTab(search) !== "guideline";
+  }
+
+  if (targetPath === "/policies" && matchRoutePrefix(normalizedPath, "/policies/guidelines")) {
+    return false;
   }
 
   if (targetPath === "/") return normalizedPath === "/";
@@ -312,7 +330,7 @@ export function isNavDestinationCurrent(href: string, pathname: string, search =
 }
 
 /**
- * 构建 `<1024 px` 菜单抽屉分组（完整覆盖全部 14 公开路由 + 指导原则视图，并显式承接 `/statistics`、`/system` 与 `/admin`）。
+ * 构建 `<1024 px` 菜单抽屉分组（覆盖全部 9 个一级业务栏目与子项，底部保留「数据管理」）。
  */
 export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDrawerGroup[] {
   const groups: MobileDrawerGroup[] = TOP_NAV_SLOTS.map((slot) => {
@@ -324,7 +342,6 @@ export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDr
           {
             href: slot.href,
             label: slot.drawerLabel ?? slot.label,
-            description: slot.drawerDescription,
             icon: slot.icon,
             current: isNavDestinationCurrent(slot.href, pathname, search),
           },
@@ -338,7 +355,6 @@ export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDr
       items: slot.children.map((child) => ({
         href: child.href,
         label: child.label,
-        description: child.description,
         icon: child.icon,
         current: isNavDestinationCurrent(child.href, pathname, search),
       })),
@@ -347,7 +363,7 @@ export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDr
 
   groups.push({
     id: "platform-admin",
-    title: "平台入口",
+    title: "数据管理",
     items: [
       {
         ...PLATFORM_ADMIN_DRAWER_ITEM,
