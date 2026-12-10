@@ -781,6 +781,7 @@ describe("NavDisclosure（原生 WAI-ARIA Disclosure）", () => {
 
 describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () => {
   const renderAppShellHtml = (initialEntry: string) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createMemoryRouter(
       [
         {
@@ -797,7 +798,11 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       ],
       { initialEntries: [initialEntry] },
     );
-    return renderToStaticMarkup(<RouterProvider router={router} />);
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
   };
 
   it("AppShell 渲染两行紧凑九槽顶栏（仅第 2 行吸顶）、原生 Disclosure 主题菜单与 1200px 对齐 AppFooter（移除公开 /admin）", () => {
@@ -810,10 +815,13 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     const outsideHeader = homeHtml.replace(headerMatch![0], "");
     expect(outsideHeader).not.toMatch(/<nav\b[^>]*aria-label="主导航"/);
 
-    // 校验桌面两行紧凑页眉与仅第 2 行吸顶类，以及无 role="menu"
+    // 校验桌面两行紧凑页眉与仅第 2 行吸顶类，常驻单份搜索框，以及无 role="menu"
     expect(headerMatch![0]).toContain("lg:sticky lg:-top-12");
     expect(headerMatch![0]).toContain("min-w-0 flex-1 truncate title-nav text-brand-navy md:title-header");
     expect(headerMatch![0]).toContain('aria-label="打开全站导航菜单"');
+    expect(headerMatch![0]).toContain('role="search"');
+    expect(headerMatch![0]).toContain('placeholder="输入名称、主题或编号"');
+    expect((headerMatch![0].match(/role="search"/g) ?? []).length).toBe(1);
     expect(headerMatch![0]).not.toContain('role="menu"');
 
     // 校验 9 槽文案与唯一高亮
@@ -864,6 +872,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
 
   it("窄屏菜单抽屉直达全部 17 项公开入口与底部 /admin，标注 aria-current 并在关闭时焦点归还菜单按钮", async () => {
     const { doc, bodyEl, container } = installDomStub();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createMemoryRouter(
       [
         {
@@ -879,7 +888,11 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
 
     const root = createRoot(container as unknown as HTMLElement);
     await act(async () => {
-      root.render(<RouterProvider router={router} />);
+      root.render(
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
     });
 
     const menuBtn = container.findAll((n) => n.getAttribute("aria-label") === "打开全站导航菜单")[0]!;
@@ -917,6 +930,8 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect(menuBtn.getAttribute("aria-expanded")).toBe("false");
     expect(doc.activeElement).toBe(menuBtn);
 
+    await qc.cancelQueries();
+    qc.clear();
     await act(async () => {
       root.unmount();
     });
@@ -941,7 +956,11 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
 
     const root = createRoot(container as unknown as HTMLElement);
     await act(async () => {
-      root.render(<RouterProvider router={pubRouter} />);
+      root.render(
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={pubRouter} />
+        </QueryClientProvider>,
+      );
     });
 
     expect(doc.title).toBe("进出口贸易 · ITEI 医疗器械产业数据平台");

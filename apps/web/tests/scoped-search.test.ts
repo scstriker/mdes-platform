@@ -15,7 +15,7 @@ import {
 } from "../src/lib/search/search-index";
 
 describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引", () => {
-  it("前台默认进入 /search，parseScopeParam 与 paramToPublicScope 兼容历史 ?scope=markets -> products", () => {
+  it("前台默认进入 /search，parseScopeParam 与 paramToPublicScope 兼容历史 ?scope=markets/standards/statistics/reports/system/observations", () => {
     expect(resolveDefaultPublicScope("/")).toBe("/search");
     expect(resolveDefaultPublicScope("/search")).toBe("/search");
     expect(resolveDefaultPublicScope("/regulation/registrations")).toBe("/search");
@@ -23,32 +23,53 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(resolveDefaultPublicScope("/enterprises")).toBe("/search");
     expect(resolveDefaultPublicScope("/policies")).toBe("/search");
     expect(resolveDefaultPublicScope("/standards")).toBe("/search");
+    expect(resolveDefaultPublicScope("/papers")).toBe("/search");
+    expect(resolveDefaultPublicScope("/patents")).toBe("/search");
     expect(resolveDefaultPublicScope("/trade")).toBe("/search");
     expect(resolveDefaultPublicScope("/reports")).toBe("/search");
     expect(resolveDefaultPublicScope("/system")).toBe("/search");
+    expect(resolveDefaultPublicScope("/swg26")).toBe("/search");
 
+    expect(resolveDefaultPublicScope("/search", "reports-stats")).toBe("/reports");
     expect(resolveDefaultPublicScope("/search", "registrations")).toBe("/regulation/registrations");
     expect(resolveDefaultPublicScope("/search", "products")).toBe("/products");
     expect(resolveDefaultPublicScope("/search", "markets")).toBe("/products");
     expect(resolveDefaultPublicScope("/search", "policies")).toBe("/policies");
+    expect(resolveDefaultPublicScope("/search", "ip")).toBe("/standards");
     expect(resolveDefaultPublicScope("/search", "standards")).toBe("/standards");
     expect(resolveDefaultPublicScope("/search", "trade")).toBe("/trade");
+    expect(resolveDefaultPublicScope("/search", "swg26")).toBe("/swg26");
 
     expect(parseScopeParam("markets")).toBe("products");
     expect(parseScopeParam("/markets")).toBe("products");
     expect(parseScopeParam("registrations")).toBe("registrations");
     expect(parseScopeParam("policies")).toBe("policies");
-    expect(parseScopeParam("standards")).toBe("standards");
-    expect(parseScopeParam("observations")).toBe("observations");
+    expect(parseScopeParam("ip")).toBe("ip");
+    expect(parseScopeParam("standards")).toBe("ip");
+    expect(parseScopeParam("papers")).toBe("ip");
+    expect(parseScopeParam("patents")).toBe("ip");
+    expect(parseScopeParam("reports-stats")).toBe("reports-stats");
+    expect(parseScopeParam("statistics")).toBe("reports-stats");
+    expect(parseScopeParam("reports")).toBe("reports-stats");
+    expect(parseScopeParam("system")).toBe("reports-stats");
+    expect(parseScopeParam("swg26")).toBe("swg26");
+    // 公开搜索不再开放内部 observations 范围，兼容回落到 all
+    expect(parseScopeParam("observations")).toBe("all");
     expect(parseScopeParam("unknown")).toBe("all");
     expect(parseScopeParam(null)).toBe("all");
 
     expect(paramToPublicScope("markets")).toBe("/products");
     expect(paramToPublicScope("/markets")).toBe("/products");
     expect(paramToPublicScope("registrations")).toBe("/regulation/registrations");
+    expect(paramToPublicScope("ip")).toBe("/standards");
+    expect(paramToPublicScope("swg26")).toBe("/swg26");
     expect(scopeToParam("/regulation/registrations")).toBe("registrations");
     expect(scopeToParam("/policies")).toBe("policies");
-    expect(scopeToParam("/standards")).toBe("standards");
+    expect(scopeToParam("/standards")).toBe("ip");
+    expect(scopeToParam("/reports")).toBe("reports-stats");
+    expect(scopeToParam("/statistics")).toBe("reports-stats");
+    expect(scopeToParam("/system")).toBe("reports-stats");
+    expect(scopeToParam("/swg26")).toBe("swg26");
 
     expect(buildPublicSearchUrl({ q: "磁共振" })).toBe("/search?q=%E7%A3%81%E5%85%B1%E6%8C%AF");
     expect(buildPublicSearchUrl({ q: "磁共振", scope: "/regulation/registrations" })).toBe(
@@ -56,6 +77,9 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     );
     expect(buildPublicSearchUrl({ q: "磁共振", scope: "/products" })).toBe(
       "/search?q=%E7%A3%81%E5%85%B1%E6%8C%AF&scope=products",
+    );
+    expect(buildPublicSearchUrl({ q: "YY 9706", scope: "/standards" })).toBe(
+      "/search?q=YY+9706&scope=ip",
     );
 
     expect(resolveDefaultAdminScope("/admin")).toBe("/admin");
@@ -66,20 +90,22 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(resolveDefaultAdminScope("/admin/observations")).toBe("/admin/observations");
   });
 
-  it("PUBLIC_SCOPES 完整覆盖全站 + V3.0 六大一级指标域与三大横向产出", () => {
+  it("PUBLIC_SCOPES 完整覆盖全站 + 阶段 5 八大公开业务域，统一提示语为「输入名称、主题或编号」", () => {
     expect(PUBLIC_SCOPES.map((s) => s.scope)).toEqual([
       "/search",
+      "/reports",
       "/regulation/registrations",
       "/products",
       "/enterprises",
       "/policies",
       "/standards",
       "/trade",
+      "/swg26",
       "/statistics",
-      "/reports",
       "/system",
     ]);
     expect(PUBLIC_SCOPES[0]?.label).toBe("全站搜索");
+    expect(PUBLIC_SCOPES[0]?.placeholder).toBe("输入名称、主题或编号");
   });
 
   it("企业与机构范围同时覆盖上市/冠军企业与研发检验临床机构", () => {
@@ -159,7 +185,7 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(onBatchesSearchFile.scopedMatches[0]?.title).toContain("trd_sample_q3.csv");
   });
 
-  it("动态入库观测值可映射为全站搜索建议项", () => {
+  it("动态入库观测值映射指向后台观测值查询页面（仅后台使用，公开搜索不展示）", () => {
     const item = mapObservationHitToSuggestion(
       {
         id: "42",
@@ -180,26 +206,26 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(item.title).toContain("医疗装备进口金额");
     expect(item.title).toContain("广东");
     expect(item.badge).toContain("TRD-001");
-    expect(item.href).toContain("/search?");
+    expect(item.href).toContain("/admin/observations");
     expect(item.subpageHref).toBe("/system/38");
   });
 
-  it("V3.0 六域全映射：注册证归 /regulation/registrations、招采归 /products、指导原则与来源归 /policies、技术与标准归 /standards", () => {
+  it("阶段 5 八域全映射：注册证与指导原则归注册准入、型号与技术路线及招采归产品与采购、标准归知识产权、统计/报告/指标归报告与统计、SWG26 归工作组", () => {
     // 1. 产品型号 uMR Jupiter -> /products
     const modelRes = queryAllPublicGrouped("uMR Jupiter");
-    const prodItems = modelRes.groups.find((g) => g.scope === "/products")?.items ?? [];
+    const prodItems = modelRes.groups.find((g) => g.param === "products")?.items ?? [];
     expect(prodItems.some((i) => i.subpageHref === "/products/umr-jupiter")).toBe(true);
 
-    // 2. 公开招采 WXZB(2024)-016 -> /products（招采归产品域）
+    // 2. 公开招采 WXZB(2024)-016 -> /products（采购与型号同归产品与采购）
     const dealRes = queryAllPublicGrouped("WXZB(2024)-016");
-    const dealProdItems = dealRes.groups.find((g) => g.scope === "/products")?.items ?? [];
+    const dealProdItems = dealRes.groups.find((g) => g.param === "products")?.items ?? [];
     expect(dealProdItems.some((i) => i.id === "deal-xjefy-2024-016" && i.subpageHref?.startsWith("/markets?q="))).toBe(
       true,
     );
 
-    // 3. 注册证 国械注准20223061141 -> /regulation/registrations 且使用规范 tab=innovation&q=
+    // 3. 注册证 国械注准20223061141 -> registrations 且使用规范 tab=innovation&q=
     const certRes = queryAllPublicGrouped("国械注准20223061141");
-    const regItems = certRes.groups.find((g) => g.scope === "/regulation/registrations")?.items ?? [];
+    const regItems = certRes.groups.find((g) => g.param === "registrations")?.items ?? [];
     expect(
       regItems.some(
         (i) =>
@@ -210,7 +236,7 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
 
     // 3b. 常规注册证 国械注准20213060700 -> tab=cert&q=
     const regularCertRes = queryAllPublicGrouped("国械注准20213060700");
-    const regularRegItems = regularCertRes.groups.find((g) => g.scope === "/regulation/registrations")?.items ?? [];
+    const regularRegItems = regularCertRes.groups.find((g) => g.param === "registrations")?.items ?? [];
     expect(
       regularRegItems.some(
         (i) =>
@@ -221,58 +247,58 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
 
     // 3c. 优先审批 reg-priority-2024-01 -> tab=priority&q=
     const priorityCertRes = queryAllPublicGrouped("优先审批公示2024-09号");
-    const priorityRegItems = priorityCertRes.groups.find((g) => g.scope === "/regulation/registrations")?.items ?? [];
+    const priorityRegItems = priorityCertRes.groups.find((g) => g.param === "registrations")?.items ?? [];
     expect(
       priorityRegItems.some(
         (i) => i.id === "reg-priority-2024-01" && i.subpageHref?.startsWith("/regulation/registrations?tab=priority&q="),
       ),
     ).toBe(true);
 
-    // 4. 指导原则（本地 catalog subkind=guideline 与静态 GUIDELINE_ROWS）统一归 /policies，且链接为 tab=guideline
+    // 4. 指导原则统一归 registrations（与顶部「注册准入 → 注册审查指导原则」保持一致）
     const gdRes = queryAllPublicGrouped("注册审查指导原则");
-    const policyItems = gdRes.groups.find((g) => g.scope === "/policies")?.items ?? [];
+    const regGdItems = gdRes.groups.find((g) => g.param === "registrations")?.items ?? [];
     expect(
-      policyItems.some(
+      regGdItems.some(
         (i) => i.id === "reg-gd-mri-2024" && i.subpageHref?.startsWith("/regulation/registrations?tab=guideline&q="),
       ),
     ).toBe(true);
     expect(
-      policyItems.some(
+      regGdItems.some(
         (i) => i.id.startsWith("rep-gd-") && i.subpageHref?.startsWith("/regulation/registrations?tab=guideline&q="),
       ),
     ).toBe(true);
-    // 指导原则绝不再混入 /regulation/registrations 或 /reports
-    const regGdLeak = gdRes.groups.find((g) => g.scope === "/regulation/registrations")?.items ?? [];
-    expect(regGdLeak.some((i) => i.id === "reg-gd-mri-2024" || i.id.startsWith("rep-gd-"))).toBe(false);
-    const repGdLeak = gdRes.groups.find((g) => g.scope === "/reports")?.items ?? [];
-    expect(repGdLeak.some((i) => i.id.startsWith("rep-gd-"))).toBe(false);
+    const policyGdLeak = gdRes.groups.find((g) => g.param === "policies")?.items ?? [];
+    expect(policyGdLeak.some((i) => i.id === "reg-gd-mri-2024" || i.id.startsWith("rep-gd-"))).toBe(false);
 
-    // 5. 检验机构 -> /enterprises
+    // 5. 检验机构 -> enterprises
     const instRes = queryAllPublicGrouped("湖北省医疗器械质量监督检验研究院");
-    const instItems = instRes.groups.find((g) => g.scope === "/enterprises")?.items ?? [];
+    const instItems = instRes.groups.find((g) => g.param === "enterprises")?.items ?? [];
     expect(instItems.some((i) => i.subpageHref?.startsWith("/institutions?q="))).toBe(true);
 
-    // 6. 技术标准与核心技术路线统一归 /standards
+    // 6. 标准归 ip（知识产权），技术路线归 products 并直达具体型号档案技术路线区
     for (const stdQuery of ["YY 9706.233-2021", "磁共振 标准", "GB 9706.233-2020"]) {
       const stdRes = queryAllPublicGrouped(stdQuery);
-      const stdItems = stdRes.groups.find((g) => g.scope === "/standards")?.items ?? [];
+      const stdItems = stdRes.groups.find((g) => g.param === "ip")?.items ?? [];
       expect(stdItems.some((i) => i.subpageHref === "/standards?q=YY%209706.233-2021")).toBe(true);
     }
-    const techRes = queryAllPublicGrouped("TECH-IMG-MRI-5T");
-    const techStdItems = techRes.groups.find((g) => g.scope === "/standards")?.items ?? [];
-    expect(techStdItems.some((i) => i.id === "tech-5t-mri" && i.subpageHref === "/technologies/ultra-high-field-5t-mri")).toBe(
-      true,
-    );
+    const techRes = queryAllPublicGrouped("5 T 多源并行射频发射");
+    const techProdItems = techRes.groups.find((g) => g.param === "products")?.items ?? [];
+    expect(techProdItems.some((i) => i.subpageHref === "/products/umr-jupiter?section=technology")).toBe(true);
 
-    // 7. 官方来源 rep-ann-28 -> /policies，且直达 /sources?id=rep-ann-28
+    // 7. 官方来源 rep-ann-28 -> policies，且直达 /sources?id=rep-ann-28
     const srcRes = queryAllPublicGrouped("rep-ann-28");
-    const srcPolicyItems = srcRes.groups.find((g) => g.scope === "/policies")?.items ?? [];
+    const srcPolicyItems = srcRes.groups.find((g) => g.param === "policies")?.items ?? [];
     expect(srcPolicyItems.some((i) => i.id === "rep-ann-28" && i.subpageHref === "/sources?id=rep-ann-28")).toBe(true);
 
-    // 8. 统计成果 -> /statistics
+    // 8. 统计成果 -> reports-stats
     const statRes = queryAllPublicGrouped("联影医疗研发投入");
-    const statItems = statRes.groups.find((g) => g.scope === "/statistics")?.items ?? [];
+    const statItems = statRes.groups.find((g) => g.param === "reports-stats")?.items ?? [];
     expect(statItems.some((i) => i.subpageHref === "/statistics/STAT-ENT-UIH-RD-RATIO")).toBe(true);
+
+    // 9. SWG26 工作组 -> swg26 且搜 SWG26 时置顶首位
+    const swgRes = queryAllPublicGrouped("SWG26");
+    expect(swgRes.groups[0]?.param).toBe("swg26");
+    expect(swgRes.groups[0]?.items.some((i) => i.subpageHref === "/swg26")).toBe(true);
   });
 
   it("服务端已召回的 v2_hits（含旧标准别名与带 subkind=guideline）不被客户端 matchesQuery 误杀且按 id 去重", () => {
@@ -312,20 +338,18 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
 
     // 查询词「GB 9706.299-2019」不在服务端返回 title/code 中，不得被客户端 matchesQuery 误滤
     const res = queryAllPublicGrouped("GB 9706.299-2019", null, serverV2Hits);
-    const stdItems = res.groups.find((g) => g.scope === "/standards")?.items ?? [];
+    const stdItems = res.groups.find((g) => g.param === "ip")?.items ?? [];
     expect(stdItems.some((i) => i.id === "std-custom-alias-server")).toBe(true);
     expect(stdItems.filter((i) => i.id === "std-yy-9706-233-2021")).toHaveLength(1);
     expect(stdItems.find((i) => i.id === "std-yy-9706-233-2021")?.aliasNote).toBe("由服务端返回的旧别名纠偏提示");
 
-    // 服务端 registration(subkind="guideline") 正确归入 /policies 而非 /regulation/registrations
-    const policyItems = res.groups.find((g) => g.scope === "/policies")?.items ?? [];
-    expect(policyItems.some((i) => i.id === "reg-gd-server-only")).toBe(true);
-    const regItems = res.groups.find((g) => g.scope === "/regulation/registrations")?.items ?? [];
-    expect(regItems.some((i) => i.id === "reg-gd-server-only")).toBe(false);
+    // 服务端 registration(subkind="guideline") 归入 registrations（注册准入）
+    const regItems = res.groups.find((g) => g.param === "registrations")?.items ?? [];
+    expect(regItems.some((i) => i.id === "reg-gd-server-only")).toBe(true);
 
     // 与本地重复命中时同样不产生重复 id
     const dedupRes = queryAllPublicGrouped("GB 9706.233-2020", null, [serverV2Hits[2]!]);
-    const dedupStd = dedupRes.groups.find((g) => g.scope === "/standards")?.items ?? [];
+    const dedupStd = dedupRes.groups.find((g) => g.param === "ip")?.items ?? [];
     expect(dedupStd.filter((i) => i.id === "std-yy-9706-233-2021")).toHaveLength(1);
     expect(dedupStd.find((i) => i.id === "std-yy-9706-233-2021")?.aliasNote).toBe("由服务端返回的旧别名纠偏提示");
   });
@@ -414,17 +438,16 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
 
     const mriGrouped = queryAllPublicGrouped("磁共振", null, null, mriRegHits);
 
-    // 确定性组顺序：products -> registrations -> trade -> enterprises -> policies -> standards -> statistics -> reports -> system
+    // 确定性组顺序：products -> registrations -> reports-stats -> trade -> enterprises -> policies -> ip -> swg26
     expect(mriGrouped.allGroups.map((g) => g.param)).toEqual([
       "products",
       "registrations",
+      "reports-stats",
       "trade",
       "enterprises",
       "policies",
-      "standards",
-      "statistics",
-      "reports",
-      "system",
+      "ip",
+      "swg26",
     ]);
 
     // 全页扁平顺序：前 2 位必须是 mdl-umr-jupiter 与 mdl-umr-880

@@ -9,6 +9,7 @@ import {
   type RegSearchHit,
   type TradeOverviewResponse,
 } from "@mdes/shared";
+import { formatTradePeriodLabel } from "@/lib/trade-format";
 import { ENTERPRISE_POOL_ROWS } from "@/pages/enterprises/data";
 import { STANDARD_CATALOG_ROWS } from "@/pages/reports/data";
 import { HIGH_CONCENTRATION_HS } from "@/pages/trade/data";
@@ -20,6 +21,8 @@ export type IdentifierMatchKind =
   | "acceptance_no"
   | "reg_no"
   | "standard"
+  | "swg26"
+  | "tech_route"
   | "entity";
 
 export type IdentifierDirectMatch = {
@@ -45,6 +48,46 @@ const UDI_14_RE = /^\d{14}$/;
 const ACCEPTANCE_NO_RE = /^(?:[CJ][QS]Z|CQTS)\d{7}$/i;
 const STANDARD_CODE_RE = /^(GB(?:\/T)?|YY(?:\/T)?|ISO|IEC)\s*(\d+(?:\.\d+)*-\d{4})$/i;
 const EXCHANGE_SUFFIX_RE = /\.(?:SH|SZ|HK|BJ)$/i;
+
+const SWG26_EXACT_KEYS = new Set([
+  "swg26",
+  "sac/swg26",
+  "swg26工作组",
+  "swg26标委会",
+  "swg26标准化工作组",
+  "全国医疗装备产业与应用标准化工作组",
+  "医疗装备产业与应用标准化工作组",
+]);
+
+const MODEL_TECH_ROUTE_MATCHES: readonly {
+  patterns: readonly string[];
+  canonicalCode: string;
+  title: string;
+  subtitle: string;
+  href: string;
+}[] = [
+  {
+    patterns: [
+      "5t多源并行射频发射",
+      "5.0t多源并行射频发射",
+      "5t多源并行射频",
+      "多源并行射频发射",
+      "8通道并行射频发射",
+      "8通道全身体线圈多源并行发射",
+    ],
+    canonicalCode: "uMR Jupiter",
+    title: "磁共振成像系统 · uMR Jupiter（技术路线）",
+    subtitle: "5.0 T 超导磁体与 8 通道多源并行射频发射系统 · 器审报告第 4 页",
+    href: "/products/umr-jupiter?section=technology",
+  },
+  {
+    patterns: ["3t全数字光射频接收", "3.0t全数字光射频接收", "全数字光射频接收系统"],
+    canonicalCode: "uMR 880",
+    title: "磁共振成像系统 · uMR 880（技术路线）",
+    subtitle: "3.0 T 超导磁体、高功率梯度系统与全数字光射频接收系统",
+    href: "/products/umr-880?section=technology",
+  },
+];
 
 const HIGH_CONCENTRATION_HS_MAP = new Map(
   HIGH_CONCENTRATION_HS.map((h) => [h.hsCode.replace(/\./g, ""), h] as const),
@@ -77,7 +120,11 @@ function matchesRegHitAcceptance(hit: RegSearchHit, upperCode: string): boolean 
 
 function resolveEntityDirectHref(record: CatalogRecord): string {
   if (record.kind === "source") return `/sources?id=${encodeURIComponent(record.id)}`;
-  if (record.kind === "technology") return `/technologies/${encodeURIComponent(record.slug)}`;
+  if (record.kind === "technology") {
+    return record.slug === "ultra-high-field-5t-mri"
+      ? "/products/umr-jupiter?section=technology"
+      : `/products?q=${encodeURIComponent(record.title)}`;
+  }
   return buildCatalogRecordHref(record);
 }
 
@@ -88,39 +135,41 @@ function resolveEntityScope(record: CatalogRecord): {
 } {
   switch (record.kind) {
     case "model":
-      return { scope: "/products", scopeLabel: "产品与招采", badge: "产品型号直达" };
+      return { scope: "/products", scopeLabel: "产品与采购", badge: "型号档案" };
     case "market_deal":
-      return { scope: "/products", scopeLabel: "产品与招采", badge: "招采项目直达" };
+      return { scope: "/products", scopeLabel: "产品与采购", badge: "采购成交" };
     case "enterprise":
-      return { scope: "/enterprises", scopeLabel: "企业与机构", badge: "企业档案直达" };
+      return { scope: "/enterprises", scopeLabel: "企业与机构", badge: "企业档案" };
     case "institution":
-      return { scope: "/enterprises", scopeLabel: "企业与机构", badge: "机构档案直达" };
+      return { scope: "/enterprises", scopeLabel: "企业与机构", badge: "研发与服务机构" };
     case "policy":
-      return { scope: "/policies", scopeLabel: "政策与监管", badge: "产业政策直达" };
+      return { scope: "/policies", scopeLabel: "政策监管", badge: "产业政策" };
     case "source":
-      return { scope: "/policies", scopeLabel: "政策与监管", badge: "官方来源直达" };
+      return { scope: "/policies", scopeLabel: "政策监管", badge: "监管年报与官方文件" };
     case "standard":
-      return { scope: "/standards", scopeLabel: "知产与标准", badge: "技术标准直达" };
+      return { scope: "/standards", scopeLabel: "知识产权", badge: "标准" };
     case "technology":
-      return { scope: "/standards", scopeLabel: "知产与标准", badge: "技术路线直达" };
+      return { scope: "/products", scopeLabel: "产品与采购", badge: "型号技术路线" };
     case "report":
-      return { scope: "/reports", scopeLabel: "研究报告", badge: "研究报告直达" };
+      return { scope: "/reports", scopeLabel: "报告与统计", badge: "研究报告" };
     case "registration":
       if (record.subkind === "guideline") {
-        return { scope: "/policies", scopeLabel: "政策与监管", badge: "指导原则直达" };
+        return { scope: "/regulation/registrations", scopeLabel: "注册准入", badge: "注册审查指导原则" };
       }
-      return { scope: "/regulation/registrations", scopeLabel: "注册准入", badge: "注册记录直达" };
+      return { scope: "/regulation/registrations", scopeLabel: "注册准入", badge: "注册与审批" };
   }
 }
 
 /**
  * 严格标识符与精确实体识别纯函数：
- * 1. 8 位海关税号（必须命中 164 码医疗器械白名单或实时快照，严格拒绝 20261202 / 2026.12.02 / 12345678）；
- * 2. 14 位 UDI-DI（全程字符串保留前导零，优先使用 regHits 真实 href）；
- * 3. 器审受理号（覆盖 CQZ / CSZ / JSZ / JQZ / CQTS，大小写无关）；
- * 4. 医疗器械注册证号（复用 @mdes/shared 的 normalizeRegNo）；
- * 5. 标准编号与废止别名（复用 detectCatalogAliasCorrection）；
- * 6. 精确实体直达（仅当归一化输入精确等于权威实体 title / slug / code / 上市简称，严格拒绝宽泛词）。
+ * 1. SWG26 工作组全称与简称；
+ * 2. 8 位海关税号（必须命中 164 码医疗器械白名单或实时快照，严格拒绝 20261202 / 2026.12.02 / 12345678）；
+ * 3. 14 位 UDI-DI（全程字符串保留前导零，优先使用 regHits 真实 href）；
+ * 4. 器审受理号（覆盖 CQZ / CSZ / JSZ / JQZ / CQTS，大小写无关）；
+ * 5. 医疗器械注册证号（复用 @mdes/shared 的 normalizeRegNo）；
+ * 6. 标准编号及废止别名纠偏；
+ * 7. 有明确资料支撑的型号技术路线精准匹配；
+ * 8. 精确实体直达（仅当归一化输入精确等于权威实体的 title / slug / code / 上市简称，严格拒绝宽泛词）。
  */
 export function matchStrictIdentifier(
   rawQuery: string,
@@ -132,6 +181,21 @@ export function matchStrictIdentifier(
   const catalogRecords = opts?.catalogRecords ?? V2_SEED_CATALOG_RECORDS;
   const regHits = opts?.regHits ?? [];
   const liveTrade = opts?.liveTrade ?? null;
+  const normQ = normalizeAliasKey(trimmed);
+
+  // 0. SWG26 标准化工作组全称与常用简称
+  if (SWG26_EXACT_KEYS.has(normQ)) {
+    return {
+      kind: "swg26",
+      canonicalCode: "SWG26",
+      badge: "工作组首页",
+      title: "全国医疗装备产业与应用标准化工作组",
+      subtitle: "SAC/SWG26 · 秘书处承担单位：机械工业仪器仪表综合技术经济研究所",
+      scope: "/swg26",
+      scopeLabel: "SWG26 工作组",
+      href: "/swg26",
+    };
+  }
 
   // 1. 8 位医疗器械海关税号（含 9022.3000 四位加点形式）
   if (HS8_RAW_RE.test(trimmed)) {
@@ -153,7 +217,7 @@ export function matchStrictIdentifier(
         ? `${hs8} ${staticHs.itemName}`
         : `${hs8} 医疗器械海关税号`;
     const subtitle = liveHsItem
-      ? `${liveHsItem.category} · ${livePublished!.period} 海关实采税号明细`
+      ? `${liveHsItem.category} · ${formatTradePeriodLabel(livePublished!.period)} 中国海关税号明细`
       : staticHs
         ? `${staticHs.category} · 直达进出口贸易税号明细`
         : "8 位医疗器械海关税号 · 直达进出口贸易查询";
@@ -179,11 +243,11 @@ export function matchStrictIdentifier(
       return {
         kind: "udi",
         canonicalCode: trimmed,
-        badge: "磁共振 UDI-DI",
+        badge: "唯一标识 UDI-DI",
         title: udiHit.title,
         subtitle: udiHit.subtitle,
         scope: "/products",
-        scopeLabel: "产品与招采",
+        scopeLabel: "产品与采购",
         href: udiHit.href,
       };
     }
@@ -193,11 +257,11 @@ export function matchStrictIdentifier(
       return {
         kind: "udi",
         canonicalCode: trimmed,
-        badge: "UDI-DI 型号直达",
+        badge: "唯一标识直达",
         title: modelRecord.title,
         subtitle: `UDI-DI ${trimmed} · ${modelRecord.subtitle}`,
         scope: "/products",
-        scopeLabel: "产品与招采",
+        scopeLabel: "产品与采购",
         href: buildCatalogRecordHref(modelRecord),
       };
     }
@@ -207,9 +271,9 @@ export function matchStrictIdentifier(
       canonicalCode: trimmed,
       badge: "UDI-DI",
       title: `UDI-DI ${trimmed}`,
-      subtitle: "国家药监局医疗器械唯一标识 · 前往产品与 UDI 查询",
+      subtitle: "国家药监局医疗器械唯一标识 · 前往产品型号与唯一标识查询",
       scope: "/products",
-      scopeLabel: "产品与招采",
+      scopeLabel: "产品与采购",
       href: `/products?channel=udi&q=${encodeURIComponent(trimmed)}`,
     };
   }
@@ -224,10 +288,10 @@ export function matchStrictIdentifier(
         canonicalCode: upper,
         badge:
           reviewHit.kind === "priority"
-            ? "优先审批直达"
+            ? "优先审批"
             : reviewHit.kind === "regular"
-              ? "常规注册直达"
-              : "创新审批直达",
+              ? "常规注册"
+              : "创新审批",
         title: reviewHit.title,
         subtitle: `${upper} · ${reviewHit.subtitle}`,
         scope: "/regulation/registrations",
@@ -241,7 +305,7 @@ export function matchStrictIdentifier(
       canonicalCode: upper,
       badge: "器审受理号",
       title: `受理号 ${upper}`,
-      subtitle: "国家药监局器审中心（CMDE）审评记录查询",
+      subtitle: "国家药监局器审中心审评记录查询",
       scope: "/regulation/registrations",
       scopeLabel: "注册准入",
       href: `/regulation/registrations?q=${encodeURIComponent(upper)}`,
@@ -301,14 +365,12 @@ export function matchStrictIdentifier(
       canonicalCode: canonical,
       badge: "医疗器械注册证",
       title: canonical,
-      subtitle: "直达注册与准入证书查询",
+      subtitle: "直达注册与审批查询",
       scope: "/regulation/registrations",
       scopeLabel: "注册准入",
       href: `/regulation/registrations?tab=cert&q=${encodeURIComponent(canonical)}`,
     };
   }
-
-  const normQ = normalizeAliasKey(trimmed);
 
   // 5. 标准编号及废止别名纠偏
   const aliasCorrection = detectCatalogAliasCorrection(trimmed, catalogRecords);
@@ -320,11 +382,11 @@ export function matchStrictIdentifier(
     return {
       kind: "standard",
       canonicalCode,
-      badge: "标准编号纠偏",
+      badge: "标准",
       title,
-      subtitle: `已自动将「${aliasCorrection.queried}」纠偏为现行标准 ${canonicalCode}`,
+      subtitle: `现行标准为 ${canonicalCode}（已自动对应「${aliasCorrection.queried}」）`,
       scope: "/standards",
-      scopeLabel: "知产与标准",
+      scopeLabel: "知识产权",
       href: `/standards?q=${encodeURIComponent(canonicalCode)}`,
       aliasNote: aliasCorrection.explanation,
     };
@@ -341,11 +403,11 @@ export function matchStrictIdentifier(
     return {
       kind: "standard",
       canonicalCode,
-      badge: exactStdCatalog.subkind ?? "技术标准",
+      badge: "标准",
       title: exactStdCatalog.title,
       subtitle: exactStdCatalog.subtitle,
       scope: "/standards",
-      scopeLabel: "知产与标准",
+      scopeLabel: "知识产权",
       href: `/standards?q=${encodeURIComponent(canonicalCode)}`,
     };
   }
@@ -357,11 +419,11 @@ export function matchStrictIdentifier(
     return {
       kind: "standard",
       canonicalCode: exactStaticStd.stdNo,
-      badge: exactStaticStd.nature,
+      badge: "标准",
       title: `${exactStaticStd.stdNo} ${exactStaticStd.stdName}`,
       subtitle: `${exactStaticStd.scope} · ${exactStaticStd.status}`,
       scope: "/standards",
-      scopeLabel: "知产与标准",
+      scopeLabel: "知识产权",
       href: `/standards?q=${encodeURIComponent(exactStaticStd.stdNo)}`,
     };
   }
@@ -372,16 +434,33 @@ export function matchStrictIdentifier(
     return {
       kind: "standard",
       canonicalCode,
-      badge: "技术标准",
+      badge: "标准",
       title: canonicalCode,
-      subtitle: "前往国家与行业标准查询",
+      subtitle: "前往标准目录查询",
       scope: "/standards",
-      scopeLabel: "知产与标准",
+      scopeLabel: "知识产权",
       href: `/standards?q=${encodeURIComponent(canonicalCode)}`,
     };
   }
 
-  // 6. 精确实体直达：仅当归一化输入精确等于权威实体的 title / slug / code（含上市证券简称与 6 位代码）
+  // 6. 有明确核验资料支撑的产品型号技术路线精准匹配
+  const techRouteMatch = MODEL_TECH_ROUTE_MATCHES.find((entry) =>
+    entry.patterns.some((p) => normQ === p || normQ.includes(p)),
+  );
+  if (techRouteMatch) {
+    return {
+      kind: "tech_route",
+      canonicalCode: techRouteMatch.canonicalCode,
+      badge: "型号技术路线",
+      title: techRouteMatch.title,
+      subtitle: techRouteMatch.subtitle,
+      scope: "/products",
+      scopeLabel: "产品与采购",
+      href: techRouteMatch.href,
+    };
+  }
+
+  // 7. 精确实体直达：仅当归一化输入精确等于权威实体的 title / slug / code（含上市证券简称与 6 位代码）
   const exactCatalogEntity = catalogRecords.find((rec) => {
     if (normalizeAliasKey(rec.title) === normQ) return true;
     if (normalizeAliasKey(rec.slug) === normQ) return true;
@@ -429,7 +508,7 @@ export function matchStrictIdentifier(
       return {
         kind: "entity",
         canonicalCode: linkedCatalog.code ?? exactEnterprisePool.entityCode,
-        badge: "企业档案直达",
+        badge: "企业档案",
         title: linkedCatalog.title,
         subtitle: linkedCatalog.subtitle,
         scope: "/enterprises",

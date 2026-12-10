@@ -135,13 +135,28 @@ describe("G4 / AC-016：门户单位换算与同版快照检索索引", () => {
     expect(formatBalanceYi(69_348_020, 4)).toBe("+0.6935");
   });
 
-  it("传入已发布快照时，全站搜索与本栏建议切换至同 releaseId 的真实税号、品类与伙伴", () => {
+  it("传入已发布快照时，全站搜索与本栏建议切换至真实税号、品类与伙伴，且使用规范两位小数与政务中文表达（零 UUID/字典黑话/死链）", () => {
     const grouped = queryAllPublicGrouped("90181100 心电图记录仪", SAMPLE_PUBLISHED);
     const tradeGroup = grouped.groups.find((g) => g.scope === "/trade");
     expect(tradeGroup?.items).toHaveLength(1);
-    expect(tradeGroup?.items[0]?.title).toContain("90181100");
-    expect(tradeGroup?.items[0]?.subpageHref).toBe("/trade?period=2024&tab=hs&q=90181100#trade-query");
-    expect(JSON.stringify(tradeGroup?.items[0]?.fields)).toContain("11111111-2222-3333-4444-555555555555");
+    const hit = tradeGroup?.items[0]!;
+    expect(hit.title).toContain("90181100");
+    expect(hit.subpageHref).toBe("/trade?period=2024&tab=hs&q=90181100#trade-query");
+    const serialized = JSON.stringify(hit);
+    expect(serialized).toContain("2024年全年");
+    expect(serialized).toContain("0.20 亿美元");
+    expect(serialized).toContain("0.90 亿美元");
+    // 禁止泄露内部 releaseId UUID、字典版本号与 4 位小数
+    expect(serialized).not.toContain("11111111-2222-3333-4444-555555555555");
+    expect(serialized).not.toContain("字典 202601");
+    expect(serialized).not.toContain("0.2038");
+
+    // 品类检索跳转指向真实有效 tab=hs（移除已失效的 tab=categories 死链）
+    const catGrouped = queryAllPublicGrouped("医用诊断装备", SAMPLE_PUBLISHED);
+    const catHit = catGrouped.groups.find((g) => g.scope === "/trade")?.items.find((i) => i.badge.startsWith("海关大类"));
+    expect(catHit).toBeDefined();
+    expect(catHit?.subpageHref).toContain("tab=hs");
+    expect(catHit?.subpageHref).not.toContain("tab=categories");
 
     // 静态旧基准中的虚构税号在正式快照生效后不再混入贸易搜索结果
     const staleCheck = queryPublicSuggestions("9018.4910", "/trade", SAMPLE_PUBLISHED);

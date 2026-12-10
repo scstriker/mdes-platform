@@ -426,6 +426,23 @@ describe("matchStrictIdentifier 严格标识符与精确实体直达", () => {
       href: "/enterprises/united-imaging",
     });
 
+    // 精确实体直达：SWG26 工作组与 5T 多源并行射频技术路线
+    expect(matchStrictIdentifier("SWG26")).toMatchObject({
+      kind: "swg26",
+      scope: "/swg26",
+      href: "/swg26",
+    });
+    expect(matchStrictIdentifier("全国医疗装备产业与应用标准化工作组")).toMatchObject({
+      kind: "swg26",
+      scope: "/swg26",
+      href: "/swg26",
+    });
+    expect(matchStrictIdentifier("5 T 多源并行射频发射")).toMatchObject({
+      kind: "tech_route",
+      scope: "/products",
+      href: "/products/umr-jupiter?section=technology",
+    });
+
     // 严格拒绝宽泛关键词，绝不伪造精确实体直达
     for (const broad of ["联影", "联影 2025 年报", "磁共振", "手术机器人", "迈瑞"]) {
       expect(matchStrictIdentifier(broad), broad).toBeNull();
@@ -566,7 +583,9 @@ describe("usePublicSearch 150 ms 防抖与 keepPreviousData 防串数门禁", ()
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(latest!.liveObsTotal).toBe(4);
+    // 公开搜索隐藏内部实时观测记录（liveObsTotal 恒为 0），同时保留 v2Capped / regCapped 与 reg_hits
+    expect(latest!.liveObsTotal).toBe(0);
+    expect(latest!.suggestions.liveMatches).toHaveLength(0);
     expect(latest!.v2Capped).toBe(true);
     expect(latest!.regCapped).toBe(true);
     expect(latest!.suggestions.scopedMatches.some((i) => i.id === "reg-hit-innov:2022-CQZ2200057")).toBe(true);

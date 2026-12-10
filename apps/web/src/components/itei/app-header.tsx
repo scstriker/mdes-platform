@@ -135,22 +135,26 @@ export function AppHeader({
         className,
       )}
     >
-      {/* 第 1 行：标志 + 平台名 +（桌面）常驻搜索框 + 主题设置与窄屏菜单按钮 */}
+      {/* 第 1 行：标志 + 平台名 + 常驻搜索框（宽屏同行、窄屏自动折行常驻）+ 主题设置与窄屏菜单按钮 */}
       <div
         onFocus={hasSlots ? handleBrandBarFocus : undefined}
         onBlur={hasSlots ? handleBrandBarBlur : undefined}
         className={cn(
-          "mx-auto flex w-full max-w-content items-center gap-2 px-3 md:px-4 xl:gap-4 xl:px-8",
-          hasSlots ? "h-12" : "h-14",
+          "mx-auto flex w-full max-w-content items-center gap-x-2 px-3 md:px-4 xl:gap-x-4 xl:px-8",
+          hasSlots
+            ? searchSlot
+              ? "flex-wrap gap-y-2 py-2 lg:h-12 lg:flex-nowrap lg:py-0"
+              : "h-12"
+            : "h-14",
         )}
       >
-        <Link to="/" className="flex shrink-0 items-center focus-ring" aria-label="ITEI，返回首页">
+        <Link to="/" className="order-1 flex shrink-0 items-center focus-ring" aria-label="ITEI，返回首页">
           <IteiLogo />
         </Link>
-        <div className="min-w-0 flex-1 truncate title-nav text-brand-navy md:title-header">{title}</div>
+        <div className="order-2 min-w-0 flex-1 truncate title-nav text-brand-navy md:title-header">{title}</div>
 
         {hasFlatNav && (
-          <nav aria-label="主导航" className="hidden h-full shrink-0 items-center lg:flex lg:gap-4">
+          <nav aria-label="主导航" className="order-3 hidden h-full shrink-0 items-center lg:flex lg:gap-4">
             {nav.map((item) => (
               <Link
                 key={item.href}
@@ -169,11 +173,13 @@ export function AppHeader({
         )}
 
         {hasSlots && searchSlot && (
-          <div className="hidden w-80 shrink-0 lg:block xl:w-96">{searchSlot}</div>
+          <div className="order-4 basis-full lg:order-3 lg:w-80 lg:shrink-0 lg:basis-auto xl:w-96">
+            {searchSlot}
+          </div>
         )}
 
         {hasRightControls && (
-          <div className="flex shrink-0 items-center gap-0 md:gap-1">
+          <div className="order-3 flex shrink-0 items-center gap-0 md:gap-1 lg:order-4">
             {showSearchButton && (
               <Button
                 ref={searchTriggerRef}
@@ -278,13 +284,6 @@ export function AppHeader({
           </div>
         )}
       </div>
-
-      {/* 窄屏第 2 行：常驻全站搜索框（<1024px 收起业务导航、保留搜索框） */}
-      {hasSlots && searchSlot && (
-        <div className="border-t border-border bg-surface-sunken px-3 py-2 md:px-4 lg:hidden">
-          {searchSlot}
-        </div>
-      )}
 
       {/* 桌面第 2 行：九槽主导航（滚动时吸顶） */}
       {hasSlots && (

@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Suspense, useCallback, useMemo, type MouseEvent } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from "react-router";
 import { AppFooter, AppHeader, type AppHeaderSlot } from "@/components/itei";
+import { HeaderSearchBar } from "@/components/layout/header-search-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentTitle } from "@/lib/theme";
 import {
@@ -12,14 +13,13 @@ import {
 } from "./nav";
 import { ThemeMenu } from "./theme-menu";
 
-const HeaderSearchDialog = lazy(() => import("@/components/layout/header-search-dialog"));
-
 export type RouteHandle = { title?: string };
 
 /**
- * 前台公共外框（ADR-008）：
- * - 白底双线页眉（V3.0 八槽单行顶栏 + 原生 Disclosure + 右侧搜索/主题/<1024px 菜单抽屉）+ 内容区 + 单行细页脚 AppFooter（lg 及以上显示）。
- * - 公开门户不再渲染底部 TabBar；跳至主内容链接采用 preventDefault + focus/scrollIntoView 以兼容 HashRouter。
+ * 前台公共外框（阶段 5 统一修订版）：
+ * - 白底双线两行紧凑页眉：第 1 行品牌 + 常驻全站搜索框 + 原生主题菜单；第 2 行九槽主导航（仅此行吸顶）；
+ * - 窄屏（<1024px）收起业务导航进右侧抽屉（底部保留「数据管理」），保留常驻搜索框；
+ * - 底部 1200px 对齐深蓝页脚 AppFooter（仅桌面显示，公开页脚不含 /admin）。
  */
 export function AppShell() {
   const { pathname, search } = useLocation();
@@ -29,59 +29,12 @@ export function AppShell() {
     | undefined;
   useDocumentTitle(title?.title);
 
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchLoaded, setSearchLoaded] = useState(false);
-  const searchOpenRef = useRef(false);
-  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-
-  const openSearch = useCallback((preferredTrigger?: HTMLElement | null) => {
-    if (searchOpenRef.current) return;
-    if (typeof document !== "undefined") {
-      const active = document.activeElement;
-      const activeEl =
-        active instanceof HTMLElement && active !== document.body && active !== document.documentElement
-          ? active
-          : null;
-      returnFocusRef.current = preferredTrigger ?? activeEl ?? searchTriggerRef.current;
-    }
-    searchOpenRef.current = true;
-    setSearchLoaded(true);
-    setSearchOpen(true);
-  }, []);
-
-  const handleSearchOpenChange = useCallback((nextOpen: boolean) => {
-    searchOpenRef.current = nextOpen;
-    setSearchOpen(nextOpen);
-  }, []);
-
-  const handleHeaderSearchClick = useCallback(() => {
-    openSearch(searchTriggerRef.current);
-  }, [openSearch]);
-
   const handleSkipToMain = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     const el = document.getElementById("main");
     el?.focus();
     el?.scrollIntoView?.();
   }, []);
-
-  // 全局 "/" 快捷键打开按需搜索弹层（/search 页由页顶常驻搜索栏自行接管）
-  useEffect(() => {
-    function onGlobalKeyDown(e: KeyboardEvent) {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (pathname === "/search" || searchOpenRef.current) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
-        return;
-      }
-      e.preventDefault();
-      openSearch();
-    }
-    window.addEventListener("keydown", onGlobalKeyDown);
-    return () => window.removeEventListener("keydown", onGlobalKeyDown);
-  }, [pathname, openSearch]);
 
   const activeNavKey = resolveActiveNavKey(pathname, search);
 
@@ -127,9 +80,8 @@ export function AppShell() {
       <AppHeader
         title={PRODUCT_NAME}
         slots={headerSlots}
+        searchSlot={<HeaderSearchBar />}
         drawerGroups={drawerGroups}
-        onSearchOpen={handleHeaderSearchClick}
-        searchTriggerRef={searchTriggerRef}
         actions={<ThemeMenu />}
       />
       {import.meta.env.MODE === "demo" && (
@@ -161,16 +113,6 @@ export function AppShell() {
           </>
         }
       />
-      {searchLoaded && (
-        <Suspense fallback={null}>
-          <HeaderSearchDialog
-            open={searchOpen}
-            onOpenChange={handleSearchOpenChange}
-            returnFocusRef={returnFocusRef}
-            fallbackFocusRef={searchTriggerRef}
-          />
-        </Suspense>
-      )}
       <ScrollRestoration />
     </div>
   );
