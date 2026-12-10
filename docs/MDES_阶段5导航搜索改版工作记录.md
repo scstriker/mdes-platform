@@ -94,3 +94,35 @@
 4. **本地隔离库（`state-v3-local`）实机多视口目视抽检（10 组截图）**：
    - 覆盖 1440 / 1280 / 1024 / 390 px 视口及 `/`、`知识产权` 下拉、`/search?q=磁共振`、`/swg26`、`/products/umr-880?section=technology`、`/papers`、`/patents` 与底部页脚；
    - 全 10 组实测 `scrollWidth === innerWidth`（0 px 横向溢出）、桌面页眉实高 `95 px`、移动端 390 px 页眉实高 `102 px`、全页恒为 `1` 个 `form[role="search"]`，滚动吸顶与目视微瑕均已验证清零。
+
+---
+
+## 六、一期 MVP 引导视觉分层、在建门控与两篇旗舰报告重写（2026-12-10 补充批次）
+
+### 6.1 顶栏主次视觉分层与首页「一期已开放」直达引导
+- **九槽顺序不改、主次清晰区分**（`apps/web/src/app/nav.ts`、`components/itei/app-header.tsx`、`nav-disclosure.tsx`）：
+  - 4 个一期已开放槽（`总览`、`报告与统计`、`注册准入`、`进出口贸易`）以深蓝粗体与细微天蓝指示点突出；
+  - 5 个在建槽（`产品与采购`、`企业与机构`、`政策监管`、`知识产权`、`SWG26 工作组`）统一降为 `text-ink-muted` 柔灰，并在 `>=1280px` 按钮/链接内部一体展示 `在建` 弱提示（点击/悬停/焦点环一体，且不设冲突 `aria-label`，通过 WCAG 2.1 SC 2.5.3 `label-content-name-mismatch` 与对比度 AA 校验）；移动端右侧抽屉同步区分 `已开放` / `正在建设`。
+  - 「报告与统计」下拉直接露出 6 项高频入口：`产业链专题报告`、`大规模设备更新报告`、`研究报告目录`、`统计成果库`、`企业名录（275 家）`、`指标与统计口径`。
+- **首页「一期已开放」横向导览条**（`apps/web/src/components/layout/mvp-quick-strip.tsx`、`pages/overview/index.tsx`）：紧贴页眉下方一键直达全部 6 项核心已完成内容；公共页脚右栏同步收口为 `统计成果库 · 研究报告 · 指标与统计口径`。
+
+### 6.2 五大在建板块统一「正在建设」遮罩（保留 100% 底层代码与数据）
+- **无删改门控架构**（`apps/web/src/components/layout/under-construction-gate.tsx`、`app/router.tsx`）：
+  - 针对 `产品与采购`（`/products*`、`/markets*`）、`企业与机构`（`/enterprises*`、`/institutions`）、`政策监管`（`/policies`、`/sources`）、`知识产权`（`/papers`、`/patents`、`/standards`）与 `SWG26 工作组`（`/swg26`）共计 13 条路由统一包裹 `UnderConstructionGate`，按需延迟加载底层页面 chunk；`/system` 与 `/policies/guidelines` 保持开放。
+  - 配图采用 Imagen 生成的极简轴测（Isometric）矢量示意图（`apps/web/src/assets/visuals/under-construction.jpg`，无内置文字，与 ITEI 蓝白色板一致），页面下方提供 6 项一期已开放内容快捷入口。
+  - 所有既有页面组件、API 与种子数据 100% 完整保留，URL 附加 `?preview=1` 可随时直通查看底层完整页面。
+
+### 6.3 两篇旗舰研究报告重写与智库双栏去 AI Slop 阅读版式
+- **最新真实数据与官方政策核验**（`packages/shared/src/statistics.ts`、`packages/shared/src/v2-seed.ts`、`apps/api/src/v2-store.ts`、`apps/web/src/demo/demo-api.ts`）：
+  - 重写《中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）》（`mdes-2026q3-high-end-imaging-report`，4 章 6 嵌图：2022–2026.10 海关进出口总览、磁共振整机 vs 零件反转至 75.88%、11 大品类进口 CR3、联影 2021–2025 研发占比、275 家企业名录、5.0T uMR Jupiter vs 3.0T uMR 880 规格对照）。
+  - 重写《医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）》（`mdes-topic-equipment-renewal-policy`，4 章 4 嵌图：贯通 2024–2026 六份核验官方文号——国发〔2024〕7 号、发改社会〔2024〕737 号〔2024 年 5 月〕、发改环资〔2024〕1104 号、发改环资〔2025〕13 号、发改环资〔2025〕1745 号〔2025 年底〕及国卫财务函〔2026〕131 号，配套工信厅联科函〔2023〕218 号、41 项三通道注册实采、32 款官方实拍图鉴、2022–2025 出口增速与 2026 年 10 月最新月报）。
+  - 两篇报告内部引文仅指向已开放页面与核验官方 URL，零链入在建页；其余 2 篇旧报告保留底层兼容路由并从 `/reports` 主目录与首页精选隐藏；升级 `ensureV2SeededOnce` 在既有 D1 上幂等刷新更新后的 `catalog_record`，绝不改动 `statistic_version` 历史哈希。
+- **去 AI Slop 阅读版式与多形态内嵌渲染**（`apps/web/src/pages/reports/index.tsx`、`pages/report-detail/index.tsx`、`content/issue.ts`）：
+  - `/reports` 去除假封面缩略图与冗余下拉筛选，聚焦双旗舰刊物目录。
+  - `/reports/:slug` 升级为智库年报双栏版式（左 3 列吸顶目录与出版溯源说明 + 右 9 列舒适行宽多段正文、HashRouter 安全的 `[N]` 角标按钮与文末 `#report-references` 编号溯源表）；图卡按 `output_form` 智能分派 `SpecificationRenderer`、`MatrixTableRenderer`、`BriefingRenderer` 与交互式 `StatisticFigure`，消除双横线与原始哈希噪音。
+
+### 6.4 验证门禁汇总
+- **全工作区 TDD 单测**：`npm test` 全绿（`@mdes/shared` 86/86 含 `copy-cleanliness.test.ts` 8/8；`@mdes/api` 全绿含 D1 刷新回归；`@mdes/web` 191/191 含新增 `mvp-banner-and-construction-gate.test.tsx` 6/6、`flagship-reports-editorial.test.tsx` 4/4 与 `style-rules.test.ts` 13/13）。
+- **生产与离线演示构建**：`npm run build` 与 `npm run build:demo -w @mdes/web`（`dist-demo/mdes-demo.html`, 26.28 MB）全绿。
+- **Playwright E2E + axe WCAG 2.1 AA**：`01-readme-acceptance.spec.ts`、`02-shell.spec.ts` 全绿；`04-a11y.spec.ts` 覆盖桌面/手机 × 浅色/深色核心路由 **36/36 通过、0 axe 违规**。
+- **实机多视口目视审验**：针对本地 `http://127.0.0.1:5174/`（后端 `http://127.0.0.1:8787/`）完成 15 组实机截屏（1440 / 1280 / 1024 / 390 px），全部 `0 px` 溢出、零控制台报错、零坏图。

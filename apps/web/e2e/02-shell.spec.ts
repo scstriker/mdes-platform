@@ -1,16 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { useTheme } from "./support";
 
-const EXPECTED_TOP_NAV_LABELS = [
-  "总览",
-  "报告与统计",
-  "注册准入",
-  "产品与采购",
-  "企业与机构",
-  "政策监管",
-  "知识产权",
-  "进出口贸易",
-  "SWG26 工作组",
+const EXPECTED_TOP_NAV_LABELS: (string | RegExp)[] = [
+  /^总览$/,
+  /^报告与统计$/,
+  /^注册准入$/,
+  /^产品与采购/,
+  /^企业与机构/,
+  /^政策监管/,
+  /^知识产权/,
+  /^进出口贸易$/,
+  /^SWG26 工作组/,
 ];
 
 /** 阶段 5 九槽两行顶栏、原生 Disclosure、6 视口容量、常驻搜索、窄屏抽屉、路由高亮与主题 */
@@ -60,6 +60,26 @@ test.describe("外框 · 桌面", () => {
     await expect(regTrigger).toHaveAttribute("aria-expanded", "false");
     await expect(headerNavCurrent).toHaveText("注册准入");
 
+    // 报告与统计下拉展示 6 项一期直达入口
+    const reportsStatsTrigger = headerNav.getByRole("button", { name: "报告与统计" });
+    await reportsStatsTrigger.click();
+    await expect(headerNav.getByRole("link", { name: "产业链专题报告" })).toHaveAttribute(
+      "href",
+      "/reports/mdes-2026q3-high-end-imaging-report",
+    );
+    await expect(headerNav.getByRole("link", { name: "大规模设备更新报告" })).toHaveAttribute(
+      "href",
+      "/reports/mdes-topic-equipment-renewal-policy",
+    );
+    await expect(headerNav.getByRole("link", { name: "研究报告目录" })).toHaveAttribute("href", "/reports");
+    await expect(headerNav.getByRole("link", { name: "统计成果库" })).toHaveAttribute("href", "/statistics");
+    await expect(headerNav.getByRole("link", { name: "企业名录（275 家）" })).toHaveAttribute(
+      "href",
+      "/statistics/STAT-ENT-BENCHMARK-POOL",
+    );
+    await expect(headerNav.getByRole("link", { name: "指标与统计口径" })).toHaveAttribute("href", "/system");
+    await page.keyboard.press("Escape");
+
     // 知识产权下拉展示并列的论文、专利、标准
     const ipTrigger = headerNav.getByRole("button", { name: "知识产权" });
     await ipTrigger.click();
@@ -68,17 +88,23 @@ test.describe("外框 · 桌面", () => {
     await expect(headerNav.getByRole("link", { name: "标准" })).toBeVisible();
     await headerNav.getByRole("link", { name: "论文" }).click();
     await expect(page).toHaveURL(/\/papers$/);
-    await expect(headerNavCurrent).toHaveText("知识产权");
+    await expect(headerNavCurrent).toContainText("知识产权");
 
     await page.goto("/trade");
     await expect(headerNavCurrent).toHaveText("进出口贸易");
 
     await page.goto("/swg26");
-    await expect(headerNavCurrent).toHaveText("SWG26 工作组");
+    await expect(headerNavCurrent).toContainText("SWG26 工作组");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("全国医疗装备产业与应用标准化工作组正在建设中");
+
+    await page.goto("/swg26?preview=1");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("全国医疗装备产业与应用标准化工作组");
 
     await page.goto("/markets");
-    await expect(headerNavCurrent).toHaveText("产品与采购");
+    await expect(headerNavCurrent).toContainText("产品与采购");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("采购成交与临床启用正在建设中");
+
+    await page.goto("/markets?preview=1");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("品类市场");
 
     await page.goto("/system");
@@ -211,7 +237,7 @@ test.describe("外框 · 桌面", () => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
     await expect(footer.locator('a[href="/admin"]')).toHaveCount(0);
-    await expect(footer.getByRole("link", { name: "SWG26 工作组" })).toBeVisible();
+    await expect(footer.getByRole("link", { name: "研究报告" })).toBeVisible();
     const deco = await footer.locator("[aria-hidden=true]").first().boundingBox();
     const textRight = await footer.locator("span").last().evaluate((el) => {
       const r = document.createRange();
