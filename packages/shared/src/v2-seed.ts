@@ -1340,8 +1340,20 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       compare_peer_slug: "umr-880",
       compare_peer_label: "uMR 880",
       composition: ["5.0 T 超导磁体系统", "梯度功率放大与梯度线圈系统", "8 通道并行发射射频系统", "智能检查床与光谱工作站"],
-      tech_route_slug: "ultra-high-field-5t-mri",
-      tech_route_title: "5 T 全身超导磁共振与多源并行射频激发技术",
+      technology_route: {
+        title: "5.0 T 超导磁体与 8 通道多源并行射频发射系统",
+        summary:
+          "采用 5.0 T 全身超导磁体与 8 通道全身体线圈多源并行射频发射架构，通过独立调控各发射通道幅值与相位，改善超高场全身成像射频场均匀性并控制比吸收率（SAR），支持神经、体部、心血管与肌骨全身临床磁共振成像。",
+        key_components: [
+          "5.0 T 全身超导磁体系统",
+          "8 通道全身体线圈多源并行发射射频系统",
+          "梯度功率放大与梯度线圈系统",
+          "60 cm 全身检查孔径检查床与光谱工作站",
+        ],
+        clinical_scope: "全身各部位（含神经、体部、心血管与肌骨）磁共振成像诊断",
+        source_label: "国家药监局器审中心技术审评报告（CQZ2200057）第 4 页",
+        source_url: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4",
+      },
       cert_no: "国械注准20223061141",
       review_acceptance_no: "CQZ2200057",
       review_report_url: "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4",
@@ -1434,8 +1446,20 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       compare_peer_slug: "umr-jupiter",
       compare_peer_label: "uMR Jupiter",
       composition: ["3.0 T 超导磁体", "高功率梯度系统", "全数字光射频接收系统", "70 cm 宽孔径检查床"],
-      tech_route_slug: "ultra-high-field-5t-mri",
-      tech_route_title: "高场与超高场超导磁共振成像技术",
+      technology_route: {
+        title: "3.0 T 宽孔径超导磁体与双源并行射频发射架构",
+        summary:
+          "采用 3.0 T 超导磁体与 70 cm 宽孔径设计，配置高功率梯度系统、双源并行射频发射与全数字光射频接收链，覆盖全身临床常规检查及高分辨神经、心脏磁共振成像。",
+        key_components: [
+          "3.0 T 超导磁体",
+          "高功率梯度系统",
+          "双源并行射频发射与全数字光射频接收系统",
+          "70 cm 宽孔径全身检查床",
+        ],
+        clinical_scope: "全身临床常规及高分辨神经、心脏磁共振成像",
+        source_label: "联影医疗磁共振产品线官方技术说明",
+        source_url: "https://global.united-imaging.com/zh-cn/product-service/products/mr",
+      },
       cert_no: "国械注准20213060700",
       hs_codes: ["90181310", "90181390"],
       standard_code: "YY 9706.233-2021",
@@ -1512,6 +1536,17 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       manufacturer_slug: "microport",
       manufacturer_name: "上海微创医疗机器人（集团）股份有限公司",
       composition: ["医生控制台", "患者手术平台（四机械臂）", "三维电子腹腔内窥镜图像平台"],
+      technology_route: {
+        title: "四臂主从遥操作微创外科机械臂与双通道三维立体视觉架构",
+        summary:
+          "由医生控制台、四机械臂患者手术平台与双通道立体高清三维电子腹腔内窥镜图像平台组成，通过主从遥操作控制实现微创腹腔镜手术器械精细操控与三维视野成像。",
+        key_components: [
+          "医生控制台",
+          "患者手术平台（四机械臂主从遥操作手术台车）",
+          "双通道立体高清三维电子腹腔内窥镜图像平台",
+        ],
+        source_label: "国家药监局创新医疗器械获批公告（国械注准20223010108）",
+      },
       cert_no: "国械注准20223010108",
       hs_codes: ["90189080"],
       parameters: [
@@ -2154,8 +2189,8 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
         "旧检索词 GB 9706.233-2020 已按现行强制性行业标准纠偏为 YY 9706.233-2021；经全国标准信息公共服务平台核实，医疗诊断用磁共振设备安全专用现行标准为 YY 9706.233-2021，自 2023 年 5 月 1 日起实施并代替 YY 0319-2008。",
       referenced_by: [
         { label: "uMR Jupiter 型号档案", href: "/products/umr-jupiter" },
-        { label: "5T 超导磁共振技术路线", href: "/technologies?q=磁共振" },
-        { label: "磁共振注册审查指导原则", href: "/regulation/registrations?subkind=guideline" },
+        { label: "uMR Jupiter 技术路线", href: "/products/umr-jupiter?section=technology" },
+        { label: "磁共振注册审查指导原则", href: "/regulation/registrations?tab=guideline" },
       ],
     },
     source_title: "国家市场监督管理总局·全国标准信息公共服务平台行业标准备案",

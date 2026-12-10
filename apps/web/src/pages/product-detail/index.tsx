@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useMemo } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { IconArrowsLeftRight, IconExternalLink } from "@tabler/icons-react";
 import {
   REG_SEED_MRI_UDI,
@@ -49,24 +49,67 @@ function formatHeadlineSpec(value: string): string {
     .trim();
 }
 
+type ModelTechnologyRoute = {
+  title: string;
+  summary: string;
+  key_components?: string[];
+  clinical_scope?: string;
+  source_label?: string;
+  source_url?: string;
+};
+
+function extractTechnologyRoute(detail: Record<string, unknown> | undefined): ModelTechnologyRoute | null {
+  const raw = detail?.technology_route;
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.title !== "string" || typeof obj.summary !== "string") return null;
+  return {
+    title: obj.title,
+    summary: obj.summary,
+    key_components: Array.isArray(obj.key_components)
+      ? obj.key_components.filter((x): x is string => typeof x === "string")
+      : undefined,
+    clinical_scope: typeof obj.clinical_scope === "string" ? obj.clinical_scope : undefined,
+    source_label: typeof obj.source_label === "string" ? obj.source_label : undefined,
+    source_url: typeof obj.source_url === "string" ? obj.source_url : undefined,
+  };
+}
+
 /**
  * 产品型号详情页（/products/:slug）：
  * - 对齐《MDES全站页面改造设计记录.md》第 4 节 uMR Jupiter 线框；
  * - 无实物照片时首屏直列核心场强、审评报告原文定位与系统组成，不使用占位图；
+ * - 型号专属「技术路线」紧随「规格参数」之后，支持 ?section=technology 直达定位，跨型号比较走「型号对比」；
  * - UDI-DI 包装层级默认折叠，公开采购记录与实际应用严格分列，无装饰编号与多余徽章。
  */
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const focusSection = searchParams.get("section");
 
   const detailQuery = useCatalogDetail("model", slug);
   const dealsQuery = useCatalogList({ kind: "market_deal" });
   const udiQuery = useRegUdi({ model_slug: slug }, Boolean(slug));
 
-  const record = useMemo<CatalogRecord | undefined>(() => {
-    if (detailQuery.data?.record) return detailQuery.data.record;
+  const seedRecord = useMemo<CatalogRecord | undefined>(() => {
     if (!slug) return undefined;
     return V2_SEED_CATALOG_RECORDS.find((r) => r.kind === "model" && (r.slug === slug || r.id === slug));
-  }, [detailQuery.data, slug]);
+  }, [slug]);
+
+  const record = useMemo<CatalogRecord | undefined>(() => {
+    if (detailQuery.data?.record) return detailQuery.data.record;
+    return seedRecord;
+  }, [detailQuery.data, seedRecord]);
+
+  useEffect(() => {
+    if (!record) return;
+    if (focusSection !== "technology" && location.hash !== "#model-tech-section") return;
+    const el = document.getElementById("model-tech-section");
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [record, focusSection, location.hash]);
 
   const liveUdiItems = useMemo<RegUdiItem[]>(() => {
     if (!record) return [];
@@ -107,8 +150,8 @@ export default function ProductDetailPage() {
   const parameters = Array.isArray(d.parameters) ? (d.parameters as ModelParameterItem[]) : [];
   const udiPackages = Array.isArray(d.udi_packages) ? (d.udi_packages as UdiPackageSpec[]) : [];
   const activations = Array.isArray(d.clinical_activations) ? (d.clinical_activations as ClinicalActivationItem[]) : [];
-  const techRouteSlug = typeof d.tech_route_slug === "string" ? d.tech_route_slug : "";
-  const techRouteTitle = typeof d.tech_route_title === "string" ? d.tech_route_title : "";
+  // 优先读取当前记录的结构化技术路线，兼容旧库缓存时回落至最新种子中该型号的专属核验记录（彻底杜绝 3.0 T 错配 5.0 T）
+  const techRoute = extractTechnologyRoute(d) ?? extractTechnologyRoute(seedRecord?.detail);
   const certNo = typeof d.cert_no === "string" ? d.cert_no : "";
   const reviewAcceptanceNo = typeof d.review_acceptance_no === "string" ? d.review_acceptance_no : "";
   const reviewReportUrl = typeof d.review_report_url === "string" ? d.review_report_url : (record.source_url ?? "");
@@ -374,91 +417,151 @@ export default function ProductDetailPage() {
         )}
       </section>
 
-      {/* 技术路线与注册准入（桌面双栏，手机顺读） */}
-      <div className="grid min-w-0 gap-8 border-t border-border pt-8 lg:grid-cols-2">
-        <section aria-labelledby="model-tech-heading" className="grid min-w-0 content-start gap-4">
+      {/* 技术路线（紧随规格参数之后，按具体型号展示工作原理、核心部件、标准与出处；跨型号比较归入型号对比） */}
+      <section
+        id="model-tech-section"
+        aria-labelledby="model-tech-heading"
+        className="grid min-w-0 scroll-mt-16 gap-4 border-t border-border pt-8"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
           <SectionTitle level={2} as="h2">
             <span id="model-tech-heading">技术路线</span>
           </SectionTitle>
-          <Descriptions
-            columns={1}
-            items={[
-              {
-                term: "核心技术路线",
-                value: techRouteSlug ? (
-                  <TextLink to={`/technologies/${encodeURIComponent(techRouteSlug)}`} className="font-semibold">
-                    {techRouteTitle || techRouteSlug} → 技术说明
-                  </TextLink>
-                ) : (
-                  "主从遥操作微创外科机械臂与三维内窥镜立体视觉技术"
-                ),
-              },
-              {
-                term: "执行专用安全标准",
-                value: standardCode ? (
-                  <TextLink to={`/standards?q=${encodeURIComponent(standardCode)}`} className="code font-semibold">
-                    {standardCode} → 标准登记
-                  </TextLink>
-                ) : (
-                  <TextLink to="/standards?q=GB+9706.1-2020" className="code font-semibold">
-                    GB 9706.1-2020
-                  </TextLink>
-                ),
-              },
-            ]}
-          />
-        </section>
+          {comparePeerSlug && comparePeerLabel && (
+            <TextLink
+              to={`/products?compare=${encodeURIComponent(record.slug)},${encodeURIComponent(comparePeerSlug)}`}
+              className="body-sm font-semibold"
+            >
+              型号对比（与 {comparePeerLabel} 并排比较） →
+            </TextLink>
+          )}
+        </div>
 
-        <section aria-labelledby="model-reg-heading" className="grid min-w-0 content-start gap-4">
-          <SectionTitle level={2} as="h2">
-            <span id="model-reg-heading">注册与准入</span>
-          </SectionTitle>
-          <Descriptions
-            columns={1}
-            items={[
-              {
-                term: "关联医疗器械注册证",
-                value: certNo ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <TextLink
-                      to={`/regulation/registrations?q=${encodeURIComponent(certNo)}&tab=cert`}
-                      className="code font-semibold"
-                    >
-                      {certNo} → 证书记录
-                    </TextLink>
-                    <TextLink to={`/products?cert=${encodeURIComponent(certNo)}`} className="caption">
-                      同证覆盖型号
-                    </TextLink>
-                  </div>
-                ) : (
-                  "—"
-                ),
-              },
-              {
-                term: "器审受理号",
-                value: reviewAcceptanceNo ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="code font-semibold text-brand-navy">{reviewAcceptanceNo}</span>
-                    {reviewReportUrl && (
+        <Descriptions
+          columns={2}
+          items={[
+            {
+              term: "技术方案",
+              value: (
+                <span className="font-semibold text-brand-navy">
+                  {techRoute?.title ?? "详见该型号注册技术审评依据与产品规格参数"}
+                </span>
+              ),
+              full: true,
+            },
+            ...(techRoute?.summary
+              ? [
+                  {
+                    term: "原理与架构说明",
+                    value: techRoute.summary,
+                    full: true,
+                  },
+                ]
+              : []),
+            ...(techRoute?.key_components && techRoute.key_components.length > 0
+              ? [
+                  {
+                    term: "关键组成部分",
+                    value: techRoute.key_components.join("；"),
+                    full: true,
+                  },
+                ]
+              : []),
+            ...(techRoute?.clinical_scope
+              ? [
+                  {
+                    term: "核准临床适用范围",
+                    value: techRoute.clinical_scope,
+                  },
+                ]
+              : []),
+            {
+              term: "执行专用安全标准",
+              value: standardCode ? (
+                <TextLink to={`/standards?q=${encodeURIComponent(standardCode)}`} className="code font-semibold">
+                  {standardCode} → 标准目录
+                </TextLink>
+              ) : (
+                <TextLink to="/standards?q=GB+9706.1-2020" className="code font-semibold">
+                  GB 9706.1-2020 → 标准目录
+                </TextLink>
+              ),
+            },
+            ...(techRoute?.source_label
+              ? [
+                  {
+                    term: "核验出处",
+                    value: techRoute.source_url ? (
                       <a
-                        href={reviewReportUrl}
+                        href={techRoute.source_url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
                       >
-                        <span>{reviewLinkLabel}</span>
+                        <span>{techRoute.source_label}</span>
                         <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
                       </a>
-                    )}
-                  </div>
-                ) : (
-                  "见注册批件公开范围"
-                ),
-              },
-            ]}
-          />
-        </section>
-      </div>
+                    ) : (
+                      <span className="body-sm text-ink-muted">{techRoute.source_label}</span>
+                    ),
+                    full: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </section>
+
+      {/* 注册与准入 */}
+      <section aria-labelledby="model-reg-heading" className="grid min-w-0 gap-4 border-t border-border pt-8">
+        <SectionTitle level={2} as="h2">
+          <span id="model-reg-heading">注册与准入</span>
+        </SectionTitle>
+        <Descriptions
+          columns={2}
+          items={[
+            {
+              term: "关联医疗器械注册证",
+              value: certNo ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <TextLink
+                    to={`/regulation/registrations?q=${encodeURIComponent(certNo)}&tab=cert`}
+                    className="code font-semibold"
+                  >
+                    {certNo} → 证书记录
+                  </TextLink>
+                  <TextLink to={`/products?cert=${encodeURIComponent(certNo)}`} className="caption">
+                    同证覆盖型号
+                  </TextLink>
+                </div>
+              ) : (
+                "—"
+              ),
+            },
+            {
+              term: "器审受理号",
+              value: reviewAcceptanceNo ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="code font-semibold text-brand-navy">{reviewAcceptanceNo}</span>
+                  {reviewReportUrl && (
+                    <a
+                      href={reviewReportUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 body-sm font-semibold text-link hover:underline focus-ring"
+                    >
+                      <span>{reviewLinkLabel}</span>
+                      <IconExternalLink size={14} aria-hidden="true" className="shrink-0" />
+                    </a>
+                  )}
+                </div>
+              ) : (
+                "见注册批件公开范围"
+              ),
+            },
+          ]}
+        />
+      </section>
 
       {/* 公开采购记录 */}
       <section aria-labelledby="model-deals-heading" className="grid min-w-0 gap-4 border-t border-border pt-8">

@@ -547,11 +547,15 @@ export default function EnterpriseDetailPage() {
                 term: "关联技术路线",
                 value:
                   record.slug === "united-imaging" ? (
-                    <TextLink to="/technologies/ultra-high-field-5t-mri" className="font-semibold">
-                      5 T 全身超导磁共振与 8 通道并行射频发射技术
+                    <TextLink to="/products/umr-jupiter?section=technology" className="font-semibold">
+                      uMR Jupiter · 5.0 T 超导磁体与 8 通道多源并行射频发射系统
+                    </TextLink>
+                  ) : record.slug === "microport" ? (
+                    <TextLink to="/products/toumai-mt-1000?section=technology" className="font-semibold">
+                      图迈 MT-1000 · 四臂主从遥操作微创外科技术路线
                     </TextLink>
                   ) : (
-                    <TextLink to="/technologies">查看医疗装备技术路线</TextLink>
+                    <TextLink to="/products">查看产品型号与技术路线</TextLink>
                   ),
               },
               {

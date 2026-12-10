@@ -2191,7 +2191,9 @@ export function buildCatalogRecordHref(
     case "market_deal":
       return `/markets?q=${encodeURIComponent(record.code ?? record.slug)}`;
     case "technology":
-      return `/technologies?q=${encodeURIComponent(record.slug)}`;
+      return record.slug === "ultra-high-field-5t-mri"
+        ? "/products/umr-jupiter?section=technology"
+        : `/products?q=${encodeURIComponent(record.title)}`;
     case "source":
       return `/sources?q=${encodeURIComponent(record.code ?? record.slug)}`;
   }
