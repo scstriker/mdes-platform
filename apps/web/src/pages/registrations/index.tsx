@@ -32,6 +32,7 @@ import {
 import { EmptyState, formatNumber, Notice, TextLink } from "@/components/itei";
 import { PageHead } from "@/components/layout/page-head";
 import { QueryError } from "@/components/layout/query-error";
+import { UnderConstructionGate } from "@/components/layout/under-construction-gate";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -345,8 +346,20 @@ export default function RegistrationsQueryPage() {
     });
   }, [routingParams.tab, routingParams.subkind, routingParams.channel, routingParams.id, routingParams.q]);
 
-  if (activeTab === "cert" || activeTab === "guideline") {
-    return <RegistrationDirectoryView mode={activeTab} legacyRoute />;
+  if (activeTab === "guideline") {
+    return (
+      <UnderConstructionGate
+        sectionName="注册准入"
+        pageTitle="注册审查指导原则"
+        description="该栏目将整合国家药监局医疗器械技术审评中心（CMDE）现行与修订注册审查指导原则目录及临床评价适用说明。"
+      >
+        <RegistrationDirectoryView mode="guideline" legacyRoute />
+      </UnderConstructionGate>
+    );
+  }
+
+  if (activeTab === "cert") {
+    return <RegistrationDirectoryView mode="cert" legacyRoute />;
   }
 
   return <RegistrationWorkspace activeChannel={activeTab} />;

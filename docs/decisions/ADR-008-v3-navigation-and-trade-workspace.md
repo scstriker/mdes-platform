@@ -86,3 +86,24 @@
 - **架构与版本一致性**：全站 14 公开目的地与 V3.0 六大一级指标一一对齐；贸易单快照不变量与 `releaseId + trendReleaseId/trendAnchorPeriod` 双标识契约同时守住 `ADR-004` 不可变锁版重放与 `rows_read = 1` 读性能门禁。
 - **首屏与运行时性能**：顶栏去 Radix `role="menu"`，1024 px 与 390 px 零溢出零截断；搜索 `150 ms` 防抖与 `keepPreviousData` 防串数消除冗余请求与误判；`/trade` 借助无 `aria-busy` 阻塞的 `IntersectionObserver` 视口懒加载避免首屏加载 `680 KB` ECharts 阻塞，且筛选税号零图表销毁重建。
 - **工程落地与验证边界**：详细接口、数据契约、46 份全仓测试影响矩阵与四批施工手册见 [MDES_V3布局导航与贸易工作台重构方案与实施计划.md](../MDES_V3布局导航与贸易工作台重构方案与实施计划.md)；三轮评审实测证据、原型只读缺陷核验与生产阶段待验项清单见 [MDES_V3布局导航与贸易工作台评审与重构工作记录.md](../MDES_V3布局导航与贸易工作台评审与重构工作记录.md)。
+
+---
+
+## 阶段 5 修订补记（2026-12-10，分支 `feat/mvp-phase5-banner-search`）
+
+在一期 MVP 第五阶段（Banner、顶栏导航、常驻搜索、页脚及《MDES 栏目与检索修订方案》落地）中，经多轮 `/grill-me` 决策与实机多视口核验，对本 ADR 原第 1–3 节的下列决策作出修订与演进（原第 4 节 `/trade` 贸易工作台单快照与版本契约保持不变）：
+
+1. **顶栏由「单行 8 槽 + 按需搜索弹层」演进为「桌面两行紧凑 9 槽（95 px）+ 仅第 2 行吸顶 + 全站单 DOM 常驻搜索框」**：
+   - 一级栏目调整为 9 槽：`总览`（`/`）、`报告与统计`（研究报告 / 统计成果库 / 指标与统计口径）、`注册准入`（注册与审批查询 / 注册审查指导原则）、`产品与采购`（产品型号与唯一标识 / 采购成交与临床启用）、`企业与机构`（企业档案 / 研发与服务机构）、`政策监管`（产业政策 / 监管年报与官方文件）、`知识产权`（论文 / 专利 / 标准）、`进出口贸易`（`/trade`）、`SWG26 工作组`（`/swg26`）。
+   - 桌面端第 1 行（`48 px`）承载品牌、单一 DOM `HeaderSearchBar`（WAI-ARIA Combobox，提示语「输入名称、主题或编号」）与原生 Disclosure `ThemeMenu`；第 2 行（`40 px` + `6 px` 双线）承载 9 槽主导航并通过 `lg:sticky lg:-top-12` 仅此行吸顶，当键盘焦点进入第 1 行时自动展开至 `lg:top-0`（符合 WCAG 2.2 SC 2.4.11）。
+   - 窄屏（`<1024 px`）通过 Flexbox `order` 将同一份常驻搜索框折行至第 2 行保留，9 槽导航收进右侧 Sheet 抽屉（共 17 项公开入口 + 底部 `数据管理 /admin`），继续不渲染公开底部 TabBar。
+   - 导航下拉、抽屉与 `ThemeMenu` 全部去除 Radix `role="menu"`，采用纯中文页面名称（零域头、零长说明、零内部编号）；浏览器标签后缀统一为 `ITEI 医疗器械产业数据平台`。
+2. **注册审查指导原则、`知识产权`、`SWG26 工作组` 与产品「技术路线」归属修订**：
+   - `注册审查指导原则`（`/regulation/registrations?tab=guideline` 及兼容路由 `/policies/guidelines`）的导航高亮与搜索归属由原 `政策监管` 调整为 **`注册准入`**。
+   - 新增 `/papers`（指标 36 论文）、`/patents`（指标 35 专利）与 `/swg26`（正式标题「全国医疗装备产业与应用标准化工作组」，职责与在研计划 `20243439-T-469` 以全国标准信息公共服务平台为准，未核验项严守零虚构空态）。
+   - 「技术路线」收归具体产品型号档案（`/products/:slug#model-tech-section`，紧随「规格参数」之后），修复 `uMR 880`（3.0 T）与 `uMR Jupiter`（5.0 T）错配；跨型号比较归入「型号对比」（`/products?compare=...`）；`/technologies/ultra-high-field-5t-mri` 重定向至 `/products/umr-jupiter?section=technology`，`/technologies` 重定向至 `/products`（底层 `apps/web/src/pages/technologies/` 源码完整保留不硬删）。
+3. **公开全站搜索边界与页脚净化**：
+   - 公开搜索建议与 `/search` 彻底屏蔽内部后台「实时入库观测记录」（`#group-live-observations` 及 `/admin/observations` 链接仅保留于 `/admin` 后台），`/search` 复用页眉常驻搜索框不再重复渲染搜索栏，仅展示有命中域的 L1 `h-8` 筛选标签，全站搜索输入补齐三合一中文 IME 防闪空护栏（含 Safari `keyCode === 229`）与 `preventScrollReset: true`。
+   - 实时贸易搜索索引清除 `releaseId` UUID、`字典 202601`、4 位小数与已失效的 `tab=categories` 链接。
+   - `AppFooter` 严格对齐 `max-w-content`（1200 px）并避让右侧斜切装饰，公开页脚右侧更新为 `统计成果库 · 指标与统计口径 · SWG26 工作组`（移除公开 `/admin` 链接）。
+4. **详细工作留痕**：完整实施决策、自主优化与终验记录见 [MDES_阶段5导航搜索改版工作记录.md](../MDES_阶段5导航搜索改版工作记录.md) 与 [MDES_一期MVP精细化调整记录.md](../MDES_一期MVP精细化调整记录.md) 第六、七章。

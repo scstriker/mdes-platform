@@ -43,7 +43,7 @@ test.describe.serial("README 验收样例", () => {
   test("导入后目录同步更新", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "中国高端医学影像装备运行监测与磁共振产业链专题报告",
+      "中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）",
     );
     await page.goto("/indicators?data=with");
     await expect(page.getByText(/共 5 项/)).toBeVisible();

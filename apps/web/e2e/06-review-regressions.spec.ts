@@ -54,30 +54,27 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     expect(lines[1]).toContain("跨分页靶标光子球管");
   });
 
-  test("2. [P1] 任意前台子页顶部搜索统一进入无图表专属搜索页 /search；页内局部筛选与后台搜索保留当前分栏参数", async ({
+  test("2. [P1] 任意前台子页顶部常驻搜索统一进入无图表专属搜索页 /search；页内局部筛选与后台搜索保留当前分栏参数", async ({
     page,
   }) => {
-    const searchInput = page.getByRole("searchbox", { name: "检索关键词" });
+    const publicSearchInput = page.getByRole("banner").getByRole("combobox", { name: "检索关键词" });
+    const adminSearchInput = page.getByRole("searchbox", { name: "检索关键词" });
 
-    // 场景 A：即使当前身处「产品型号」子页，通过页眉搜索弹层搜「磁共振」也进入独立 /search 搜索页，且无任何宏观统计图遮挡
+    // 场景 A：即使当前身处「产品型号」子页，通过页眉常驻搜索框搜「磁共振」也进入独立 /search 搜索页，且无任何宏观统计图遮挡
     await page.goto("/products");
-    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
-    const dialog = page.getByRole("dialog", { name: "全站搜索" });
-    await expect(dialog).toBeVisible();
-    const dialogInput = dialog.getByLabel("检索关键词");
-    await dialogInput.fill("磁共振");
-    await dialogInput.press("Enter");
+    await publicSearchInput.fill("磁共振");
+    await publicSearchInput.press("Enter");
     await expect(page).toHaveURL(/\/search\?q=/);
     await expect(page.getByRole("heading", { level: 1, name: /「磁共振」的搜索结果/ })).toBeVisible();
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
     await expect(page.locator("main")).toContainText("磁共振成像系统 · uMR Jupiter");
 
-    // 在 /search 页内切换至「产品与招采」分栏并再次按回车检索，保留 scope=products 参数且自动展开结构化字段
-    await page.getByRole("tab", { name: /产品与招采/ }).click();
+    // 在 /search 页内切换至「产品与采购」分栏，再由顶部搜索框搜新关键词进入新结果页
+    await page.getByRole("tab", { name: /产品与采购/ }).click();
     await expect(page).toHaveURL(/scope=products/);
-    await searchInput.fill("手术");
-    await searchInput.press("Enter");
-    await expect(page).toHaveURL(/\/search\?q=.*&scope=products/);
+    await publicSearchInput.fill("手术");
+    await publicSearchInput.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=/);
     await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
 
     // 场景 B：政策与报告页在旧技术标准书签（?tab=standards）使用本页局部筛选 GB 9706.1，保留 tab 且无宏观图表干扰
@@ -91,8 +88,8 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
 
     // 场景 C：后台观测值核查页已带 geo=440000 时按回车提交关键词，保留 geo 参数
     await page.goto("/admin/observations?geo=440000");
-    await searchInput.fill("跨分页靶标");
-    await searchInput.press("Enter");
+    await adminSearchInput.fill("跨分页靶标");
+    await adminSearchInput.press("Enter");
     await expect(page).toHaveURL(/geo=440000/);
     await expect(page).toHaveURL(/q=/);
     await expect(page.getByText(/共\s*1\s*条/).first()).toBeVisible();
@@ -103,7 +100,7 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
   }) => {
     // 非连续多词项：CT 9022.3000 在全站命中后跳转贸易页 #trade-query，查询表在前且图表容器保持挂载不卸载
     await page.goto("/search?q=CT%209022.3000");
-    const tradeJump = page.getByRole("link", { name: /进入进出口贸易深入筛选/ });
+    const tradeJump = page.getByRole("link", { name: /进入进出口贸易筛选/ });
     await expect(tradeJump).toBeVisible();
     await tradeJump.click();
 
@@ -114,15 +111,14 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(page.locator("main table")).toContainText("9022.3000");
     await expect(page.locator("main table")).toContainText("CT 球管");
 
-    // 指标目录 canAnswer 字段（「近五年国产第三类」仅出现在 01 指标的 canAnswer 中）
+    // 指标目录 canAnswer 字段（「近五年国产第三类」仅出现在 01 指标的 canAnswer 中，可直达指标详情页）
     await page.goto("/search?q=近五年国产第三类");
-    const sysJump = page.getByRole("link", { name: /进入指标与口径深入筛选/ });
-    await expect(sysJump).toBeVisible();
-    await sysJump.click();
+    const sysHitLink = page.getByRole("link", { name: /医疗器械注册与备案明细/ }).first();
+    await expect(sysHitLink).toBeVisible();
+    await sysHitLink.click();
 
-    await expect(page).toHaveURL(/\/system\?q=/);
-    await expect(page.locator('[data-slot="figure-canvas"]')).toHaveCount(0);
-    await expect(page.locator("main table").first()).toContainText("医疗器械注册与备案明细");
+    await expect(page).toHaveURL(/\/system\/01$/);
+    await expect(page.locator("main")).toContainText("医疗器械注册与备案明细");
   });
 
   test("4. [P2] 后台搜索建议严格按所选范围过滤，且导入记录使用真实批次数据生成建议", async ({
@@ -143,15 +139,16 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
     await expect(region.getByRole("button", { name: /review_regression_62\.csv/ }).first()).toBeVisible();
   });
 
-  test("5. [P2] 全站跨库检索覆盖动态入库数据，实时展示新增观测记录并与核查总数一致", async ({
+  test("5. [P2] 公开全站检索屏蔽内部实时观测记录，仅在后台 /admin/observations 检索核查", async ({
     page,
   }) => {
     await page.goto("/search?q=跨分页靶标光子球管");
-    const liveSection = page.locator("#group-live-observations");
-    await expect(liveSection).toBeVisible();
-    await expect(liveSection).toContainText("实时入库观测记录");
-    await expect(liveSection).toContainText("共 1 条");
-    await expect(liveSection).toContainText("TRD-005");
+    await expect(page.locator("#group-live-observations")).toHaveCount(0);
+    await expect(page.locator('a[href*="/admin/observations"]')).toHaveCount(0);
+
+    await page.goto("/admin/observations?q=跨分页靶标光子球管");
+    await expect(page.getByText(/共\s*1\s*条/).first()).toBeVisible();
+    await expect(page.locator("main")).toContainText("TRD-005");
   });
 
   test("6. [P2] StatistaFigure 导出的 SVG 包含完整出版物图卡要素（标题、副标题、真实数据、参考线与平实中文来源）", async ({

@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { IconArrowRight, IconRotate } from "@tabler/icons-react";
+import { IconArrowRight } from "@tabler/icons-react";
 import {
   detectCatalogAliasCorrection,
   matchesQuery,
@@ -24,87 +24,56 @@ import { useCatalogList } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
 
 /**
- * MDES 研究报告出版物目录（/reports）：
- * - 默认视图：左侧呈现最新一期（2026 年第 3 期）标题、发布日期、统计覆盖期与核心结论，右侧列示章节及锁定的统计快照版本；下接归档期次列表；
- * - 旧书签兼容：
+ * MDES 旗舰研究报告出版物目录（/reports）：
+ * - 主视图聚焦公开发布的年度旗舰专题研究报告（detail.featured_in_catalog !== false），
+ *   以克制的智库出版物排版直呈核心结论、章节索引与统计图卡数量；
+ * - 完整保留旧书签兼容：
  *   - ?tab=policies -> /policies
  *   - ?tab=guidelines -> /regulation/registrations?tab=guideline
- *   - ?tab=standards -> 在原地址清晰提供「官方年报 (/sources)」与「技术标准 (/standards)」两个专用入口，并支持本页即时检索预览。
+ *   - ?tab=standards -> 历史年报与技术标准双库索引过渡页。
  */
 export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const explicitTab = searchParams.get("tab") ?? "";
   const rawQuery = searchParams.get("q") ?? "";
   const trimmedQ = rawQuery.trim();
-  const periodFilter = searchParams.get("period") ?? "";
-  const categoryFilter = searchParams.get("category") ?? "";
+  const [localQuery, setLocalQuery] = useState(rawQuery);
+  const isComposingRef = useRef(false);
 
-  if (explicitTab === "policies") {
-    const next = new URLSearchParams();
-    for (const [key, value] of searchParams.entries()) {
-      if (key === "tab") continue;
-      const normalized = key === "q" ? value.trim() : value;
-      if (!normalized) continue;
-      next.append(key, normalized);
+  useEffect(() => {
+    if (!isComposingRef.current) {
+      setLocalQuery(rawQuery);
     }
-    const qs = next.toString();
-    return <Navigate to={qs ? `/policies?${qs}` : "/policies"} replace />;
-  }
-  if (explicitTab === "guidelines") {
-    const next = new URLSearchParams();
-    next.set("tab", "guideline");
-    for (const [key, value] of searchParams.entries()) {
-      if (key === "tab" || key === "subkind") continue;
-      const normalized = key === "q" ? value.trim() : value;
-      if (!normalized) continue;
-      next.append(key, normalized);
-    }
-    return <Navigate to={`/regulation/registrations?${next.toString()}`} replace />;
-  }
+  }, [rawQuery]);
 
+  const isRedirectTab = explicitTab === "policies" || explicitTab === "guidelines";
   const isLegacyStandardsBookmark = explicitTab === "standards";
 
-  const reportsQuery = useCatalogList(
-    {
-      kind: "report",
-      period: periodFilter || undefined,
-      category: categoryFilter || undefined,
-      q: trimmedQ || undefined,
-    },
-    !isLegacyStandardsBookmark,
+  const allReportsQuery = useCatalogList(
+    { kind: "report" },
+    !isRedirectTab && !isLegacyStandardsBookmark,
   );
-  const allReportsQuery = useCatalogList({ kind: "report" }, !isLegacyStandardsBookmark);
+  const sourcesQuery = useCatalogList(
+    { kind: "source", q: trimmedQ || undefined },
+    !isRedirectTab && isLegacyStandardsBookmark,
+  );
+  const standardsQuery = useCatalogList(
+    { kind: "standard", q: trimmedQ || undefined },
+    !isRedirectTab && isLegacyStandardsBookmark,
+  );
 
-  const sourcesQuery = useCatalogList({ kind: "source", q: trimmedQ || undefined }, isLegacyStandardsBookmark);
-  const standardsQuery = useCatalogList({ kind: "standard", q: trimmedQ || undefined }, isLegacyStandardsBookmark);
-
-  const allReports = useMemo<CatalogRecord[]>(() => {
-    if (allReportsQuery.data && allReportsQuery.data.items.length > 0) {
-      return allReportsQuery.data.items;
-    }
-    return V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
+  const flagshipReports = useMemo<CatalogRecord[]>(() => {
+    const sourceItems =
+      allReportsQuery.data && allReportsQuery.data.items.length > 0
+        ? allReportsQuery.data.items
+        : V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
+    return sourceItems.filter((record) => record.detail?.featured_in_catalog !== false);
   }, [allReportsQuery.data]);
 
   const latestIssue = useMemo<CatalogRecord | undefined>(
-    () => allReports.find((r) => r.slug === "mdes-2026q3-high-end-imaging-report") ?? allReports[0],
-    [allReports],
+    () => flagshipReports.find((r) => r.slug === "mdes-2026q3-high-end-imaging-report") ?? flagshipReports[0],
+    [flagshipReports],
   );
-
-  const archiveReports = useMemo<CatalogRecord[]>(() => {
-    if (reportsQuery.data) {
-      return reportsQuery.data.items;
-    }
-    return V2_SEED_CATALOG_RECORDS.filter((r) => {
-      if (r.kind !== "report") return false;
-      if (periodFilter && !(r.period === periodFilter || (r.period ?? "").startsWith(periodFilter))) return false;
-      if (categoryFilter && r.category !== categoryFilter) return false;
-      if (trimmedQ) {
-        const hay = `${r.id} ${r.slug} ${r.title} ${r.subtitle} ${r.code ?? ""} ${r.tags.join(" ")} ${JSON.stringify(r.detail)}`;
-        if (!matchesQuery(hay, trimmedQ)) return false;
-      }
-      return true;
-    });
-  }, [reportsQuery.data, periodFilter, categoryFilter, trimmedQ]);
 
   const legacySources = useMemo<CatalogRecord[]>(() => {
     if (sourcesQuery.data) return sourcesQuery.data.items;
@@ -143,7 +112,7 @@ export default function ReportsPage() {
       if (!v) next.delete(k);
       else next.set(k, v);
     }
-    setSearchParams(next, { replace: true });
+    setSearchParams(next, { replace: true, preventScrollReset: true });
   }
 
   const sourceColumns = useMemo<DataTableColumn<CatalogRecord>[]>(
@@ -201,6 +170,29 @@ export default function ReportsPage() {
     [],
   );
 
+  if (explicitTab === "policies") {
+    const next = new URLSearchParams();
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "tab") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    const qs = next.toString();
+    return <Navigate to={qs ? `/policies?${qs}` : "/policies"} replace />;
+  }
+  if (explicitTab === "guidelines") {
+    const next = new URLSearchParams();
+    next.set("tab", "guideline");
+    for (const [key, value] of searchParams.entries()) {
+      if (key === "tab" || key === "subkind") continue;
+      const normalized = key === "q" ? value.trim() : value;
+      if (!normalized) continue;
+      next.append(key, normalized);
+    }
+    return <Navigate to={`/regulation/registrations?${next.toString()}`} replace />;
+  }
+
   // 旧书签 /reports?tab=standards 专用分流与双库索引视图
   if (isLegacyStandardsBookmark) {
     return (
@@ -255,8 +247,23 @@ export default function ReportsPage() {
             <input
               id="reports-local-filter"
               type="search"
-              value={rawQuery}
-              onChange={(e) => updateParams({ q: e.target.value || null })}
+              value={localQuery}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={(e) => {
+                isComposingRef.current = false;
+                const val = e.currentTarget.value;
+                setLocalQuery(val);
+                updateParams({ q: val || null });
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                setLocalQuery(val);
+                if (!isComposingRef.current) {
+                  updateParams({ q: val || null });
+                }
+              }}
               placeholder="如 YY 9706.233-2021、注册工作报告…"
               className={cn(controlClass, "h-10")}
             />
@@ -303,9 +310,9 @@ export default function ReportsPage() {
     ? (latestIssue.detail.chapters as ReportChapterSpec[])
     : [];
   const latestIssueLabel =
-    typeof latestIssue?.detail?.issue_label === "string" ? latestIssue.detail.issue_label : "2026 年第 3 期";
+    typeof latestIssue?.detail?.issue_label === "string" ? latestIssue.detail.issue_label : "2026 年度产业链专题";
   const latestPublishedDate =
-    typeof latestIssue?.detail?.published_date === "string" ? latestIssue.detail.published_date : "2026-11-15";
+    typeof latestIssue?.detail?.published_date === "string" ? latestIssue.detail.published_date : "2026-12-10";
   const latestCoveragePeriod =
     typeof latestIssue?.detail?.coverage_period === "string" ? latestIssue.detail.coverage_period : "2022–2026 年 10 月";
   const latestConclusion =
@@ -318,21 +325,19 @@ export default function ReportsPage() {
     .filter(Boolean)
     .join(" · ");
 
-  const hasFilters = Boolean(trimmedQ || periodFilter || categoryFilter);
-
   return (
     <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      <PageHead title="研究报告" link={{ label: "官方年报与来源", to: "/sources" }} />
+      <PageHead title="研究报告" link={{ label: "统计成果库", to: "/statistics" }} />
 
-      {/* 首屏焦点：最新一期核心结论（左） + 章节目录（右） */}
-      {latestIssue && !trimmedQ && (
+      {/* 首屏 7:5 焦点头条：最新一期核心结论（左）+ 本期章节（右） */}
+      {latestIssue && (
         <section
           aria-labelledby="latest-issue-heading"
           className="grid gap-8 border border-border border-t-2 border-t-brand-navy bg-surface p-6 lg:grid-cols-12"
         >
           <div className="grid content-between gap-5 lg:col-span-7">
             <div className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-2 caption text-ink-muted">
+              <div className="flex flex-wrap items-center gap-2 caption text-ink-muted tabular-nums">
                 <Tag size="sm" tone="info">
                   最新一期
                 </Tag>
@@ -382,130 +387,59 @@ export default function ReportsPage() {
         </section>
       )}
 
-      {/* 往期与全部报告归档列表 */}
+      {/* 全部报告无框细线列表（带左侧竖版刊物封面） */}
       <section id="fig-reports-briefings" aria-labelledby="reports-archive-heading" className="grid gap-5">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <SectionTitle level={2} as="h2">
-              <span id="reports-archive-heading">往期与全部报告</span>
-            </SectionTitle>
-            <span className="caption text-ink-muted tabular-nums">共 {archiveReports.length} 期</span>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="grid w-40 gap-1">
-              <label htmlFor="reports-period-select" className="caption font-semibold text-ink-muted">
-                出版期次
-              </label>
-              <select
-                id="reports-period-select"
-                value={periodFilter}
-                onChange={(e) => updateParams({ period: e.target.value || null })}
-                className={cn(controlClass, "h-9 body-sm")}
-              >
-                <option value="">全部期次</option>
-                <option value="2026Q3">2026 年第 3 期</option>
-                <option value="2026Q2">2026 年第 2 期</option>
-              </select>
-            </div>
-
-            <div className="grid w-44 gap-1">
-              <label htmlFor="reports-category-select" className="caption font-semibold text-ink-muted">
-                专题方向
-              </label>
-              <select
-                id="reports-category-select"
-                value={categoryFilter}
-                onChange={(e) => updateParams({ category: e.target.value || null })}
-                className={cn(controlClass, "h-9 body-sm")}
-              >
-                <option value="">全部专题</option>
-                <option value="医学影像专题">医学影像专题</option>
-                <option value="进出口与供应链">进出口与供应链</option>
-              </select>
-            </div>
-
-            <div className="grid w-56 gap-1">
-              <label htmlFor="reports-local-filter" className="caption font-semibold text-ink-muted">
-                检索报告题目或结论
-              </label>
-              <input
-                id="reports-local-filter"
-                type="search"
-                value={rawQuery}
-                onChange={(e) => updateParams({ q: e.target.value || null })}
-                placeholder="如 磁共振、联影、集中度…"
-                className={cn(controlClass, "h-9 body-sm")}
-              />
-            </div>
-
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}>
-                <IconRotate size={14} aria-hidden="true" />
-                重置
-              </Button>
-            )}
-          </div>
+        <div className="flex flex-wrap items-baseline gap-3">
+          <SectionTitle level={2} as="h2">
+            <span id="reports-archive-heading">全部报告</span>
+          </SectionTitle>
+          <span className="caption text-ink-muted tabular-nums">共 {flagshipReports.length} 期</span>
         </div>
 
-        {archiveReports.length === 0 ? (
-          <div className="border border-border bg-surface-sunken p-6 body text-ink-muted">
-            未找到符合当前筛选条件的出版报告。若需检索标准编号或政策文号，请前往{" "}
-            <TextLink to={`/standards${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`} inline>
-              技术标准库
-            </TextLink>{" "}
-            或{" "}
-            <TextLink to={`/policies${trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : ""}`} inline>
-              产业政策库
-            </TextLink>
-            。
-          </div>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {archiveReports.map((rep) => {
-              const rd = rep.detail ?? {};
-              const issueLabel = typeof rd.issue_label === "string" ? rd.issue_label : (rep.period ?? "");
-              const pubDate = typeof rd.published_date === "string" ? rd.published_date : "";
-              const cov = typeof rd.coverage_period === "string" ? rd.coverage_period : "";
-              const conclusion = typeof rd.core_conclusion === "string" ? rd.core_conclusion : rep.subtitle;
-              const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
-              const metaLine = [issueLabel, pubDate, rep.category, cov ? `覆盖 ${cov}` : ""]
-                .filter(Boolean)
-                .join(" · ");
+        <ul className="divide-y divide-border border-y border-border">
+          {flagshipReports.map((rep) => {
+            const rd = rep.detail ?? {};
+            const issueLabel = typeof rd.issue_label === "string" ? rd.issue_label : (rep.period ?? "");
+            const pubDate = typeof rd.published_date === "string" ? rd.published_date : "";
+            const cov = typeof rd.coverage_period === "string" ? rd.coverage_period : "";
+            const conclusion = typeof rd.core_conclusion === "string" ? rd.core_conclusion : rep.subtitle;
+            const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
+            const metaLine = [issueLabel, pubDate, rep.category, cov ? `覆盖 ${cov}` : ""]
+              .filter(Boolean)
+              .join(" · ");
 
-              return (
-                <li key={rep.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
-                  <ReportCoverThumb
-                    variant={rep.slug.includes("2026q3") ? "quarterly" : "domestic"}
-                    label={issueLabel || "研究专报"}
-                    className="shrink-0"
-                  />
-                  <div className="grid min-w-0 flex-1 gap-1.5">
-                    {metaLine && <p className="caption text-ink-muted">{metaLine}</p>}
+            return (
+              <li key={rep.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
+                <ReportCoverThumb
+                  variant={rep.slug.includes("2026q3") ? "quarterly" : "domestic"}
+                  label={issueLabel || "研究专报"}
+                  className="shrink-0"
+                />
+                <div className="grid min-w-0 flex-1 gap-1.5">
+                  {metaLine && <p className="caption text-ink-muted tabular-nums">{metaLine}</p>}
 
-                    <h3 className="title-sub text-brand-navy">
-                      <Link
-                        to={`/reports/${encodeURIComponent(rep.slug)}`}
-                        className="hover:underline focus-ring"
-                      >
-                        {rep.title}
-                      </Link>
-                    </h3>
+                  <h3 className="title-sub text-brand-navy">
+                    <Link
+                      to={`/reports/${encodeURIComponent(rep.slug)}`}
+                      className="hover:underline focus-ring"
+                    >
+                      {rep.title}
+                    </Link>
+                  </h3>
 
-                    <p className="body-sm text-ink">{conclusion}</p>
+                  <p className="line-clamp-2 body-sm text-ink">{conclusion}</p>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <span className="caption text-ink-muted">共 {chapters.length} 章</span>
-                      <TextLink to={`/reports/${encodeURIComponent(rep.slug)}`} className="body-sm font-semibold">
-                        阅读完整报告 →
-                      </TextLink>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span className="caption text-ink-muted tabular-nums">共 {chapters.length} 章</span>
+                    <TextLink to={`/reports/${encodeURIComponent(rep.slug)}`} className="body-sm font-semibold">
+                      阅读完整报告 →
+                    </TextLink>
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </div>
   );

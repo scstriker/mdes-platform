@@ -222,7 +222,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     );
     const text = stripTags(html);
 
-    // 三段式结构（首屏轮播 + 六大指标簇联动监测 + 研判观点与权威发布）
+    // 三段结构（首屏轮播 + 六大指标簇联动监测 + 研判观点与权威发布）
     const sections = html.match(/<section\b/g) ?? [];
     expect(sections).toHaveLength(3);
 
@@ -233,8 +233,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('aria-label="焦点缩略图切换"');
     expect(html).toContain('aria-label="轮播分页指示"');
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
-    expect(text).toContain("中国高端医学影像装备运行监测与磁共振产业链专题报告（2026 年第 3 期）");
-    expect(text).toContain("2026-11-15");
+    expect(text).toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
+    expect(text).toContain("2026-12-10");
     expect(text).toContain("查看报告详情");
     expect(html).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
 
@@ -252,7 +252,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('id="home-cluster-panel-trade"');
     expect(html).toContain('href="/trade"');
 
-    // 第 3 段：7:5 双栏（ITEI 研判 5 条严格指向第二层 /statistics/:id + 权威发布 4 篇深度报告与专题）
+    // 第 3 段：7:5 双栏（ITEI 研判 5 条严格指向第二层 /statistics/:id + 权威发布 2 篇年度旗舰报告）
     expect(html).toContain('aria-label="研判观点与权威发布"');
     expect(text).toContain("ITEI 研判");
     expect(text).toContain("进入统计成果库");
@@ -265,9 +265,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('href="/statistics/STAT-REG-CHANNELS-MATRIX"');
     expect(html).toContain('href="/statistics/STAT-PRD-5T-MRI-SPEC"');
     expect(html).toContain('href="/statistics/STAT-ENT-BENCHMARK-POOL"');
-    expect(html).toContain('href="/reports/mdes-topic-5t-mri-clinical-chain"');
+    expect(html).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
     expect(html).toContain('href="/reports/mdes-topic-equipment-renewal-policy"');
-    expect(html).toContain('href="/reports/mdes-2026q2-customs-supply-chain-briefing"');
 
     // 禁用模拟数、创投黑话与旧错数核查
     expect(text).not.toContain("2,814");
@@ -299,24 +298,24 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     });
 
     const getHeading = () => container.findAll((n) => n.tagName === "H1")[0]?.getAllText() ?? "";
-    expect(getHeading()).toContain("中国高端医学影像装备运行监测与磁共振产业链专题报告（2026 年第 3 期）");
+    expect(getHeading()).toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
 
-    // 1. 点击第 2 枚缩略图切换至第 2 期零部件供应链报告（权威发布）
+    // 1. 点击第 2 枚缩略图切换至医疗设备更新专题报告
     const thumb2 = container.findAll(
       (n) =>
         n.tagName === "BUTTON" &&
-        (n.getAttribute("aria-label") ?? "").includes("第 2 帧：第 2 期零部件供应链报告"),
+        (n.getAttribute("aria-label") ?? "").includes("第 2 帧：医疗设备更新专题报告"),
     )[0];
     expect(thumb2).toBeDefined();
     await act(async () => {
       thumb2!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
+    expect(getHeading()).toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(thumb2!.getAttribute("aria-pressed")).toBe("true");
     // 封面已移除顶部期号行 kicker
     expect(container.getAllText()).not.toContain("ITEI · 2026 年第 3 期");
 
-    // 2. 点击「下一帧」切至第 3 帧（5.0T 超导磁共振技术原理与全流程临床监测专题）
+    // 2. 点击「下一帧」切至第 3 帧（进出口贸易监测与 11 大品类集中度）
     const nextBtn = container.findAll(
       (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "下一帧",
     )[0];
@@ -324,7 +323,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       nextBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
+    expect(getHeading()).toContain("中国医疗器械进出口贸易监测与 11 大品类集中度");
 
     // 3. 点击「上一帧」回到第 2 帧
     const prevBtn = container.findAll(
@@ -334,9 +333,9 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       prevBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
+    expect(getHeading()).toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
 
-    // 4. 点击第 4 枚分页指示按钮切换至医疗设备更新政策专题
+    // 4. 点击第 4 枚分页指示按钮切换至三通道注册准入工作台
     const dot4 = container.findAll(
       (n) => n.tagName === "BUTTON" && (n.getAttribute("aria-label") ?? "").includes("切换到第 4 帧"),
     )[0];
@@ -344,7 +343,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       dot4!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("医疗卫生装备大规模设备更新与重点攻关任务政策专题");
+    expect(getHeading()).toContain("三通道医疗器械注册审批查询与指导原则库");
     expect(dot4!.getAttribute("aria-pressed")).toBe("true");
 
     // 5. 切换暂停/恢复自动轮播按钮
@@ -436,25 +435,23 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     const q3Report = V2_SEED_CATALOG_RECORDS.find(
       (r) => r.kind === "report" && r.slug === "mdes-2026q3-high-end-imaging-report",
     )!;
-    const q2Report = V2_SEED_CATALOG_RECORDS.find(
-      (r) => r.kind === "report" && r.slug === "mdes-2026q2-customs-supply-chain-briefing",
+    const policyReport = V2_SEED_CATALOG_RECORDS.find(
+      (r) => r.kind === "report" && r.slug === "mdes-topic-equipment-renewal-policy",
     )!;
 
-    // 1. 权威发布严格对齐 V2 种子 4 篇深度研究报告与专题且不含模拟 CR3 断言
-    expect(ISSUE.homepageBriefings).toHaveLength(4);
+    // 1. 权威发布严格对齐 2 篇年度旗舰专题研究报告且不含模拟 CR3 断言
+    expect(ISSUE.homepageBriefings).toHaveLength(2);
     expect(ISSUE.homepageBriefings.map((b) => b.href)).toEqual([
-      "/reports/mdes-topic-5t-mri-clinical-chain",
       `/reports/${q3Report.slug}`,
-      "/reports/mdes-topic-equipment-renewal-policy",
-      `/reports/${q2Report.slug}`,
+      `/reports/${policyReport.slug}`,
     ]);
     const q3Briefing = ISSUE.homepageBriefings.find((b) => b.id === q3Report.id)!;
-    const q2Briefing = ISSUE.homepageBriefings.find((b) => b.id === q2Report.id)!;
+    const policyBriefing = ISSUE.homepageBriefings.find((b) => b.id === policyReport.id)!;
     expect(q3Briefing.title).toBe(q3Report.title);
     expect(q3Briefing.date).toBe(String(q3Report.detail.published_date));
-    expect(q2Briefing.title).toBe(q2Report.title);
-    expect(q2Briefing.date).toBe(String(q2Report.detail.published_date));
-    expect(q2Briefing.takeaway).not.toContain("四大品类");
+    expect(policyBriefing.title).toBe(policyReport.title);
+    expect(policyBriefing.date).toBe(String(policyReport.detail.published_date));
+    expect(policyBriefing.takeaway).not.toContain("四大品类");
 
     // 2. 注入真实海关快照时，轮播第 4 帧与研判 1/2 严格同步 2 位小数不加千分位真值
     const liveTradeSnap = {
@@ -519,14 +516,18 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
 
     const slides = buildHeroSlides();
     expect(slides).toHaveLength(4);
-    expect(slides.every((s) => s.href.startsWith("/reports/"))).toBe(true);
+    expect(slides.map((s) => s.href)).toEqual([
+      "/reports/mdes-2026q3-high-end-imaging-report",
+      "/reports/mdes-topic-equipment-renewal-policy",
+      "/trade",
+      "/regulation/registrations",
+    ]);
     expect(slides[0]!.kind).toBe("report-q3");
-    expect(slides[1]!.kind).toBe("report-q2");
-    expect(slides[2]!.kind).toBe("topic-mri");
+    expect(slides[1]!.kind).toBe("topic-policy");
+    expect(slides[2]!.kind).toBe("report-q2");
     expect(slides[2]!.posterLines).toHaveLength(2);
-    expect(slides[3]!.kind).toBe("topic-policy");
+    expect(slides[3]!.kind).toBe("topic-mri");
     expect(slides[3]!.posterLines).toHaveLength(2);
-    expect(slides[3]!.href).toBe("/reports/mdes-topic-equipment-renewal-policy");
 
     const insights = buildHomepageInsights(liveTradeSnap, SEED_REG_SUMMARY);
     expect(insights).toHaveLength(5);

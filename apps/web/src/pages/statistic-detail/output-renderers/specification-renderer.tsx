@@ -53,7 +53,13 @@ export function downloadSpecificationCsv(statistic: Statistic): void {
   downloadText(`${statistic.slug || statistic.statistic_id}-v${statistic.version}.csv`, toCsv(header, rows));
 }
 
-function ModelHeaderCell({ model }: { model: SpecModelHeaderData }) {
+function ModelHeaderCell({
+  model,
+  openLinksInNewTab = false,
+}: {
+  model: SpecModelHeaderData;
+  openLinksInNewTab?: boolean;
+}) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
@@ -74,6 +80,8 @@ function ModelHeaderCell({ model }: { model: SpecModelHeaderData }) {
       <div className="grid min-w-0 gap-0.5">
         <Link
           to={model.drill_href}
+          target={openLinksInNewTab ? "_blank" : undefined}
+          rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
           className="inline-flex items-center gap-1 body font-semibold text-ink hover:text-brand-navy hover:underline focus-ring"
         >
           <span className="truncate">{model.code}</span>
@@ -85,7 +93,13 @@ function ModelHeaderCell({ model }: { model: SpecModelHeaderData }) {
   );
 }
 
-export function SpecificationRenderer({ statistic }: { statistic: Statistic }) {
+export function SpecificationRenderer({
+  statistic,
+  openLinksInNewTab = false,
+}: {
+  statistic: Statistic;
+  openLinksInNewTab?: boolean;
+}) {
   const payload = statistic.artifact_payload;
   const [onlyDiff, setOnlyDiff] = useState(false);
 
@@ -139,11 +153,11 @@ export function SpecificationRenderer({ statistic }: { statistic: Statistic }) {
                 对照项目
               </th>
               <th scope="col" className="px-3 py-4 text-left align-bottom">
-                <ModelHeaderCell model={payload.primary_model} />
+                <ModelHeaderCell model={payload.primary_model} openLinksInNewTab={openLinksInNewTab} />
               </th>
               {hasCompare && payload.compare_model && (
                 <th scope="col" className="px-3 py-4 text-left align-bottom">
-                  <ModelHeaderCell model={payload.compare_model} />
+                  <ModelHeaderCell model={payload.compare_model} openLinksInNewTab={openLinksInNewTab} />
                 </th>
               )}
               <th scope="col" className="px-3 py-4 text-left align-bottom caption font-bold text-ink-muted">
@@ -193,6 +207,8 @@ export function SpecificationRenderer({ statistic }: { statistic: Statistic }) {
             <Link
               key={std.code}
               to={std.href}
+              target={openLinksInNewTab ? "_blank" : undefined}
+              rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
               className="inline-flex items-center gap-1 text-link hover:underline focus-ring"
             >
               <span className="font-semibold tabular-nums">{std.code}</span>

@@ -410,12 +410,23 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
   it("RegistrationsQueryPage 接入共享 resolveRegistrationTab，修复 id 前缀解析、highlighted 样式与遗留 channel=reg 误过滤", () => {
     const regSeed = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "registration");
 
-    // 1. ?id=reg-gd-mri-2024 命中审查指导原则并给匹配行施加高亮样式
+    // 1. ?id=reg-gd-mri-2024 默认展示指导原则「正在建设」门控；附 ?preview=1 命中底层指导原则并高亮匹配行
     const qcGd = createTestQueryClient();
-    const gdHtml = renderToStaticMarkup(
+    const gdDefaultHtml = renderToStaticMarkup(
       <QueryClientProvider client={qcGd}>
         <NuqsTestingAdapter searchParams="id=reg-gd-mri-2024">
           <MemoryRouter initialEntries={["/regulation/registrations?id=reg-gd-mri-2024"]}>
+            <RegistrationsQueryPage />
+          </MemoryRouter>
+        </NuqsTestingAdapter>
+      </QueryClientProvider>,
+    );
+    expect(gdDefaultHtml).toContain("注册审查指导原则正在建设中");
+
+    const gdHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcGd}>
+        <NuqsTestingAdapter searchParams="id=reg-gd-mri-2024">
+          <MemoryRouter initialEntries={["/regulation/registrations?id=reg-gd-mri-2024&preview=1"]}>
             <RegistrationsQueryPage />
           </MemoryRouter>
         </NuqsTestingAdapter>
@@ -470,7 +481,7 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
       const gdWithChannelHtml = renderToStaticMarkup(
         <QueryClientProvider client={qc}>
           <NuqsTestingAdapter searchParams="tab=guideline&channel=reg">
-            <MemoryRouter initialEntries={["/regulation/registrations?tab=guideline&channel=reg"]}>
+            <MemoryRouter initialEntries={["/regulation/registrations?tab=guideline&channel=reg&preview=1"]}>
               <RegistrationsQueryPage />
             </MemoryRouter>
           </NuqsTestingAdapter>
@@ -690,7 +701,7 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
     expect(html).not.toContain('href="/observations?batch_id=');
   });
 
-  it("DesignPage（/__design）展示 NavDisclosure 与新版 8 槽 AppHeader，且全部后台示例路径均已更新为 /admin/*", () => {
+  it("DesignPage（/__design）展示 NavDisclosure 与新版 9 槽 AppHeader，且全部后台示例路径均已更新为 /admin/*", () => {
     const qc = createTestQueryClient();
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -700,9 +711,19 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
       </QueryClientProvider>,
     );
 
-    // 新版 8 槽 AppHeader 与 NavDisclosure 验收样例
+    // 新版 9 槽 AppHeader 与 NavDisclosure 验收样例
     expect(html).toContain("NavDisclosure");
-    for (const label of ["总览", "注册准入", "产品", "企业机构", "政策监管", "知产标准", "进出口贸易", "报告与口径"]) {
+    for (const label of [
+      "总览",
+      "报告与统计",
+      "注册准入",
+      "产品与采购",
+      "企业与机构",
+      "政策监管",
+      "知识产权",
+      "进出口贸易",
+      "SWG26 工作组",
+    ]) {
       expect(html).toContain(label);
     }
     expect(html).toContain('aria-label="打开全站导航菜单"');

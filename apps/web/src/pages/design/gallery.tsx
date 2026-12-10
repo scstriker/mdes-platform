@@ -152,11 +152,11 @@ const DEMO_V3_SLOTS: AppHeaderSlot[] = TOP_NAV_SLOTS.map((slot) =>
         key: slot.key,
         label: slot.label,
         kind: "disclosure",
-        heading: slot.v3Domain,
         align: slot.align,
         current: slot.key === "product",
         items: slot.children.map((child) => ({
-          ...child,
+          href: child.href,
+          label: child.label,
           current: child.href === "/products",
         })),
       }
@@ -170,13 +170,13 @@ const DEMO_V3_SLOTS: AppHeaderSlot[] = TOP_NAV_SLOTS.map((slot) =>
 );
 
 const DEMO_V3_DRAWER_GROUPS = buildMobileDrawerGroups("/products", "");
-const DEMO_PRODUCT_DISCLOSURE = TOP_NAV_SLOTS.find(
+const DEMO_LEFT_DISCLOSURE = TOP_NAV_SLOTS.find(
   (s): s is Extract<(typeof TOP_NAV_SLOTS)[number], { kind: "disclosure" }> =>
-    s.kind === "disclosure" && s.key === "product",
+    s.kind === "disclosure" && s.key === "registration",
 )!;
-const DEMO_REPORT_DISCLOSURE = TOP_NAV_SLOTS.find(
+const DEMO_IP_DISCLOSURE = TOP_NAV_SLOTS.find(
   (s): s is Extract<(typeof TOP_NAV_SLOTS)[number], { kind: "disclosure" }> =>
-    s.kind === "disclosure" && s.key === "report-system",
+    s.kind === "disclosure" && s.key === "ip",
 )!;
 
 const HS_COLUMNS: DataTableColumn<HsRow>[] = [
@@ -268,13 +268,13 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
       </Demo>
 
       <Demo
-        title="AppHeader（V3.0 八槽顶栏）"
-        note="白底双线页眉：≥1024px 单行展示 8 槽导航与原生 Disclosure；<1024px 隐藏水平导航，由右侧菜单按钮展开抽屉"
+        title="AppHeader（九槽两行紧凑顶栏）"
+        note="白底双线页眉：≥1024px 两行紧凑展示（第 1 行品牌与搜索，第 2 行 9 槽导航吸顶）；<1024px 收起导航保留搜索"
         allowOverflow
       >
         <div className="grid grid-cols-1 gap-6">
           <div>
-            <StateLabel>当前项「产品 → 产品型号与 UDI」，右侧含全站搜索、示例操作与窄屏菜单按钮</StateLabel>
+            <StateLabel>当前项「产品与采购 → 产品型号与唯一标识」</StateLabel>
             <AppHeader
               sticky={false}
               title={PRODUCT_NAME}
@@ -297,27 +297,30 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
         allowOverflow
       >
         <div className="grid gap-3">
-          <StateLabel>左侧槽位左对齐（当前项高亮）与右侧两槽右对齐交互演示</StateLabel>
+          <StateLabel>左侧槽位左对齐（当前项高亮）与右侧槽位右对齐交互演示</StateLabel>
           <div className="flex h-14 items-center justify-between gap-4 border border-border bg-surface px-4">
             <NavDisclosure
-              label={DEMO_PRODUCT_DISCLOSURE.label}
-              heading={DEMO_PRODUCT_DISCLOSURE.v3Domain}
+              label={DEMO_LEFT_DISCLOSURE.label}
               active
               align="start"
-              items={DEMO_PRODUCT_DISCLOSURE.children.map((child) => ({
-                ...child,
-                current: child.href === "/products",
+              items={DEMO_LEFT_DISCLOSURE.children.map((child) => ({
+                href: child.href,
+                label: child.label,
+                stage: child.stage,
+                current: child.href === "/regulation/registrations",
               }))}
-              open={openDisclosure === "product"}
-              onOpenChange={(next) => setOpenDisclosure(next ? "product" : null)}
+              open={openDisclosure === "registration"}
+              onOpenChange={(next) => setOpenDisclosure(next ? "registration" : null)}
             />
             <NavDisclosure
-              label={DEMO_REPORT_DISCLOSURE.label}
-              heading={DEMO_REPORT_DISCLOSURE.v3Domain}
+              label={DEMO_IP_DISCLOSURE.label}
               align="end"
-              items={DEMO_REPORT_DISCLOSURE.children}
-              open={openDisclosure === "report-system"}
-              onOpenChange={(next) => setOpenDisclosure(next ? "report-system" : null)}
+              items={DEMO_IP_DISCLOSURE.children.map((child) => ({
+                href: child.href,
+                label: child.label,
+              }))}
+              open={openDisclosure === "ip"}
+              onOpenChange={(next) => setOpenDisclosure(next ? "ip" : null)}
             />
           </div>
         </div>

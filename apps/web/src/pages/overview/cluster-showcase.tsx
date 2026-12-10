@@ -391,10 +391,10 @@ export function ClusterShowcase({
       Array<{
         id: string;
         title: string;
+        applicant: string;
         channelType: RegSpecialReviewListItem["channel_type"];
         imageUrl: string;
         imageAlt: string;
-        href: string;
       }>
     > = {
       regular: [],
@@ -416,10 +416,10 @@ export function ClusterShowcase({
           return {
             id: item.id,
             title: formatCompactProductTitle(item),
+            applicant: item.applicant_name,
             channelType: item.channel_type,
             imageUrl: img.url,
             imageAlt: img.caption || item.product_name,
-            href: `/regulation/registrations?tab=${item.channel_type}&id=${encodeURIComponent(item.id)}`,
           };
         })
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -663,23 +663,26 @@ export function ClusterShowcase({
                     className="grid grid-cols-1 gap-4 pt-1 animate-panel-reveal sm:grid-cols-3"
                   >
                     {regDerived.featuredByChannel[activeRegChannel].map((dev) => (
-                      <Link
+                      <figure
                         key={dev.id}
-                        to={dev.href}
-                        title={dev.title}
-                        className="group flex min-w-0 flex-col items-center gap-2 text-center transition-colors duration-150 focus-ring"
+                        className="flex min-w-0 flex-col items-center gap-2 text-center"
                       >
                         <div className="flex h-44 w-full items-center justify-center overflow-hidden bg-surface px-1">
                           <img
                             src={dev.imageUrl}
                             alt={dev.imageAlt}
-                            className="max-h-full max-w-full object-contain transition-transform duration-150 group-hover:scale-105"
+                            className="max-h-full max-w-full object-contain"
                           />
                         </div>
-                        <span className="w-full truncate body-sm text-ink transition-colors duration-150 group-hover:text-brand-navy">
-                          {dev.title}
-                        </span>
-                      </Link>
+                        <figcaption className="grid w-full gap-0.5">
+                          <span className="body-sm font-medium leading-snug text-ink">
+                            {dev.title}
+                          </span>
+                          <span className="caption leading-snug text-ink-muted">
+                            {dev.applicant}
+                          </span>
+                        </figcaption>
+                      </figure>
                     ))}
                   </div>
                 )}

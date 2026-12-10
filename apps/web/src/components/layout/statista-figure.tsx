@@ -37,6 +37,7 @@ import { LazyChart } from "@/lib/charts/lazy-chart";
 import { buildStatisticChartOption, makeLabelCoordKey, type ChartPointDatum } from "@/lib/charts/templates";
 import type { ChartTheme } from "@/lib/charts/theme";
 import { downloadText, toCsv } from "@/lib/download";
+import { useResolveRouterHref } from "@/lib/router-href";
 import { cn } from "@/lib/utils";
 
 export type StatistaTableColumn = {
@@ -442,10 +443,19 @@ export function StatistaFigure({
  * StatisticFigure：超轻双层标准统计容器（embedded / bare）
  * ============================================================================ */
 
-function RouterNavigateBridge({ navRef }: { navRef: MutableRefObject<((to: string) => void) | null> }) {
+type RouterBridge = {
+  navigate: (to: string) => void;
+  resolveHref: (to: string) => string;
+};
+
+function RouterNavigateBridge({ bridgeRef }: { bridgeRef: MutableRefObject<RouterBridge | null> }) {
   const navigate = useNavigate();
-  navRef.current = (to: string) => {
-    void navigate(to);
+  const resolveHref = useResolveRouterHref();
+  bridgeRef.current = {
+    navigate: (to: string) => {
+      void navigate(to);
+    },
+    resolveHref,
   };
   return null;
 }
@@ -475,6 +485,8 @@ export type StatisticFigureProps = {
   /** 可选“对照最新版”轻链接（供研究报告锁定旧版时使用） */
   compareLatestHref?: string;
   compareLatestLabel?: string;
+  /** 可选：所有详情与跳转链接在新窗口打开（用于研究报告阅读页防打断阅读流） */
+  openLinksInNewTab?: boolean;
   height?: number;
   compact?: boolean;
   className?: string;
@@ -504,12 +516,13 @@ export function StatisticFigure({
   footnote,
   compareLatestHref,
   compareLatestLabel = "对照最新版",
+  openLinksInNewTab = false,
   height,
   compact = false,
   className,
 }: StatisticFigureProps) {
   const inRouter = useInRouterContext();
-  const navRef = useRef<((to: string) => void) | null>(null);
+  const routerBridgeRef = useRef<RouterBridge | null>(null);
 
   const [internalMode, setInternalMode] = useState<StatisticFigureMode>(defaultViewMode);
   const [internalViewState, setInternalViewState] = useState<StatisticViewState>(() => defaultViewState ?? {});
@@ -603,14 +616,17 @@ export function StatisticFigure({
       }
 
       if (drillHref) {
-        if (navRef.current) {
-          navRef.current(drillHref);
+        if (openLinksInNewTab && typeof window !== "undefined") {
+          const targetHref = routerBridgeRef.current ? routerBridgeRef.current.resolveHref(drillHref) : drillHref;
+          window.open(targetHref, "_blank", "noopener,noreferrer");
+        } else if (routerBridgeRef.current) {
+          routerBridgeRef.current.navigate(drillHref);
         } else if (typeof window !== "undefined") {
           window.location.assign(drillHref);
         }
       }
     },
-    [showLabels, statistic.statistic_id, updateViewState],
+    [openLinksInNewTab, showLabels, statistic.statistic_id, updateViewState],
   );
 
   function handleExportCsv() {
@@ -775,11 +791,21 @@ export function StatisticFigure({
               <span className="inline-flex items-center gap-1.5">
                 <span>已选：{drillPrompt.label}</span>
                 {inRouter ? (
-                  <Link to={drillPrompt.href} className="font-semibold text-link hover:underline focus-ring">
+                  <Link
+                    to={drillPrompt.href}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="font-semibold text-link hover:underline focus-ring"
+                  >
                     查看详情 →
                   </Link>
                 ) : (
-                  <a href={drillPrompt.href} className="font-semibold text-link hover:underline focus-ring">
+                  <a
+                    href={drillPrompt.href}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="font-semibold text-link hover:underline focus-ring"
+                  >
                     查看详情 →
                   </a>
                 )}
@@ -800,7 +826,7 @@ export function StatisticFigure({
         data-statistic-id={statistic.statistic_id}
         className={cn("min-w-0 max-w-full", className)}
       >
-        {inRouter && <RouterNavigateBridge navRef={navRef} />}
+        {inRouter && <RouterNavigateBridge bridgeRef={routerBridgeRef} />}
         {renderCanvasContent()}
       </div>
     );
@@ -815,7 +841,7 @@ export function StatisticFigure({
         className,
       )}
     >
-      {inRouter && <RouterNavigateBridge navRef={navRef} />}
+      {inRouter && <RouterNavigateBridge bridgeRef={routerBridgeRef} />}
 
       <div className="min-w-0">
         {/* 精简页头：结论标题 + 一行范围单位 + 图表/数据表切换 */}
@@ -824,11 +850,21 @@ export function StatisticFigure({
             <h3 className="title-sub text-ink">
               {resolvedTitleHref ? (
                 inRouter ? (
-                  <Link to={resolvedTitleHref} className="hover:text-brand-navy hover:underline focus-ring">
+                  <Link
+                    to={resolvedTitleHref}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="hover:text-brand-navy hover:underline focus-ring"
+                  >
                     {projected.title}
                   </Link>
                 ) : (
-                  <a href={resolvedTitleHref} className="hover:text-brand-navy hover:underline focus-ring">
+                  <a
+                    href={resolvedTitleHref}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="hover:text-brand-navy hover:underline focus-ring"
+                  >
                     {projected.title}
                   </a>
                 )
@@ -892,11 +928,21 @@ export function StatisticFigure({
           {footnote && <span> · {footnote}</span>}
           {compareLatestHref &&
             (inRouter ? (
-              <Link to={compareLatestHref} className="ml-2 font-semibold text-link hover:underline focus-ring">
+              <Link
+                to={compareLatestHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="ml-2 font-semibold text-link hover:underline focus-ring"
+              >
                 {compareLatestLabel}
               </Link>
             ) : (
-              <a href={compareLatestHref} className="ml-2 font-semibold text-link hover:underline focus-ring">
+              <a
+                href={compareLatestHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="ml-2 font-semibold text-link hover:underline focus-ring"
+              >
                 {compareLatestLabel}
               </a>
             ))}
@@ -949,11 +995,21 @@ export function StatisticFigure({
 
           {resolvedTitleHref &&
             (inRouter ? (
-              <Link to={resolvedTitleHref} className="caption font-semibold text-link hover:underline focus-ring">
+              <Link
+                to={resolvedTitleHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="caption font-semibold text-link hover:underline focus-ring"
+              >
                 详情
               </Link>
             ) : (
-              <a href={resolvedTitleHref} className="caption font-semibold text-link hover:underline focus-ring">
+              <a
+                href={resolvedTitleHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="caption font-semibold text-link hover:underline focus-ring"
+              >
                 详情
               </a>
             ))}

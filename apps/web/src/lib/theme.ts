@@ -61,17 +61,22 @@ export function useResolvedTheme(): ResolvedTheme {
   return pref === "system" ? (systemDark ? "dark" : "light") : pref;
 }
 
-const DOCUMENT_TITLE_SUFFIX = "ITEI 医疗器械产业数据系统";
-const LEGACY_PLATFORM_SUFFIX_RE = /\s*·\s*医疗器械产业数据平台$/;
+const DOCUMENT_TITLE_SUFFIX = "ITEI 医疗器械产业数据平台";
+const LEGACY_PLATFORM_SUFFIX_RE = /\s*·\s*(?:ITEI\s*)?医疗器械产业数据(?:平台|系统)$/;
 
 export function formatDocumentTitle(title: string | undefined): string {
   const trimmed = title?.trim();
   if (!trimmed) return DOCUMENT_TITLE_SUFFIX;
-  if (trimmed === DOCUMENT_TITLE_SUFFIX || trimmed.endsWith(`· ${DOCUMENT_TITLE_SUFFIX}`)) {
-    return trimmed;
-  }
-  if (trimmed === "医疗器械产业数据平台") {
+  if (
+    trimmed === DOCUMENT_TITLE_SUFFIX ||
+    trimmed === "ITEI 医疗器械产业数据系统" ||
+    trimmed === "医疗器械产业数据平台" ||
+    trimmed === "医疗器械产业数据系统"
+  ) {
     return DOCUMENT_TITLE_SUFFIX;
+  }
+  if (trimmed.endsWith(`· ${DOCUMENT_TITLE_SUFFIX}`)) {
+    return trimmed;
   }
   const normalized = trimmed.replace(LEGACY_PLATFORM_SUFFIX_RE, "").trim();
   return normalized ? `${normalized} · ${DOCUMENT_TITLE_SUFFIX}` : DOCUMENT_TITLE_SUFFIX;

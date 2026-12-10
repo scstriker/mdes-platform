@@ -1675,4 +1675,62 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(archiveDetail.is_retired_archive).toBe(true);
     expect(archiveDetail.statistic.statistic_id).toBe("STAT-MKT-MRI-PROCUREMENT");
   });
+
+  it("ensureV2SeededOnce 在既有 D1 上检测到种子 catalog_record 修订时自动刷新报告内容且绝不改动历史 statistic_version 哈希", async () => {
+    const existingHarness = await startHarness();
+    try {
+      // 1. 先按全量种子初始化旧库，再将 rep-brf-2026q3 回写为旧版标题/时间/正文以模拟升级前的既有 D1
+      await existingHarness.sql(seedV2Statements());
+      const staleDetail = JSON.stringify({
+        issue_label: "2026 年第 3 期",
+        published_date: "2026-11-15",
+        core_conclusion: "旧版存量报告摘要",
+        chapters: [],
+      });
+      const sqlLit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+      await existingHarness.sql([
+        `UPDATE catalog_record
+         SET title = '旧版未刷新报告标题',
+             updated_at = '2026-11-26T00:00:00Z',
+             detail_json = ${sqlLit(staleDetail)}
+         WHERE id = 'rep-brf-2026q3'`,
+      ]);
+
+      // 记录升级前历史 statistic_version 原文与哈希
+      const beforeHistRows = await existingHarness.query<{
+        statistic_id: string;
+        version: string;
+        content_hash: string;
+        payload_json: string;
+      }>(
+        "SELECT statistic_id, version, content_hash, payload_json FROM statistic_version WHERE statistic_id = 'STAT-TRD-MRI-HS8' AND version = '2026.10.1'",
+      );
+      expect(beforeHistRows).toHaveLength(1);
+      const beforeHist = beforeHistRows[0]!;
+
+      // 2. 首次请求触发 ensureV2SeededOnce，应检测到 catalog_record 过期并自动刷新
+      const res = await existingHarness.request("/api/catalog/report/mdes-2026q3-high-end-imaging-report");
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as CatalogDetailResponse;
+      expect(body.record.title).not.toBe("旧版未刷新报告标题");
+      expect(body.record.updated_at).not.toBe("2026-11-26T00:00:00Z");
+      expect(body.record.detail.core_conclusion).not.toBe("旧版存量报告摘要");
+      expect(Array.isArray(body.record.detail.chapters)).toBe(true);
+      expect((body.record.detail.chapters as unknown[]).length).toBeGreaterThanOrEqual(3);
+
+      // 3. 历史 statistic_version 行必须逐字节保持不变
+      const afterHistRows = await existingHarness.query<{
+        statistic_id: string;
+        version: string;
+        content_hash: string;
+        payload_json: string;
+      }>(
+        "SELECT statistic_id, version, content_hash, payload_json FROM statistic_version WHERE statistic_id = 'STAT-TRD-MRI-HS8' AND version = '2026.10.1'",
+      );
+      expect(afterHistRows).toHaveLength(1);
+      expect(afterHistRows[0]).toEqual(beforeHist);
+    } finally {
+      await existingHarness.dispose();
+    }
+  }, 45_000);
 });

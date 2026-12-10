@@ -678,6 +678,8 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     expect(getToggleBtn().getAttribute("aria-expanded")).toBe("true");
     expect(getDetailInDrawer().length).toBe(1);
 
+    await interactiveQc.cancelQueries();
+    interactiveQc.clear();
     await act(async () => {
       root.unmount();
     });
@@ -726,10 +728,11 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     expect(text).toContain("磁共振成像系统 · uMR 880");
     expect(html).toContain('id="group-products"');
     expect(html).toContain('id="group-registrations"');
-    expect(html).toContain('id="group-live-observations"');
+    // 公开搜索彻底隐藏内部实时观测记录，不渲染 #group-live-observations 与 /admin/observations
+    expect(html).not.toContain('id="group-live-observations"');
     expect(html).not.toContain('id="group-regulation/registrations"');
+    expect(html).not.toContain("/admin/observations");
     expect(html.indexOf('id="group-products"')).toBeLessThan(html.indexOf('id="group-registrations"'));
-    expect(html.indexOf('id="group-registrations"')).toBeLessThan(html.indexOf('id="group-live-observations"'));
 
     // 严格按全页 DOM 顺序断言前 8 个 [id^="search-hit-"] ID
     const allHitIds = [...html.matchAll(/\bid="(search-hit-[^"]+)"/g)].map((m) => m[1]!);
@@ -770,7 +773,7 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
     );
     const cappedText = stripTags(cappedHtml);
     expect(cappedText).toContain("30+");
-    expect(cappedText).toContain("已按相关度召回前 30 条，进入专题页可检索全库");
+    expect(cappedText).toContain("已按相关度展示前 30 条，进入专题页可检索全库");
 
     // 强校验 query 一致性防串数：缓存中若存在其他关键词结果，绝不混入当前页面
     const qcStale = createTestQueryClient();
@@ -802,7 +805,8 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       </QueryClientProvider>,
     );
     expect(staleHtml).not.toContain("不应出现的串数记录");
-    expect(stripTags(staleHtml)).toContain("另匹配 0 条实时观测");
+    expect(staleHtml).not.toContain('id="group-live-observations"');
+    expect(stripTags(staleHtml)).not.toContain("实时观测");
   });
 
   it("?id=... 深链定位仅展开命中的单条记录并只触发 1 次详情请求（杜绝 15/12 行 N+1 并发风暴）", async () => {
@@ -927,6 +931,8 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       expect(expandedDetails[0]?.getAttribute("data-testid")).toBe("special-review-detail-innov:2026-19-tingsheng");
       expect(detailRequests).toEqual(["/api/registrations/special-reviews/innov%3A2026-19-tingsheng"]);
 
+      await qc.cancelQueries();
+      qc.clear();
       await act(async () => {
         root.unmount();
       });
@@ -966,13 +972,15 @@ describe("Seam 4：注册与准入解析域前台联动、离线 demo-api 同构
       expect(firstRowBtn).toBeDefined();
       await act(async () => {
         firstRowBtn!.dispatchEvent({ type: "click", bubbles: true });
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, 260));
       });
       const openedDetails = container.findAll((n) =>
         (n.getAttribute("data-testid") ?? "").startsWith("special-review-detail-"),
       );
       expect(openedDetails).toHaveLength(1);
 
+      await qc.cancelQueries();
+      qc.clear();
       await act(async () => {
         root.unmount();
       });

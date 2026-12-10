@@ -7,7 +7,8 @@ export type NavDisclosureItem = {
   href: string;
   label: string;
   description?: string;
-  icon: Icon;
+  icon?: Icon;
+  stage?: "mvp" | "building";
   current?: boolean;
 };
 
@@ -20,6 +21,8 @@ export type NavDisclosureProps = {
   heading?: string;
   /** 当前路由是否落在该分组下 */
   active?: boolean;
+  /** 栏目开放阶段（一期已开放 / 建设中） */
+  stage?: "mvp" | "building";
   /** 面板对齐边：左侧槽位默认 start（left-0），右侧两槽传 end（right-0） */
   align?: "start" | "end";
   /** 受控展开态（由 AppHeader 统一管理以保证同刻至多一开） */
@@ -42,6 +45,7 @@ export function NavDisclosure({
   items,
   heading,
   active = false,
+  stage,
   align = "start",
   open: controlledOpen,
   onOpenChange,
@@ -142,9 +146,13 @@ export function NavDisclosure({
     [setOpen],
   );
 
+  const isMvp = stage === "mvp";
+  const isBuilding = stage === "building";
+
   return (
     <div
       ref={containerRef}
+      data-nav-stage={stage}
       className={cn("relative flex h-full items-center", className)}
       onKeyDown={handleContainerKeyDown}
       onBlur={handleContainerBlur}
@@ -155,27 +163,44 @@ export function NavDisclosure({
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-current={active ? "page" : undefined}
+        title={isBuilding ? `${label}（建设中）` : undefined}
         onClick={() => setOpen(!isOpen)}
         className={cn(
-          "inline-flex cursor-pointer items-center gap-0.5 xl:gap-1 border-b-2 border-transparent py-1 button whitespace-nowrap text-ink",
-          "transition-colors duration-150 ease-out hover:text-brand-navy focus-ring",
-          "aria-[current=page]:border-brand-navy aria-[current=page]:text-brand-navy",
-          isOpen && "text-brand-navy",
+          "inline-flex cursor-pointer items-center gap-1 border-b-2 border-transparent py-1 button whitespace-nowrap",
+          "transition-colors duration-150 ease-out focus-ring",
+          isMvp
+            ? "px-1.5 font-semibold text-brand-navy hover:text-brand-navy-deep aria-[current=page]:border-brand-navy aria-[current=page]:bg-info-bg/50 aria-[current=page]:text-brand-navy"
+            : isBuilding
+              ? "font-normal text-ink-muted hover:text-ink aria-[current=page]:border-brand-navy aria-[current=page]:text-ink"
+              : "text-ink hover:text-brand-navy aria-[current=page]:border-brand-navy aria-[current=page]:text-brand-navy",
+          isOpen && (isBuilding ? "text-ink" : "text-brand-navy"),
         )}
       >
+        {isMvp && (
+          <span aria-hidden="true" className="inline-block h-1.5 w-1.5 shrink-0 rounded-pill bg-brand-sky" />
+        )}
         <span>{label}</span>
         <IconChevronDown
           size={15}
           aria-hidden="true"
           className={cn("shrink-0 transition-transform duration-150 ease-out", isOpen && "rotate-180")}
         />
+        {isBuilding && (
+          <span
+            aria-hidden="true"
+            className="hidden whitespace-nowrap caption font-normal text-ink-muted xl:inline"
+          >
+            在建
+          </span>
+        )}
       </button>
 
       {isOpen && (
         <div
           id={panelId}
           className={cn(
-            "absolute top-full z-(--z-dropdown) mt-px w-80 border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal",
+            "absolute top-full z-(--z-dropdown) mt-px border border-border-strong border-t-2 border-t-brand-navy bg-surface-raised shadow-modal",
+            heading || items.some((i) => Boolean(i.description)) ? "w-80" : "min-w-44 w-max",
             align === "end" ? "right-0" : "left-0",
           )}
         >
@@ -192,16 +217,24 @@ export function NavDisclosure({
                     aria-current={item.current ? "page" : undefined}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      "group flex items-start gap-2.5 px-4 py-2.5 transition-colors duration-150 ease-out hover:bg-info-bg focus-ring-inset",
+                      "group flex items-center gap-2.5 px-4 py-2.5 transition-colors duration-150 ease-out hover:bg-info-bg focus-ring-inset",
+                      item.description && "items-start",
                       item.current && "bg-info-bg",
                     )}
                   >
-                    <ItemIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-navy" />
+                    {ItemIcon && (
+                      <ItemIcon
+                        size={16}
+                        aria-hidden="true"
+                        className={cn("shrink-0 text-brand-navy", item.description && "mt-0.5")}
+                      />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span
                         className={cn(
-                          "block body-sm font-semibold text-ink group-hover:text-brand-navy",
-                          item.current && "text-brand-navy",
+                          "block whitespace-nowrap body-sm group-hover:text-brand-navy",
+                          item.stage === "building" ? "font-normal text-ink-muted" : "font-semibold text-ink",
+                          item.current && "font-semibold text-brand-navy",
                         )}
                       >
                         {item.label}
@@ -210,6 +243,9 @@ export function NavDisclosure({
                         <span className="mt-0.5 block caption text-ink-muted">{item.description}</span>
                       )}
                     </span>
+                    {item.stage === "building" && (
+                      <span className="shrink-0 caption font-normal text-ink-muted">在建</span>
+                    )}
                   </Link>
                 </li>
               );

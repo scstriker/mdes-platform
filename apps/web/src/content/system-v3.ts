@@ -954,8 +954,8 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     boundary: "PCT 国际专利申请进入阶段不等于已在美欧日获得海外授权专利；母子公司联合申请须去重计数。",
     relatedSeqs: ["12", "15", "36", "37"],
     v12Codes: ["INN-036", "INN-037"],
-    subpageHref: "/technologies",
-    subpageLabel: "技术",
+    subpageHref: "/patents",
+    subpageLabel: "专利",
   },
   {
     seq: "36",
@@ -981,8 +981,8 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     boundary: "学术论文发表结果仅代表特定研究样本下的科研证据，不能替代药监部门法定临床评价审评结论。",
     relatedSeqs: ["04", "20", "35"],
     v12Codes: ["INN-042"],
-    subpageHref: "/technologies",
-    subpageLabel: "技术",
+    subpageHref: "/papers",
+    subpageLabel: "论文",
   },
   {
     seq: "37",
@@ -1009,7 +1009,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     relatedSeqs: ["06", "21", "24", "35"],
     v12Codes: ["INN-039"],
     subpageHref: "/standards",
-    subpageLabel: "技术标准",
+    subpageLabel: "标准",
   },
 
   // 六、进出口贸易（1 项：38）

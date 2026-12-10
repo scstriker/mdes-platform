@@ -435,6 +435,8 @@ export function StatisticHoverPreviewCard({
       <div className="flex items-start justify-between gap-3 border-b border-border bg-surface-sunken px-3.5 py-2.5">
         <Link
           to={targetHref}
+          target="_blank"
+          rel="noopener noreferrer"
           onClick={onClose}
           className="min-w-0 flex-1 body-sm font-bold text-ink hover:text-brand-navy hover:underline focus-ring"
         >
@@ -459,6 +461,8 @@ export function StatisticHoverPreviewCard({
         <span className="truncate">数据来源：{item.source_org}</span>
         <Link
           to={targetHref}
+          target="_blank"
+          rel="noopener noreferrer"
           onClick={onClose}
           className="shrink-0 font-semibold text-brand-navy hover:underline focus-ring"
         >

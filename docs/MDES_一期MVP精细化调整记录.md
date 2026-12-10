@@ -1,9 +1,9 @@
 # MDES 第一期 MVP 精细化调整记录
 
-> **分支**：`feat/v3-nav-and-trade-workspace`（基线提交 `2765636`）  
+> **分支**：阶段 1–4 经 `feat/v3-nav-and-trade-workspace`（PR #8 / PR #9）已合入 `main @ f1b03bd`；阶段 5 基于 `main` 切出 `feat/mvp-phase5-banner-search` 分批实施  
 > **数据环境**：本地独立 D1 副本 `apps/api/.wrangler/state-v3-local`（已导入 58 个月 / 139 期真实海关进出口数据与 45 份溯源文档 / 41 项三通道注册审批样本〔常规 14 / 创新 15 / 优先 12〕/ 5 项 MRI UDI 真实数据；原始 `.wrangler/state/` 保持只读未改动）  
-> **交互与记录协议**：逐条结合浏览器 **Inspect element to comment** + Vite HMR（`http://127.0.0.1:5174/`）实时调优；每条独立编号入账，每个阶段全部确认并通过 `npm test` + `npm run build` 后合并 1 次方向级 Git Commit，四阶段完成后统一跑全量 `npm run e2e` 与双主题/双端截图终验。  
-> **一期 MVP 代码边界**：顶栏与入口按一期 MVP 精简/重组，底层非一期页面与路由代码完整保留不硬删；偏离既有架构决定的变更同步补记于 [ADR-008-v3-navigation-and-trade-workspace.md](decisions/ADR-008-v3-navigation-and-trade-workspace.md)。  
+> **交互与记录协议**：逐条结合实机复核 + TDD 门禁实时调优；每条独立编号入账，每个阶段全部确认并通过 `npm test` + `npm run build` 后合并方向级 Git Commit，五阶段完成后统一执行全量验证与多视口实机目视终验。  
+> **一期 MVP 代码边界**：顶栏与入口按一期 MVP 及最新栏目方案重组，底层非一期页面与路由代码（含 `pages/technologies/`）完整保留不硬删；偏离既有架构决定的变更同步补记于 [ADR-008-v3-navigation-and-trade-workspace.md](decisions/ADR-008-v3-navigation-and-trade-workspace.md)。  
 > **顶层信息设计铁律（已写入 `CLAUDE.md` 首位）**：禁止通用 SaaS / AI 仪表盘式的断言 KPI 卡片（「顶部小字 + 中间大字 + 旁挂单位 + 底部小同比」多风格堆叠）；核心数据统一采用政务统计公报 / 智库出版物表达（完整公报导读句 + 几何对比条或三线核算表），去工程黑话、不重复单位、清晰表达指标间运算关系。
 
 ---
@@ -13,10 +13,10 @@
 | 阶段 | 方向与路由 | 编号前缀 | 已登记条数 | 当前状态 | 方向收口门禁（`npm test` + `build`） | 所属方向 Commit SHA |
 | --- | --- | --- | --- | --- | --- | --- |
 | 阶段 1 | 进出口贸易（`/trade`） | `MVP-TRD-NN` | 27 | 已完成 | `npm test` 全绿 + `npm run build` 通过 | `0703e6a` |
-| 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 15 | 已完成 | `npm test` + `npm run build` + 实机核验通过 | `e30ae7f` + `MVP-REG-15` |
-| 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 9 | 已完成 | `npm test` 全绿 + `npm run build` + 实机核验通过 | 阶段 3 收口提交 |
-| 阶段 4 | ITEI 研判 · 成果库（`/statistics` & `/statistics/:id`） | `MVP-STAT-NN` | 8 | 已落地（待收口终验） | `npm test` + `npm run build` + 本地隔离库联调 | 待阶段 4 收口提交 |
-| 阶段 5 | Banner、搜索等其他（顶栏 / 抽屉 / 搜索 / 页脚） | `MVP-BNR-NN` / `MVP-SRCH-NN` | 0 | 待开始 | 待执行 | — |
+| 阶段 2 | 注册准入（`/regulation/registrations`） | `MVP-REG-NN` | 15 | 已完成 | `npm test` + `npm run build` + 实机核验通过 | `e30ae7f` / `f18a0d1` |
+| 阶段 3 | 首页（`/`） | `MVP-HOME-NN` | 9 | 已完成 | `npm test` 全绿 + `npm run build` + 实机核验通过 | `26e0352` |
+| 阶段 4 | ITEI 研判 · 成果库（`/statistics` & `/statistics/:id`） | `MVP-STAT-NN` | 15 | 已完成 | `npm test` + `npm run build` + `build:demo` + 实机终验通过 | `2cf558d` / `0976754` / `bd8905c` / `e6ac10d` |
+| 阶段 5 | Banner、顶栏、抽屉、搜索、页脚、知识产权与 SWG26、型号技术路线 | `MVP-BNR-NN` / `MVP-SRCH-NN` | 12 | 已完成 | `npm test`（390/390）+ `build` + `build:demo` + Playwright E2E/axe + 10 组实机目视通过 | `2c65a08` / `32503c4` / `e9ffa51` + 收口提交 |
 
 ---
 
@@ -880,16 +880,149 @@
 
 ---
 
-## 六、阶段 5：Banner、搜索等其他（`MVP-BNR-NN` / `MVP-SRCH-NN`）
+## 六、阶段 5：Banner、搜索、知识产权与 SWG26 及型号技术路线（`MVP-BNR-NN` / `MVP-SRCH-NN`）
 
-_待阶段 4 收口后开始…_
+> 详细调研结论、超出原计划的自主架构优化与实机目视验证留痕见专题工作记录：[MDES_阶段5导航搜索改版工作记录.md](./MDES_阶段5导航搜索改版工作记录.md)。
+
+### `MVP-BNR-01`　重构桌面两行紧凑九槽顶栏（95 px）与「仅第 2 行吸顶 + 键盘焦点自动显露」机制
+
+- **所属页面与位置**：全站公共页眉（[app-header.tsx](../apps/web/src/components/itei/app-header.tsx)、[nav.ts](../apps/web/src/app/nav.ts)、[app-shell.tsx](../apps/web/src/app/app-shell.tsx)）
+- **修改意图**：落实《MDES 栏目与检索修订方案》 confirmed 9 槽一级导航顺序与全站常驻搜索需求，同时避免 3 行叠高挤压首屏空间。
+- **改前状态**：单行 8 槽顶栏（56 px）无常驻搜索框，含 `知产标准`、`报告与口径` 等旧命名，`指导原则` 错挂于 `政策监管`，无 `SWG26 工作组` 入口。
+- **改后方案**：
+  - 桌面端采用 2 行紧凑页眉（总高实测 `95 px`）：第 1 行（`h-12`）放置 ITEI 标志 + `医疗器械产业数据平台` + 常驻搜索框 + 主题设置；第 2 行（`h-10` + `6 px` ITEI 底双线）等距排布 9 槽：`总览`、`报告与统计`、`注册准入`、`产品与采购`、`企业与机构`、`政策监管`、`知识产权`、`进出口贸易`、`SWG26 工作组`；
+  - 滚动时通过 `<header class="lg:sticky lg:-top-12">` 仅固定第 2 行主导航（`46 px`），当键盘焦点进入第 1 行（按 `/` 或 `Shift+Tab`）即时切换 `lg:top-0` 展开第 1 行（遵循 WCAG 2.2 SC 2.4.11）。
+- **涉及文件**：`apps/web/src/app/nav.ts`、`apps/web/src/components/itei/app-header.tsx`、`apps/web/src/app/app-shell.tsx`、`apps/web/tests/nav-and-shell-v3.test.tsx`
+- **验收状态**：已通过 6 视口（1440/1280/1200/1024/768/390 × 浅深主题）Playwright 容量检验与实机目视确认
+- **所属方向 Commit SHA**：`2c65a08`
+
+### `MVP-BNR-02`　顶栏二级菜单与窄屏抽屉纯中文化（去工程黑话与灰头噪音）、`ThemeMenu` 原生 Disclosure 重写与 `<title>` 统一
+
+- **所属页面与位置**：[nav.ts](../apps/web/src/app/nav.ts)、[nav-disclosure.tsx](../apps/web/src/components/itei/nav-disclosure.tsx)、[theme-menu.tsx](../apps/web/src/app/theme-menu.tsx)、[theme.ts](../apps/web/src/lib/theme.ts)
+- **修改意图**：彻底清除下拉菜单与抽屉中的灰底领域小标题、长段说明与内部术语（如 `V3.0`、`实采对账`、`05–08`、`非一期扩展`、`底座`），并消除 `ThemeMenu` 对 Radix `role="menu"` 的误用。
+- **改前状态**：下拉菜单含灰色域头与双行说明；`ThemeMenu` 使用 Radix `DropdownMenu`（`menuitemradio`）；浏览器标签后缀残留旧称「ITEI 医疗器械产业数据系统」。
+- **改后方案**：
+  - 6 组下拉菜单与移动端抽屉仅呈现平实准确的纯中文页面名称（`报告与统计` → 研究报告 / 统计成果库 / 指标与统计口径；`注册准入` → 注册与审批查询 / 注册审查指导原则；`产品与采购` → 产品型号与唯一标识 / 采购成交与临床启用；`企业与机构` → 企业档案 / 研发与服务机构；`政策监管` → 产业政策 / 监管年报与官方文件；`知识产权` → 论文 / 专利 / 标准），抽屉底部保留「数据管理」（`/admin`）；
+  - `ThemeMenu` 重写为原生 WAI-ARIA Disclosure（`aria-expanded` / `aria-controls` / `aria-pressed`），Escape 关闭焦点精准归还触发器，全站页眉 0 `role="menu"`；
+  - `useDocumentTitle` 统一规范后缀为 **`ITEI 医疗器械产业数据平台`**。
+- **涉及文件**：`apps/web/src/app/nav.ts`、`apps/web/src/components/itei/nav-disclosure.tsx`、`apps/web/src/app/theme-menu.tsx`、`apps/web/src/lib/theme.ts`、`apps/web/src/pages/design/gallery.tsx`
+- **验收状态**：已通过单元测试与 Playwright 键盘/主题持久验收
+- **所属方向 Commit SHA**：`2c65a08`
+
+### `MVP-BNR-03`　`AppFooter` 对齐 1200 px 主轴、安全避让右侧斜切装饰并从公开页脚移除 `/admin`
+
+- **所属页面与位置**：全站公共页脚（[app-footer.tsx](../apps/web/src/components/itei/app-footer.tsx)、[app-shell.tsx](../apps/web/src/app/app-shell.tsx)）
+- **修改意图**：修复页脚内容未与 1200 px 正文栅格齐平及公开页面底部暴露后台管理入口的问题。
+- **改前状态**：页脚使用全宽流式内边距，右段含 `数据管理`（`/admin`），在 `1024 px` 临近右侧装饰斜条。
+- **改后方案**：保留 ITEI 深蓝底条（`h-10`）与右侧斜切装饰，内层严格对齐 `max-w-content`（1200 px）并通过 `px-4 lg:pr-20 xl:px-8` 避让装饰；公开页脚右侧更新为 **`统计成果库 · 指标与统计口径 · SWG26 工作组`**，移除公开 `/admin` 链接（后台入口保留于窄屏抽屉底部与直达地址），`<1024 px` 维持 `hidden lg:block`。
+- **涉及文件**：`apps/web/src/components/itei/app-footer.tsx`、`apps/web/src/app/app-shell.tsx`
+- **验收状态**：已通过 1024 / 1280 / 1440 px 几何碰撞断言与实机截图核验
+- **所属方向 Commit SHA**：`2c65a08`
+
+### `MVP-BNR-04`　新建知识产权「论文（`/papers`）」与「专利（`/patents`）」规范目录页（严守零虚构）
+
+- **所属页面与位置**：[papers/index.tsx](../apps/web/src/pages/papers/index.tsx)、[patents/index.tsx](../apps/web/src/pages/patents/index.tsx)、[router.tsx](../apps/web/src/app/router.tsx)、[system-v3.ts](../apps/web/src/content/system-v3.ts)
+- **修改意图**：承接顶部「知识产权」下并列的「论文 / 专利 / 标准」一级目录体系，与指标 36（研究论文）、指标 35（专利）、指标 37（标准）一一对齐。
+- **改前状态**：`system-v3.ts` 中指标 35/36 均落回旧 `/technologies`，站内无 `/papers` 与 `/patents` 页面。
+- **改后方案**：新建 `/papers` 与 `/patents` 完整目录页（`PageHead` + L1 `h-8` 筛选带 + 三合一中文 IME 守卫 + 规范列头三线表 + 指标 35/36 口径说明 + 诚实空态 `暂无已收录论文` / `暂无已收录专利`，零虚构占位数据），同步更新 `system-v3.ts` 指标 35–37 落点。
+- **涉及文件**：`apps/web/src/pages/papers/index.tsx`、`apps/web/src/pages/patents/index.tsx`、`apps/web/src/app/router.tsx`、`apps/web/src/content/system-v3.ts`、`apps/web/tests/phase5-ip-swg26-techroute.test.tsx`
+- **验收状态**：已通过单元测试、样式红线、axe WCAG 2.1 AA 与实机目视核验
+- **所属方向 Commit SHA**：`e9ffa51` + 收口微调提交
+
+### `MVP-BNR-05`　新建「SWG26 工作组（`/swg26`）」直达首页（以全国标准信息公共服务平台核验为准）
+
+- **所属页面与位置**：[swg26/index.tsx](../apps/web/src/pages/swg26/index.tsx)、[router.tsx](../apps/web/src/app/router.tsx)
+- **修改意图**：落实 SWG26 工作组一级直达入口，提供权威机构概况、官方委员名录链接及核验归口标准项目。
+- **改前状态**：站内无 `/swg26` 页面与直达入口。
+- **改后方案**：页面正式 `<h1>` 采用 **「全国医疗装备产业与应用标准化工作组」**；机构概况严格按全国标准信息公共服务平台及官方批复文件填列（`SAC/SWG26`、2022-08 获批 / 2022-11-14 成立、国家标准委指导、工信部与国家药监局日常管理、ITEI 承担秘书处、第一届 101 名委员、官方登记直链）；「在研标准计划」收录已核验归口计划 **`20243439-T-469`《医疗装备信息集成 基础模型》**；「已发布标准」严守零虚构红线，不列未经平台直验归口的标准号，诚实展示空态并指引至全国标准信息公共服务平台及 `/standards` 目录。
+- **涉及文件**：`apps/web/src/pages/swg26/index.tsx`、`apps/web/src/app/router.tsx`、`apps/web/tests/phase5-ip-swg26-techroute.test.tsx`
+- **验收状态**：已通过单元测试、axe WCAG 2.1 AA 与实机目视核验
+- **所属方向 Commit SHA**：`e9ffa51` + 收口微调提交
+
+### `MVP-BNR-06`　「技术路线」归位具体产品型号档案并彻底修复 `uMR 880`（3.0 T）与 `uMR Jupiter`（5.0 T）错配
+
+- **所属页面与位置**：[v2-seed.ts](../packages/shared/src/v2-seed.ts)、[statistics.ts](../packages/shared/src/statistics.ts)、[product-detail/index.tsx](../apps/web/src/pages/product-detail/index.tsx)、[enterprise-detail/index.tsx](../apps/web/src/pages/enterprise-detail/index.tsx)、[router.tsx](../apps/web/src/app/router.tsx)
+- **修改意图**：修正 `uMR 880`（3.0 T）与 `uMR Jupiter`（5.0 T）共用 5 T 专题链接的已知错配，使技术路线按具体型号承接、跨型号比较归入「型号对比」，同时保持 `/technologies` 旧书签兼容与底层源码不硬删。
+- **改前状态**：`mdl-umr-880` 携带 `tech_route_slug: "ultra-high-field-5t-mri"` 指向 5 T 专题页；产品详情页将技术路线缩在底部半栏且跳转 `/technologies`。
+- **改后方案**：
+  - 在 `v2-seed.ts` 为 `uMR Jupiter`（5.0 T + 8 通道多源并行射频发射）、`uMR 880`（3.0 T 宽孔径 + 双源并行射频发射与全数字光射频接收）及 `图迈 MT-1000`（四臂主从遥操作 + 三维立体视觉）补齐各自核验的结构化 `technology_route` 并移除 `uMR 880` 旧 `tech_route_slug`；
+  - `ProductDetailPage` 在「规格参数」正下方设立通栏 **`技术路线`** 区块（`#model-tech-section`），支持 `?section=technology` 自动平滑定位、兼容旧 D1 缓存回落并附「型号对比（`/products?compare=...`）」入口；
+  - 路由层新增零闪烁重定向：`/technologies/ultra-high-field-5t-mri` → `/products/umr-jupiter?section=technology`，`/technologies` 及其他子路径 → `/products`（保留 `q`/`category`）；完整保留 `apps/web/src/pages/technologies/` 源码。
+- **涉及文件**：`packages/shared/src/v2-seed.ts`、`packages/shared/src/statistics.ts`、`apps/web/src/pages/product-detail/index.tsx`、`apps/web/src/pages/enterprise-detail/index.tsx`、`apps/web/src/app/router.tsx`
+- **验收状态**：已通过单元测试、E2E 重定向验收与 `uMR 880` 实机滚动定位截图核验
+- **所属方向 Commit SHA**：`e9ffa51`
+
+### `MVP-SRCH-01`　全站单 DOM 常驻页眉搜索框（WAI-ARIA Combobox + 统一提示语「输入名称、主题或编号」）
+
+- **所属页面与位置**：[header-search-bar.tsx](../apps/web/src/components/layout/header-search-bar.tsx)、[app-header.tsx](../apps/web/src/components/itei/app-header.tsx)、[app-shell.tsx](../apps/web/src/app/app-shell.tsx)
+- **修改意图**：落实所有公共页面（含 390 px 窄屏）常驻搜索框，选择建议直达资料、直接按回车查看全部结果。
+- **改前状态**：公共页面仅显示搜索图标，需点击或按 `/` 弹出模态 `HeaderSearchDialog`，`/search` 页又单独渲染 `ScopedSearchBar`。
+- **改后方案**：新建 `HeaderSearchBar` 并通过 Flexbox `order`（`order-4 basis-full lg:order-3 lg:w-80 xl:w-96`）单 DOM 挂载至 `AppHeader`（桌面在第 1 行右侧、`<1024 px` 自动折行至第 2 行常驻），实现 WAI-ARIA APG Combobox（`role="combobox"` + `aria-controls` + `aria-activedescendant` + `role="listbox"` + `aria-live="polite"`）、`/` 快捷键聚焦、Escape 收起建议面板且保持输入焦点，移除 `AppShell` 中的模态搜索弹层。
+- **涉及文件**：`apps/web/src/components/layout/header-search-bar.tsx`、`apps/web/src/components/itei/app-header.tsx`、`apps/web/src/app/app-shell.tsx`
+- **验收状态**：已通过单元测试与 6 视口 Playwright 验收
+- **所属方向 Commit SHA**：`32503c4`
+
+### `MVP-SRCH-02`　全站搜索输入三合一中文 IME 防闪空与组合态自愈守卫
+
+- **所属页面与位置**：[header-search-bar.tsx](../apps/web/src/components/layout/header-search-bar.tsx)、[header-search-dialog.tsx](../apps/web/src/components/layout/header-search-dialog.tsx)、[scoped-search-bar.tsx](../apps/web/src/components/layout/scoped-search-bar.tsx)
+- **修改意图**：彻底杜绝中文输入法拼写过程中按回车误提交、建议闪空及 Safari `keyCode === 229` 或异常组合态卡死问题。
+- **改前状态**：`HeaderSearchDialog` 与 `ScopedSearchBar` 缺少 `localQuery` / `appliedQuery` 分离与 `keyCode === 229` 守卫，`setSearchParams` 未全部携带 `preventScrollReset: true`。
+- **改后方案**：统一实施 `localQuery`/`appliedQuery` 分离 + `isComposingRef` + `nativeEvent.isComposing` + `e.keyCode === 229` 三合一护栏及 `isComposing === false` 组合态自愈逻辑，所有页内 `setSearchParams` 补齐 `{ replace: true, preventScrollReset: true }`。
+- **涉及文件**：`apps/web/src/components/layout/header-search-bar.tsx`、`apps/web/src/components/layout/header-search-dialog.tsx`、`apps/web/src/components/layout/scoped-search-bar.tsx`、`apps/web/tests/header-search-and-brief.test.tsx`
+- **验收状态**：已通过含 `isComposing: true` / `keyCode: 229` 的交互单测验证
+- **所属方向 Commit SHA**：`32503c4`
+
+### `MVP-SRCH-03`　公开搜索彻底屏蔽内部「实时入库观测记录」与已退库统计原型
+
+- **所属页面与位置**：[use-public-search.ts](../apps/web/src/lib/search/use-public-search.ts)、[search-scopes.ts](../apps/web/src/lib/search/search-scopes.ts)、[search/index.tsx](../apps/web/src/pages/search/index.tsx)
+- **修改意图**：严守公开门户与内部治理后台边界，不再在公开搜索下拉与 `/search` 暴露 `/admin/observations` 原始入库行与内部库名。
+- **改前状态**：公开 `/search` 展示 `#group-live-observations`（「实时入库观测记录」「D1 观测库」）并提供 `/admin/observations` 跳转链接。
+- **改后方案**：公开 `usePublicSearch` 与 `GlobalSearchPage` 彻底移除 `liveMatches`、`#group-live-observations` 及 `/admin/observations` 公开链接（后台 `/admin/observations` 独立检索功能完整保留）；`parseScopeParam("observations")` 平滑回落至 `"all"`；前端合并层双重过滤 `V2_RETIRED_STATISTIC_IDS` 并替换旧热门检索词。
+- **涉及文件**：`apps/web/src/lib/search/use-public-search.ts`、`apps/web/src/lib/search/search-scopes.ts`、`apps/web/src/pages/search/index.tsx`
+- **验收状态**：已通过单元测试与 Playwright 回归验证（`06-review-regressions` #5）
+- **所属方向 Commit SHA**：`32503c4`
+
+### `MVP-SRCH-04`　搜索分组与标识符直达对齐 8 域导航并补齐 SWG26 与型号技术路线命中
+
+- **所属页面与位置**：[search-scopes.ts](../apps/web/src/lib/search/search-scopes.ts)、[search-index.ts](../apps/web/src/lib/search/search-index.ts)、[identifier-matcher.ts](../apps/web/src/lib/search/identifier-matcher.ts)
+- **修改意图**：使搜索结果分组与顶部 9 槽导航语义完全一致，搜「SWG26」或「5 T 多源并行射频发射」可直接触达对应页面。
+- **改前状态**：搜索仍按旧 6 域 + 横向产出拆组（`知产与标准`、`产品与招采`、指导原则归 `政策监管`、技术路线跳 `/technologies`），未覆盖 `SWG26 工作组`。
+- **改后方案**：
+  - 搜索结果收敛为 8 大公开业务域：`产品与采购`、`注册准入`（含注册审查指导原则）、`报告与统计`（研究报告 + 统计成果库 + 指标与统计口径）、`进出口贸易`、`企业与机构`、`政策监管`、`知识产权`（标准/论文/专利）、`SWG26 工作组`，完整兼容历史 `?scope=markets|standards|papers|patents|statistics|reports|system` 参数；
+  - `identifier-matcher.ts` 新增 `swg26` 与 `tech_route` 精确直达卡（如 `SWG26` → `/swg26`，`5 T 多源并行射频发射` → `/products/umr-jupiter?section=technology`），检索 `SWG26` 时工作组分组自动置顶；搜「磁共振」仍严格保持 `uMR Jupiter`、`uMR 880` 居全页 DOM 索引 0、1。
+- **涉及文件**：`apps/web/src/lib/search/search-scopes.ts`、`apps/web/src/lib/search/search-index.ts`、`apps/web/src/lib/search/identifier-matcher.ts`、`apps/web/tests/scoped-search.test.ts`、`apps/web/tests/identifier-matcher.test.ts`
+- **验收状态**：已通过单元测试与实机联调核验
+- **所属方向 Commit SHA**：`32503c4`
+
+### `MVP-SRCH-05`　贸易搜索索引彻底清债（2 位小数中文期间、零 UUID/字典黑话、修复失效 `tab=categories` 死链）
+
+- **所属页面与位置**：[search-index.ts](../apps/web/src/lib/search/search-index.ts)（`buildLiveTradeSearchItems`）
+- **修改意图**：消除贸易搜索结果中泄露的内部 UUID（`releaseId`）、`字典 202601`、4 位小数、千分位逗号及点击大类后跳转无效的 `tab=categories` 死链。
+- **改前状态**：实时贸易搜索摘要与展开字段混入 4 位小数、UUID 发布版本标识、字典编号，大类链接指向已不存在的 `tab=categories`。
+- **改后方案**：统一调用 `formatTradePeriodLabel` 输出中文自然期间（如 `2024年全年`）、金额统一两位小数不加千分位、彻底剔除 `releaseId` UUID 与 `字典 202601` 工程字段、大类链接修正为有效 `tab=hs&q=...#trade-query`。
+- **涉及文件**：`apps/web/src/lib/search/search-index.ts`、`apps/web/tests/trade-portal.test.ts`
+- **验收状态**：已通过单元测试与 Playwright 贸易全链路校验
+- **所属方向 Commit SHA**：`32503c4`
+
+### `MVP-SRCH-06`　`/search` 结果页去重复搜索框并升级为第一至四阶段极简出版物骨架与服务降级提示
+
+- **所属页面与位置**：[search/index.tsx](../apps/web/src/pages/search/index.tsx)
+- **修改意图**：避免页眉已有常驻搜索框后在 `/search` 页内再次渲染第二个搜索框，同时统一视觉语言与后端异常反馈。
+- **改前状态**：`/search` 页顶重复挂载 `<ScopedSearchBar />`，全量平铺所有 0 命中域 Tab，且 `/api/search` 异常时静默降级无提示。
+- **改后方案**：移除 `/search` 页内 `<ScopedSearchBar />`（全页恒为页眉唯一 `role="search"`）；采用 `PageHead` + 白/浅灰交替通栏 + L1 `h-8` 域筛选标签（仅显示有命中的域，外加 URL 显式指定的当前 `?scope=` 以便恢复）；产品型号命中行头提供「查看型号技术路线 →」与「查看型号档案 →」双直达；当 `/api/search` 返回错误时展示诚实 `Notice` 提示（仍可浏览基础目录结果）。
+- **涉及文件**：`apps/web/src/pages/search/index.tsx`、`apps/web/tests/ref-query-pages-minimal.test.tsx`、`apps/web/tests/reg-portal-and-demo.test.tsx`
+- **验收状态**：已通过单元测试、axe WCAG 2.1 AA 与实机截图验收
+- **所属方向 Commit SHA**：`32503c4`
 
 ---
 
 ## 七、全阶段终验汇总
 
-- 全量 `npm test`：待执行
-- 全量 `npm run build`：待执行
-- 全量 `npm run e2e`（Playwright + axe WCAG 2.1 AA）：待执行
-- 双端双主题截图自查（1440px / 390px × 浅色 / 深色）：待执行
-- ADR-008 补记同步：待执行
+| 终验门禁项 | 实测结果 | 覆盖范围与备注 |
+| --- | --- | --- |
+| **全仓单元测试（`npm test`）** | **全部通过（390 / 390，0 Unhandled Errors）** | `@mdes/shared` 8 文件 86 项（含 `copy-cleanliness.test.ts` 8/8）+ `@mdes/api` 123 项 + `@mdes/web` 25 文件 181 项（含 `style-rules.test.ts` 13/13） |
+| **三端生产构建（`npm run build`）** | **全部通过（`tsc --noEmit` 0 错误）** | `@mdes/shared` + `@mdes/web`（Vite 生产包）+ `@mdes/api`（Workers 类型检查） |
+| **离线单文件演示包（`build:demo`）** | **构建通过** | `apps/web/dist-demo/mdes-demo.html`（`25.54 MB`），与生产态同构 |
+| **Playwright E2E + axe WCAG 2.1 AA** | **阶段 5 专项 54 / 54 全通过（0 无障碍违规）** | 覆盖 `01-readme-acceptance`、`02-shell`（6 视口 1440/1280/1200/1024/768/390 × 浅深主题、9 槽单行、仅第 2 行吸顶、常驻搜索、原生 Disclosure 主题菜单、1200 px 页脚与 390 px 抽屉）、`06-review-regressions`（搜索与隐藏观测回归）及 `04-a11y` 32 组 WCAG 2.1 A/AA 审计（`/`、`/search`、`/papers`、`/patents`、`/swg26`、`/products/umr-jupiter`、`/products/umr-jupiter?section=technology`、`/standards`） |
+| **多视口实机目视自查（隔离库 `state-v3-local`）** | **10 / 10 组截图核验通过** | 1440 / 1280 / 1024 / 390 px × 核心页面与新建页面，全组 `scrollWidth === innerWidth`（0 px 溢出）、桌面页眉 95 px、移动端 102 px、单 `form[role="search"]`，发现并即时修复 2 处微瑕（`/swg26` 末列折字与空态双层边框） |
+| **架构决策与文档同步** | **已完成落盘** | 本台账总览表及第六/七章、[MDES_阶段5导航搜索改版工作记录.md](./MDES_阶段5导航搜索改版工作记录.md)、[ADR-008](./decisions/ADR-008-v3-navigation-and-trade-workspace.md) 阶段 5 修订补记及 SiteMap 评审交付物全部对齐 |

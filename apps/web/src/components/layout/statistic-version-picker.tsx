@@ -32,10 +32,21 @@ type GroupedVersionList = {
   items: StatisticVersionEntry[];
 };
 
-function buildVersionGroups(versions: readonly StatisticVersionEntry[]): GroupedVersionList[] {
-  const sorted = [...versions].sort(
-    (a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version),
-  );
+function compareVersionEntries(
+  a: StatisticVersionEntry,
+  b: StatisticVersionEntry,
+  latestVersion: string,
+): number {
+  if (a.version === latestVersion && b.version !== latestVersion) return -1;
+  if (b.version === latestVersion && a.version !== latestVersion) return 1;
+  return b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version);
+}
+
+function buildVersionGroups(
+  versions: readonly StatisticVersionEntry[],
+  latestVersion: string,
+): GroupedVersionList[] {
+  const sorted = [...versions].sort((a, b) => compareVersionEntries(a, b, latestVersion));
   // 版本超过 8 条时按年份分组，稀疏 2–8 条直接平铺呈现
   if (sorted.length <= 8) {
     return [{ year: null, items: sorted }];
@@ -70,10 +81,8 @@ export function StatisticVersionPicker({
     for (const v of versions) {
       if (!map.has(v.version)) map.set(v.version, v);
     }
-    return [...map.values()].sort(
-      (a, b) => b.published_at.localeCompare(a.published_at) || b.version.localeCompare(a.version),
-    );
-  }, [versions]);
+    return [...map.values()].sort((a, b) => compareVersionEntries(a, b, latestVersion));
+  }, [versions, latestVersion]);
 
   const dateCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -84,7 +93,10 @@ export function StatisticVersionPicker({
     return counts;
   }, [dedupedVersions]);
 
-  const groups = useMemo(() => buildVersionGroups(dedupedVersions), [dedupedVersions]);
+  const groups = useMemo(
+    () => buildVersionGroups(dedupedVersions, latestVersion),
+    [dedupedVersions, latestVersion],
+  );
 
   useEffect(() => {
     if (!open) return;

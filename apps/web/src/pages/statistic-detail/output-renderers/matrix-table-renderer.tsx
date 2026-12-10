@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import type { Statistic, StatisticMatrixTableBlock } from "@mdes/shared";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { downloadText, toCsv } from "@/lib/download";
+import { useResolveRouterHref } from "@/lib/router-href";
 import { cn } from "@/lib/utils";
 
 const ALL_TABLES_ID = "__ALL_TABLES__";
@@ -87,11 +88,14 @@ export function downloadMatrixTablesCsv(statistic: Statistic): void {
 function MatrixBlock({
   block,
   constrained = false,
+  openLinksInNewTab = false,
 }: {
   block: StatisticMatrixTableBlock;
   constrained?: boolean;
+  openLinksInNewTab?: boolean;
 }) {
   const navigate = useNavigate();
+  const resolveRouterHref = useResolveRouterHref();
   const colWidths = resolveColWidthClasses(block);
   const summaryFooter = computeSummaryFooter(block);
 
@@ -134,7 +138,11 @@ function MatrixBlock({
                     drillHref
                       ? (e) => {
                           if ((e.target as HTMLElement).closest("a")) return;
-                          navigate(drillHref);
+                          if (openLinksInNewTab && typeof window !== "undefined") {
+                            window.open(resolveRouterHref(drillHref), "_blank", "noopener,noreferrer");
+                          } else {
+                            navigate(drillHref);
+                          }
                         }
                       : undefined
                   }
@@ -159,6 +167,8 @@ function MatrixBlock({
                         {isFirstWithDrill && drillHref ? (
                           <Link
                             to={drillHref}
+                            target={openLinksInNewTab ? "_blank" : undefined}
+                            rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
                             className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
                           >
                             <span>{formatted}</span>
@@ -203,7 +213,13 @@ function MatrixBlock({
   );
 }
 
-export function MatrixTableRenderer({ statistic }: { statistic: Statistic }) {
+export function MatrixTableRenderer({
+  statistic,
+  openLinksInNewTab = false,
+}: {
+  statistic: Statistic;
+  openLinksInNewTab?: boolean;
+}) {
   const payload = statistic.artifact_payload;
   const [activeTableId, setActiveTableId] = useState<string>(ALL_TABLES_ID);
 
@@ -262,17 +278,23 @@ export function MatrixTableRenderer({ statistic }: { statistic: Statistic }) {
 
       {isShowingAll ? (
         <div className="grid gap-9">
-          {primaryTable && <MatrixBlock block={primaryTable} />}
+          {primaryTable && <MatrixBlock block={primaryTable} openLinksInNewTab={openLinksInNewTab} />}
           {secondaryTables.length > 0 && (
             <div className={cn("grid gap-8", secondaryTables.length >= 2 && "lg:grid-cols-2")}>
               {secondaryTables.map((block) => (
-                <MatrixBlock key={block.id} block={block} />
+                <MatrixBlock key={block.id} block={block} openLinksInNewTab={openLinksInNewTab} />
               ))}
             </div>
           )}
         </div>
       ) : (
-        selectedTable && <MatrixBlock block={selectedTable} constrained={selectedTable.columns.length <= 4} />
+        selectedTable && (
+          <MatrixBlock
+            block={selectedTable}
+            constrained={selectedTable.columns.length <= 4}
+            openLinksInNewTab={openLinksInNewTab}
+          />
+        )
       )}
     </div>
   );

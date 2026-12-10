@@ -11,8 +11,8 @@ import { formatTradePeriodLabel } from "@/lib/trade-format";
 
 /**
  * 首页焦点发布、研判要点与权威报告数据构建器。
- * 严格遵循「零虚构数据」红线：全部进出口与注册准入数字派生自实时海关快照（state-v3-local）
- * 及国家药监局三通道 41 项核验样本，研究报告与单条事实严格对齐已核验公开出处。
+ * 严格遵循「零虚构数据」红线：全部进出口与注册准入数字派生自实时海关快照
+ * 及国家药监局三通道 41 项记录，研究报告与单条事实严格对齐已核验公开出处。
  */
 
 export type HeroSlideKind = "report-q3" | "report-q2" | "topic-mri" | "topic-policy";
@@ -83,83 +83,72 @@ export const SEED_REG_SUMMARY: RegSummaryResponse = computeReviewStageStats(
 );
 
 const Q3_REPORT = requireSeedReport("mdes-2026q3-high-end-imaging-report");
-const Q2_REPORT = requireSeedReport("mdes-2026q2-customs-supply-chain-briefing");
-const TOPIC_MRI_REPORT = requireSeedReport("mdes-topic-5t-mri-clinical-chain");
 const TOPIC_POLICY_REPORT = requireSeedReport("mdes-topic-equipment-renewal-policy");
 const UMR_JUPITER_MODEL = requireSeedModel("umr-jupiter");
 
-const Q3_ISSUE_LABEL = readDetailString(Q3_REPORT, "issue_label", "2026 年第 3 期");
-const Q3_PUBLISHED_DATE = readDetailString(Q3_REPORT, "published_date", "2026-11-15");
-const Q3_COVERAGE_PERIOD = readDetailString(Q3_REPORT, "coverage_period", "2022—2026 年 10 月");
+const Q3_ISSUE_LABEL = readDetailString(Q3_REPORT, "issue_label", "2026 年度产业链专题");
+const Q3_PUBLISHED_DATE = readDetailString(Q3_REPORT, "published_date", "2026-12-10");
+const Q3_COVERAGE_PERIOD = readDetailString(Q3_REPORT, "coverage_period", "2022–2026 年 10 月");
 
-const Q2_ISSUE_LABEL = readDetailString(Q2_REPORT, "issue_label", "2026 年第 2 期");
-const Q2_PUBLISHED_DATE = readDetailString(Q2_REPORT, "published_date", "2026-08-20");
-
-const TOPIC_MRI_ISSUE_LABEL = readDetailString(TOPIC_MRI_REPORT, "issue_label", "2026 深度专题第 1 期");
-const TOPIC_MRI_PUBLISHED_DATE = readDetailString(TOPIC_MRI_REPORT, "published_date", "2026-11-20");
-
-const TOPIC_POLICY_ISSUE_LABEL = readDetailString(TOPIC_POLICY_REPORT, "issue_label", "2026 深度专题第 2 期");
-const TOPIC_POLICY_PUBLISHED_DATE = readDetailString(TOPIC_POLICY_REPORT, "published_date", "2026-10-28");
+const TOPIC_POLICY_ISSUE_LABEL = readDetailString(TOPIC_POLICY_REPORT, "issue_label", "2026 设备更新专题");
+const TOPIC_POLICY_PUBLISHED_DATE = readDetailString(TOPIC_POLICY_REPORT, "published_date", "2026-12-10");
+const TOPIC_POLICY_COVERAGE_PERIOD = readDetailString(TOPIC_POLICY_REPORT, "coverage_period", "2023–2026 年 10 月");
 
 const Q3_OBJECTIVE_SUMMARY =
-  "结合联影医疗 2025 年年度报告（研发投入占营业收入 18.99%）与海关 2024 年磁共振整机（2.63 亿美元）及零件（3.12 亿美元）税号对账数据，梳理超高场磁共振获批、公开采购与临床启用进展。";
-
-const Q2_OBJECTIVE_SUMMARY =
-  "基于 164 项 8 位医疗器械海关税号，按贸易伙伴分组监测主要医疗器械大类进口来源集中度变化与供应结构情况。";
-
-const TOPIC_MRI_SUMMARY =
-  "解析 5.0T 超导磁体与多源并行射频激发技术原理，串联国械注准20223061141、YY 9706.233-2021 标准、海关整机与零件对账及公立医院公开招标与启用记录。";
+  "统筹 2025 年 1179.68 亿美元及 2026 年 1–10 月 1031.84 亿美元海关贸易监测、磁共振零件进口占比攀升至 75.88%、11 大品类 CR3 分化、275 家企业名录与 5.0T 超导磁共振临床落地。";
 
 const TOPIC_POLICY_SUMMARY =
-  "梳理国发〔2024〕7号医疗卫生装备大规模设备更新条款与工信厅联科函〔2023〕218号揭榜挂帅重点攻关布局，并结合审评指导原则与外贸实采走势开展监测。";
+  "贯通 2024–2026 年国发〔2024〕7号至发改环资〔2025〕1745号、国卫财务函〔2026〕131号与揭榜挂帅部署，结合三通道 41 项注册记录与最新月度外贸运行研判落地进展。";
 
 /**
- * 构建首页 4 帧焦点轮播内容（2 篇权威发布 + 2 个深度专题，与下方 Band 2 监测数据零重复，平实政务公报语气）。
+ * 构建首页 4 帧焦点轮播内容（2 篇年度旗舰专题报告 + 2 个已上线核心数据工作台，零在建死链）。
  */
 export function buildHeroSlides(): readonly HeroCarouselSlide[] {
   return [
     {
       id: "slide-report-q3",
       kind: "report-q3",
-      thumbLabel: "第 3 期磁共振产业链报告",
+      thumbLabel: "产业链与高端影像专题",
       title: Q3_REPORT.title,
       synopsis: `发布于 ${Q3_PUBLISHED_DATE}，统计覆盖 ${Q3_COVERAGE_PERIOD}。${Q3_OBJECTIVE_SUMMARY}`,
       href: `/reports/${Q3_REPORT.slug}`,
       ctaLabel: "查看报告详情",
-      posterLines: ["高端医学影像与磁共振", "产业链运行监测报告"],
-      posterFoot: "机械工业仪器仪表综合技术经济研究所",
-    },
-    {
-      id: "slide-report-q2",
-      kind: "report-q2",
-      thumbLabel: "第 2 期零部件供应链报告",
-      title: Q2_REPORT.title,
-      synopsis: `发布于 ${Q2_PUBLISHED_DATE}，${Q2_OBJECTIVE_SUMMARY}`,
-      href: `/reports/${Q2_REPORT.slug}`,
-      ctaLabel: "查看报告详情",
-      posterLines: ["医疗装备关键零部件", "供应链韧性评估报告"],
-      posterFoot: "机械工业仪器仪表综合技术经济研究所",
-    },
-    {
-      id: "slide-topic-mri",
-      kind: "topic-mri",
-      thumbLabel: "5.0T 超导磁共振专题",
-      title: TOPIC_MRI_REPORT.title,
-      synopsis: `发布于 ${TOPIC_MRI_PUBLISHED_DATE}，${TOPIC_MRI_SUMMARY}`,
-      href: `/reports/${TOPIC_MRI_REPORT.slug}`,
-      ctaLabel: "查看深度专题",
-      posterLines: ["5.0T 超导磁共振", "全流程临床监测专题"],
+      posterLines: ["医疗器械产业链运行监测", "与高端医学影像专题报告"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {
       id: "slide-topic-policy",
       kind: "topic-policy",
-      thumbLabel: "医疗设备更新政策专题",
+      thumbLabel: "医疗设备更新专题报告",
       title: TOPIC_POLICY_REPORT.title,
-      synopsis: `发布于 ${TOPIC_POLICY_PUBLISHED_DATE}，${TOPIC_POLICY_SUMMARY}`,
+      synopsis: `发布于 ${TOPIC_POLICY_PUBLISHED_DATE}，统计覆盖 ${TOPIC_POLICY_COVERAGE_PERIOD}。${TOPIC_POLICY_SUMMARY}`,
       href: `/reports/${TOPIC_POLICY_REPORT.slug}`,
       ctaLabel: "查看政策专题",
-      posterLines: ["医疗装备大规模更新", "与重点攻关政策专题"],
+      posterLines: ["医疗卫生装备大规模更新", "与重点攻关任务专题报告"],
+      posterFoot: "机械工业仪器仪表综合技术经济研究所",
+    },
+    {
+      id: "slide-trade-workbench",
+      kind: "report-q2",
+      thumbLabel: "进出口贸易监测工作台",
+      title: "中国医疗器械进出口贸易监测与 11 大品类集中度",
+      synopsis:
+        "基于 164 项 8 位医疗器械海关税号月度统计，完整覆盖 2022–2026 年 10 月进出口金额、11 大品类伙伴集中度（CR3）与磁共振整机及零件分税号对照查询。",
+      href: "/trade",
+      ctaLabel: "进入贸易监测",
+      posterLines: ["中国医疗器械进出口贸易", "11 大品类集中度监测"],
+      posterFoot: "机械工业仪器仪表综合技术经济研究所",
+    },
+    {
+      id: "slide-reg-workbench",
+      kind: "topic-mri",
+      thumbLabel: "三通道注册准入工作台",
+      title: "三通道医疗器械注册审批查询与指导原则库",
+      synopsis:
+        "收录常规第三类注册、创新特别审查与优先审批三通道共 41 项记录（已批准上市 26 个、涉及 34 家企业），并联动 32 款重点产品图鉴与现行注册审查指导原则。",
+      href: "/regulation/registrations",
+      ctaLabel: "进入注册工作台",
+      posterLines: ["三通道医疗器械注册准入", "审评审批与指导原则查询"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
   ] as const;
@@ -193,7 +182,6 @@ export function buildHomepageInsights(
       ? `${topRegCats[0]!.category}（${topRegCats[0]!.total} 项）与${topRegCats[1]!.category}（${topRegCats[1]!.total} 项）数量居前`
       : "覆盖医学影像、体外诊断等多个第三类器械领域";
 
-  // DIKW 第二层（ITEI 研判 · 成果库）5 条严格一一对齐五类真实多形态成果页
   const insight1: HomepageInsight = latestFullYear
     ? {
         id: "ins-trade-annual",
@@ -253,25 +241,17 @@ export const ISSUE = {
   publishedAt: Q3_PUBLISHED_DATE,
   latestReportHref: `/reports/${Q3_REPORT.slug}`,
 
-  /** 首屏 4 帧焦点（全部归属第三层权威发布：2 篇研究报告 + 2 篇深度专题） */
+  /** 首屏 4 帧焦点（2 篇年度旗舰专题报告 + 2 个已上线核心数据工作台） */
   heroSlides: buildHeroSlides(),
 
-  /** 默认无实时贸易快照时的 5 条平实研判（全部指向第二层统计成果库，随实时快照升级） */
+  /** 默认无实时贸易快照时的 5 条平实研判（全部指向统计成果库，随实时快照升级） */
   homepageInsights: buildHomepageInsights(null, SEED_REG_SUMMARY),
 
-  /** 首页「权威发布」4 篇深度研究报告与专题（按发布日期倒序，同步 V2 种子报告库） */
+  /** 首页「权威发布」2 篇年度旗舰深度研究报告（同步 V2 种子报告库） */
   homepageBriefings: [
     {
-      id: TOPIC_MRI_REPORT.id,
-      issueTag: `${TOPIC_MRI_ISSUE_LABEL} · ${TOPIC_MRI_REPORT.subkind ?? "深度技术专题"}`,
-      date: TOPIC_MRI_PUBLISHED_DATE,
-      title: TOPIC_MRI_REPORT.title,
-      takeaway: TOPIC_MRI_SUMMARY,
-      href: `/reports/${TOPIC_MRI_REPORT.slug}`,
-    },
-    {
       id: Q3_REPORT.id,
-      issueTag: `${Q3_ISSUE_LABEL} · ${Q3_REPORT.subkind ?? "季度专题报告"}`,
+      issueTag: `${Q3_ISSUE_LABEL} · ${Q3_REPORT.subkind ?? "年度产业链专题报告"}`,
       date: Q3_PUBLISHED_DATE,
       title: Q3_REPORT.title,
       takeaway: Q3_OBJECTIVE_SUMMARY,
@@ -279,19 +259,11 @@ export const ISSUE = {
     },
     {
       id: TOPIC_POLICY_REPORT.id,
-      issueTag: `${TOPIC_POLICY_ISSUE_LABEL} · ${TOPIC_POLICY_REPORT.subkind ?? "产业政策专题"}`,
+      issueTag: `${TOPIC_POLICY_ISSUE_LABEL} · ${TOPIC_POLICY_REPORT.subkind ?? "年度政策专题报告"}`,
       date: TOPIC_POLICY_PUBLISHED_DATE,
       title: TOPIC_POLICY_REPORT.title,
       takeaway: TOPIC_POLICY_SUMMARY,
       href: `/reports/${TOPIC_POLICY_REPORT.slug}`,
-    },
-    {
-      id: Q2_REPORT.id,
-      issueTag: `${Q2_ISSUE_LABEL} · ${Q2_REPORT.subkind ?? "季度专题报告"}`,
-      date: Q2_PUBLISHED_DATE,
-      title: Q2_REPORT.title,
-      takeaway: Q2_OBJECTIVE_SUMMARY,
-      href: `/reports/${Q2_REPORT.slug}`,
     },
   ] satisfies readonly HomepageBriefing[],
 } as const;

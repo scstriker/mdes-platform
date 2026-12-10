@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import type { GlobalSearchResult } from "@mdes/shared";
+import { V2_RETIRED_STATISTIC_IDS, type GlobalSearchResult } from "@mdes/shared";
 import { useGlobalSearch, useTradeOverview } from "@/lib/api";
 import type { IdentifierDirectMatch } from "./identifier-matcher";
-import type { PublicSearchScope, SearchSuggestionItem } from "./search-scopes";
+import { scopeToParam, type PublicSearchScope, type SearchSuggestionItem } from "./search-scopes";
 
 export const PUBLIC_SEARCH_DEBOUNCE_MS = 150;
+
+const RETIRED_STAT_SET = new Set<string>(V2_RETIRED_STATISTIC_IDS);
 
 type SearchModules = {
   index: typeof import("./search-index");
@@ -60,6 +62,7 @@ export type UsePublicSearchResult = {
   debouncedQuery: string;
   isDebouncing: boolean;
   indexLoaded: boolean;
+  serverError: boolean;
   directMatch: IdentifierDirectMatch | null;
   suggestions: PublicSearchSuggestions;
   liveObsTotal: number;
@@ -76,10 +79,11 @@ const EMPTY_SUGGESTIONS: PublicSearchSuggestions = {
 };
 
 /**
- * 供 HeaderSearchDialog 与 ScopedSearchBar 共用的公开门户检索 Hook：
+ * 供 HeaderSearchBar / HeaderSearchDialog / ScopedSearchBar 共用的公开门户检索 Hook：
  * - 按需懒加载检索索引与严格标识符匹配模块；
  * - 对服务端 /api/search 施加 150 ms 防抖，本地目录与标识符识别即时响应；
- * - 复用 TanStack Query 缓存键并强制校验 `!isPlaceholderData && data.query.trim() === debouncedQuery.trim()` 彻底防串数。
+ * - 复用 TanStack Query 缓存键并强制校验 `!isPlaceholderData && data.query.trim() === debouncedQuery.trim()` 彻底防串数；
+ * - 严格过滤 V2_RETIRED_STATISTIC_IDS，且公开门户建议不再混入内部后台实时观测值。
  */
 export function usePublicSearch(
   rawQuery: string,
@@ -144,6 +148,7 @@ export function usePublicSearch(
         debouncedQuery,
         isDebouncing,
         indexLoaded: Boolean(mods),
+        serverError: false,
         directMatch: null,
         suggestions: EMPTY_SUGGESTIONS,
         liveObsTotal: 0,
@@ -162,14 +167,18 @@ export function usePublicSearch(
     const serverReg = (freshLiveData?.reg_hits ?? []).map((h) =>
       mods.index.mapRegSearchHitToSuggestion(h, trimmedRaw),
     );
-    const serverV2 = (freshLiveData?.v2_hits ?? []).map((h) =>
-      mods.index.mapUnifiedV2HitToSuggestion(h, trimmedRaw),
-    );
+    const serverV2 = (freshLiveData?.v2_hits ?? [])
+      .filter((h) => !(h.group === "statistics" && RETIRED_STAT_SET.has(h.id)) && h.group !== "technology")
+      .map((h) => mods.index.mapUnifiedV2HitToSuggestion(h, trimmedRaw));
+
+    const activeParam = scopeToParam(scope);
+    const matchesScope = (item: SearchSuggestionItem) =>
+      activeParam === "all" || scopeToParam(item.scope as PublicSearchScope) === activeParam;
 
     const canonicalModels = pub.scopedMatches.filter((m) => m.scopeLabel === "产品型号");
     const otherLocalScoped = pub.scopedMatches.filter((m) => m.scopeLabel !== "产品型号");
-    const scopedServerReg = serverReg.filter((h) => scope === "/search" || h.scope === scope);
-    const scopedServerV2 = serverV2.filter((h) => scope === "/search" || h.scope === scope);
+    const scopedServerReg = serverReg.filter(matchesScope);
+    const scopedServerV2 = serverV2.filter(matchesScope);
 
     const mergedScoped: SearchSuggestionItem[] = [];
     const indexById = new Map<string, number>();
@@ -190,11 +199,6 @@ export function usePublicSearch(
     for (const item of scopedServerV2) pushUnique(item);
     for (const item of otherLocalScoped) pushUnique(item);
 
-    const liveObsTotal = freshLiveData?.observations.total ?? 0;
-    const liveObsItems = (freshLiveData?.observations.items ?? []).map((hit) =>
-      mods.index.mapObservationHitToSuggestion(hit, trimmedRaw),
-    );
-
     const v2Capped = (freshLiveData?.v2_hits?.length ?? 0) >= limit;
     const regCapped = (freshLiveData?.reg_hits?.length ?? 0) >= limit;
 
@@ -202,17 +206,18 @@ export function usePublicSearch(
       debouncedQuery,
       isDebouncing,
       indexLoaded: true,
+      serverError: Boolean(liveSearch.isError),
       directMatch,
       suggestions: {
         scopedMatches: mergedScoped.slice(0, 6),
-        liveMatches: liveObsItems.slice(0, 3),
+        liveMatches: [],
         secondaryMatches: pub.indicatorMatches.slice(0, 3),
         globalTotal: Math.max(pub.globalTotal, mergedScoped.length),
       },
-      liveObsTotal,
-      liveObsItems,
+      liveObsTotal: 0,
+      liveObsItems: [],
       v2Capped,
       regCapped,
     };
-  }, [mods, trimmedRaw, debouncedQuery, isDebouncing, scope, limit, liveTrade.data, freshLiveData]);
+  }, [mods, trimmedRaw, debouncedQuery, isDebouncing, scope, limit, liveTrade.data, freshLiveData, liveSearch.isError]);
 }

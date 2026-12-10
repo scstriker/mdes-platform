@@ -1,20 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { useTheme } from "./support";
 
-const EXPECTED_TOP_NAV_LABELS = [
-  "总览",
-  "注册准入",
-  "产品",
-  "企业机构",
-  "政策监管",
-  "知产标准",
-  "进出口贸易",
-  "报告与口径",
+const EXPECTED_TOP_NAV_LABELS: (string | RegExp)[] = [
+  /^总览$/,
+  /^报告与统计$/,
+  /^注册准入$/,
+  /^产品与采购/,
+  /^企业与机构/,
+  /^政策监管/,
+  /^知识产权/,
+  /^进出口贸易$/,
+  /^SWG26 工作组/,
 ];
 
-/** V3.0 顶栏八槽导航、原生 Disclosure、6 视口容量、窄屏抽屉、路由高亮与主题 */
+/** 阶段 5 九槽两行顶栏、原生 Disclosure、6 视口容量、常驻搜索、窄屏抽屉、路由高亮与主题 */
 test.describe("外框 · 桌面", () => {
-  test("页眉按 V3.0 展示八槽顶栏与 query 感知互斥高亮，支持原生 Disclosure 键盘交互；/search、/__design 与 404 无业务高亮", async ({
+  test("页眉按阶段 5 展示九槽两级顶栏与 query 感知互斥高亮，支持原生 Disclosure 键盘交互；/search、/__design 与 404 无业务高亮", async ({
     page,
   }) => {
     const headerNav = page.getByRole("banner").getByRole("navigation", { name: "主导航" });
@@ -26,7 +27,7 @@ test.describe("外框 · 桌面", () => {
     await expect(headerNav.locator('[role="menu"], [role="menuitem"]')).toHaveCount(0);
 
     // 原生 Disclosure 交互：展开 -> Tab 移入 -> Escape 收起并焦点归还触发按钮
-    const productTrigger = headerNav.getByRole("button", { name: "产品" });
+    const productTrigger = headerNav.getByRole("button", { name: "产品与采购" });
     await expect(productTrigger).toHaveAttribute("aria-expanded", "false");
     await productTrigger.click();
     await expect(productTrigger).toHaveAttribute("aria-expanded", "true");
@@ -36,42 +37,78 @@ test.describe("外框 · 桌面", () => {
     expect(productPanelId).toBeTruthy();
     const productPanel = page.locator(`#${productPanelId!}`);
     await expect(productPanel).toBeVisible();
-    await expect(productPanel.getByRole("link", { name: /产品型号与 UDI/ })).toBeVisible();
-    await expect(productPanel.getByRole("link", { name: /招采与临床装机/ })).toBeVisible();
+    await expect(productPanel.getByRole("link", { name: "产品型号与唯一标识" })).toBeVisible();
+    await expect(productPanel.getByRole("link", { name: "采购成交与临床启用" })).toBeVisible();
 
     await page.keyboard.press("Tab");
-    await expect(productPanel.getByRole("link", { name: /产品型号与 UDI/ })).toBeFocused();
+    await expect(productPanel.getByRole("link", { name: "产品型号与唯一标识" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(productTrigger).toHaveAttribute("aria-expanded", "false");
     await expect(productPanel).toHaveCount(0);
     await expect(productTrigger).toBeFocused();
 
-    // 同刻至多一开：展开「产品」再点击「政策监管」，前者自动关闭；点击指导原则进入 ?tab=guideline 且唯一高亮「政策监管」
+    // 同刻至多一开：展开「产品与采购」再点击「注册准入」，前者自动关闭；点击指导原则进入 ?tab=guideline 且唯一高亮「注册准入」
     await productTrigger.click();
     await expect(productTrigger).toHaveAttribute("aria-expanded", "true");
-    const policyTrigger = headerNav.getByRole("button", { name: "政策监管" });
-    await policyTrigger.click();
+    const regTrigger = headerNav.getByRole("button", { name: "注册准入" });
+    await regTrigger.click();
     await expect(productTrigger).toHaveAttribute("aria-expanded", "false");
-    await expect(policyTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(regTrigger).toHaveAttribute("aria-expanded", "true");
 
-    await headerNav.getByRole("link", { name: /注册审查指导原则/ }).click();
+    await headerNav.getByRole("link", { name: "注册审查指导原则" }).click();
     await expect(page).toHaveURL(/\/regulation\/registrations\?tab=guideline/);
-    await expect(policyTrigger).toHaveAttribute("aria-expanded", "false");
-    await expect(headerNavCurrent).toHaveText("政策监管");
-
-    // tab > subkind 优先级：?tab=cert&subkind=guideline 唯一高亮「注册准入」
-    await page.goto("/regulation/registrations?tab=cert&subkind=guideline");
+    await expect(regTrigger).toHaveAttribute("aria-expanded", "false");
     await expect(headerNavCurrent).toHaveText("注册准入");
+
+    // 报告与统计下拉展示 6 项一期直达入口
+    const reportsStatsTrigger = headerNav.getByRole("button", { name: "报告与统计" });
+    await reportsStatsTrigger.click();
+    await expect(headerNav.getByRole("link", { name: "产业链专题报告" })).toHaveAttribute(
+      "href",
+      "/reports/mdes-2026q3-high-end-imaging-report",
+    );
+    await expect(headerNav.getByRole("link", { name: "大规模设备更新报告" })).toHaveAttribute(
+      "href",
+      "/reports/mdes-topic-equipment-renewal-policy",
+    );
+    await expect(headerNav.getByRole("link", { name: "研究报告目录" })).toHaveAttribute("href", "/reports");
+    await expect(headerNav.getByRole("link", { name: "统计成果库" })).toHaveAttribute("href", "/statistics");
+    await expect(headerNav.getByRole("link", { name: "企业名录（275 家）" })).toHaveAttribute(
+      "href",
+      "/statistics/STAT-ENT-BENCHMARK-POOL",
+    );
+    await expect(headerNav.getByRole("link", { name: "指标与统计口径" })).toHaveAttribute("href", "/system");
+    await page.keyboard.press("Escape");
+
+    // 知识产权下拉展示并列的论文、专利、标准
+    const ipTrigger = headerNav.getByRole("button", { name: "知识产权" });
+    await ipTrigger.click();
+    await expect(headerNav.getByRole("link", { name: "论文" })).toBeVisible();
+    await expect(headerNav.getByRole("link", { name: "专利" })).toBeVisible();
+    await expect(headerNav.getByRole("link", { name: "标准" })).toBeVisible();
+    await headerNav.getByRole("link", { name: "论文" }).click();
+    await expect(page).toHaveURL(/\/papers$/);
+    await expect(headerNavCurrent).toContainText("知识产权");
 
     await page.goto("/trade");
     await expect(headerNavCurrent).toHaveText("进出口贸易");
 
+    await page.goto("/swg26");
+    await expect(headerNavCurrent).toContainText("SWG26 工作组");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("全国医疗装备产业与应用标准化工作组正在建设中");
+
+    await page.goto("/swg26?preview=1");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("全国医疗装备产业与应用标准化工作组");
+
     await page.goto("/markets");
-    await expect(headerNavCurrent).toHaveText("产品");
+    await expect(headerNavCurrent).toContainText("产品与采购");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("采购成交与临床启用正在建设中");
+
+    await page.goto("/markets?preview=1");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("品类市场");
 
     await page.goto("/system");
-    await expect(headerNavCurrent).toHaveText("报告与口径");
+    await expect(headerNavCurrent).toHaveText("报告与统计");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("指标目录");
 
     // /search、/__design 与未知路径无任何业务高亮
@@ -112,6 +149,7 @@ test.describe("外框 · 桌面", () => {
           const row = header.firstElementChild as HTMLElement;
           const logo = row.children[0] as HTMLElement;
           const title = row.children[1] as HTMLElement;
+          const searchForm = header.querySelector('form[role="search"]') as HTMLElement;
           const nav = header.querySelector('nav[aria-label="主导航"]') as HTMLElement;
           const actions = row.lastElementChild as HTMLElement;
           const menuBtn = header.querySelector('button[aria-label="打开全站导航菜单"]') as HTMLElement;
@@ -133,12 +171,15 @@ test.describe("外框 · 桌面", () => {
           return {
             docScrollWidth: document.documentElement.scrollWidth,
             innerWidth: window.innerWidth,
+            headerHeight: rect(header).height,
             logoRect: rect(logo),
             titleRect: rect(title),
             titleScrollWidth: title.scrollWidth,
             titleClientWidth: title.clientWidth,
             titleTextRight: titleTextRect.right,
-            navVisible: getComputedStyle(nav).display !== "none",
+            searchVisible: Boolean(searchForm && getComputedStyle(searchForm).display !== "none"),
+            searchRect: rect(searchForm),
+            navVisible: nav.offsetParent !== null && getComputedStyle(nav).display !== "none",
             navRect: rect(nav),
             navItems,
             actionsRect: rect(actions),
@@ -156,18 +197,21 @@ test.describe("外框 · 桌面", () => {
         expect(report.titleRect.height, `${label} 标题单行无换行`).toBeLessThanOrEqual(32);
         expect(report.logoRect.right, `${label} 标志与标题无碰撞`).toBeLessThanOrEqual(report.titleRect.left + 1);
         expect(report.actionsRect.right, `${label} 右侧工具区未出视口`).toBeLessThanOrEqual(vp.width + 1);
+        expect(report.searchVisible, `${label} 常驻全站搜索框可见`).toBe(true);
+        expect(report.searchRect.right, `${label} 搜索框未出视口`).toBeLessThanOrEqual(vp.width + 1);
 
         if (vp.desktop) {
+          expect(report.headerHeight, `${label} 桌面两行页眉紧凑高度 <= 104px`).toBeLessThanOrEqual(104);
           expect(report.navVisible, `${label} 桌面主导航可见`).toBe(true);
           expect(report.menuBtnVisible, `${label} 桌面菜单按钮隐藏`).toBe(false);
           expect(report.footerVisible, `${label} 桌面页脚可见`).toBe(true);
-          expect(report.titleRect.right, `${label} 标题与导航无碰撞`).toBeLessThanOrEqual(report.navRect.left + 1);
-          expect(report.navRect.right, `${label} 导航与工具区无碰撞`).toBeLessThanOrEqual(report.actionsRect.left + 1);
-          expect(report.navItems, `${label} 8 槽完整渲染`).toHaveLength(8);
+          expect(report.titleRect.right, `${label} 标题与搜索框无碰撞`).toBeLessThanOrEqual(report.searchRect.left + 1);
+          expect(report.searchRect.right, `${label} 搜索框与工具区无碰撞`).toBeLessThanOrEqual(report.actionsRect.left + 1);
+          expect(report.navItems, `${label} 9 槽完整渲染`).toHaveLength(9);
           const firstTop = report.navItems[0]!.top;
           for (let i = 0; i < report.navItems.length; i += 1) {
             const cur = report.navItems[i]!;
-            expect(cur.height, `${label} 槽位 ${i} 单行无换行`).toBeLessThanOrEqual(36);
+            expect(cur.height, `${label} 槽位 ${i} 单行无换行`).toBeLessThanOrEqual(40);
             expect(Math.abs(cur.top - firstTop), `${label} 槽位 ${i} 与首槽同行`).toBeLessThanOrEqual(4);
             if (i > 0) {
               expect(report.navItems[i - 1]!.right, `${label} 槽位 ${i - 1}/${i} 无碰撞`).toBeLessThanOrEqual(
@@ -189,9 +233,11 @@ test.describe("外框 · 桌面", () => {
     }
   });
 
-  test("页脚右段文字不被斜切装饰遮住", async ({ page }) => {
+  test("页脚对齐 1200px 主轴、右段文字不被斜切装饰遮住，且公开页脚不含 /admin", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
+    await expect(footer.locator('a[href="/admin"]')).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "研究报告" })).toBeVisible();
     const deco = await footer.locator("[aria-hidden=true]").first().boundingBox();
     const textRight = await footer.locator("span").last().evaluate((el) => {
       const r = document.createRange();
@@ -201,29 +247,29 @@ test.describe("外框 · 桌面", () => {
     expect(textRight).toBeLessThanOrEqual(deco!.x + 0.5);
   });
 
-  test("非首页保留 AppFooter、无 PublicationFooter 与常驻搜索条；页眉搜索图标与 / 快捷键按需打开弹层", async ({
+  test("全站公共页常驻页眉搜索框（输入名称、主题或编号），/ 快捷键聚焦、Escape 收起建议面板", async ({
     page,
   }) => {
     await page.goto("/markets");
     await expect(page.getByRole("contentinfo")).toHaveCount(1);
     await expect(page.getByRole("contentinfo")).toBeVisible();
-    await expect(page.getByRole("region", { name: "全站搜索" })).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: "全站搜索" })).toHaveCount(0);
+    await expect(page.locator('form[role="search"]')).toHaveCount(1);
 
-    await page.getByRole("banner").getByRole("button", { name: "全站搜索" }).click();
-    const dialog = page.getByRole("dialog", { name: "全站搜索" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("检索范围")).toHaveCount(0);
-    await expect(dialog.getByLabel("检索关键词")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    const searchInput = page.getByRole("banner").getByRole("combobox", { name: "检索关键词" });
+    await expect(searchInput).toBeVisible();
+    await expect(searchInput).toHaveAttribute("placeholder", "输入名称、主题或编号");
 
     await page.keyboard.press("/");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("检索关键词")).toBeFocused();
+    await expect(searchInput).toBeFocused();
+    await expect(searchInput).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("listbox", { name: "搜索建议" })).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(searchInput).toHaveAttribute("aria-expanded", "false");
+    await expect(searchInput).toBeFocused();
   });
 
-  test("宽屏由文档滚动，滚动条在视口右缘，页眉吸顶", async ({ page }) => {
+  test("宽屏由文档滚动，滚动条在视口右缘，仅第 2 行导航栏吸顶", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.goto("/__design?theme=light");
     await page.getByRole("heading", { level: 1, name: "组件验收" }).waitFor();
@@ -238,7 +284,8 @@ test.describe("外框 · 桌面", () => {
     await page.mouse.move(700, 500);
     await page.mouse.wheel(0, 3000);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
-    expect((await page.locator("header").first().boundingBox())!.y).toBe(0);
+    const navRowTop = (await page.locator('header nav[aria-label="主导航"]').first().boundingBox())!.y;
+    expect(Math.abs(navRowTop)).toBeLessThanOrEqual(2);
   });
 });
 
@@ -267,10 +314,13 @@ test.describe("外框 · 窄屏", () => {
     await expect(menuBtnDom).toHaveAttribute("aria-expanded", "true");
     const drawerNav = page.getByRole("navigation", { name: "全站导航菜单" });
     await expect(drawerNav).toBeVisible();
-    await expect(drawerNav.locator("[aria-current=page]")).toContainText("产业总览");
-    await expect(drawerNav.getByRole("link", { name: /统计成果库/ })).toHaveAttribute("href", "/statistics");
-    await expect(drawerNav.getByRole("link", { name: /V3\.0 指标与口径/ })).toHaveAttribute("href", "/system");
-    await expect(drawerNav.getByRole("link", { name: /数据管理/ })).toHaveAttribute("href", "/admin");
+    await expect(drawerNav.locator("[aria-current=page]")).toContainText("总览");
+    await expect(drawerNav.getByRole("link", { name: "统计成果库" })).toHaveAttribute("href", "/statistics");
+    await expect(drawerNav.getByRole("link", { name: "指标与统计口径" })).toHaveAttribute("href", "/system");
+    await expect(drawerNav.getByRole("link", { name: "论文" })).toHaveAttribute("href", "/papers");
+    await expect(drawerNav.getByRole("link", { name: "专利" })).toHaveAttribute("href", "/patents");
+    await expect(drawerNav.getByRole("link", { name: "SWG26 工作组" })).toHaveAttribute("href", "/swg26");
+    await expect(drawerNav.getByRole("link", { name: "数据管理" })).toHaveAttribute("href", "/admin");
 
     // Escape 关闭并归还焦点至菜单按钮
     await page.keyboard.press("Escape");
@@ -281,27 +331,27 @@ test.describe("外框 · 窄屏", () => {
     // 通过抽屉直达 /trade、/system、/statistics 与 /admin
     await menuBtn.tap();
     await expect(drawerNav).toBeVisible();
-    await drawerNav.getByRole("link", { name: /进出口贸易/ }).tap();
+    await drawerNav.getByRole("link", { name: "进出口贸易" }).tap();
     await expect(page).toHaveURL(/\/trade$/);
     await expect(drawerNav).toBeHidden();
 
     await menuBtn.tap();
     await expect(drawerNav).toBeVisible();
     await expect(drawerNav.locator("[aria-current=page]")).toContainText("进出口贸易");
-    await drawerNav.getByRole("link", { name: /V3\.0 指标与口径/ }).tap();
+    await drawerNav.getByRole("link", { name: "指标与统计口径" }).tap();
     await expect(page).toHaveURL(/\/system$/);
     await expect(drawerNav).toBeHidden();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("指标目录");
 
     await menuBtn.tap();
     await expect(drawerNav).toBeVisible();
-    await drawerNav.getByRole("link", { name: /统计成果库/ }).tap();
+    await drawerNav.getByRole("link", { name: "统计成果库" }).tap();
     await expect(page).toHaveURL(/\/statistics$/);
     await expect(drawerNav).toBeHidden();
 
     await menuBtn.tap();
     await expect(drawerNav).toBeVisible();
-    await drawerNav.getByRole("link", { name: /数据管理/ }).tap();
+    await drawerNav.getByRole("link", { name: "数据管理" }).tap();
     await expect(page).toHaveURL(/\/admin$/);
     await expect(drawerNav).toBeHidden();
   });
@@ -349,15 +399,17 @@ test.describe("主题", () => {
     await expect(page.locator("header .itei-logo-text")).toBeVisible();
   });
 
-  test("主题菜单切换并持久化", async ({ page }) => {
+  test("主题菜单（原生 Disclosure）切换并持久化", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /主题/ }).click();
-    await page.getByRole("menuitemradio", { name: "深色" }).click();
+    const themeBtn = page.getByRole("button", { name: /主题/ });
+    await themeBtn.click();
+    await expect(page.locator('[role="menu"], [role="menuitemradio"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "深色" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.getByRole("button", { name: /主题/ }).click();
-    await page.getByRole("menuitemradio", { name: "跟随系统" }).click();
+    await themeBtn.click();
+    await page.getByRole("button", { name: "跟随系统" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
   });
 });

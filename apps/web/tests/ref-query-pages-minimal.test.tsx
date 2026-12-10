@@ -202,7 +202,7 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(srcText).not.toContain("18.99 %");
   });
 
-  it("GlobalSearchPage 保留页顶 ScopedSearchBar 与 #group-live-observations（实时入库观测记录），移除凑数分组标签与展开区重复直达链接", () => {
+  it("GlobalSearchPage 复用顶栏常驻搜索（页内不重复渲染搜索框），隐藏内部实时观测记录，仅展示有命中域筛选条", () => {
     const qc = createTestQueryClient();
     const mockLiveSearch: GlobalSearchResult = {
       query: "uMR Jupiter",
@@ -239,48 +239,29 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     );
     const text = stripTags(html);
 
-    // 保留页顶 ScopedSearchBar（使用 useId 替代硬编码 ID 且无搜前下拉框）与实时入库观测分组
-    expect(html).toContain('role="search"');
-    expect(html).not.toContain('id="system-indicator-search"');
-    expect(html).not.toContain('aria-label="检索范围"');
-    const searchLabelMatch = /<label[^>]*for="([^"]+)"[^>]*>检索关键词<\/label>/.exec(html);
-    expect(searchLabelMatch).not.toBeNull();
-    expect(html).toContain(`id="${searchLabelMatch![1]}"`);
-    expect(html).toContain('type="search"');
-    expect(html).toContain('id="group-live-observations"');
+    // 页内不再重复渲染 <form role="search">（由页眉常驻搜索框统一承接），且彻底隐藏内部观测记录与 /admin 链接
+    expect(html).not.toContain('role="search"');
+    expect(html).not.toContain('id="group-live-observations"');
     expect(html).not.toContain('id="group-regulation/registrations"');
-    expect(text).toContain("实时入库观测记录");
-    expect(text).toContain("TRD-005");
-    expect(text).toContain("已召回");
-    expect(text).toContain("条档案与统计");
-    expect(text).toContain("另匹配 1 条实时观测");
+    expect(html).not.toContain("/admin/observations");
+    expect(text).not.toContain("实时入库观测记录");
+    expect(text).not.toContain("另匹配 1 条实时观测");
+    expect(text).toContain("「uMR Jupiter」的搜索结果");
+    expect(text).toContain("条记录");
 
-    // 默认情况下 #group-products 排在 #group-live-observations 之前；仅 ?item=live-obs-... 时提至首位
-    expect(html.indexOf('id="group-products"')).toBeGreaterThan(-1);
-    expect(html.indexOf('id="group-products"')).toBeLessThan(html.indexOf('id="group-live-observations"'));
-
-    const liveFocusHtml = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/search?q=uMR+Jupiter&item=live-obs-obs-1"]}>
-          <GlobalSearchPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(liveFocusHtml.indexOf('id="group-live-observations"')).toBeLessThan(
-      liveFocusHtml.indexOf('id="group-products"'),
-    );
-
-    // 移除凑数分组标题 Tag
+    // 命中分组存在，且移除凑数分组标题 Tag
+    expect(html).toContain('id="group-products"');
     expect(text).not.toContain("动态数据库");
     expect(text).not.toContain("标准统计对象");
     expect(text).not.toContain("权威实体与名录");
     expect(text).not.toContain("指标口径库");
 
-    // 展开的 mdl-umr-jupiter 条目中不重复渲染底部直达操作链接（仅行头保留 1 处）
+    // 展开的 mdl-umr-jupiter 条目中不重复渲染底部直达操作链接（仅行头保留 1 处），且提供技术路线直达
     const hitMatch = html.match(/<li[^>]*id="search-hit-mdl-umr-jupiter"[\s\S]*?<\/li>/);
     expect(hitMatch).not.toBeNull();
-    const directLabelCount = hitMatch![0].split("查看型号详情").length - 1;
+    const directLabelCount = hitMatch![0].split("查看型号档案").length - 1;
     expect(directLabelCount).toBe(1);
+    expect(hitMatch![0]).toContain("/products/umr-jupiter?section=technology");
   });
 
   it("SystemPage 使用 PageHead 保留 <h1> 指标目录与 01–38 序号，移除「方法论与数据字典」眉标、重复总数块与陈旧 headlineMetric 徽章", () => {

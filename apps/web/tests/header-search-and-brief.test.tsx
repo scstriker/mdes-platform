@@ -29,7 +29,7 @@ import {
 import { AppShell } from "../src/app/app-shell";
 import { resolveActiveNavKey, TOP_NAV_SLOTS } from "../src/app/nav";
 import { PublicShellWithRedirects, resolveLegacyHashRedirect } from "../src/app/router";
-import { AppHeader } from "../src/components/itei/app-header";
+import { HeaderSearchBar } from "../src/components/layout/header-search-bar";
 import HeaderSearchDialog, {
   HeaderSearchPanel,
   submitHeaderSearch,
@@ -126,6 +126,7 @@ function installInteractiveDomStub() {
     clientHeight = 900;
     type = "";
     name = "";
+    oninput: unknown = null;
 
     constructor(tagName: string, ownerDoc: unknown) {
       this.tagName = tagName.toUpperCase();
@@ -538,7 +539,8 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(detailHtml).toContain("<h1");
   });
 
-  it("AppShell 移除常驻搜索条与底部声明块，保留 AppFooter；/search 页顶直接展平 ScopedSearchBar", () => {
+  it("AppShell 在全站公共页常驻单份顶栏搜索框，保留 AppFooter；/search 页内不再重复渲染搜索框", () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const nonSearchRouter = createMemoryRouter(
       [
         {
@@ -549,79 +551,48 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       ],
       { initialEntries: ["/markets"] },
     );
-    const shellHtml = renderToStaticMarkup(<RouterProvider router={nonSearchRouter} />);
+    const shellHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <RouterProvider router={nonSearchRouter} />
+      </QueryClientProvider>,
+    );
     expect(shellHtml).toContain("<footer");
     expect(shellHtml).toContain("机械工业仪器仪表综合技术经济研究所（ITEI）");
-    expect(shellHtml).toContain('aria-label="全站搜索"');
-    expect(shellHtml).not.toContain('role="search"');
+    expect(shellHtml).toContain('role="search"');
+    expect(shellHtml).toContain('placeholder="输入名称、主题或编号"');
+    expect((shellHtml.match(/role="search"/g) ?? []).length).toBe(1);
     expect(shellHtml).not.toContain("数据编制与口径说明");
 
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const searchPageHtml = renderToStaticMarkup(
+    // 挂在 AppShell 下的 /search 页全页仅保留顶栏 1 份搜索框，无重复 ScopedSearchBar
+    const searchRouteRouter = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <AppShell />,
+          children: [{ path: "search", element: <GlobalSearchPage /> }],
+        },
+      ],
+      { initialEntries: ["/search?q=磁共振"] },
+    );
+    const fullSearchHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/search?q=磁共振"]}>
-          <GlobalSearchPage />
-        </MemoryRouter>
+        <RouterProvider router={searchRouteRouter} />
       </QueryClientProvider>,
     );
-    expect(searchPageHtml).toContain('role="search"');
-    expect(searchPageHtml).not.toContain('id="system-indicator-search"');
-    const searchLabelMatch = /<label[^>]*for="([^"]+)"[^>]*>检索关键词<\/label>/.exec(searchPageHtml);
+    expect((fullSearchHtml.match(/role="search"/g) ?? []).length).toBe(1);
+    expect(fullSearchHtml).not.toContain('id="system-indicator-search"');
+    const searchLabelMatch = /<label[^>]*for="([^"]+)"[^>]*>检索关键词<\/label>/.exec(fullSearchHtml);
     expect(searchLabelMatch).not.toBeNull();
-    expect(searchPageHtml).toContain(`id="${searchLabelMatch![1]}"`);
-    expect(searchPageHtml).toContain('type="search"');
+    expect(fullSearchHtml).toContain(`id="${searchLabelMatch![1]}"`);
+    expect(fullSearchHtml).toContain('type="search"');
   });
 
-  it("AppHeader 搜索按钮、HeaderSearchDialog 与 HeaderSearchPanel 导航至 /search 并关闭弹层", async () => {
-    const headerHtml = renderToStaticMarkup(
-      <MemoryRouter>
-        <AppHeader title="医疗器械产业数据平台" nav={[]} onSearchOpen={() => {}} />
-      </MemoryRouter>,
-    );
-
-    expect(headerHtml).toContain('aria-label="全站搜索"');
-    expect(headerHtml).toContain("/");
-    expect(typeof HeaderSearchDialog).toBe("function");
-
+  it("常驻顶栏 HeaderSearchBar 支持 / 快捷键、三合一中文 IME 防闪空守卫（含 Safari keyCode=229）、建议直达与回车查全量", async () => {
+    await preloadPublicSearchModules();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const panelHtml = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={["/products"]}>
-          <HeaderSearchPanel onDone={() => {}} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(panelHtml).toContain('role="search"');
-    expect(panelHtml).not.toContain('aria-label="检索范围"');
-    expect(panelHtml).not.toContain("<select");
-    expect(panelHtml).toContain('type="search"');
-    expect(panelHtml).toContain("常用检索");
-    expect(panelHtml).toContain("uMR Jupiter");
+    const { container, doc, win } = installInteractiveDomStub();
 
-    // 1. 真实点击 AppHeader 搜索按钮触发 onSearchOpen，且 AppShell 点击搜索图标可拉起懒加载 HeaderSearchDialog
-    const { container, win } = installInteractiveDomStub();
-    const rafSpy = vi.spyOn(win, "requestAnimationFrame");
-    const headerOpenSpy = vi.fn();
-    const headerRoot = createRoot(container as unknown as HTMLElement);
-    await act(async () => {
-      headerRoot.render(
-        <MemoryRouter>
-          <AppHeader title="医疗器械产业数据平台" nav={[]} onSearchOpen={headerOpenSpy} />
-        </MemoryRouter>,
-      );
-    });
-    const searchTrigger = container.findAll((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "全站搜索")[0];
-    expect(searchTrigger).toBeDefined();
-    await act(async () => {
-      searchTrigger!.dispatchEvent({ type: "click", bubbles: true });
-    });
-    expect(headerOpenSpy).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      headerRoot.unmount();
-    });
-
-    // 2. AppShell 全局 / 快捷键与页眉搜索按钮：非输入态拦截并拉起懒加载 HeaderSearchDialog，INPUT/修饰键与 /search 路由放行
-    const marketsRouter = createMemoryRouter(
+    const appRouter = createMemoryRouter(
       [
         {
           path: "/",
@@ -629,140 +600,151 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
           children: [
             { path: "markets", element: <section><h1>品类市场</h1></section> },
             { path: "search", element: <section><h1>全站检索</h1></section> },
+            { path: "swg26", element: <section><h1>全国医疗装备产业与应用标准化工作组</h1></section> },
+            { path: "products/:slug", element: <section><h1>产品详情</h1></section> },
           ],
         },
       ],
       { initialEntries: ["/markets"] },
     );
-    const shellRoot = createRoot(container as unknown as HTMLElement);
-    await act(async () => {
-      shellRoot.render(
-        <QueryClientProvider client={qc}>
-          <RouterProvider router={marketsRouter} />
-        </QueryClientProvider>,
-      );
-    });
-    expect(rafSpy).toHaveBeenCalledTimes(0);
-    expect(win.dispatchWindowKey("/", { tagName: "INPUT" })).toBe(false);
-    expect(win.dispatchWindowKey("/", { tagName: "TEXTAREA" })).toBe(false);
-    expect(win.dispatchWindowKey("/", { metaKey: true })).toBe(false);
-    expect(win.dispatchWindowKey("/", { ctrlKey: true })).toBe(false);
-    expect(rafSpy).toHaveBeenCalledTimes(0);
-
-    let openedBySlash = false;
-    await act(async () => {
-      openedBySlash = win.dispatchWindowKey("/", { tagName: "BODY" });
-    });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 40));
-    });
-    expect(openedBySlash).toBe(true);
-    // HeaderSearchDialog(open=true) 懒加载挂载并触发自动聚焦 requestAnimationFrame
-    expect(rafSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
-
-    // 导航至 /search 后全局 / 交由页顶 ScopedSearchBar 处理，不再由 AppShell 拦截
-    await act(async () => {
-      await marketsRouter.navigate("/search");
-    });
-    expect(win.dispatchWindowKey("/", { tagName: "BODY" })).toBe(false);
-    await act(async () => {
-      shellRoot.unmount();
-    });
-
-    // 2b. 点击 AppShell 页眉搜索按钮同样拉起懒加载 HeaderSearchDialog(open=true)
-    rafSpy.mockClear();
-    const clickRouter = createMemoryRouter(
-      [
-        {
-          path: "/",
-          element: <AppShell />,
-          children: [{ path: "markets", element: <section><h1>品类市场</h1></section> }],
-        },
-      ],
-      { initialEntries: ["/markets"] },
-    );
-    const clickShellRoot = createRoot(container as unknown as HTMLElement);
-    await act(async () => {
-      clickShellRoot.render(
-        <QueryClientProvider client={qc}>
-          <RouterProvider router={clickRouter} />
-        </QueryClientProvider>,
-      );
-    });
-    expect(rafSpy).toHaveBeenCalledTimes(0);
-    const shellSearchBtn = container.findAll(
-      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "全站搜索",
-    )[0];
-    expect(shellSearchBtn).toBeDefined();
-    await act(async () => {
-      shellSearchBtn!.dispatchEvent({ type: "click", bubbles: true });
-    });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    expect(rafSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
-    await act(async () => {
-      clickShellRoot.unmount();
-    });
-
-    // 3. 真实点击常用检索项：触发 MemoryRouter 跳转至 /search?q=uMR+Jupiter 并调用 onDone 关闭弹层
-    let currentLocation = "";
-    function LocationProbe() {
-      const loc = useLocation();
-      currentLocation = `${loc.pathname}${loc.search}`;
-      return null;
-    }
-    const onDoneSpy = vi.fn();
     const root = createRoot(container as unknown as HTMLElement);
     await act(async () => {
       root.render(
         <QueryClientProvider client={qc}>
-          <MemoryRouter initialEntries={["/products"]}>
-            <LocationProbe />
-            <HeaderSearchPanel onDone={onDoneSpy} />
-          </MemoryRouter>
+          <RouterProvider router={appRouter} />
         </QueryClientProvider>,
       );
     });
 
-    const buttons = container.findAll((n) => n.tagName === "BUTTON");
-    const hotQueryBtn = buttons.find(
-      (b) =>
-        b.textContent === "uMR Jupiter" ||
-        b.children.some((c) => (c as unknown as { nodeValue?: string }).nodeValue === "uMR Jupiter"),
-    );
-    expect(hotQueryBtn).toBeDefined();
+    const searchInput = container.findAll(
+      (n) => n.tagName === "INPUT" && n.getAttribute("role") === "combobox",
+    )[0]!;
+    expect(searchInput).toBeDefined();
+    expect(searchInput.getAttribute("placeholder")).toBe("输入名称、主题或编号");
+    expect(searchInput.getAttribute("aria-expanded")).toBe("false");
+
+    // 1. / 快捷键在 INPUT / TEXTAREA / 修饰键下放行，在 BODY 下直接聚焦常驻搜索框并展开面板
+    expect(win.dispatchWindowKey("/", { tagName: "INPUT" })).toBe(false);
+    expect(win.dispatchWindowKey("/", { tagName: "TEXTAREA" })).toBe(false);
+    expect(win.dispatchWindowKey("/", { metaKey: true })).toBe(false);
+    expect(win.dispatchWindowKey("/", { ctrlKey: true })).toBe(false);
+
+    let focusedBySlash = false;
     await act(async () => {
-      hotQueryBtn!.dispatchEvent({ type: "click", bubbles: true });
+      focusedBySlash = win.dispatchWindowKey("/", { tagName: "BODY" });
+      searchInput.dispatchEvent({ type: "focusin", bubbles: true, target: searchInput });
     });
+    expect(focusedBySlash).toBe(true);
+    expect(doc.activeElement === searchInput).toBe(true);
+    expect(searchInput.getAttribute("aria-expanded")).toBe("true");
 
-    expect(onDoneSpy).toHaveBeenCalledTimes(1);
-    expect(currentLocation).toBe("/search?q=uMR+Jupiter");
+    // 2. Escape 关闭建议面板且保持焦点在输入框
+    let escCancelled = false;
+    await act(async () => {
+      escCancelled = !searchInput.dispatchEvent({
+        type: "keydown",
+        key: "Escape",
+        bubbles: true,
+        target: searchInput,
+      } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(escCancelled).toBe(true);
+    expect(searchInput.getAttribute("aria-expanded")).toBe("false");
+    expect(doc.activeElement === searchInput).toBe(true);
 
+    // 3. 中文 IME 组合输入期间（compositionStart -> input -> Enter / Safari keyCode=229）不误提交、不提前触发建议切换
+    const triggerChange = (val: string, opts: { isComposing?: boolean } = {}) => {
+      const prev = searchInput.value;
+      searchInput.value = val;
+      const tracker = (searchInput as unknown as { _valueTracker?: { setValue: (v: string) => void } })._valueTracker;
+      tracker?.setValue(prev);
+      searchInput.dispatchEvent({
+        type: "input",
+        bubbles: true,
+        target: searchInput,
+        isComposing: opts.isComposing ?? false,
+      } as unknown as { type: string; bubbles: boolean; target: unknown });
+      searchInput.dispatchEvent({
+        type: "keyup",
+        bubbles: true,
+        target: searchInput,
+        isComposing: opts.isComposing ?? false,
+      } as unknown as { type: string; bubbles: boolean; target: unknown });
+    };
+
+    await act(async () => {
+      searchInput.focus();
+      searchInput.dispatchEvent({ type: "focusin", bubbles: true, target: searchInput });
+      triggerChange("ci'gong'zhen");
+      // 组合态（nativeEvent.isComposing 或 Safari keyCode=229）按 Enter 均不误提交导航
+      searchInput.dispatchEvent({
+        type: "keydown",
+        key: "Enter",
+        isComposing: true,
+        bubbles: true,
+        target: searchInput,
+      } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+      searchInput.dispatchEvent({
+        type: "keydown",
+        key: "Enter",
+        keyCode: 229,
+        bubbles: true,
+        target: searchInput,
+      } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(appRouter.state.location.pathname).toBe("/markets");
+
+    // 组合态结束输入 SWG26 后，出现直达卡；点击建议直达卡片 -> 直接进入 /swg26
+    await act(async () => {
+      searchInput.focus();
+      searchInput.dispatchEvent({ type: "focusin", bubbles: true, target: searchInput });
+      triggerChange("SWG26");
+    });
+    const listboxText = container.findAll((n) => n.getAttribute("role") === "listbox")[0]?.getAllText() ?? "<NO_LISTBOX>";
+    expect(listboxText).toContain("全国医疗装备产业与应用标准化工作组");
+    const directCard = container.findAll((n) => n.getAttribute("data-testid") === "search-direct-match")[0];
+    expect(directCard).toBeDefined();
+
+    await act(async () => {
+      directCard!.dispatchEvent({ type: "click", bubbles: true });
+    });
+    expect(appRouter.state.location.pathname).toBe("/swg26");
+
+    // 4. 输入后直接按 Enter -> 进入 /search?q=... 查看全部结果
+    await act(async () => {
+      searchInput.focus();
+      searchInput.dispatchEvent({ type: "focusin", bubbles: true, target: searchInput });
+      triggerChange("磁共振");
+      searchInput.dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, target: searchInput } as unknown as {
+        type: string;
+        bubbles: boolean;
+        target: unknown;
+      });
+    });
+    expect(appRouter.state.location.pathname).toBe("/search");
+    expect(appRouter.state.location.search).toBe(`?q=${encodeURIComponent("磁共振")}`);
+
+    await qc.cancelQueries();
+    qc.clear();
     await act(async () => {
       root.unmount();
     });
 
-    // 4. 回归：当检索词在当前子领域无直接命中、仅命中关联指标（secondaryMatches）时，仍展示指标建议而不回落空态
-    const secondaryRoot = createRoot(container as unknown as HTMLElement);
-    await act(async () => {
-      secondaryRoot.render(
-        <QueryClientProvider client={qc}>
-          <MemoryRouter initialEntries={["/search?scope=trade&q=注册与备案"]}>
-            <HeaderSearchPanel onDone={() => {}} />
-          </MemoryRouter>
-        </QueryClientProvider>,
-      );
-      await new Promise((r) => setTimeout(r, 20));
-    });
-    const secondaryText = container.getAllText();
-    expect(secondaryText).toContain("注册与备案");
-    expect(secondaryText).not.toContain("未匹配到快速预览词条");
-    await act(async () => {
-      secondaryRoot.unmount();
-    });
-
-    // 指定子领域提交同步构造 scope 参数
+    // 5. HeaderSearchPanel 与 submitHeaderSearch 辅助函数兼容性检查
+    expect(typeof HeaderSearchBar).toBe("function");
+    expect(typeof HeaderSearchDialog).toBe("function");
     const navSpy = vi.fn();
     const doneSpy = vi.fn();
     submitHeaderSearch({
@@ -859,12 +841,19 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
         ],
         { initialEntries: [tc.from] },
       );
+      const redirectQc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       const root = createRoot(container as unknown as HTMLElement);
       await act(async () => {
-        root.render(<RouterProvider router={redirectRouter} />);
+        root.render(
+          <QueryClientProvider client={redirectQc}>
+            <RouterProvider router={redirectRouter} />
+          </QueryClientProvider>,
+        );
       });
       expect(container.getAllText()).toContain("redirected");
       expect(landed).toBe(tc.expected);
+      await redirectQc.cancelQueries();
+      redirectQc.clear();
       await act(async () => {
         root.unmount();
       });
@@ -912,9 +901,9 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(shareHeadline![1]).not.toContain("36.85 亿元");
   });
 
-  it("P2-4：按页眉按钮或全局 / 打开搜索弹层后按 Escape 取消时焦点精准恢复，且提交检索不回抢焦点", async () => {
+  it("P2-4：按全局 / 聚焦常驻搜索框，按 Escape 收起面板，点击常用检索项跳转 /search 且不回抢旧焦点", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { container, bodyEl, doc, win } = installInteractiveDomStub();
+    const { container, doc, win } = installInteractiveDomStub();
     const appRouter = createMemoryRouter(
       [
         {
@@ -948,85 +937,34 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
       );
     });
 
-    const triggerBtn = container.findAll(
-      (n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "全站搜索",
-    )[0];
-    expect(triggerBtn).toBeDefined();
+    const searchInput = container.findAll(
+      (n) => n.tagName === "INPUT" && n.getAttribute("role") === "combobox",
+    )[0]!;
+    expect(searchInput).toBeDefined();
 
-    // (a) 聚焦页眉搜索按钮 -> 打开弹层 -> Escape 取消 -> 焦点回到页眉搜索按钮
-    await act(async () => {
-      triggerBtn!.focus();
-      triggerBtn!.dispatchEvent({ type: "click", bubbles: true });
-    });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 40));
-    });
-    const describeNode = (n: unknown) => {
-      if (!n || typeof n !== "object") return String(n);
-      const node = n as { tagName?: string; getAttribute?: (k: string) => string | null };
-      return `<${node.tagName ?? "UNKNOWN"} id="${node.getAttribute?.("id") ?? ""}" aria-label="${node.getAttribute?.("aria-label") ?? ""}">`;
-    };
-
-    const searchInputAfterClick = bodyEl.findAll(
-      (n) => n.tagName === "INPUT" && (n.name === "q" || n.getAttribute("name") === "q"),
-    )[0];
-    expect(searchInputAfterClick).toBeDefined();
-    expect(doc.activeElement === searchInputAfterClick, `actual: ${describeNode(doc.activeElement)}`).toBe(true);
-
-    await act(async () => {
-      (doc.dispatchDocumentKey as (key: string) => boolean)("Escape");
-    });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    expect(doc.activeElement === triggerBtn, `expected triggerBtn, got ${describeNode(doc.activeElement)}`).toBe(true);
-
-    // (b) 聚焦正文链接 -> 按 / 打开弹层 -> Escape 取消 -> 焦点精准回到该正文链接
+    // (a) 聚焦正文链接 -> 按 / 聚焦搜索框并打开建议面板
     const bodyLink = container.findAll((n) => n.tagName === "A" && n.getAttribute("id") === "body-focus-link")[0];
     expect(bodyLink).toBeDefined();
     await act(async () => {
       bodyLink!.focus();
       win.dispatchWindowKey("/", { target: bodyLink });
     });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    const searchInputAfterSlash = bodyEl.findAll(
-      (n) => n.tagName === "INPUT" && (n.name === "q" || n.getAttribute("name") === "q"),
-    )[0];
-    expect(searchInputAfterSlash).toBeDefined();
-    expect(doc.activeElement === searchInputAfterSlash, `actual: ${describeNode(doc.activeElement)}`).toBe(true);
+    expect(doc.activeElement === searchInput).toBe(true);
+    expect(searchInput.getAttribute("aria-expanded")).toBe("true");
 
-    await act(async () => {
-      (doc.dispatchDocumentKey as (key: string) => boolean)("Escape");
-    });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    expect(doc.activeElement === bodyLink, `expected bodyLink, got ${describeNode(doc.activeElement)}`).toBe(true);
-
-    // (c) 提交/点击常用检索导航离开时，不回抢焦点到旧正文链接或页眉搜索按钮
-    await act(async () => {
-      bodyLink!.focus();
-      win.dispatchWindowKey("/", { target: bodyLink });
-    });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    const hotBtn = bodyEl
+    // (b) 点击常用检索项导航离开，进入 /search 且不回抢焦点到旧正文链接
+    const hotBtn = container
       .findAll((n) => n.tagName === "BUTTON")
       .find((b) => b.getAllText().includes("uMR Jupiter"));
     expect(hotBtn).toBeDefined();
     await act(async () => {
       hotBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
-    });
     expect(appRouter.state.location.pathname).toBe("/search");
     expect(doc.activeElement === bodyLink).toBe(false);
-    expect(doc.activeElement === triggerBtn).toBe(false);
 
+    await qc.cancelQueries();
+    qc.clear();
     await act(async () => {
       root.unmount();
     });
@@ -1093,30 +1031,36 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(tableViewHtml).toContain("恢复默认");
   });
 
-  it("表头主导航按 V3.0 展示八槽与原生 Disclosure，移除公开门户底部 TabBar，按路由与 query 精确高亮", () => {
+  it("表头主导航展示九槽两级与原生 Disclosure，移除公开门户底部 TabBar，按路由精确高亮", () => {
     expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
       ["overview", "总览", "link"],
-      ["registration", "注册准入", "link"],
-      ["product", "产品", "disclosure"],
-      ["enterprise", "企业机构", "disclosure"],
+      ["statistics", "统计成果库", "link"],
+      ["reports-stats", "报告与统计", "disclosure"],
+      ["registration", "注册准入", "disclosure"],
+      ["product", "产品", "link"],
+      ["enterprise", "企业与机构", "disclosure"],
       ["policy", "政策监管", "disclosure"],
-      ["ip-standard", "知产标准", "disclosure"],
+      ["ip", "知识产权", "disclosure"],
       ["trade", "进出口贸易", "link"],
-      ["report-system", "报告与口径", "disclosure"],
+      ["swg26", "SWG26 工作组", "link"],
     ]);
     expect(resolveActiveNavKey("/", "")).toBe("overview");
     expect(resolveActiveNavKey("/trade", "")).toBe("trade");
-    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("policy");
+    expect(resolveActiveNavKey("/regulation/registrations", "?tab=guideline")).toBe("registration");
     expect(resolveActiveNavKey("/search", "?q=磁共振")).toBeNull();
 
     const extractNavSlots = (fragment: string) =>
       [...fragment.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => ({
         tag: m[1],
-        text: m[3]!.replace(/<[^>]+>/g, "").trim(),
+        text: m[3]!
+          .replace(/<span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, "")
+          .replace(/<[^>]+>/g, "")
+          .trim(),
         current: /aria-current="page"/.test(m[2]!),
       }));
 
     const renderShellAt = (initialEntry: string) => {
+      const shellQc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       const router = createMemoryRouter(
         [
           {
@@ -1132,7 +1076,11 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
         ],
         { initialEntries: [initialEntry] },
       );
-      return renderToStaticMarkup(<RouterProvider router={router} />);
+      return renderToStaticMarkup(
+        <QueryClientProvider client={shellQc}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
     };
 
     const homeHtml = renderShellAt("/");
@@ -1143,17 +1091,17 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
 
     expect(extractNavSlots(headerNavMatch![0])).toEqual([
       { tag: "a", text: "总览", current: true },
-      { tag: "a", text: "注册准入", current: false },
-      { tag: "button", text: "产品", current: false },
-      { tag: "button", text: "企业机构", current: false },
+      { tag: "a", text: "统计成果库", current: false },
+      { tag: "button", text: "报告与统计", current: false },
+      { tag: "button", text: "注册准入", current: false },
+      { tag: "a", text: "产品", current: false },
+      { tag: "button", text: "企业与机构", current: false },
       { tag: "button", text: "政策监管", current: false },
-      { tag: "button", text: "知产标准", current: false },
+      { tag: "button", text: "知识产权", current: false },
       { tag: "a", text: "进出口贸易", current: false },
-      { tag: "button", text: "报告与口径", current: false },
+      { tag: "a", text: "SWG26 工作组", current: false },
     ]);
     expect(headerNavMatch![0]).not.toContain('role="menu"');
-    // 保留右侧搜索图标、主题菜单与 <1024px 菜单抽屉触发按钮
-    expect(headerMatch![0]).toContain('aria-label="全站搜索"');
     expect(headerMatch![0]).toContain("主题");
     expect(headerMatch![0]).toContain('aria-label="打开全站导航菜单"');
 
@@ -1169,7 +1117,7 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     const guidelineHeaderNav = renderShellAt("/regulation/registrations?tab=guideline").match(
       /<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/,
     )![0];
-    expect(extractNavSlots(guidelineHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["政策监管"]);
+    expect(extractNavSlots(guidelineHeaderNav).filter((s) => s.current).map((s) => s.text)).toEqual(["注册准入"]);
 
     const searchHeaderNav = renderShellAt("/search?q=磁共振").match(/<nav\b[^>]*aria-label="主导航"[\s\S]*?<\/nav>/)![0];
     expect(extractNavSlots(searchHeaderNav).filter((s) => s.current)).toEqual([]);
@@ -1220,15 +1168,18 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
     expect(panelProductsScopeHtml).not.toContain("<select");
     expect(panelProductsScopeHtml).toContain("图迈 MT-1000");
 
-    // 2. ScopedSearchBar(mode="public") 移除 <select>，展示 V3.0 六域徽标并兼容旧 ?scope=markets -> 产品与招采
+    // 2. ScopedSearchBar(mode="public") 移除 <select>，展示阶段 5 公开域徽标并兼容旧 ?scope=markets -> 产品与采购
     const domainCases = [
+      { scopeParam: "reports-stats", expectedLabel: "领域：报告与统计" },
       { scopeParam: "registrations", expectedLabel: "领域：注册准入" },
-      { scopeParam: "products", expectedLabel: "领域：产品与招采" },
-      { scopeParam: "markets", expectedLabel: "领域：产品与招采" },
+      { scopeParam: "products", expectedLabel: "领域：产品与采购" },
+      { scopeParam: "markets", expectedLabel: "领域：产品与采购" },
       { scopeParam: "enterprises", expectedLabel: "领域：企业与机构" },
-      { scopeParam: "policies", expectedLabel: "领域：政策与监管" },
-      { scopeParam: "standards", expectedLabel: "领域：知产与标准" },
+      { scopeParam: "policies", expectedLabel: "领域：政策监管" },
+      { scopeParam: "ip", expectedLabel: "领域：知识产权" },
+      { scopeParam: "standards", expectedLabel: "领域：知识产权" },
       { scopeParam: "trade", expectedLabel: "领域：进出口贸易" },
+      { scopeParam: "swg26", expectedLabel: "领域：SWG26 工作组" },
     ] as const;
 
     for (const tc of domainCases) {

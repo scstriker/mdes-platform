@@ -179,8 +179,8 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
       reportCatalogDetail,
     );
     const loadingHtml = renderReportPageWithClient(loadingQc);
-    expect(loadingHtml).toContain("正在加载锁定统计快照 STAT-ENT-UIH-RD-RATIO@v2026.06.1");
-    expect(loadingHtml).not.toContain("版本永久锁定：v2026.06.1");
+    expect(loadingHtml).toContain("正在加载锁定统计快照 STAT-ENT-UIH-RD-RATIO@v2026.12.1");
+    expect(loadingHtml).not.toContain("版本永久锁定：v2026.12.1");
 
     // 2. Error 态（如 API 404/500）：即使 V2_SEED_STATISTICS 含同名统计，也必须告警而绝不回退渲染图表
     const errorQc = new QueryClient({
@@ -192,7 +192,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     );
     await errorQc
       .fetchQuery({
-        queryKey: queryKeys.statisticDetail("STAT-ENT-UIH-RD-RATIO", "2026.06.1"),
+        queryKey: queryKeys.statisticDetail("STAT-ENT-UIH-RD-RATIO", "2026.12.1"),
         queryFn: async () => {
           throw new Error("locked snapshot unavailable");
         },
@@ -201,9 +201,9 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
       .catch(() => undefined);
 
     const errorHtml = renderReportPageWithClient(errorQc);
-    expect(errorHtml).toContain("缺少或无法核验锁定的统计版本快照 STAT-ENT-UIH-RD-RATIO@v2026.06.1");
+    expect(errorHtml).toContain("缺少或无法核验锁定的统计版本快照 STAT-ENT-UIH-RD-RATIO@v2026.12.1");
     expect(errorHtml).toContain("禁用本地未锁版种子回退");
-    expect(errorHtml).not.toContain("版本永久锁定：v2026.06.1");
+    expect(errorHtml).not.toContain("版本永久锁定：v2026.12.1");
     expect(errorHtml).not.toContain("fig-report-stat-ent-uih-rd-ratio");
 
     // 3. 版本漂移防御：若返回对象 version 与锁定版本不一致（如误返回 2026.09.1），同样拒绝渲染
@@ -213,7 +213,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
       reportCatalogDetail,
     );
     const seedUih = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
-    mismatchQc.setQueryData(queryKeys.statisticDetail("STAT-ENT-UIH-RD-RATIO", "2026.06.1"), {
+    mismatchQc.setQueryData(queryKeys.statisticDetail("STAT-ENT-UIH-RD-RATIO", "2026.12.1"), {
       statistic: { ...seedUih, version: "2026.09.1" },
       latest_version: "2026.09.1",
       is_historical_version: false,
@@ -221,7 +221,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     } satisfies StatisticDetailResponse);
 
     const mismatchHtml = renderReportPageWithClient(mismatchQc);
-    expect(mismatchHtml).toContain("与出版锁定版本 v2026.06.1 不一致，已拒绝渲染以防数据漂移");
+    expect(mismatchHtml).toContain("与出版锁定版本 v2026.12.1 不一致，已拒绝渲染以防数据漂移");
     expect(mismatchHtml).not.toContain("版本永久锁定：");
   });
 });

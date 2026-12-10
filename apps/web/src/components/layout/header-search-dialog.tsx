@@ -65,9 +65,11 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
 
   const [scope, setScope] = useState<PublicSearchScope>(initialScope);
   const [query, setQuery] = useState<string>(initialQuery);
+  const [appliedQuery, setAppliedQuery] = useState<string>(initialQuery);
+  const isComposingRef = useRef(false);
 
-  const trimmed = query.trim();
-  const { indexLoaded, directMatch, suggestions, liveObsTotal } = usePublicSearch(query, {
+  const trimmed = appliedQuery.trim();
+  const { indexLoaded, directMatch, suggestions } = usePublicSearch(appliedQuery, {
     enabled: true,
     limit: 6,
     scope,
@@ -115,7 +117,10 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
   const flatCount = trimmed ? allResultsIndex + 1 : activeMeta.hotQueries.length;
 
   function onInputKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" && !e.nativeEvent?.isComposing) {
+    const composing =
+      isComposingRef.current || Boolean(e.nativeEvent?.isComposing) || e.keyCode === 229;
+    if (e.key === "Enter") {
+      if (composing) return;
       e.preventDefault();
       submitLiveInput();
       return;
@@ -181,7 +186,22 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
             type="search"
             autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onCompositionStart={() => {
+              isComposingRef.current = true;
+            }}
+            onCompositionEnd={(e) => {
+              isComposingRef.current = false;
+              const nextVal = e.currentTarget.value;
+              setQuery(nextVal);
+              setAppliedQuery(nextVal);
+            }}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setQuery(nextVal);
+              if (!isComposingRef.current && !(e.nativeEvent as InputEvent | undefined)?.isComposing) {
+                setAppliedQuery(nextVal);
+              }
+            }}
             onKeyDown={onInputKeyDown}
             placeholder={activeMeta.placeholder}
             className="h-full min-w-0 flex-1 bg-transparent px-2.5 body text-ink outline-none"
@@ -191,6 +211,7 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
               type="button"
               onClick={() => {
                 setQuery("");
+                setAppliedQuery("");
                 inputRef.current?.focus();
               }}
               aria-label="清空输入内容"
@@ -380,11 +401,7 @@ export function HeaderSearchPanel({ inputRef: externalInputRef, onDone }: Header
               }
               className="flex w-full cursor-pointer items-center justify-between gap-2 px-1 py-1 body-sm font-semibold text-link hover:underline focus-ring"
             >
-              <span>
-                {liveObsTotal > 0
-                  ? `查看「${trimmed}」全部结果（档案与统计 ${suggestions.globalTotal} 条 · 实时观测 ${liveObsTotal} 条）`
-                  : `查看「${trimmed}」全部结果（共 ${suggestions.globalTotal} 条）`}
-              </span>
+              <span>{`查看「${trimmed}」全部结果（共 ${suggestions.globalTotal} 条）`}</span>
               <IconArrowRight size={15} aria-hidden="true" />
             </button>
           </div>
