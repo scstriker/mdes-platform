@@ -12,10 +12,12 @@ import {
   DataTable,
   Notice,
   SectionTitle,
+  Tag,
   TextLink,
   type DataTableColumn,
 } from "@/components/itei";
 import { PageHead } from "@/components/layout/page-head";
+import { ReportCoverThumb } from "@/components/layout/report-cover-thumb";
 import { Button } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/input";
 import { useCatalogList } from "@/lib/api/queries";
@@ -289,85 +291,145 @@ export default function ReportsPage() {
     );
   }
 
+  const latestIssue = useMemo<CatalogRecord | undefined>(
+    () => flagshipReports.find((r) => r.slug === "mdes-2026q3-high-end-imaging-report") ?? flagshipReports[0],
+    [flagshipReports],
+  );
+
+  const latestChapters: ReportChapterSpec[] = Array.isArray(latestIssue?.detail?.chapters)
+    ? (latestIssue.detail.chapters as ReportChapterSpec[])
+    : [];
+  const latestIssueLabel =
+    typeof latestIssue?.detail?.issue_label === "string" ? latestIssue.detail.issue_label : "2026 年度产业链专题";
+  const latestPublishedDate =
+    typeof latestIssue?.detail?.published_date === "string" ? latestIssue.detail.published_date : "2026-12-10";
+  const latestCoveragePeriod =
+    typeof latestIssue?.detail?.coverage_period === "string" ? latestIssue.detail.coverage_period : "2022–2026 年 10 月";
+  const latestConclusion =
+    typeof latestIssue?.detail?.core_conclusion === "string" ? latestIssue.detail.core_conclusion : "";
+  const latestMetaText = [
+    latestIssueLabel,
+    latestPublishedDate,
+    latestCoveragePeriod ? `覆盖 ${latestCoveragePeriod}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      <PageHead
-        title="研究报告"
-        lead="机械工业仪器仪表综合技术经济研究所（ITEI）年度深度专题研究，内嵌平台版本锁定统计图卡与可核验官方出处。"
-        link={{ label: "统计成果库", to: "/statistics" }}
-      />
+      <PageHead title="研究报告" link={{ label: "统计成果库", to: "/statistics" }} />
 
-      <section id="fig-reports-briefings" aria-label="年度专题研究报告目录" className="grid gap-6">
-        {flagshipReports.map((rep) => {
-          const rd = rep.detail ?? {};
-          const issueLabel = typeof rd.issue_label === "string" ? rd.issue_label : (rep.period ?? "");
-          const pubDate = typeof rd.published_date === "string" ? rd.published_date : "";
-          const cov = typeof rd.coverage_period === "string" ? rd.coverage_period : "";
-          const authorUnit = typeof rd.author_unit === "string" ? rd.author_unit : rep.source_title;
-          const conclusion = typeof rd.core_conclusion === "string" ? rd.core_conclusion : rep.subtitle;
-          const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
-          const figureCount = chapters.reduce((sum, ch) => sum + ch.pinned_statistics.length, 0);
-          const metaLine = [
-            issueLabel,
-            pubDate ? `发布于 ${pubDate}` : "",
-            cov ? `覆盖 ${cov}` : "",
-            `共 ${chapters.length} 章`,
-            figureCount > 0 ? `内嵌 ${figureCount} 幅统计图卡` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ");
+      {/* 首屏 7:5 焦点头条：最新一期核心结论（左）+ 本期章节（右） */}
+      {latestIssue && (
+        <section
+          aria-labelledby="latest-issue-heading"
+          className="grid gap-8 border border-border border-t-2 border-t-brand-navy bg-surface p-6 lg:grid-cols-12"
+        >
+          <div className="grid content-between gap-5 lg:col-span-7">
+            <div className="grid gap-3">
+              <div className="flex flex-wrap items-center gap-2 caption text-ink-muted tabular-nums">
+                <Tag size="sm" tone="info">
+                  最新一期
+                </Tag>
+                <span>{latestMetaText}</span>
+              </div>
 
-          return (
-            <article
-              key={rep.id}
-              className="grid gap-5 border border-border border-t-2 border-t-brand-navy bg-surface p-6 md:p-7"
-            >
-              <div className="grid gap-2.5">
-                {metaLine && <p className="caption text-ink-muted tabular-nums">{metaLine}</p>}
-                <h2 className="title-section text-ink">
-                  <Link
-                    to={`/reports/${encodeURIComponent(rep.slug)}`}
-                    className="transition-colors hover:text-brand-navy hover:underline focus-ring"
+              <h2 id="latest-issue-heading" className="title-section text-ink">
+                <Link
+                  to={`/reports/${encodeURIComponent(latestIssue.slug)}`}
+                  className="hover:text-brand-navy hover:underline focus-ring"
+                >
+                  {latestIssue.title}
+                </Link>
+              </h2>
+
+              {latestConclusion && (
+                <p className="border-l-2 border-brand-navy pl-4 body text-ink">{latestConclusion}</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild variant="primary">
+                <Link to={`/reports/${encodeURIComponent(latestIssue.slug)}`}>
+                  阅读完整报告
+                  <IconArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid content-start gap-3 border-t border-border pt-5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+            <p className="label text-ink-muted">本期章节</p>
+            <ol className="divide-y divide-border border-y border-border">
+              {latestChapters.map((ch, idx) => (
+                <li key={ch.chapter_no} className="grid gap-1 py-3">
+                  <TextLink
+                    to={`/reports/${encodeURIComponent(latestIssue.slug)}#ch-${idx + 1}`}
+                    className="body font-semibold text-brand-navy"
                   >
-                    {rep.title}
-                  </Link>
-                </h2>
-              </div>
+                    {ch.chapter_no} · {ch.title}
+                  </TextLink>
+                  <p className="line-clamp-2 caption text-ink-muted">{ch.judgment}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )}
 
-              {conclusion && (
-                <p className="border-l-2 border-brand-navy pl-4 body leading-7 text-ink">{conclusion}</p>
-              )}
+      {/* 全部报告无框细线列表（带左侧竖版刊物封面） */}
+      <section id="fig-reports-briefings" aria-labelledby="reports-archive-heading" className="grid gap-5">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <SectionTitle level={2} as="h2">
+            <span id="reports-archive-heading">全部报告</span>
+          </SectionTitle>
+          <span className="caption text-ink-muted tabular-nums">共 {flagshipReports.length} 期</span>
+        </div>
 
-              {chapters.length > 0 && (
-                <ol className="grid gap-x-8 gap-y-2.5 border-y border-border py-4 md:grid-cols-2">
-                  {chapters.map((ch, idx) => (
-                    <li key={ch.chapter_no} className="flex items-baseline gap-2.5 body-sm">
-                      <span className="shrink-0 caption font-semibold text-brand-navy tabular-nums">
-                        {ch.chapter_no}
-                      </span>
-                      <TextLink
-                        to={`/reports/${encodeURIComponent(rep.slug)}#ch-${idx + 1}`}
-                        className="font-semibold text-ink hover:text-brand-navy"
-                      >
-                        {ch.title}
-                      </TextLink>
-                    </li>
-                  ))}
-                </ol>
-              )}
+        <ul className="divide-y divide-border border-y border-border">
+          {flagshipReports.map((rep) => {
+            const rd = rep.detail ?? {};
+            const issueLabel = typeof rd.issue_label === "string" ? rd.issue_label : (rep.period ?? "");
+            const pubDate = typeof rd.published_date === "string" ? rd.published_date : "";
+            const cov = typeof rd.coverage_period === "string" ? rd.coverage_period : "";
+            const conclusion = typeof rd.core_conclusion === "string" ? rd.core_conclusion : rep.subtitle;
+            const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
+            const metaLine = [issueLabel, pubDate, rep.category, cov ? `覆盖 ${cov}` : ""]
+              .filter(Boolean)
+              .join(" · ");
 
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <span className="caption text-ink-muted">{authorUnit}</span>
-                <Button asChild variant="primary">
-                  <Link to={`/reports/${encodeURIComponent(rep.slug)}`}>
-                    阅读完整报告
-                    <IconArrowRight aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
-            </article>
-          );
-        })}
+            return (
+              <li key={rep.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
+                <ReportCoverThumb
+                  variant={rep.slug.includes("2026q3") ? "quarterly" : "domestic"}
+                  label={issueLabel || "研究专报"}
+                  className="shrink-0"
+                />
+                <div className="grid min-w-0 flex-1 gap-1.5">
+                  {metaLine && <p className="caption text-ink-muted tabular-nums">{metaLine}</p>}
+
+                  <h3 className="title-sub text-brand-navy">
+                    <Link
+                      to={`/reports/${encodeURIComponent(rep.slug)}`}
+                      className="hover:underline focus-ring"
+                    >
+                      {rep.title}
+                    </Link>
+                  </h3>
+
+                  <p className="line-clamp-2 body-sm text-ink">{conclusion}</p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span className="caption text-ink-muted tabular-nums">共 {chapters.length} 章</span>
+                    <TextLink to={`/reports/${encodeURIComponent(rep.slug)}`} className="body-sm font-semibold">
+                      阅读完整报告 →
+                    </TextLink>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </div>
   );

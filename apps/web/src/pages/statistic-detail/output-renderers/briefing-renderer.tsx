@@ -122,7 +122,13 @@ export function downloadBriefingHtml(statistic: Statistic): void {
   );
 }
 
-export function BriefingRenderer({ statistic }: { statistic: Statistic }) {
+export function BriefingRenderer({
+  statistic,
+  openLinksInNewTab = false,
+}: {
+  statistic: Statistic;
+  openLinksInNewTab?: boolean;
+}) {
   const payload = statistic.artifact_payload as BriefingPayload | undefined;
   if (!payload || payload.kind !== "briefing") return null;
 
@@ -176,6 +182,8 @@ export function BriefingRenderer({ statistic }: { statistic: Statistic }) {
             <Link
               key={sid}
               to={`/statistics/${encodeURIComponent(sid)}`}
+              target={openLinksInNewTab ? "_blank" : undefined}
+              rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
               className="inline-flex items-center gap-0.5 text-link hover:underline focus-ring"
             >
               <span>

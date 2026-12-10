@@ -475,6 +475,8 @@ export type StatisticFigureProps = {
   /** 可选“对照最新版”轻链接（供研究报告锁定旧版时使用） */
   compareLatestHref?: string;
   compareLatestLabel?: string;
+  /** 可选：所有详情与跳转链接在新窗口打开（用于研究报告阅读页防打断阅读流） */
+  openLinksInNewTab?: boolean;
   height?: number;
   compact?: boolean;
   className?: string;
@@ -504,6 +506,7 @@ export function StatisticFigure({
   footnote,
   compareLatestHref,
   compareLatestLabel = "对照最新版",
+  openLinksInNewTab = false,
   height,
   compact = false,
   className,
@@ -603,14 +606,16 @@ export function StatisticFigure({
       }
 
       if (drillHref) {
-        if (navRef.current) {
+        if (openLinksInNewTab && typeof window !== "undefined") {
+          window.open(drillHref, "_blank", "noopener,noreferrer");
+        } else if (navRef.current) {
           navRef.current(drillHref);
         } else if (typeof window !== "undefined") {
           window.location.assign(drillHref);
         }
       }
     },
-    [showLabels, statistic.statistic_id, updateViewState],
+    [openLinksInNewTab, showLabels, statistic.statistic_id, updateViewState],
   );
 
   function handleExportCsv() {
@@ -775,11 +780,21 @@ export function StatisticFigure({
               <span className="inline-flex items-center gap-1.5">
                 <span>已选：{drillPrompt.label}</span>
                 {inRouter ? (
-                  <Link to={drillPrompt.href} className="font-semibold text-link hover:underline focus-ring">
+                  <Link
+                    to={drillPrompt.href}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="font-semibold text-link hover:underline focus-ring"
+                  >
                     查看详情 →
                   </Link>
                 ) : (
-                  <a href={drillPrompt.href} className="font-semibold text-link hover:underline focus-ring">
+                  <a
+                    href={drillPrompt.href}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="font-semibold text-link hover:underline focus-ring"
+                  >
                     查看详情 →
                   </a>
                 )}
@@ -824,11 +839,21 @@ export function StatisticFigure({
             <h3 className="title-sub text-ink">
               {resolvedTitleHref ? (
                 inRouter ? (
-                  <Link to={resolvedTitleHref} className="hover:text-brand-navy hover:underline focus-ring">
+                  <Link
+                    to={resolvedTitleHref}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="hover:text-brand-navy hover:underline focus-ring"
+                  >
                     {projected.title}
                   </Link>
                 ) : (
-                  <a href={resolvedTitleHref} className="hover:text-brand-navy hover:underline focus-ring">
+                  <a
+                    href={resolvedTitleHref}
+                    target={openLinksInNewTab ? "_blank" : undefined}
+                    rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                    className="hover:text-brand-navy hover:underline focus-ring"
+                  >
                     {projected.title}
                   </a>
                 )
@@ -892,11 +917,21 @@ export function StatisticFigure({
           {footnote && <span> · {footnote}</span>}
           {compareLatestHref &&
             (inRouter ? (
-              <Link to={compareLatestHref} className="ml-2 font-semibold text-link hover:underline focus-ring">
+              <Link
+                to={compareLatestHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="ml-2 font-semibold text-link hover:underline focus-ring"
+              >
                 {compareLatestLabel}
               </Link>
             ) : (
-              <a href={compareLatestHref} className="ml-2 font-semibold text-link hover:underline focus-ring">
+              <a
+                href={compareLatestHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="ml-2 font-semibold text-link hover:underline focus-ring"
+              >
                 {compareLatestLabel}
               </a>
             ))}
@@ -949,11 +984,21 @@ export function StatisticFigure({
 
           {resolvedTitleHref &&
             (inRouter ? (
-              <Link to={resolvedTitleHref} className="caption font-semibold text-link hover:underline focus-ring">
+              <Link
+                to={resolvedTitleHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="caption font-semibold text-link hover:underline focus-ring"
+              >
                 详情
               </Link>
             ) : (
-              <a href={resolvedTitleHref} className="caption font-semibold text-link hover:underline focus-ring">
+              <a
+                href={resolvedTitleHref}
+                target={openLinksInNewTab ? "_blank" : undefined}
+                rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
+                className="caption font-semibold text-link hover:underline focus-ring"
+              >
                 详情
               </a>
             ))}

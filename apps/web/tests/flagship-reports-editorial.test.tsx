@@ -165,7 +165,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     ]);
   });
 
-  it("ReportsPage 目录页仅呈现 2 篇旗舰出版物，导语收入 PageHead lead，无假封面/下拉筛选条/sources 死链", () => {
+  it("ReportsPage 目录页恢复 7:5 焦点头条 + 下方带竖版封面的细线列表（聚焦 2 篇旗舰报告、无冗余下拉）", () => {
     const qc = createTestQueryClient();
     const allReports = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
     qc.setQueryData(queryKeys.catalog({ kind: "report" }), {
@@ -184,11 +184,16 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     );
     const text = stripTags(html);
 
+    expect(text).toContain("最新一期");
+    expect(text).toContain("本期章节");
+    expect(text).toContain("全部报告");
+    expect(text).toContain("共 2 期");
     expect(text).toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
     expect(text).toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(text).not.toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
     expect(text).not.toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
-    expect(html).toContain("title-page-compact");
+    expect(html).toContain("lg:col-span-7");
+    expect(html).toContain("lg:col-span-5");
     expect(html).toContain('href="/statistics"');
     expect(html).not.toContain('href="/sources"');
     expect(html).not.toContain("<select");
@@ -249,24 +254,39 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(html1).toContain("lg:col-span-9");
     expect(html1).toContain('aria-label="报告章节导航"');
     expect(text1).toContain("报告目录");
-    expect(text1).toContain("出版与溯源说明");
+    expect(text1).toContain("摘要：");
+    expect(text1).toContain("本报告由机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室完成");
+    expect(text1).not.toContain("出版与溯源说明");
+    expect(text1).not.toContain("本章数据与依据");
+    expect(text1).not.toContain("锁定版本 v2026.12.1");
+    expect(text1).not.toContain("实时联动快照");
     expect(text1).toContain("参考文献与数据溯源");
     expect(html1).toContain('id="report-references"');
+    // 摘要分类数字高亮：规模深蓝、结构琥珀、增速/研发明蓝
+    expect(html1).toContain("text-brand-navy");
+    expect(html1).toContain("text-warning");
+    expect(html1).toContain("text-link");
 
     // HashRouter 安全的文内引文 <button type="button">（绝不出现裸 href="#ref-"）
     expect(html1).not.toContain('href="#ref-');
     expect(html1).toContain('aria-label="跳转至参考文献 [1]"');
     expect(html1).toContain("align-super");
 
-    // 正式出版图序 + SpecificationRenderer（真规格对照表而非 5 vs 3 柱图）+ 无裸露哈希版本后缀
+    // 正式出版图序 + SpecificationRenderer（真规格对照表而非 5 vs 3 柱图）+ 无裸露哈希版本后缀 + 全页跳转新窗口打开
     expect(text1).toContain("图 1");
     expect(text1).toContain("图 6");
-    expect(text1).toContain("实时联动快照（2022–2026 年 10 月）");
     expect(text1).not.toContain("20bd2985");
     expect(text1).not.toContain("研究报告锁定快照 · STAT-");
     expect(html1).toContain('aria-label="技术规格对照"');
     expect(text1).toContain("仅看差异项");
     expect(text1).toContain("查看完整规格与出处");
+    // 核验正文与参考文献区全部跳转链接均带 target="_blank"（面包屑除外）
+    const bodySectionHtml = html1.slice(html1.indexOf("<aside"));
+    const bodyLinks = bodySectionHtml.match(/<a\b[^>]*>/g) ?? [];
+    expect(bodyLinks.length).toBeGreaterThan(10);
+    for (const anchor of bodyLinks) {
+      expect(anchor, `报告页内跳转链接应在新窗口打开: ${anchor}`).toContain('target="_blank"');
+    }
 
     // 2. 报告 2：验证 MatrixTableRenderer、BriefingRenderer（由 demo-api 带真实 demo categories 派生）与 404 温和 info 提示
     const flagship2 = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-topic-equipment-renewal")!;

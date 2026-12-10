@@ -5,14 +5,12 @@ import type {
   CatalogRecord,
   ReportChapterSpec,
   ReportCitationRef,
-  Statistic,
 } from "@mdes/shared";
 import {
   Breadcrumbs,
   EmptyState,
   Notice,
   SectionTitle,
-  TextLink,
 } from "@/components/itei";
 import { QueryError } from "@/components/layout/query-error";
 import { StatisticFigure } from "@/components/layout/statista-figure";
@@ -31,6 +29,58 @@ const LEGACY_REPORT_SLUG_MAP: Record<string, string> = {
 };
 
 const HASH_DERIVED_VERSION_RE = /(?:\.[0-9a-f]{8}\.r\d+|-r\.[0-9a-f]{8})$/i;
+
+function resolveDataSourcesSummary(slug: string): string {
+  if (slug === "mdes-topic-equipment-renewal-policy") {
+    return "国务院、国家发展改革委、财政部、工业和信息化部、国家卫生健康委、国家药品监督管理局及中国海关总署公开发布的政策与统计资料";
+  }
+  return "中国海关总署、国家药品监督管理局、医疗器械技术审评中心及上市公司公开发布的年度报告";
+}
+
+const ABSTRACT_METRIC_RE =
+  /(\d+(?:\.\d+)?\s*(?:亿美元|百万美元|万元|亿元|家|项|个|款)|[+-]?\d+(?:\.\d+)?%)/g;
+
+/**
+ * 将摘要正文中的关键数字按语义分类做行内加粗与分色突出（无冗余卡片/边框）：
+ * - 规模与主体数量（亿美元/家/项/个等）：深蓝加粗；
+ * - 增速与研发强度（增长/下降/同比/研发上下文的百分比）：明蓝加粗；
+ * - 结构占比与集中度（占比/CR3/超过等百分比）：琥珀棕加粗。
+ */
+function renderAbstractWithHighlightedNumbers(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  ABSTRACT_METRIC_RE.lastIndex = 0;
+
+  while ((match = ABSTRACT_METRIC_RE.exec(text)) !== null) {
+    const token = match[0];
+    const idx = match.index;
+    if (idx > lastIndex) {
+      parts.push(text.slice(lastIndex, idx));
+    }
+
+    let cls = "font-semibold text-brand-navy tabular-nums";
+    if (token.endsWith("%")) {
+      const lookbehind = text.slice(Math.max(0, idx - 16), idx);
+      const isGrowthOrRd = /(?:增长|下降|同比|研发|投入|回落|恢复|增速)/.test(lookbehind);
+      cls = isGrowthOrRd
+        ? "font-semibold text-link tabular-nums"
+        : "font-semibold text-warning tabular-nums";
+    }
+
+    parts.push(
+      <strong key={`${idx}-${token}`} className={cls}>
+        {token}
+      </strong>,
+    );
+    lastIndex = idx + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts.length > 0 ? parts : text;
+}
 
 function scrollToElement(elementId: string) {
   if (typeof document === "undefined") return;
@@ -132,18 +182,6 @@ function renderParagraphWithCitations(
   });
 }
 
-function formatProvenanceLabel(
-  statistic: Statistic,
-  isLiveLatest: boolean,
-  showNewerBadge: boolean,
-): string {
-  if (isLiveLatest) {
-    const span = statistic.coverage?.time_span?.trim();
-    return span ? `实时联动快照（${span}）` : "实时联动快照（最新批次）";
-  }
-  return showNewerBadge ? `锁定版本 v${statistic.version}（已有新版）` : `锁定版本 v${statistic.version}`;
-}
-
 function ReportPinnedStatisticBlock({
   statisticId,
   pinnedVersion,
@@ -192,7 +230,9 @@ function ReportPinnedStatisticBlock({
         title="当前环境尚未发布最新实时统计快照"
         action={
           <Button asChild variant="ghost" size="sm">
-            <Link to="/statistics">前往统计成果库查看</Link>
+            <Link to="/statistics" target="_blank" rel="noopener noreferrer">
+              前往统计成果库查看
+            </Link>
           </Button>
         }
       >
@@ -235,7 +275,9 @@ function ReportPinnedStatisticBlock({
               重试读取
             </Button>
             <Button asChild variant="ghost" size="sm">
-              <Link to={targetHref}>前往统计详情核查</Link>
+              <Link to={targetHref} target="_blank" rel="noopener noreferrer">
+                前往统计详情核查
+              </Link>
             </Button>
           </div>
         }
@@ -253,7 +295,6 @@ function ReportPinnedStatisticBlock({
   const isHashDerivedLatest = HASH_DERIVED_VERSION_RE.test(latestVersion);
   const showNewerNotice = hasNewerRevision && !isHashDerivedLatest;
   const figureTitle = caption || statistic.title;
-  const provenanceLabel = formatProvenanceLabel(statistic, isLiveLatest, showNewerNotice);
   const figureDomId = `fig-report-${figureIndex}-${statisticId.toLowerCase()}`;
   const firstSource = statistic.sources[0];
 
@@ -276,20 +317,34 @@ function ReportPinnedStatisticBlock({
             <span>MDES 医疗器械产业数据平台</span>
           )}
         </div>
-        <TextLink to={targetHref} className="shrink-0 caption font-semibold">
+        <Link
+          to={targetHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 caption font-semibold text-link hover:underline focus-ring"
+        >
           {detailLabel} →
-        </TextLink>
+        </Link>
       </div>
     </div>
   );
 
   let figureBody: ReactNode;
   if (statistic.output_form === "specification" && statistic.artifact_payload?.kind === "specification") {
-    figureBody = renderStructuredFigure(<SpecificationRenderer statistic={statistic} />, "查看完整规格与出处");
+    figureBody = renderStructuredFigure(
+      <SpecificationRenderer statistic={statistic} openLinksInNewTab />,
+      "查看完整规格与出处",
+    );
   } else if (statistic.output_form === "briefing" && statistic.artifact_payload?.kind === "briefing") {
-    figureBody = renderStructuredFigure(<BriefingRenderer statistic={statistic} />, "查看完整月度简报");
+    figureBody = renderStructuredFigure(
+      <BriefingRenderer statistic={statistic} openLinksInNewTab />,
+      "查看完整月度简报",
+    );
   } else if (statistic.output_form === "matrix_table" && statistic.artifact_payload?.kind === "matrix_table") {
-    figureBody = renderStructuredFigure(<MatrixTableRenderer statistic={statistic} />, "查看完整统计报表");
+    figureBody = renderStructuredFigure(
+      <MatrixTableRenderer statistic={statistic} openLinksInNewTab />,
+      "查看完整统计报表",
+    );
   } else {
     figureBody = (
       <StatisticFigure
@@ -300,6 +355,7 @@ function ReportPinnedStatisticBlock({
         titleHref={targetHref}
         compareLatestHref={showNewerNotice ? `/statistics/${encodeURIComponent(statisticId)}` : undefined}
         compareLatestLabel="对照最新版"
+        openLinksInNewTab
         height={288}
       />
     );
@@ -307,12 +363,9 @@ function ReportPinnedStatisticBlock({
 
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-2">
-          {figureNo && <span className="label text-brand-navy tabular-nums">{figureNo}</span>}
-          <span className="body-sm font-semibold text-ink">{figureTitle}</span>
-        </div>
-        <span className="caption text-ink-muted tabular-nums">{provenanceLabel}</span>
+      <div className="flex flex-wrap items-baseline gap-2">
+        {figureNo && <span className="label text-brand-navy tabular-nums">{figureNo}</span>}
+        <span className="body-sm font-semibold text-ink">{figureTitle}</span>
       </div>
       {figureBody}
     </div>
@@ -340,11 +393,6 @@ export default function ReportDetailPage() {
   const authorUnit = typeof d.author_unit === "string" ? d.author_unit : (record?.source_title ?? "");
   const coreConclusion = typeof d.core_conclusion === "string" ? d.core_conclusion : "";
   const chapters: ReportChapterSpec[] = Array.isArray(d.chapters) ? (d.chapters as ReportChapterSpec[]) : [];
-
-  const totalFigures = useMemo(
-    () => chapters.reduce((sum, ch) => sum + ch.pinned_statistics.length, 0),
-    [chapters],
-  );
 
   const bibliography = useMemo(() => buildReportBibliography(chapters), [chapters]);
 
@@ -403,20 +451,13 @@ export default function ReportDetailPage() {
     );
   }
 
-  const metaLine = [
-    issueLabel,
-    publishedDate ? `发布于 ${publishedDate}` : "",
-    coveragePeriod ? `覆盖 ${coveragePeriod}` : "",
-    authorUnit,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const provenanceParagraph = `本报告由${authorUnit || "机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室"}完成${coveragePeriod ? `，统计数据覆盖 ${coveragePeriod}` : ""}，主要数据来源于${resolveDataSourcesSummary(record.slug)}。`;
 
   let runningFigureIndex = 0;
 
   return (
     <div className="mx-auto grid w-full max-w-content gap-10 px-4 py-8 md:px-8 md:py-10">
-      {/* 报告刊头与出版元数据 */}
+      {/* 报告刊头与精简摘要 */}
       <header className="grid gap-5 border-b border-border pb-6">
         <Breadcrumbs
           items={[
@@ -427,11 +468,7 @@ export default function ReportDetailPage() {
         />
 
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="grid max-w-4xl gap-2">
-            {metaLine && <p className="caption text-ink-muted tabular-nums">{metaLine}</p>}
-            <h1 className="title-page text-ink">{record.title}</h1>
-            <p className="body text-ink-muted">{record.subtitle}</p>
-          </div>
+          <h1 className="max-w-4xl title-page text-ink">{record.title}</h1>
 
           <Button variant="secondary" size="sm" onClick={() => void handleCopyReportCitation()}>
             {copiedReportCitation ? (
@@ -449,13 +486,14 @@ export default function ReportDetailPage() {
         </div>
 
         {coreConclusion && (
-          <p className="max-w-4xl border-l-2 border-brand-navy pl-4 body leading-7 text-ink">
-            {coreConclusion}
+          <p className="max-w-4xl body leading-7 text-ink">
+            <span className="font-semibold text-ink">摘要：</span>
+            {renderAbstractWithHighlightedNumbers(coreConclusion)}
           </p>
         )}
       </header>
 
-      {/* 智库年报双栏阅读区：左侧粘性目录与溯源说明 + 右侧正文与统计图卡 */}
+      {/* 智库年报双栏阅读区：左侧粘性目录与弱化溯源说明 + 右侧正文与统计图卡 */}
       <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
         <aside className="grid gap-6 lg:col-span-3 lg:sticky lg:top-20">
           {chapters.length > 0 && (
@@ -489,17 +527,9 @@ export default function ReportDetailPage() {
             </div>
           )}
 
-          <div className="grid gap-2 border-t border-border pt-4 caption text-ink-muted">
-            <p className="label text-ink">出版与溯源说明</p>
-            {authorUnit && <p>研究机构：{authorUnit}</p>}
-            {coveragePeriod && <p className="tabular-nums">数据覆盖：{coveragePeriod}</p>}
-            <p className="tabular-nums">
-              全篇结构：共 {chapters.length} 章，内嵌 {totalFigures} 幅统计图卡
-            </p>
-            <p className="leading-5">
-              定稿统计图卡实行版本锁定，确保历史引文可复现；标示「实时联动快照」的监测成果随平台最新发布批次同步更新。
-            </p>
-          </div>
+          <p className="border-t border-border pt-4 caption leading-6 text-ink-muted tabular-nums">
+            {provenanceParagraph}
+          </p>
         </aside>
 
         <div className="grid min-w-0 gap-12 lg:col-span-9">
@@ -546,30 +576,6 @@ export default function ReportDetailPage() {
                     })}
                   </div>
                 )}
-
-                {chapter.source_refs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3 caption">
-                    <span className="label text-ink-muted">本章数据与依据：</span>
-                    {chapter.source_refs.map((ref) =>
-                      ref.href.startsWith("http") ? (
-                        <a
-                          key={ref.href}
-                          href={ref.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-ring"
-                        >
-                          <span>{ref.label}</span>
-                          <IconExternalLink size={13} aria-hidden="true" />
-                        </a>
-                      ) : (
-                        <TextLink key={ref.href} to={ref.href} className="font-semibold">
-                          {ref.label} →
-                        </TextLink>
-                      ),
-                    )}
-                  </div>
-                )}
               </article>
             );
           })}
@@ -607,7 +613,15 @@ export default function ReportDetailPage() {
                             <IconExternalLink size={13} aria-hidden="true" />
                           </a>
                         ) : (
-                          <TextLink to={ref.href}>{ref.label}</TextLink>
+                          <Link
+                            to={ref.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-link hover:underline focus-ring"
+                          >
+                            <span>{ref.label}</span>
+                            <IconExternalLink size={13} aria-hidden="true" />
+                          </Link>
                         )}
                       </div>
                     </li>
