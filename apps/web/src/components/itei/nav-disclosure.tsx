@@ -8,6 +8,7 @@ export type NavDisclosureItem = {
   label: string;
   description?: string;
   icon?: Icon;
+  stage?: "mvp" | "building";
   current?: boolean;
 };
 
@@ -231,8 +232,9 @@ export function NavDisclosure({
                     <span className="min-w-0 flex-1">
                       <span
                         className={cn(
-                          "block whitespace-nowrap body-sm font-semibold text-ink group-hover:text-brand-navy",
-                          item.current && "text-brand-navy",
+                          "block whitespace-nowrap body-sm group-hover:text-brand-navy",
+                          item.stage === "building" ? "font-normal text-ink-muted" : "font-semibold text-ink",
+                          item.current && "font-semibold text-brand-navy",
                         )}
                       >
                         {item.label}
@@ -241,6 +243,9 @@ export function NavDisclosure({
                         <span className="mt-0.5 block caption text-ink-muted">{item.description}</span>
                       )}
                     </span>
+                    {item.stage === "building" && (
+                      <span className="shrink-0 caption font-normal text-ink-muted">在建</span>
+                    )}
                   </Link>
                 </li>
               );

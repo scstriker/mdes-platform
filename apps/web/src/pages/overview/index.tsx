@@ -8,7 +8,6 @@ import {
   type TradeOverviewPublished,
 } from "@mdes/shared";
 import { HeroCarousel } from "@/components/layout/hero-carousel";
-import { MvpQuickStrip } from "@/components/layout/mvp-quick-strip";
 import { buildHomepageInsights, ISSUE, SEED_REG_SUMMARY } from "@/content/issue";
 import { useRegSpecialReviews, useRegSummary, useTradeOverview } from "@/lib/api";
 import { ClusterShowcase } from "./cluster-showcase";
@@ -73,7 +72,6 @@ export default function OverviewPage() {
 
   return (
     <div className="w-full overflow-x-clip bg-surface">
-      <MvpQuickStrip />
       {/* 第 1 段：首屏焦点图文轮播（2 篇权威发布 + 2 个深度专题，严格 7:5 纵轴对齐） */}
       <HeroCarousel />
 

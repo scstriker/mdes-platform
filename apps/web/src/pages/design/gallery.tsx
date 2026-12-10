@@ -170,9 +170,9 @@ const DEMO_V3_SLOTS: AppHeaderSlot[] = TOP_NAV_SLOTS.map((slot) =>
 );
 
 const DEMO_V3_DRAWER_GROUPS = buildMobileDrawerGroups("/products", "");
-const DEMO_PRODUCT_DISCLOSURE = TOP_NAV_SLOTS.find(
+const DEMO_LEFT_DISCLOSURE = TOP_NAV_SLOTS.find(
   (s): s is Extract<(typeof TOP_NAV_SLOTS)[number], { kind: "disclosure" }> =>
-    s.kind === "disclosure" && s.key === "product",
+    s.kind === "disclosure" && s.key === "registration",
 )!;
 const DEMO_IP_DISCLOSURE = TOP_NAV_SLOTS.find(
   (s): s is Extract<(typeof TOP_NAV_SLOTS)[number], { kind: "disclosure" }> =>
@@ -300,16 +300,17 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
           <StateLabel>左侧槽位左对齐（当前项高亮）与右侧槽位右对齐交互演示</StateLabel>
           <div className="flex h-14 items-center justify-between gap-4 border border-border bg-surface px-4">
             <NavDisclosure
-              label={DEMO_PRODUCT_DISCLOSURE.label}
+              label={DEMO_LEFT_DISCLOSURE.label}
               active
               align="start"
-              items={DEMO_PRODUCT_DISCLOSURE.children.map((child) => ({
+              items={DEMO_LEFT_DISCLOSURE.children.map((child) => ({
                 href: child.href,
                 label: child.label,
-                current: child.href === "/products",
+                stage: child.stage,
+                current: child.href === "/regulation/registrations",
               }))}
-              open={openDisclosure === "product"}
-              onOpenChange={(next) => setOpenDisclosure(next ? "product" : null)}
+              open={openDisclosure === "registration"}
+              onOpenChange={(next) => setOpenDisclosure(next ? "registration" : null)}
             />
             <NavDisclosure
               label={DEMO_IP_DISCLOSURE.label}

@@ -42,6 +42,7 @@ export type AppHeaderDrawerItem = {
   label: string;
   description?: string;
   icon?: Icon;
+  stage?: "mvp" | "building";
   current?: boolean;
 };
 
@@ -265,7 +266,7 @@ export function AppHeader({
                           )}
                           <ul className="grid gap-1">
                             {group.items.map((item) => {
-                              const ItemIcon = item.icon;
+                              const isBuildingItem = isBuildingGroup || item.stage === "building";
                               return (
                                 <li key={item.href}>
                                   <Link
@@ -280,25 +281,18 @@ export function AppHeader({
                                       "aria-[current=page]:border-brand-navy aria-[current=page]:bg-info-bg",
                                     )}
                                   >
-                                    {ItemIcon && (
-                                      <ItemIcon
-                                        size={16}
-                                        aria-hidden="true"
-                                        className={cn(
-                                          "shrink-0",
-                                          isBuildingGroup ? "text-ink-muted" : "text-brand-navy",
-                                        )}
-                                      />
-                                    )}
                                     <span
                                       className={cn(
                                         "min-w-0 flex-1 truncate body-sm",
-                                        isBuildingGroup ? "font-normal text-ink-muted" : "font-semibold text-ink",
+                                        isBuildingItem ? "font-normal text-ink-muted" : "font-semibold text-ink",
                                         item.current && "font-semibold text-brand-navy",
                                       )}
                                     >
                                       {item.label}
                                     </span>
+                                    {!isSingleDirect && item.stage === "building" && (
+                                      <span className="shrink-0 caption text-ink-muted">正在建设</span>
+                                    )}
                                     {isSingleDirect && stageHint && (
                                       <span
                                         className={cn(
@@ -334,7 +328,7 @@ export function AppHeader({
           <div className="mx-auto flex h-10 w-full max-w-content items-center px-4 xl:px-8">
             <nav
               aria-label="主导航"
-              className="hidden h-full w-full items-center justify-between gap-2 lg:flex xl:gap-4"
+              className="hidden h-full w-full items-center justify-between gap-1.5 lg:flex xl:gap-2"
             >
               {slots!.map((slot) => {
                 if (slot.kind === "disclosure") {

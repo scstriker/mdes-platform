@@ -1034,9 +1034,10 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
   it("表头主导航展示九槽两级与原生 Disclosure，移除公开门户底部 TabBar，按路由精确高亮", () => {
     expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
       ["overview", "总览", "link"],
+      ["statistics", "统计成果库", "link"],
       ["reports-stats", "报告与统计", "disclosure"],
       ["registration", "注册准入", "disclosure"],
-      ["product", "产品与采购", "disclosure"],
+      ["product", "产品", "link"],
       ["enterprise", "企业与机构", "disclosure"],
       ["policy", "政策监管", "disclosure"],
       ["ip", "知识产权", "disclosure"],
@@ -1090,9 +1091,10 @@ describe("Batch 2：统一页头 PageHead、页眉按需搜索弹层、公共外
 
     expect(extractNavSlots(headerNavMatch![0])).toEqual([
       { tag: "a", text: "总览", current: true },
+      { tag: "a", text: "统计成果库", current: false },
       { tag: "button", text: "报告与统计", current: false },
       { tag: "button", text: "注册准入", current: false },
-      { tag: "button", text: "产品与采购", current: false },
+      { tag: "a", text: "产品", current: false },
       { tag: "button", text: "企业与机构", current: false },
       { tag: "button", text: "政策监管", current: false },
       { tag: "button", text: "知识产权", current: false },

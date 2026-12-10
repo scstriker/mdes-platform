@@ -222,9 +222,9 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     );
     const text = stripTags(html);
 
-    // 四段结构（一期已开放快捷入口 + 首屏轮播 + 六大指标簇联动监测 + 研判观点与权威发布）
+    // 三段结构（首屏轮播 + 六大指标簇联动监测 + 研判观点与权威发布）
     const sections = html.match(/<section\b/g) ?? [];
-    expect(sections).toHaveLength(4);
+    expect(sections).toHaveLength(3);
 
     // 第 1 段：HeroCarousel（左视觉舞台 + 左右箭头 + 4 枚缩略图 | 右标题 h1 + 摘要 + CTA + 4 枚分页点 + 暂停键）
     expect(html).toContain('aria-label="本期焦点发布"');

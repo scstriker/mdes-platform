@@ -482,12 +482,13 @@ describe("resolveRegistrationTab（共享注册页签解析）", () => {
 });
 
 describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统一修订）", () => {
-  it("定义 9 个顶栏槽位、6 个纯中文 Disclosure 面板（零工程黑话、零灰头描述）", () => {
+  it("定义 10 个顶栏槽位、5 个纯中文 Disclosure 面板（统计成果库独立一级、产品一级直达、零无意义图标）", () => {
     expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.kind])).toEqual([
       ["overview", "总览", "link"],
+      ["statistics", "统计成果库", "link"],
       ["reports-stats", "报告与统计", "disclosure"],
       ["registration", "注册准入", "disclosure"],
-      ["product", "产品与采购", "disclosure"],
+      ["product", "产品", "link"],
       ["enterprise", "企业与机构", "disclosure"],
       ["policy", "政策监管", "disclosure"],
       ["ip", "知识产权", "disclosure"],
@@ -496,28 +497,21 @@ describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统�
     ]);
 
     const disclosures = TOP_NAV_SLOTS.filter((s) => s.kind === "disclosure");
-    expect(disclosures).toHaveLength(6);
+    expect(disclosures).toHaveLength(5);
 
     // 右侧分组右对齐（right-0），左侧分组左对齐（left-0）
     expect(disclosures.find((d) => d.key === "reports-stats")?.align).toBe("start");
     expect(disclosures.find((d) => d.key === "registration")?.align).toBe("start");
-    expect(disclosures.find((d) => d.key === "product")?.align).toBe("start");
     expect(disclosures.find((d) => d.key === "enterprise")?.align).toBe("start");
     expect(disclosures.find((d) => d.key === "policy")?.align).toBe("end");
     expect(disclosures.find((d) => d.key === "ip")?.align).toBe("end");
 
     const allChildren = disclosures.flatMap((d) => d.children);
     expect(allChildren.map((c) => [c.label, c.href])).toEqual([
-      ["产业链专题报告", "/reports/mdes-2026q3-high-end-imaging-report"],
-      ["大规模设备更新报告", "/reports/mdes-topic-equipment-renewal-policy"],
-      ["研究报告目录", "/reports"],
-      ["统计成果库", "/statistics"],
-      ["企业名录（275 家）", "/statistics/STAT-ENT-BENCHMARK-POOL"],
+      ["研究报告", "/reports"],
       ["指标与统计口径", "/system"],
       ["注册与审批查询", "/regulation/registrations"],
       ["注册审查指导原则", "/regulation/registrations?tab=guideline"],
-      ["产品型号与唯一标识", "/products"],
-      ["采购成交与临床启用", "/markets"],
       ["企业档案", "/enterprises"],
       ["研发与服务机构", "/institutions"],
       ["产业政策", "/policies"],
@@ -538,11 +532,11 @@ describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统�
   it("resolveActiveNavKey 全路径互斥高亮（指导原则归注册准入、论文/专利/标准归知识产权、SWG26 直达），/search、/__design、/admin*、404 返回 null", () => {
     expect(resolveActiveNavKey("/", "")).toBe("overview");
 
-    // 报告与统计
+    // 统计成果库与报告与统计
+    expect(resolveActiveNavKey("/statistics", "")).toBe("statistics");
+    expect(resolveActiveNavKey("/statistics/STAT-ENT-UIH-RD-RATIO", "")).toBe("statistics");
     expect(resolveActiveNavKey("/reports", "")).toBe("reports-stats");
     expect(resolveActiveNavKey("/reports/mdes-2026q3-high-end-imaging-report", "")).toBe("reports-stats");
-    expect(resolveActiveNavKey("/statistics", "")).toBe("reports-stats");
-    expect(resolveActiveNavKey("/statistics/STAT-ENT-UIH-RD-RATIO", "")).toBe("reports-stats");
     expect(resolveActiveNavKey("/system", "")).toBe("reports-stats");
     expect(resolveActiveNavKey("/system/38", "")).toBe("reports-stats");
 
@@ -608,16 +602,12 @@ describe("九槽两级顶栏导航定义与 resolveActiveNavKey（阶段 5 统�
     const hrefs = allItems.map((i) => i.href);
     expect(hrefs).toEqual([
       "/",
-      "/reports/mdes-2026q3-high-end-imaging-report",
-      "/reports/mdes-topic-equipment-renewal-policy",
-      "/reports",
       "/statistics",
-      "/statistics/STAT-ENT-BENCHMARK-POOL",
+      "/reports",
       "/system",
       "/regulation/registrations",
       "/regulation/registrations?tab=guideline",
       "/products",
-      "/markets",
       "/enterprises",
       "/institutions",
       "/policies",
@@ -841,9 +831,10 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     const slotTexts = slotMatches.map((m) => stripAriaHidden(m[1]!));
     expect(slotTexts).toEqual([
       "总览",
+      "统计成果库",
       "报告与统计",
       "注册准入",
-      "产品与采购",
+      "产品",
       "企业与机构",
       "政策监管",
       "知识产权",
@@ -923,16 +914,15 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     expect(drawerNav).toBeDefined();
     const drawerLinks = drawerNav.findAll((n) => n.tagName === "A");
     const drawerHrefs = drawerLinks.map((a) => a.getAttribute("href"));
-    expect(drawerHrefs).toContain("/reports/mdes-2026q3-high-end-imaging-report");
-    expect(drawerHrefs).toContain("/reports/mdes-topic-equipment-renewal-policy");
     expect(drawerHrefs).toContain("/statistics");
-    expect(drawerHrefs).toContain("/statistics/STAT-ENT-BENCHMARK-POOL");
+    expect(drawerHrefs).toContain("/reports");
     expect(drawerHrefs).toContain("/system");
+    expect(drawerHrefs).toContain("/products");
     expect(drawerHrefs).toContain("/papers");
     expect(drawerHrefs).toContain("/patents");
     expect(drawerHrefs).toContain("/swg26");
     expect(drawerHrefs).toContain("/admin");
-    expect(drawerHrefs).toHaveLength(21);
+    expect(drawerHrefs).toHaveLength(17);
     const drawerText = drawerNav.getAllText();
     expect(drawerText).toContain("已开放");
     expect(drawerText).toContain("正在建设");

@@ -61,7 +61,7 @@ export function AppShell() {
           items: slot.children.map((child) => ({
             href: child.href,
             label: child.label,
-            icon: child.icon,
+            stage: child.stage,
             current: isNavDestinationCurrent(child.href, pathname, search),
           })),
         };

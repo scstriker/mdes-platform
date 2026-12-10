@@ -58,17 +58,17 @@ export const gatedPage = (
 
 const GATE_META = {
   markets: {
-    sectionName: "产品与采购",
+    sectionName: "产品",
     pageTitle: "采购成交与临床启用",
     description: "该栏目将提供医疗装备公开招采成交统计、临床装机分布及典型品类应用监测。",
   },
   products: {
-    sectionName: "产品与采购",
+    sectionName: "产品",
     pageTitle: "产品型号与唯一标识",
     description: "该栏目将整合医疗器械唯一标识（UDI-DI）、核心型号技术参数与代表性产品路线档案。",
   },
   productDetail: {
-    sectionName: "产品与采购",
+    sectionName: "产品",
     pageTitle: "产品型号档案",
     description: "该栏目将整合医疗器械唯一标识（UDI-DI）、核心型号技术参数与代表性产品路线档案。",
   },
@@ -86,6 +86,11 @@ const GATE_META = {
     sectionName: "政策监管",
     pageTitle: "产业政策",
     description: "该栏目将系统归集国家及部委医疗装备产业规划、财政金融与设备更新专项政策条款。",
+  },
+  guidelines: {
+    sectionName: "注册准入",
+    pageTitle: "注册审查指导原则",
+    description: "该栏目将整合国家药监局医疗器械技术审评中心（CMDE）现行与修订注册审查指导原则目录及临床评价适用说明。",
   },
   sources: {
     sectionName: "政策监管",
@@ -325,7 +330,7 @@ export const appRoutes: RouteObject[] = [
           { path: "regulation/certificates", lazy: page(() => import("@/pages/registrations/certificates")), handle: { title: "医疗器械注册证书" } satisfies RouteHandle },
           { path: "institutions", lazy: gatedPage(GATE_META.institutions, () => import("@/pages/institutions")), handle: { title: "研发与服务机构" } satisfies RouteHandle },
           { path: "policies", lazy: gatedPage(GATE_META.policies, () => import("@/pages/policies")), handle: { title: "产业政策" } satisfies RouteHandle },
-          { path: "policies/guidelines", lazy: page(() => import("@/pages/registrations/guidelines")), handle: { title: "注册审查指导原则" } satisfies RouteHandle },
+          { path: "policies/guidelines", lazy: gatedPage(GATE_META.guidelines, () => import("@/pages/registrations/guidelines")), handle: { title: "注册审查指导原则" } satisfies RouteHandle },
           { path: "sources", lazy: gatedPage(GATE_META.sources, () => import("@/pages/sources")), handle: { title: "监管年报与官方文件" } satisfies RouteHandle },
           { path: "system", lazy: page(() => import("@/pages/system")), handle: { title: "指标与统计口径" } satisfies RouteHandle },
           { path: "system/:seq", lazy: page(() => import("@/pages/system-detail")), handle: { title: "指标详情" } satisfies RouteHandle },

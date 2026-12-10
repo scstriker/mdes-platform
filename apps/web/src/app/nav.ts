@@ -1,30 +1,11 @@
-import {
-  IconArchive,
-  IconBook2,
-  IconBuildingFactory2,
-  IconBuildingHospital,
-  IconCertificate,
-  IconChartBar,
-  IconChartLine,
-  IconFileCertificate,
-  IconFileDescription,
-  IconFileText,
-  IconHome,
-  IconListDetails,
-  IconRulerMeasure,
-  IconScale,
-  IconSettings,
-  IconShieldCheck,
-  IconUsersGroup,
-  IconWorld,
-  type Icon,
-} from "@tabler/icons-react";
+import type { Icon } from "@tabler/icons-react";
 import { resolveRegistrationTab } from "@/lib/registrations/tab-resolver";
 
 export const PRODUCT_NAME = "医疗器械产业数据平台";
 
 export type TopNavKey =
   | "overview"
+  | "statistics"
   | "reports-stats"
   | "registration"
   | "product"
@@ -39,7 +20,8 @@ export type NavStage = "mvp" | "building";
 export type TopNavChild = {
   href: string;
   label: string;
-  icon: Icon;
+  stage?: NavStage;
+  icon?: Icon;
 };
 
 export type TopNavLinkSlot = {
@@ -47,7 +29,7 @@ export type TopNavLinkSlot = {
   label: string;
   kind: "link";
   href: string;
-  icon: Icon;
+  icon?: Icon;
   stage: NavStage;
   drawerGroupTitle: string;
   drawerLabel?: string;
@@ -69,6 +51,7 @@ export type MobileDrawerItem = {
   href: string;
   label: string;
   icon?: Icon;
+  stage?: NavStage;
   current?: boolean;
 };
 
@@ -119,9 +102,9 @@ export const MVP_CORE_LINKS: readonly MvpCoreLink[] = [
 ];
 
 /**
- * 全站公共页九槽两级导航定义（阶段 5 统一修订版）：
- * - 一级按「总览、报告与统计、注册准入、产品与采购、企业与机构、政策监管、知识产权、进出口贸易、SWG26 工作组」排列；
- * - 顶部菜单最多展示两级，展开项仅列纯中文资料或页面名称（指标编号、建设阶段与覆盖范围归入页内说明）。
+ * 全站公共页十槽两级导航定义：
+ * - 一级按「总览、统计成果库、报告与统计、注册准入、产品、企业与机构、政策监管、知识产权、进出口贸易、SWG26 工作组」排列；
+ * - 顶部菜单最多展示两级，采用纯平实中文名称（无装饰小图标）。
  */
 export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
   {
@@ -129,10 +112,18 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "总览",
     kind: "link",
     href: "/",
-    icon: IconHome,
     stage: "mvp",
     drawerGroupTitle: "总览",
     drawerLabel: "总览",
+  },
+  {
+    key: "statistics",
+    label: "统计成果库",
+    kind: "link",
+    href: "/statistics",
+    stage: "mvp",
+    drawerGroupTitle: "统计成果库",
+    drawerLabel: "统计成果库",
   },
   {
     key: "reports-stats",
@@ -143,34 +134,12 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     drawerGroupTitle: "报告与统计",
     children: [
       {
-        href: "/reports/mdes-2026q3-high-end-imaging-report",
-        label: "产业链专题报告",
-        icon: IconFileDescription,
-      },
-      {
-        href: "/reports/mdes-topic-equipment-renewal-policy",
-        label: "大规模设备更新报告",
-        icon: IconFileDescription,
-      },
-      {
         href: "/reports",
-        label: "研究报告目录",
-        icon: IconArchive,
-      },
-      {
-        href: "/statistics",
-        label: "统计成果库",
-        icon: IconChartLine,
-      },
-      {
-        href: "/statistics/STAT-ENT-BENCHMARK-POOL",
-        label: "企业名录（275 家）",
-        icon: IconBuildingFactory2,
+        label: "研究报告",
       },
       {
         href: "/system",
         label: "指标与统计口径",
-        icon: IconListDetails,
       },
     ],
   },
@@ -185,34 +154,22 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
       {
         href: "/regulation/registrations",
         label: "注册与审批查询",
-        icon: IconShieldCheck,
       },
       {
         href: "/regulation/registrations?tab=guideline",
         label: "注册审查指导原则",
-        icon: IconFileText,
+        stage: "building",
       },
     ],
   },
   {
     key: "product",
-    label: "产品与采购",
-    kind: "disclosure",
-    align: "start",
+    label: "产品",
+    kind: "link",
+    href: "/products",
     stage: "building",
-    drawerGroupTitle: "产品与采购",
-    children: [
-      {
-        href: "/products",
-        label: "产品型号与唯一标识",
-        icon: IconCertificate,
-      },
-      {
-        href: "/markets",
-        label: "采购成交与临床启用",
-        icon: IconChartBar,
-      },
-    ],
+    drawerGroupTitle: "产品",
+    drawerLabel: "产品",
   },
   {
     key: "enterprise",
@@ -225,12 +182,10 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
       {
         href: "/enterprises",
         label: "企业档案",
-        icon: IconBuildingFactory2,
       },
       {
         href: "/institutions",
         label: "研发与服务机构",
-        icon: IconBuildingHospital,
       },
     ],
   },
@@ -245,12 +200,10 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
       {
         href: "/policies",
         label: "产业政策",
-        icon: IconScale,
       },
       {
         href: "/sources",
         label: "监管年报与官方文件",
-        icon: IconArchive,
       },
     ],
   },
@@ -265,17 +218,14 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
       {
         href: "/papers",
         label: "论文",
-        icon: IconBook2,
       },
       {
         href: "/patents",
         label: "专利",
-        icon: IconFileCertificate,
       },
       {
         href: "/standards",
         label: "标准",
-        icon: IconRulerMeasure,
       },
     ],
   },
@@ -284,7 +234,6 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "进出口贸易",
     kind: "link",
     href: "/trade",
-    icon: IconWorld,
     stage: "mvp",
     drawerGroupTitle: "进出口贸易",
     drawerLabel: "进出口贸易",
@@ -294,7 +243,6 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
     label: "SWG26 工作组",
     kind: "link",
     href: "/swg26",
-    icon: IconUsersGroup,
     stage: "building",
     drawerGroupTitle: "SWG26 工作组",
     drawerLabel: "SWG26 工作组",
@@ -304,7 +252,6 @@ export const TOP_NAV_SLOTS: readonly TopNavSlot[] = [
 export const PLATFORM_ADMIN_DRAWER_ITEM: Omit<MobileDrawerItem, "current"> = {
   href: "/admin",
   label: "数据管理",
-  icon: IconSettings,
 };
 
 function normalizePath(pathname: string): string {
@@ -322,11 +269,10 @@ function matchRoutePrefix(normalizedPath: string, prefix: string): boolean {
 export function resolveActiveNavKey(pathname: string, _search = ""): TopNavKey | null {
   const normalized = normalizePath(pathname);
   if (normalized === "/") return "overview";
-  if (
-    matchRoutePrefix(normalized, "/reports") ||
-    matchRoutePrefix(normalized, "/statistics") ||
-    matchRoutePrefix(normalized, "/system")
-  ) {
+  if (matchRoutePrefix(normalized, "/statistics")) {
+    return "statistics";
+  }
+  if (matchRoutePrefix(normalized, "/reports") || matchRoutePrefix(normalized, "/system")) {
     return "reports-stats";
   }
   if (
@@ -365,15 +311,8 @@ export function resolveActiveNavKey(pathname: string, _search = ""): TopNavKey |
   return null;
 }
 
-const DEDICATED_REPORT_PATHS = new Set([
-  "/reports/mdes-2026q3-high-end-imaging-report",
-  "/reports/mdes-topic-equipment-renewal-policy",
-]);
-
-const DEDICATED_STATISTIC_PATHS = new Set(["/statistics/STAT-ENT-BENCHMARK-POOL"]);
-
 /**
- * 判断单个目的地链接是否为当前页（精确区分专题报告直达项、企业名录、注册与审批查询、注册审查指导原则及独立兼容路径）。
+ * 判断单个目的地链接是否为当前页（精确区分注册与审批查询、注册审查指导原则及独立兼容路径）。
  */
 export function isNavDestinationCurrent(href: string, pathname: string, search = ""): boolean {
   if (href.startsWith("#")) return false;
@@ -381,22 +320,6 @@ export function isNavDestinationCurrent(href: string, pathname: string, search =
   const qIdx = href.indexOf("?");
   const targetPath = normalizePath(qIdx >= 0 ? href.slice(0, qIdx) : href);
   const targetSearch = qIdx >= 0 ? href.slice(qIdx) : "";
-
-  if (DEDICATED_REPORT_PATHS.has(targetPath)) {
-    return normalizedPath === targetPath;
-  }
-  if (targetPath === "/reports") {
-    if (DEDICATED_REPORT_PATHS.has(normalizedPath)) return false;
-    return matchRoutePrefix(normalizedPath, "/reports");
-  }
-
-  if (DEDICATED_STATISTIC_PATHS.has(targetPath)) {
-    return normalizedPath === targetPath;
-  }
-  if (targetPath === "/statistics") {
-    if (DEDICATED_STATISTIC_PATHS.has(normalizedPath)) return false;
-    return matchRoutePrefix(normalizedPath, "/statistics");
-  }
 
   if (targetPath === "/regulation/registrations") {
     const isGuidelineTarget = Boolean(targetSearch) && resolveRegistrationTab(targetSearch) === "guideline";
@@ -448,7 +371,7 @@ export function buildMobileDrawerGroups(pathname: string, search = ""): MobileDr
       items: slot.children.map((child) => ({
         href: child.href,
         label: child.label,
-        icon: child.icon,
+        stage: child.stage,
         current: isNavDestinationCurrent(child.href, pathname, search),
       })),
     };

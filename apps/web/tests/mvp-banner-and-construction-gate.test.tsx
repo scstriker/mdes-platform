@@ -25,12 +25,13 @@ function findPublicRoute(path: string): RouteObject | undefined {
 }
 
 describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP Banner & Construction Gate）", () => {
-  it("TOP_NAV_SLOTS 保持 9 槽顺序、标注 4 项 mvp / 5 项 building，且「报告与统计」提供 6 项直达入口", () => {
+  it("TOP_NAV_SLOTS 保持 10 槽顺序（统计成果库独立一级、产品一级直达），标注 5 项 mvp / 5 项 building", () => {
     expect(TOP_NAV_SLOTS.map((s) => [s.key, s.label, s.stage])).toEqual([
       ["overview", "总览", "mvp"],
+      ["statistics", "统计成果库", "mvp"],
       ["reports-stats", "报告与统计", "mvp"],
       ["registration", "注册准入", "mvp"],
-      ["product", "产品与采购", "building"],
+      ["product", "产品", "building"],
       ["enterprise", "企业与机构", "building"],
       ["policy", "政策监管", "building"],
       ["ip", "知识产权", "building"],
@@ -42,47 +43,29 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
     expect(reportsStats?.kind).toBe("disclosure");
     if (reportsStats?.kind === "disclosure") {
       expect(reportsStats.children.map((c) => [c.label, c.href])).toEqual([
-        ["产业链专题报告", "/reports/mdes-2026q3-high-end-imaging-report"],
-        ["大规模设备更新报告", "/reports/mdes-topic-equipment-renewal-policy"],
-        ["研究报告目录", "/reports"],
-        ["统计成果库", "/statistics"],
-        ["企业名录（275 家）", "/statistics/STAT-ENT-BENCHMARK-POOL"],
+        ["研究报告", "/reports"],
         ["指标与统计口径", "/system"],
       ]);
     }
+    const productSlot = TOP_NAV_SLOTS.find((s) => s.key === "product");
+    expect(productSlot?.kind).toBe("link");
+    const regSlot = TOP_NAV_SLOTS.find((s) => s.key === "registration");
+    if (regSlot?.kind === "disclosure") {
+      expect(regSlot.children.find((c) => c.label === "注册审查指导原则")?.stage).toBe("building");
+    }
   });
 
-  it("isNavDestinationCurrent 精确互斥匹配专题报告 slug、报告目录、企业名录与统计成果库", () => {
-    const imagingSlug = "/reports/mdes-2026q3-high-end-imaging-report";
-    const renewalSlug = "/reports/mdes-topic-equipment-renewal-policy";
-    const benchmarkSlug = "/statistics/STAT-ENT-BENCHMARK-POOL";
-
-    // 精确专题报告 slug 不与 /reports 冲突
-    expect(isNavDestinationCurrent(imagingSlug, imagingSlug)).toBe(true);
-    expect(isNavDestinationCurrent("/reports", imagingSlug)).toBe(false);
-    expect(isNavDestinationCurrent(renewalSlug, imagingSlug)).toBe(false);
-
-    expect(isNavDestinationCurrent(renewalSlug, renewalSlug)).toBe(true);
-    expect(isNavDestinationCurrent("/reports", renewalSlug)).toBe(false);
-    expect(isNavDestinationCurrent(imagingSlug, renewalSlug)).toBe(false);
-
-    // /reports 匹配目录与其他报告详情
+  it("isNavDestinationCurrent 精确匹配报告、统计成果库与注册准入子项", () => {
     expect(isNavDestinationCurrent("/reports", "/reports")).toBe(true);
-    expect(isNavDestinationCurrent("/reports", "/reports/other-topic-report")).toBe(true);
-    expect(isNavDestinationCurrent(imagingSlug, "/reports")).toBe(false);
-
-    // 企业名录 slug 不与 /statistics 冲突
-    expect(isNavDestinationCurrent(benchmarkSlug, benchmarkSlug)).toBe(true);
-    expect(isNavDestinationCurrent("/statistics", benchmarkSlug)).toBe(false);
-
-    // /statistics 匹配统计库与其他统计详情
+    expect(isNavDestinationCurrent("/reports", "/reports/mdes-2026q3-high-end-imaging-report")).toBe(true);
     expect(isNavDestinationCurrent("/statistics", "/statistics")).toBe(true);
-    expect(isNavDestinationCurrent("/statistics", "/statistics/STAT-REG-CLASS3-TREND")).toBe(true);
-    expect(isNavDestinationCurrent(benchmarkSlug, "/statistics")).toBe(false);
-    expect(isNavDestinationCurrent(benchmarkSlug, "/statistics/STAT-REG-CLASS3-TREND")).toBe(false);
+    expect(isNavDestinationCurrent("/statistics", "/statistics/STAT-ENT-BENCHMARK-POOL")).toBe(true);
+    expect(isNavDestinationCurrent("/regulation/registrations", "/regulation/registrations")).toBe(true);
+    expect(isNavDestinationCurrent("/regulation/registrations", "/regulation/registrations", "?tab=guideline")).toBe(false);
+    expect(isNavDestinationCurrent("/regulation/registrations?tab=guideline", "/regulation/registrations", "?tab=guideline")).toBe(true);
   });
 
-  it("AppShell 桌面顶栏区分 4 项已开放深蓝加粗蓝点与 5 项在建弱化提示，移动端抽屉分组携带 stage 标识", () => {
+  it("AppShell 桌面顶栏区分 5 项已开放深蓝加粗蓝点与 5 项在建弱化提示，移动端抽屉分组携带 stage 标识", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createMemoryRouter(
       [
@@ -111,14 +94,14 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
     expect(navHtml).toContain("hidden");
     expect(navHtml).toContain("xl:inline");
     expect(navHtml).toContain("在建");
-    expect(navHtml).toContain('title="产品与采购（建设中）"');
+    expect(navHtml).toContain('title="产品（建设中）"');
     expect(navHtml).toContain('title="SWG26 工作组（建设中）"');
-    expect(navHtml).not.toContain('aria-label="产品与采购（正在建设）"');
+    expect(navHtml).not.toContain('aria-label="产品（正在建设）"');
     expect(navHtml).not.toContain('aria-label="SWG26 工作组（正在建设）"');
-    expect((navHtml.match(/bg-brand-sky/g) ?? []).length).toBe(4);
+    expect((navHtml.match(/bg-brand-sky/g) ?? []).length).toBe(5);
     // 5 项「在建」全部内嵌于 <button>/<a> 内部，实现点击/悬停/焦点统一命中
     const interactiveSlots = [...navHtml.matchAll(/<(?:a|button)\b[^>]*>[\s\S]*?<\/(?:a|button)>/g)];
-    expect(interactiveSlots).toHaveLength(9);
+    expect(interactiveSlots).toHaveLength(10);
     expect(interactiveSlots.filter((m) => m[0].includes(">在建<"))).toHaveLength(5);
 
     // 公开页脚直链一期开放入口，不链向在建 /swg26
@@ -130,6 +113,7 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
 
     const drawerGroups = buildMobileDrawerGroups("/", "");
     expect(drawerGroups.find((g) => g.id === "overview")?.stage).toBe("mvp");
+    expect(drawerGroups.find((g) => g.id === "statistics")?.stage).toBe("mvp");
     expect(drawerGroups.find((g) => g.id === "reports-stats")?.stage).toBe("mvp");
     expect(drawerGroups.find((g) => g.id === "registration")?.stage).toBe("mvp");
     expect(drawerGroups.find((g) => g.id === "trade")?.stage).toBe("mvp");
@@ -141,7 +125,7 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
     expect(drawerGroups.find((g) => g.id === "platform-admin")?.stage).toBeUndefined();
   });
 
-  it("MVP_CORE_LINKS 与 MvpQuickStrip 提供 6 项一期直达入口，并置于首页 HeroCarousel 之上", () => {
+  it("首页移除顶部一期快捷横条，保留三段式主体并在 UnderConstructionGate 复用 6 项一期入口", () => {
     expect(MVP_CORE_LINKS.map((l) => [l.label, l.href])).toEqual([
       ["注册准入", "/regulation/registrations"],
       ["进出口贸易", "/trade"],
@@ -157,10 +141,6 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
       </MemoryRouter>,
     );
     expect(stripHtml).toContain("一期已开放");
-    for (const item of MVP_CORE_LINKS) {
-      expect(stripHtml).toContain(item.label);
-      expect(stripHtml).toContain(`href="${item.href}"`);
-    }
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const overviewHtml = renderToStaticMarkup(
@@ -170,11 +150,8 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    const stripIdx = overviewHtml.indexOf("一期已开放");
-    const heroIdx = overviewHtml.indexOf('aria-roledescription="轮播"');
-    expect(stripIdx).toBeGreaterThan(-1);
-    expect(heroIdx).toBeGreaterThan(-1);
-    expect(stripIdx).toBeLessThan(heroIdx);
+    expect(overviewHtml).not.toContain('aria-label="一期已开放快捷入口"');
+    expect(overviewHtml).toContain('aria-roledescription="轮播"');
   });
 
   it("UnderConstructionGate 默认展示建设中插画、面包屑与 6 项一期入口，带 ?preview=1 时直出底层页面", () => {
@@ -232,6 +209,7 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
       "enterprises/:slug",
       "institutions",
       "policies",
+      "policies/guidelines",
       "sources",
       "papers",
       "patents",
@@ -299,14 +277,13 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
     const productsRoute = findPublicRoute("products");
     expect(productsRoute?.loader).toBe(productsLegacyRedirectLoader);
 
-    // 关键一期开放路由（含 /policies/guidelines）不得被门控拦截
+    // 关键一期开放路由不得被门控拦截（/policies/guidelines 已纳入在建门控）
     const openPaths = [
       "trade",
       "reports",
       "statistics",
       "system",
       "regulation/registrations",
-      "policies/guidelines",
       "search",
     ];
     for (const p of openPaths) {
