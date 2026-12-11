@@ -1,3 +1,4 @@
+import { V2_2025_REGISTRATION_REPORT } from "./v2-2025-registration-report";
 import { V2_2025_FLAGSHIP_STATISTICS } from "./v2-2025-flagship-statistics";
 import {
   buildEnterprisePoolOutput,
@@ -2340,6 +2341,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
   },
 
   // ==================== 10. MDES 研究报告出版物 (report) ====================
+  V2_2025_REGISTRATION_REPORT,
   {
     id: "rep-brf-2026q3",
     kind: "report",
