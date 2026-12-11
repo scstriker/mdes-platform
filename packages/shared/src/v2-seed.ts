@@ -1,3 +1,4 @@
+import { V2_2025_FLAGSHIP_STATISTICS } from "./v2-2025-flagship-statistics";
 import {
   buildEnterprisePoolOutput,
   buildMriSpecificationOutput,
@@ -1158,6 +1159,7 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
   buildRegProductGalleryOutput(),
   buildMriSpecificationOutput(),
   buildEnterprisePoolOutput(),
+  ...V2_2025_FLAGSHIP_STATISTICS,
 ];
 
 const CURRENT_MRI_SPEC_BASE = buildMriSpecificationOutput();

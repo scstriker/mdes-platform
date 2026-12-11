@@ -10,3 +10,4 @@ export * from "./trade-dict";
 export * from "./trade-report";
 export * from "./v2-seed";
 export type * from "./types";
+export * from "./v2-2025-flagship-statistics";
