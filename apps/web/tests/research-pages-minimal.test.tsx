@@ -233,10 +233,10 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('aria-label="焦点缩略图切换"');
     expect(html).toContain('aria-label="轮播分页指示"');
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
-    expect(text).toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
-    expect(text).toContain("2026-12-10");
+    expect(text).toContain("2025医疗器械注册报告");
+    expect(text).toContain("2026-12-11");
     expect(text).toContain("查看报告详情");
-    expect(html).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
+    expect(html).toContain('href="/reports/mdes-2025-medical-device-registration-report"');
 
     // 第 2 段：六大指标簇联动实景橱窗（零大字 KPI 卡片，默认选中六、进出口贸易）
     expect(html).toContain('aria-label="核心指标簇监测"');
@@ -265,8 +265,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('href="/statistics/STAT-REG-CHANNELS-MATRIX"');
     expect(html).toContain('href="/statistics/STAT-PRD-5T-MRI-SPEC"');
     expect(html).toContain('href="/statistics/STAT-ENT-BENCHMARK-POOL"');
-    expect(html).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
-    expect(html).toContain('href="/reports/mdes-topic-equipment-renewal-policy"');
+    expect(html).toContain('href="/reports/mdes-2025-medical-device-registration-report"');
+    expect(html).toContain('href="/reports/mdes-2025-medical-device-trade-report"');
 
     // 禁用模拟数、创投黑话与旧错数核查
     expect(text).not.toContain("2,814");
@@ -298,19 +298,19 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     });
 
     const getHeading = () => container.findAll((n) => n.tagName === "H1")[0]?.getAllText() ?? "";
-    expect(getHeading()).toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
+    expect(getHeading()).toContain("2025医疗器械注册报告");
 
     // 1. 点击第 2 枚缩略图切换至医疗设备更新专题报告
     const thumb2 = container.findAll(
       (n) =>
         n.tagName === "BUTTON" &&
-        (n.getAttribute("aria-label") ?? "").includes("第 2 帧：医疗设备更新专题报告"),
+        (n.getAttribute("aria-label") ?? "").includes("第 2 帧：2025医疗器械进出口报告"),
     )[0];
     expect(thumb2).toBeDefined();
     await act(async () => {
       thumb2!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
+    expect(getHeading()).toContain("2025医疗器械进出口分析报告");
     expect(thumb2!.getAttribute("aria-pressed")).toBe("true");
     // 封面已移除顶部期号行 kicker
     expect(container.getAllText()).not.toContain("ITEI · 2026 年第 3 期");
@@ -333,7 +333,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       prevBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
+    expect(getHeading()).toContain("2025医疗器械进出口分析报告");
 
     // 4. 点击第 4 枚分页指示按钮切换至三通道注册准入工作台
     const dot4 = container.findAll(
@@ -433,10 +433,10 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
 
   it("阶段 3 真源契约：buildHeroSlides 与 buildHomepageInsights 严格派生自真实海关快照、三通道 41 项样本与 V2 核验报告", () => {
     const q3Report = V2_SEED_CATALOG_RECORDS.find(
-      (r) => r.kind === "report" && r.slug === "mdes-2026q3-high-end-imaging-report",
+      (r) => r.kind === "report" && r.slug === "mdes-2025-medical-device-registration-report",
     )!;
     const policyReport = V2_SEED_CATALOG_RECORDS.find(
-      (r) => r.kind === "report" && r.slug === "mdes-topic-equipment-renewal-policy",
+      (r) => r.kind === "report" && r.slug === "mdes-2025-medical-device-trade-report",
     )!;
 
     // 1. 权威发布严格对齐 2 篇年度旗舰专题研究报告且不含模拟 CR3 断言
@@ -517,8 +517,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     const slides = buildHeroSlides();
     expect(slides).toHaveLength(4);
     expect(slides.map((s) => s.href)).toEqual([
-      "/reports/mdes-2026q3-high-end-imaging-report",
-      "/reports/mdes-topic-equipment-renewal-policy",
+      "/reports/mdes-2025-medical-device-registration-report",
+      "/reports/mdes-2025-medical-device-trade-report",
       "/trade",
       "/regulation/registrations",
     ]);

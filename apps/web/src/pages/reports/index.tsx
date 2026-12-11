@@ -71,7 +71,7 @@ export default function ReportsPage() {
   }, [allReportsQuery.data]);
 
   const latestIssue = useMemo<CatalogRecord | undefined>(
-    () => flagshipReports.find((r) => r.slug === "mdes-2026q3-high-end-imaging-report") ?? flagshipReports[0],
+    () => flagshipReports.find((r) => r.slug === "mdes-2025-medical-device-registration-report") ?? flagshipReports[0],
     [flagshipReports],
   );
 
@@ -310,11 +310,11 @@ export default function ReportsPage() {
     ? (latestIssue.detail.chapters as ReportChapterSpec[])
     : [];
   const latestIssueLabel =
-    typeof latestIssue?.detail?.issue_label === "string" ? latestIssue.detail.issue_label : "2026 年度产业链专题";
+    typeof latestIssue?.detail?.issue_label === "string" ? latestIssue.detail.issue_label : "2025 年度注册报告";
   const latestPublishedDate =
-    typeof latestIssue?.detail?.published_date === "string" ? latestIssue.detail.published_date : "2026-12-10";
+    typeof latestIssue?.detail?.published_date === "string" ? latestIssue.detail.published_date : "2026-12-11";
   const latestCoveragePeriod =
-    typeof latestIssue?.detail?.coverage_period === "string" ? latestIssue.detail.coverage_period : "2022–2026 年 10 月";
+    typeof latestIssue?.detail?.coverage_period === "string" ? latestIssue.detail.coverage_period : "2021–2025 年";
   const latestConclusion =
     typeof latestIssue?.detail?.core_conclusion === "string" ? latestIssue.detail.core_conclusion : "";
   const latestMetaText = [
@@ -411,8 +411,18 @@ export default function ReportsPage() {
             return (
               <li key={rep.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
                 <ReportCoverThumb
-                  variant={rep.slug.includes("2026q3") ? "quarterly" : "domestic"}
-                  label={issueLabel || "研究专报"}
+                  variant={
+                    rd.cover_variant === "quarterly" || rd.cover_variant === "domestic"
+                      ? rd.cover_variant
+                      : rep.slug.includes("registration") || rep.slug.includes("2026q3")
+                        ? "quarterly"
+                        : "domestic"
+                  }
+                  label={
+                    typeof rd.cover_label === "string" && rd.cover_label.trim()
+                      ? rd.cover_label
+                      : issueLabel || "研究专报"
+                  }
                   className="shrink-0"
                 />
                 <div className="grid min-w-0 flex-1 gap-1.5">

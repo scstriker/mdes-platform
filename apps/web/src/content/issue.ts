@@ -82,23 +82,23 @@ export const SEED_REG_SUMMARY: RegSummaryResponse = computeReviewStageStats(
   REG_SEED_MRI_UDI,
 );
 
-const Q3_REPORT = requireSeedReport("mdes-2026q3-high-end-imaging-report");
-const TOPIC_POLICY_REPORT = requireSeedReport("mdes-topic-equipment-renewal-policy");
+const Q3_REPORT = requireSeedReport("mdes-2025-medical-device-registration-report");
+const TOPIC_POLICY_REPORT = requireSeedReport("mdes-2025-medical-device-trade-report");
 const UMR_JUPITER_MODEL = requireSeedModel("umr-jupiter");
 
-const Q3_ISSUE_LABEL = readDetailString(Q3_REPORT, "issue_label", "2026 年度产业链专题");
-const Q3_PUBLISHED_DATE = readDetailString(Q3_REPORT, "published_date", "2026-12-10");
-const Q3_COVERAGE_PERIOD = readDetailString(Q3_REPORT, "coverage_period", "2022–2026 年 10 月");
+const Q3_ISSUE_LABEL = readDetailString(Q3_REPORT, "issue_label", "2025 年度注册报告");
+const Q3_PUBLISHED_DATE = readDetailString(Q3_REPORT, "published_date", "2026-12-11");
+const Q3_COVERAGE_PERIOD = readDetailString(Q3_REPORT, "coverage_period", "2021–2025 年（核心截面 2025 全年）");
 
-const TOPIC_POLICY_ISSUE_LABEL = readDetailString(TOPIC_POLICY_REPORT, "issue_label", "2026 设备更新专题");
-const TOPIC_POLICY_PUBLISHED_DATE = readDetailString(TOPIC_POLICY_REPORT, "published_date", "2026-12-10");
-const TOPIC_POLICY_COVERAGE_PERIOD = readDetailString(TOPIC_POLICY_REPORT, "coverage_period", "2023–2026 年 10 月");
+const TOPIC_POLICY_ISSUE_LABEL = readDetailString(TOPIC_POLICY_REPORT, "issue_label", "2025 年度外贸报告");
+const TOPIC_POLICY_PUBLISHED_DATE = readDetailString(TOPIC_POLICY_REPORT, "published_date", "2026-12-11");
+const TOPIC_POLICY_COVERAGE_PERIOD = readDetailString(TOPIC_POLICY_REPORT, "coverage_period", "2022–2025 年（核心截面 2025 全年）");
 
 const Q3_OBJECTIVE_SUMMARY =
-  "统筹 2025 年 1179.68 亿美元及 2026 年 1–10 月 1031.84 亿美元海关贸易监测、磁共振零件进口占比攀升至 75.88%、11 大品类 CR3 分化、275 家企业名录与 5.0T 超导磁共振临床落地。";
+  "全面核算 2025 年国家药监局本级批准 14187 项（同比增长 8.03%）、省级二类批准 41925 项、境内三类首次占比升至 81.13%，以及创新器械获批 76 个、优先审批 25 个与脑机接口标准落地进展。";
 
 const TOPIC_POLICY_SUMMARY =
-  "贯通 2024–2026 年国发〔2024〕7号至发改环资〔2025〕1745号、国卫财务函〔2026〕131号与揭榜挂帅部署，结合三通道 41 项注册记录与最新月度外贸运行研判落地进展。";
+  "基于 164 项 8 位医疗器械海关税号核算 2025 年进出口总额 1179.68 亿美元（出口 673.74 亿美元、顺差 167.79 亿美元），系统剖析 11 大品类结构升级、多元市场集中度回落与核心部件进口结构。";
 
 /**
  * 构建首页 4 帧焦点轮播内容（2 篇年度旗舰专题报告 + 2 个已上线核心数据工作台，零在建死链）。
@@ -108,23 +108,23 @@ export function buildHeroSlides(): readonly HeroCarouselSlide[] {
     {
       id: "slide-report-q3",
       kind: "report-q3",
-      thumbLabel: "产业链与高端影像专题",
+      thumbLabel: "2025医疗器械注册报告",
       title: Q3_REPORT.title,
       synopsis: `发布于 ${Q3_PUBLISHED_DATE}，统计覆盖 ${Q3_COVERAGE_PERIOD}。${Q3_OBJECTIVE_SUMMARY}`,
       href: `/reports/${Q3_REPORT.slug}`,
       ctaLabel: "查看报告详情",
-      posterLines: ["医疗器械产业链运行监测", "与高端医学影像专题报告"],
+      posterLines: ["2025医疗器械注册报告", "审评准入与创新转化分析"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {
       id: "slide-topic-policy",
       kind: "topic-policy",
-      thumbLabel: "医疗设备更新专题报告",
+      thumbLabel: "2025医疗器械进出口报告",
       title: TOPIC_POLICY_REPORT.title,
       synopsis: `发布于 ${TOPIC_POLICY_PUBLISHED_DATE}，统计覆盖 ${TOPIC_POLICY_COVERAGE_PERIOD}。${TOPIC_POLICY_SUMMARY}`,
       href: `/reports/${TOPIC_POLICY_REPORT.slug}`,
-      ctaLabel: "查看政策专题",
-      posterLines: ["医疗卫生装备大规模更新", "与重点攻关任务专题报告"],
+      ctaLabel: "查看外贸报告",
+      posterLines: ["2025医疗器械进出口", "结构升级与供应链分析报告"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {

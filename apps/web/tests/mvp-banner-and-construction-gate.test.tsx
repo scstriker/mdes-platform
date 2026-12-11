@@ -131,8 +131,8 @@ describe("一期顶栏视觉区分、报告直达入口与建设中门控（MVP 
       ["进出口贸易", "/trade"],
       ["统计成果库", "/statistics"],
       ["企业名录", "/statistics/STAT-ENT-BENCHMARK-POOL"],
-      ["产业链专题报告", "/reports/mdes-2026q3-high-end-imaging-report"],
-      ["大规模设备更新报告", "/reports/mdes-topic-equipment-renewal-policy"],
+      ["2025医疗器械注册报告", "/reports/mdes-2025-medical-device-registration-report"],
+      ["2025医疗器械进出口分析报告", "/reports/mdes-2025-medical-device-trade-report"],
     ]);
 
     const stripHtml = renderToStaticMarkup(

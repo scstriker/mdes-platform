@@ -2366,7 +2366,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       },
     ],
     detail: {
-      featured_in_catalog: true,
+      featured_in_catalog: false,
       issue_label: "2026 年度产业链专题",
       published_date: "2026-12-10",
       coverage_period: "2022–2026 年 10 月",
@@ -2706,7 +2706,7 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
       },
     ],
     detail: {
-      featured_in_catalog: true,
+      featured_in_catalog: false,
       issue_label: "2026 设备更新专题",
       published_date: "2026-12-10",
       coverage_period: "2023–2026 年 10 月",

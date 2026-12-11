@@ -81,7 +81,7 @@ export const MVP_CORE_LINKS: readonly MvpCoreLink[] = [
   },
   {
     label: "统计成果库",
-    shortDesc: "10 项可核验多形态统计与图卡",
+    shortDesc: "21 项可核验多形态统计与图卡",
     href: "/statistics",
   },
   {
@@ -90,14 +90,14 @@ export const MVP_CORE_LINKS: readonly MvpCoreLink[] = [
     href: "/statistics/STAT-ENT-BENCHMARK-POOL",
   },
   {
-    label: "产业链专题报告",
-    shortDesc: "高端影像与磁共振产业链监测",
-    href: "/reports/mdes-2026q3-high-end-imaging-report",
+    label: "2025医疗器械注册报告",
+    shortDesc: "2021–2025 全国注册准入与创新审查",
+    href: "/reports/mdes-2025-medical-device-registration-report",
   },
   {
-    label: "大规模设备更新报告",
-    shortDesc: "2024–2026 政策脉络与供给准入",
-    href: "/reports/mdes-topic-equipment-renewal-policy",
+    label: "2025医疗器械进出口分析报告",
+    shortDesc: "164 项海关税号结构与全球化布局",
+    href: "/reports/mdes-2025-medical-device-trade-report",
   },
 ];
 

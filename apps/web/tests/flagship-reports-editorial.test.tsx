@@ -54,25 +54,70 @@ function stripTags(html: string): string {
 
 describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗余与智库双栏阅读排版（TDD）", () => {
   it("2 篇旗舰报告具备完整 4 章多段落正文、准确政策日期、规范公报数字与零在建死链，旧 2 篇报告标记 featured_in_catalog: false", () => {
+    const newReg = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-flagship-2025-registration")!;
+    const newTrd = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-flagship-2025-trade")!;
     const flagship1 = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-brf-2026q3")!;
     const flagship2 = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-topic-equipment-renewal")!;
     const legacy1 = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-brf-2026q2")!;
     const legacy2 = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-topic-5t-mri")!;
 
+    expect(newReg).toBeDefined();
+    expect(newTrd).toBeDefined();
     expect(flagship1).toBeDefined();
     expect(flagship2).toBeDefined();
     expect(legacy1).toBeDefined();
     expect(legacy2).toBeDefined();
 
-    // 无孤儿「年版）」换行空格
-    expect(flagship1.title).toBe("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
-    expect(flagship2.title).toBe("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
-    expect(flagship1.updated_at).toBe("2026-12-10T08:30:00Z");
-    expect(flagship2.updated_at).toBe("2026-12-10T08:30:00Z");
-    expect(flagship1.detail.featured_in_catalog).toBe(true);
-    expect(flagship2.detail.featured_in_catalog).toBe(true);
+    expect(newReg.title).toBe("2025医疗器械注册报告");
+    expect(newTrd.title).toBe("2025医疗器械进出口分析报告");
+    expect(newReg.detail.featured_in_catalog).toBe(true);
+    expect(newTrd.detail.featured_in_catalog).toBe(true);
+    expect(flagship1.detail.featured_in_catalog).toBe(false);
+    expect(flagship2.detail.featured_in_catalog).toBe(false);
     expect(legacy1.detail.featured_in_catalog).toBe(false);
     expect(legacy2.detail.featured_in_catalog).toBe(false);
+
+    for (const rep of [newReg, newTrd]) {
+      const chapters = rep.detail.chapters as ReportChapterSpec[];
+      expect(chapters).toHaveLength(5);
+      const serialized = JSON.stringify(rep.detail);
+      expect(serialized).not.toMatch(/增长\s*\+/);
+      expect(serialized).not.toMatch(/下降\s*-/);
+      for (const ch of chapters) {
+        expect(Array.isArray(ch.paragraphs)).toBe(true);
+        expect((ch.paragraphs ?? []).length).toBeGreaterThanOrEqual(3);
+        const allRefs = [...ch.source_refs, ...(ch.citations ?? [])];
+        expect(allRefs.length).toBeGreaterThanOrEqual(1);
+        for (const ref of allRefs) {
+          if (ref.href.startsWith("/")) {
+            for (const gated of GATED_ROUTE_PREFIXES) {
+              expect(
+                ref.href === gated || ref.href.startsWith(`${gated}/`) || ref.href.startsWith(`${gated}?`),
+                `${rep.id} ${ch.chapter_no} 不应链接至在建路由 ${ref.href}`,
+              ).toBe(false);
+            }
+          }
+        }
+      }
+    }
+
+    const newRegPins = (newReg.detail.chapters as ReportChapterSpec[]).flatMap((c) => c.pinned_statistics);
+    expect(newRegPins.map((p) => `${p.statistic_id}@${p.version}`)).toEqual([
+      "STAT-REG-2025-NMPA-OVERVIEW@2026.12.1",
+      "STAT-REG-2025-DOMESTIC-IMPORT@2026.12.1",
+      "STAT-REG-2025-CATEGORY-MATRIX@2026.12.1",
+      "STAT-REG-2025-SPECIAL-CHANNELS@2026.12.1",
+      "STAT-REG-2025-PROVINCIAL-CLASS2@2026.12.1",
+    ]);
+    const newTrdPins = (newTrd.detail.chapters as ReportChapterSpec[]).flatMap((c) => c.pinned_statistics);
+    expect(newTrdPins.map((p) => `${p.statistic_id}@${p.version}`)).toEqual([
+      "STAT-TRD-2025-ANNUAL-BALANCE@2026.12.1",
+      "STAT-TRD-2025-PROVINCE-REGIME@2026.12.1",
+      "STAT-TRD-2025-EXPORT-CATEGORIES@2026.12.1",
+      "STAT-TRD-2025-TOP-PARTNERS@2026.12.1",
+      "STAT-TRD-2025-IMPORT-CR3@2026.12.1",
+      "STAT-TRD-2025-MRI-PARTS@2026.12.1",
+    ]);
 
     for (const rep of [flagship1, flagship2]) {
       const chapters = rep.detail.chapters as ReportChapterSpec[];
@@ -188,8 +233,12 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(text).toContain("本期章节");
     expect(text).toContain("全部报告");
     expect(text).toContain("共 2 期");
-    expect(text).toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
-    expect(text).toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
+    expect(text).toContain("2025医疗器械注册报告");
+    expect(text).toContain("2025医疗器械进出口分析报告");
+    expect(text).toContain("2025注册年报");
+    expect(text).toContain("2025外贸年报");
+    expect(text).not.toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
+    expect(text).not.toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(text).not.toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
     expect(text).not.toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
     expect(html).toContain("lg:col-span-7");
@@ -380,15 +429,15 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
   it("ISSUE.homepageBriefings 与 buildHeroSlides 全部指向 2 篇旗舰报告及开放 MVP 工作台，零在建路由", () => {
     expect(ISSUE.homepageBriefings).toHaveLength(2);
     expect(ISSUE.homepageBriefings.map((b) => b.href)).toEqual([
-      "/reports/mdes-2026q3-high-end-imaging-report",
-      "/reports/mdes-topic-equipment-renewal-policy",
+      "/reports/mdes-2025-medical-device-registration-report",
+      "/reports/mdes-2025-medical-device-trade-report",
     ]);
 
     const slides = buildHeroSlides();
     expect(slides).toHaveLength(4);
     expect(slides.map((s) => s.href)).toEqual([
-      "/reports/mdes-2026q3-high-end-imaging-report",
-      "/reports/mdes-topic-equipment-renewal-policy",
+      "/reports/mdes-2025-medical-device-registration-report",
+      "/reports/mdes-2025-medical-device-trade-report",
       "/trade",
       "/regulation/registrations",
     ]);

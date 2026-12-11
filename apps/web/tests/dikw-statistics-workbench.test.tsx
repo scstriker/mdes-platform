@@ -494,12 +494,15 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(previewHtml).toContain("36 家");
   });
 
-  it("demoFetch /api/statistics 返回全部 10 项活跃真源成果，且屏蔽 7 项已下线旧原型", async () => {
+  it("demoFetch /api/statistics 返回全部 21 项活跃真源成果（含 11 项 2025 年度报告锁版成果），且屏蔽 7 项已下线旧原型", async () => {
     const res = await demoFetch("/api/statistics?limit=100");
     expect(res.status).toBe(200);
     const body = (await res.json()) as StatisticListPage;
     const ids = body.items.map((i) => i.statistic_id);
-    expect(ids).toHaveLength(10);
+    expect(ids).toHaveLength(21);
+    expect(ids).toContain("STAT-REG-2025-NMPA-OVERVIEW");
+    expect(ids).toContain("STAT-TRD-2025-ANNUAL-BALANCE");
+    expect(ids).toContain("STAT-TRD-2025-MRI-PARTS");
     expect(ids).toContain("STAT-TRD-OVERALL-ANNUAL");
     expect(ids).toContain("STAT-TRD-MONTHLY-BRIEFING");
     expect(ids).toContain("STAT-REG-CHANNELS-MATRIX");

@@ -63,13 +63,13 @@ test.describe("外框 · 桌面", () => {
     // 报告与统计下拉展示 6 项一期直达入口
     const reportsStatsTrigger = headerNav.getByRole("button", { name: "报告与统计" });
     await reportsStatsTrigger.click();
-    await expect(headerNav.getByRole("link", { name: "产业链专题报告" })).toHaveAttribute(
+    await expect(headerNav.getByRole("link", { name: "2025医疗器械注册报告" })).toHaveAttribute(
       "href",
-      "/reports/mdes-2026q3-high-end-imaging-report",
+      "/reports/mdes-2025-medical-device-registration-report",
     );
-    await expect(headerNav.getByRole("link", { name: "大规模设备更新报告" })).toHaveAttribute(
+    await expect(headerNav.getByRole("link", { name: "2025医疗器械进出口分析报告" })).toHaveAttribute(
       "href",
-      "/reports/mdes-topic-equipment-renewal-policy",
+      "/reports/mdes-2025-medical-device-trade-report",
     );
     await expect(headerNav.getByRole("link", { name: "研究报告目录" })).toHaveAttribute("href", "/reports");
     await expect(headerNav.getByRole("link", { name: "统计成果库" })).toHaveAttribute("href", "/statistics");

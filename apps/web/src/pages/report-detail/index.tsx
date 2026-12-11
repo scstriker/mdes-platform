@@ -31,6 +31,12 @@ const LEGACY_REPORT_SLUG_MAP: Record<string, string> = {
 const HASH_DERIVED_VERSION_RE = /(?:\.[0-9a-f]{8}\.r\d+|-r\.[0-9a-f]{8})$/i;
 
 function resolveDataSourcesSummary(slug: string): string {
+  if (slug === "mdes-2025-medical-device-registration-report") {
+    return "国家药品监督管理局历年《医疗器械注册工作报告》、医疗器械技术审评中心公开审评信息、各省级药监部门公开统计及证券研究机构行业深度报告";
+  }
+  if (slug === "mdes-2025-medical-device-trade-report") {
+    return "中国海关总署货物报关公开统计数据（平台 164 项 8 位核心税号口径）、中国医药保健品进出口商会行业分析文献、相关部委公开经贸政策及证券研究机构行业深度报告";
+  }
   if (slug === "mdes-topic-equipment-renewal-policy") {
     return "国务院、国家发展改革委、财政部、工业和信息化部、国家卫生健康委、国家药品监督管理局及中国海关总署公开发布的政策与统计资料";
   }
