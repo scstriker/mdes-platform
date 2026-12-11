@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { IconArrowLeft, IconFileImport, IconTable, IconX } from "@tabler/icons-react";
 import {
@@ -28,6 +28,7 @@ import {
 } from "@/components/itei";
 import { QueryError } from "@/components/layout/query-error";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { describeError, errorMessage, rowErrorMessage, useImportCsv, useIndicators } from "@/lib/api";
 import { showDemoChrome } from "@/lib/demo-chrome";
 import { getMapper, MAPPERS, type IndicatorMapper, type MapperField } from "@/lib/import-mappers";
@@ -415,7 +416,12 @@ function TableImportFlow({
   const [writeMode, setWriteMode] = useState<WriteMode>("upsert");
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const indicators = useIndicators();
-  const importCsv = useImportCsv();
+  const tokenForRequest = useRef("");
+  const importCsv = useImportCsv(() => {
+    const token = tokenForRequest.current;
+    tokenForRequest.current = "";
+    return token;
+  });
   const known = useMemo(
     () => (indicators.data ? new Set(indicators.data.map((i) => i.id)) : undefined),
     [indicators.data],
@@ -462,8 +468,9 @@ function TableImportFlow({
     }
   }
 
-  function submitMappedCsv() {
+  function submitMappedCsv(adminToken: string) {
     if (!file || mappedText == null) return;
+    tokenForRequest.current = adminToken;
     setStep(3);
     importCsv.mutate({ filename: file.name, csvText: mappedText, mode: writeMode });
   }
@@ -512,7 +519,6 @@ function TableImportFlow({
           importError={null}
           onBack={() => setStep(1)}
           onWrite={submitMappedCsv}
-          onRetry={submitMappedCsv}
         />
       )}
 
@@ -541,7 +547,6 @@ function TableImportFlow({
           importError={importCsv.error}
           onBack={() => setStep(2)}
           onWrite={submitMappedCsv}
-          onRetry={submitMappedCsv}
         />
       )}
     </div>
@@ -702,7 +707,6 @@ function ValidateStep({
   importError,
   onBack,
   onWrite,
-  onRetry,
 }: {
   check: CsvParseResult;
   writeMode: WriteMode;
@@ -715,9 +719,12 @@ function ValidateStep({
   importing: boolean;
   importError: unknown;
   onBack: () => void;
-  onWrite: () => void;
-  onRetry: () => void;
+  onWrite: (adminToken: string) => void;
 }) {
+  const [adminToken, setAdminToken] = useState("");
+  const offlineDemo = import.meta.env.MODE === "demo";
+  const requireToken = !offlineDemo && !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const token = adminToken.trim();
   // 空文件或超行数上限：直接返回文件级错误；缺列（MISSING_HEADER）时保留字段对照面板以便手动映射恢复
   if (!check.ok && check.fileError.code !== "MISSING_HEADER") {
     return (
@@ -815,7 +822,13 @@ function ValidateStep({
         </label>
       </fieldset>
 
-      {importError != null && <QueryError error={importError} onRetry={onRetry} />}
+      {!offlineDemo && (
+        <Field label="管理员令牌" required={requireToken} className="max-w-sm">
+          <Input type="password" autoComplete="off" value={adminToken} onChange={(event) => setAdminToken(event.target.value)} />
+        </Field>
+      )}
+
+      {importError != null && <QueryError error={importError} />}
 
       <p className="caption text-ink-muted">
         单批次采用原子事务写入，异常行隔离跳过，事务中断时整批回滚并留存批次审计记录。
@@ -829,7 +842,10 @@ function ValidateStep({
         <p className="caption text-ink-muted">
           将写入 {formatNumber(writableCount)} 行，跳过 {formatNumber(errors.length)} 行
         </p>
-        <Button onClick={onWrite} disabled={importing || !check.ok || writableCount === 0}>
+        <Button
+          onClick={() => onWrite(token)}
+          disabled={importing || !check.ok || writableCount === 0 || (requireToken && !token)}
+        >
           <IconFileImport aria-hidden="true" />
           {importing ? "写入中" : `写入 ${formatNumber(writableCount)} 行`}
         </Button>

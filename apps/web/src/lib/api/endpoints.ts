@@ -60,17 +60,19 @@ export const api = {
   batches: (o?: Opts) => request<{ items: ImportBatch[] }>("/api/import/batches", o),
   importCsv: (
     payload: File | { filename: string; csvText: string; mode?: CsvWriteMode },
-    o?: Opts,
+    o?: Opts & { adminToken?: string },
   ) => {
+    const headers = o?.adminToken ? { Authorization: `Bearer ${o.adminToken}` } : undefined;
     if (payload instanceof File) {
       const fd = new FormData();
       fd.append("file", payload);
-      return request<ImportResult>("/api/import/csv", { ...o, method: "POST", body: fd });
+      return request<ImportResult>("/api/import/csv", { signal: o?.signal, headers, method: "POST", body: fd });
     }
     return request<ImportResult>("/api/import/csv", {
-      ...o,
+      signal: o?.signal,
+      headers,
       method: "POST",
-      body: JSON.stringify(payload),
+      json: payload,
     });
   },
   tradeOverview: (params: { period?: string; dictVersion?: string; releaseId?: string } = {}, o?: Opts) =>

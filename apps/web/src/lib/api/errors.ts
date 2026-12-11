@@ -63,6 +63,8 @@ const MESSAGES: Record<ErrorCode, (p: ApiErrorParams) => string> = {
     `统计期间「${text(p.period, "输入值")}」格式无效，支持月度（2024-12）、季度（2024-Q4）、年度（2024）或年内累计（2024-YTD-09）`,
   TRADE_WRITE_DISABLED: () =>
     "当前环境未启用海关原件写入与发布权限（仅限受控本地管理环境或携带有效管理令牌启用）",
+  CSV_IMPORT_FORBIDDEN: (p) =>
+    p.reason === "disabled" ? "当前环境未启用普通 CSV 写入权限" : "管理员令牌无效，请检查后重试",
   REG_QUERY_INVALID: (p) =>
     `查询参数「${text(p.param, "参数")}」取值「${text(p.value, "空")}」无效，请核对筛选条件后重试`,
   REG_PAYLOAD_INVALID: (p) =>

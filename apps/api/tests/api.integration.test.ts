@@ -114,6 +114,35 @@ describe("GET /api/indicators", () => {
 });
 
 describe("POST /api/import/csv", () => {
+  it("公开环境在验证管理员令牌前拒绝写入，批次列表仍可读", async () => {
+    const url = "https://mdes.sensor-cloud.org/api/import/csv";
+    const token = "test-csv-admin-token";
+    const production = await startHarness({ enableLocalCsvImport: false, enableTradeWrite: false });
+    const authorised = await startHarness({ enableLocalCsvImport: true, csvImportAdminToken: token });
+    try {
+      expect((await production.request(url, csvUpload(SAMPLE_CSV))).status).toBe(403);
+      expect((await h.request(url, csvUpload(SAMPLE_CSV))).status).toBe(403);
+      expect((await authorised.request("/api/import/csv", csvUpload(SAMPLE_CSV))).status).toBe(403);
+      expect((await authorised.request(url, {
+        ...csvUpload(SAMPLE_CSV),
+        headers: { Authorization: "Bearer wrong-token" },
+      })).status).toBe(403);
+      expect(await (await authorised.request("/api/import/batches")).json()).toEqual({ items: [] });
+
+      const result = await authorised.request(url, {
+        ...csvUpload(SAMPLE_CSV),
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({ status: "completed", row_ok: 10 });
+      expect(await (await authorised.request("/api/import/batches")).json()).toMatchObject({
+        items: [{ status: "completed", row_ok: 10 }],
+      });
+    } finally {
+      await Promise.all([production.dispose(), authorised.dispose()]);
+    }
+  });
+
   it("AC-002：样例导入 completed，10 行全部写入并带批次号", async () => {
     const { status, body } = await importSample();
     expect(status).toBe(200);

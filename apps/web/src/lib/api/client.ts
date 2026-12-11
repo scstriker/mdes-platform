@@ -29,12 +29,12 @@ export function buildQuery(query?: Query): string {
  */
 export async function request<T>(
   path: string,
-  init: { method?: string; query?: Query; body?: BodyInit; json?: unknown; signal?: AbortSignal } = {},
+  init: { method?: string; query?: Query; body?: BodyInit; json?: unknown; signal?: AbortSignal; headers?: HeadersInit } = {},
 ): Promise<T> {
-  const headers: HeadersInit = {};
+  const headers = new Headers(init.headers);
   let body = init.body;
   if (init.json !== undefined) {
-    headers["content-type"] = "application/json";
+    headers.set("content-type", "application/json");
     body = JSON.stringify(init.json);
   }
 

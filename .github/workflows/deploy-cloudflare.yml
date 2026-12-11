@@ -31,7 +31,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       API_BASE: https://mdes-api.scstriker0120.workers.dev
-      WEB_BASE: https://mdes-web.pages.dev
+      WEB_BASE: https://mdes.sensor-cloud.org
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check Cloudflare credentials
@@ -64,8 +64,6 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          VITE_API_BASE: ${{ env.API_BASE }}
 
       - name: dist 里不能有 404.html（没有它 Pages 才做 SPA 回退）
         run: test ! -e apps/web/dist/404.html
@@ -87,8 +85,9 @@ jobs:
           curl -fsS "$API_BASE/api/health" | jq -e '.ok == true and .db == "ok"'
           want=$(grep -o 'assets/index-[^"]*\.js' apps/web/dist/index.html | head -1)
           for i in $(seq 1 24); do
-            if curl -fsS "$WEB_BASE/indicators" | grep -q "$want"; then
-              echo "Pages 已是新版本（$want），SPA 回退正常"
+            if curl -fsS "$WEB_BASE/indicators" | grep -q "$want" &&
+               curl -fsS "$WEB_BASE/api/health" | jq -e '.ok == true and .db == "ok"'; then
+              echo "Pages 已是新版本（$want），SPA 回退和同域 API 正常"
               exit 0
             fi
             sleep 5

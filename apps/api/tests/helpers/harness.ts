@@ -65,6 +65,8 @@ export async function startHarness({
   seed = true,
   enableTradeWrite = true,
   tradeWriteToken,
+  enableLocalCsvImport = true,
+  csvImportAdminToken,
 }: {
   maxRows?: number;
   withDb?: boolean;
@@ -72,6 +74,8 @@ export async function startHarness({
   seed?: boolean;
   enableTradeWrite?: boolean;
   tradeWriteToken?: string;
+  enableLocalCsvImport?: boolean;
+  csvImportAdminToken?: string;
 } = {}) {
   const bindings: Record<string, string> = {
     IMPORT_MAX_ROWS: String(maxRows),
@@ -82,6 +86,12 @@ export async function startHarness({
   }
   if (tradeWriteToken !== undefined) {
     bindings.TRADE_WRITE_TOKEN = tradeWriteToken;
+  }
+  if (enableLocalCsvImport) {
+    bindings.ENABLE_LOCAL_CSV_IMPORT = "1";
+  }
+  if (csvImportAdminToken !== undefined) {
+    bindings.CSV_IMPORT_ADMIN_TOKEN = csvImportAdminToken;
   }
   const mf = new Miniflare({
     cf: false,

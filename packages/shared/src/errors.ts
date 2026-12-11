@@ -47,6 +47,7 @@ export const ERROR_CODES = [
   ...ROW_ERROR_CODES,
   ...TRADE_ERROR_CODES,
   ...REG_ERROR_CODES,
+  "CSV_IMPORT_FORBIDDEN",
   "NOT_FOUND",
   "INTERNAL_ERROR",
 ] as const;
@@ -79,6 +80,7 @@ export type ErrorParamsMap = {
   TRADE_WRITE_DISABLED: { reason?: string };
   REG_QUERY_INVALID: { param: string; value: string };
   REG_PAYLOAD_INVALID: { field: string; reason: string; error_count?: number };
+  CSV_IMPORT_FORBIDDEN: { reason: "disabled" | "token_required" };
   NOT_FOUND: { resource: string; id: string };
   INTERNAL_ERROR: Record<string, never>;
 };
@@ -103,6 +105,8 @@ export type FileError<C extends FileErrorCode = FileErrorCode> = {
 /** 给开发者看的英文说明（API 响应的 message 字段，保持纯 ASCII） */
 export function developerMessage(code: ErrorCode, params: ErrorParams = {}): string {
   switch (code) {
+    case "CSV_IMPORT_FORBIDDEN":
+      return params.reason === "disabled" ? "CSV import is disabled" : "CSV import requires a valid administrator token";
     case "FILE_REQUIRED":
       return "multipart field 'file' or JSON field 'csvText' is required";
     case "EMPTY_CSV":

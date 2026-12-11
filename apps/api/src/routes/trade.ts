@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { hasAdminToken, isLoopbackHost } from "../admin-access";
 import type { AppEnv } from "../env";
 import { AppError, textParam } from "../errors";
 import {
@@ -69,27 +70,6 @@ async function readTradeMultipart(c: Context<AppEnv>): Promise<{
   return { rawManifest, file, emptyEvidences, deferPublishField: body["deferPublish"] };
 }
 
-function timingSafeEqualStr(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  const len = Math.max(ab.length, bb.length);
-  let diff = ab.length ^ bb.length;
-  for (let i = 0; i < len; i++) {
-    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  }
-  return diff === 0;
-}
-
-function isLoopbackHost(rawUrl: string): boolean {
-  try {
-    const host = new URL(rawUrl).hostname.toLowerCase();
-    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
-  } catch {
-    return false;
-  }
-}
-
 /**
  * 写路由入口统一门禁（遵循 docs/TECH_SPEC.md）：
  * - 公开部署默认关闭写入（wrangler.toml 不开启 ENABLE_TRADE_WRITE），直接返回 403 TRADE_WRITE_DISABLED；
@@ -110,10 +90,7 @@ export function requireTradeWriteAccess(c: Context<AppEnv>): void {
   }
 
   if (configuredToken) {
-    const authHeader = (c.req.header("authorization") || "").trim();
-    const bearer = /^Bearer\s+(.+)$/i.exec(authHeader)?.[1]?.trim() ?? "";
-    const provided = (c.req.header("x-admin-token") || "").trim() || bearer;
-    if (!provided || !timingSafeEqualStr(provided, configuredToken)) {
+    if (!hasAdminToken(c, configuredToken)) {
       throw new AppError(403, "TRADE_WRITE_DISABLED", {
         reason: "valid admin write token required",
       });

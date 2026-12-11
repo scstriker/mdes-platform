@@ -8,6 +8,10 @@ export type AppEnv = {
     ENABLE_TRADE_WRITE?: string;
     /** 可选远端管理写入令牌（通过 X-Admin-Token 或 Authorization: Bearer 校验） */
     TRADE_WRITE_TOKEN?: string;
+    /** 普通 CSV 导入的专用管理员令牌，生产环境使用 Worker Secret 注入 */
+    CSV_IMPORT_ADMIN_TOKEN?: string;
+    /** 仅由本地开发和测试命令开启 */
+    ENABLE_LOCAL_CSV_IMPORT?: string;
   };
   Variables: {
     db: D1Database;

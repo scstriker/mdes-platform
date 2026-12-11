@@ -4,18 +4,11 @@
  * 在 Miniflare（workerd + 本地 D1）里运行；不会进生产包。
  */
 import { buildImportStatements, importObservations } from "../../src/import";
+import type { AppEnv } from "../../src/env";
 import app from "../../src/worker";
 
-type Env = {
-  DB: D1Database;
-  IMPORT_MAX_ROWS?: string;
-  ENABLE_TEST_HOOKS?: string;
-  ENABLE_TRADE_WRITE?: string;
-  TRADE_WRITE_TOKEN?: string;
-};
-
 export default {
-  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(req: Request, env: AppEnv["Bindings"], ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/__test/sql") {
       const { statements } = await req.json<{ statements: string[] }>();

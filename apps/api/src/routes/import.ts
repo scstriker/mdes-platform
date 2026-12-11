@@ -1,9 +1,20 @@
 import type { Context, Hono } from "hono";
 import type { CsvWriteMode, ImportBatch } from "@mdes/shared";
+import { hasAdminToken, isLoopbackHost } from "../admin-access";
 import { parseJson } from "../db";
 import { AppError } from "../errors";
 import type { AppEnv } from "../env";
 import { importObservations } from "../import";
+
+function requireCsvImportAccess(c: Context<AppEnv>): void {
+  const token = c.env.CSV_IMPORT_ADMIN_TOKEN?.trim();
+  if (token) {
+    if (!hasAdminToken(c, token)) throw new AppError(403, "CSV_IMPORT_FORBIDDEN", { reason: "token_required" });
+    return;
+  }
+  if (c.env.ENABLE_LOCAL_CSV_IMPORT === "1" && isLoopbackHost(c.req.url)) return;
+  throw new AppError(403, "CSV_IMPORT_FORBIDDEN", { reason: "disabled" });
+}
 
 function parseWriteMode(raw: unknown): CsvWriteMode {
   if (raw === undefined || raw === null || raw === "") return "append";
@@ -45,6 +56,7 @@ async function readUpload(c: Context<AppEnv>): Promise<{ filename: string; csvTe
 
 export function importRoutes(app: Hono<AppEnv>) {
   app.post("/api/import/csv", async (c) => {
+    requireCsvImportAccess(c);
     const { filename, csvText, mode } = await readUpload(c);
     const result = await importObservations(c.get("db"), { filename, csvText, mode, maxRows: c.get("importMaxRows") });
     return c.json(result);

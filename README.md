@@ -63,8 +63,8 @@ npm run e2e
 
 ## 线上 Demo（已部署）
 
-- Web：https://mdes-web.pages.dev
-- API：https://mdes-api.scstriker0120.workers.dev/api/health
+- Web：[mdes.sensor-cloud.org](https://mdes.sensor-cloud.org/)
+- API：[同域健康检查](https://mdes.sensor-cloud.org/api/health)
 - 数据库：Cloudflare D1（库名 `mdes`，2026-11-10 起；Neon 里的旧观测值没有迁移过来）
 
 ## Cloudflare 重新部署
@@ -91,11 +91,15 @@ cd apps/api
 npx wrangler d1 migrations apply mdes --remote
 npm run seed -- --remote
 npx wrangler deploy
-cd ../web && VITE_API_BASE=https://mdes-api.scstriker0120.workers.dev npm run build
+cd ../web && npm run build
 npx wrangler pages deploy dist --project-name mdes-web --branch main --commit-dirty=true
 ```
 
 `mdes-web` 的生产分支是 `main`，不加 `--branch main` 时 wrangler 会按当前 git 分支发成预览部署。
+
+前端请求同域的 `/api/*`。Pages Functions 通过 `MDES_API` 服务绑定把请求交给 `mdes-api` Worker。
+
+普通 CSV 入库需要独立的管理员令牌。在 `apps/api` 运行 `npx wrangler secret put CSV_IMPORT_ADMIN_TOKEN`，并在导入页校验文件后填写令牌。生产环境未配置令牌时关闭普通 CSV 写入。
 
 在 Claude 云端会话里，Cloudflare 令牌由网络代理注入，`wrangler pages deploy` 会因此失败（见 ADR-003「实施补记」）；Pages 改由上面的 GitHub Actions 部署，或在本机执行上面的命令。Worker 与 D1 的命令不受影响。
 

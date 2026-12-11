@@ -260,11 +260,11 @@ export function useImportRegistrations() {
   });
 }
 
-export function useImportCsv() {
+export function useImportCsv(takeAdminToken: () => string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: File | { filename: string; csvText: string; mode?: CsvWriteMode }) =>
-      api.importCsv(payload),
+      api.importCsv(payload, { adminToken: takeAdminToken() }),
     onSuccess: () => {
       for (const key of [["observations"], ["indicators"], ["indicator"], ["stats"], ["batches"], ["search"]]) {
         qc.invalidateQueries({ queryKey: key });

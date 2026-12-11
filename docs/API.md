@@ -22,6 +22,7 @@ Base path: `/api`。共享类型见 `packages/shared/src/types.ts`，错误码�
 | `ROW_LIMIT_EXCEEDED` | 400 | 数据行数超过上限（CSV 默认 5000，`IMPORT_MAX_ROWS`；注册解析批量导入上限 200） | `max`、`actual` |
 | `REG_QUERY_INVALID` | 400 | 注册域查询枚举或年份参数非法（`channel`、`stage`、`apply_year`、`approval_year`） | `param`、`value` |
 | `REG_PAYLOAD_INVALID` | 400 | 注册与 UDI 轻量 JSON 导入负载不合法或包含未通过校验的记录 | `field`、`reason`、`error_count`（可选） |
+| `CSV_IMPORT_FORBIDDEN` | 403 | 普通 CSV 写入关闭，或请求缺少有效管理员令牌 | `reason` |
 | `NOT_FOUND` | 404 | 指标、审评记录或路由不存在 | `resource`、`id` |
 | `INTERNAL_ERROR` | 500 | 意外异常（如数据库不可用）；不暴露内部细节 | — |
 
@@ -128,6 +129,8 @@ Returns（`GlobalSearchResult`）：
 - `reg_hits[].kind` 取值 `'innovation' | 'priority' | 'udi'`；仅 `innovation` 与 `priority` 返回 `stage`（`'publicized' | 'under_review' | 'approved' | 'withdrawn'`）。`udi` 项存在 `model_slug` 时 `href` 指向 `/products/<model_slug>`，否则指向 `/products?channel=udi&q=<udi_di>`。
 
 ## POST /import/csv
+
+线上请求须携带 `Authorization: Bearer <管理员令牌>` 或 `X-Admin-Token`。Worker 使用 `CSV_IMPORT_ADMIN_TOKEN` 校验凭据，校验通过后才读取上传内容。
 
 Body：`multipart/form-data` 的 `file` 字段，**或** JSON `{ filename, csvText }`。
 
