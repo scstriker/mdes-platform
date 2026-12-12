@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { IconCheck, IconCopy, IconExternalLink, IconRefresh } from "@tabler/icons-react";
 import type {
   CatalogRecord,
@@ -385,12 +385,29 @@ function ReportPinnedStatisticBlock({
  */
 export default function ReportDetailPage() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const resolvedSlug = slug ? (LEGACY_REPORT_SLUG_MAP[slug] ?? slug) : undefined;
 
   const detailQuery = useCatalogDetail("report", resolvedSlug);
   const [copiedReportCitation, setCopiedReportCitation] = useState(false);
 
   const record: CatalogRecord | undefined = detailQuery.data?.record;
+
+  useEffect(() => {
+    if (!record) return;
+    const chParam = searchParams.get("ch");
+    const hashId = location.hash.replace(/^#/, "");
+    const targetId =
+      chParam && /^\d+$/.test(chParam)
+        ? `ch-${chParam}`
+        : /^(?:ch-\d+|report-references|ref-\d+)$/.test(hashId)
+          ? hashId
+          : "";
+    if (!targetId) return;
+    const rafId = window.requestAnimationFrame(() => scrollToElement(targetId));
+    return () => window.cancelAnimationFrame(rafId);
+  }, [record, location.hash, searchParams]);
 
   const d = record?.detail ?? {};
   const issueLabel = typeof d.issue_label === "string" ? d.issue_label : (record?.period ?? "");
