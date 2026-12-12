@@ -77,4 +77,90 @@
 | **Batch 1** | `db09832` | `assets(reports): 新增 Imagen 生成的 2025 双旗舰报告写实封面图并优化为 WebP` |
 | **Batch 2** | `a86ea0c` | `feat(reports): 重构研究报告目录页版式、精简章节索引、移除冗余跳转并新增多维筛选` |
 | **Batch 3** | `4cc7726` | `fix(report-detail): 修复从报告目录跳转章节锚点（?ch=N / #ch-N）的自动滚动定位` |
-| **Batch 4** | *(本次提交)* | `test(reports): 更新报告目录与筛选单测契约并落盘重构工作记录` |
+| **Batch 4** | `1db1b18` | `test(reports): 更新报告目录与筛选单测契约并落盘重构工作记录` |
+
+---
+
+## 五、二轮复盘：去「AI SaaS 卡片味」与多路权威调研结论（V2 重构前）
+
+在首轮提交视觉检视后，用户基于《医疗器械产业数据平台（2026 年 12 月）》系统总结及 `/statistics` 统计成果库标杆实景，明确否决首轮的卡片化方案，指出三大核心病灶（首屏右侧 KPI 块「SaaS 味」、5 格白底章节盒「SaaS 味」、双列博客风报告卡片「让人作呕的排版」），并要求：**彻底去卡片化**、派出多路 Subagent 调研国内外权威机构 Best Practices、在「全部报告」区新增多种展示方式（至少包含图文展示与 `/statistics` 同款三线表样式），更新文档后再通过 `/grill-me` 逐项对齐方案。
+
+### 1. 结合系统定位与内部设计范式的病灶根因审计（Subagent 1）
+
+对照《医疗器械产业数据平台（修订稿 V2）》与内部规范 [`docs/MDES_智库部委工作台设计范式.md`](./MDES_智库部委工作台设计范式.md)、[`ADR-006`](./decisions/ADR-006-minimalist-publication-ui.md) 及 `/statistics` 源码，首轮重构偏离平台气质的根因如下：
+
+1. **脱离全站「通栏色带交替」骨架**：首轮将整页锁在单一 `max-w-content` 居中留白容器内，导致筛选带悬浮断腰，丧失 `/statistics`、`/trade`、`/regulation/registrations` 的「白底单行刊头（`bg-surface`）→ 浅灰通栏工具带（`bg-surface-sunken`）→ 白底通栏内容区（`bg-surface`）」公报节奏。
+2. **踩中《设计范式》明令禁止的「反 AI Slop」红线**：
+   - 首屏右侧 3 列 `<dl>`「小字 label + 大号蓝字」直接属于被禁的断言式 SaaS KPI 瓦片；
+   - 首屏与卡片中反复挂载圆点胶囊 `<Tag>`（「最新一期」「注册准入」），违背 ADR-006「单条记录 0–1 个，非关键警示不挂 Tag」原则；
+   - 首屏大框内再嵌套 5 张带边框白底章节小卡片，形成典型的「卡片套卡片」；
+   - 「全部报告」双列大图卡片 + 截断摘要 + 底部分割线脚栏，本质是互联网博客/SaaS 模板，信息密度与严肃智库研究库严重错配。
+3. **局部交互与文案未对齐站内规范**：
+   - 出现禁止的搜索腔文案 `命中 X / 共 Y 期`（全站统一为 **`共 X 期`**）；
+   - 首屏使用 40px 厚重实心大按钮 `Button variant="primary"`，而主阅读页应克制采用 L1 `h-8` 或纯文字链接 `TextLink`；
+   - 视图切换器应 100% 复用平台已有连体 Segmented 控件原语（见 `enterprise-pool-renderer.tsx` 与 `statista-figure.tsx`：`inline-flex overflow-hidden rounded-sm border border-border-strong bg-surface`，按钮间 `border-l`，激活态 `bg-brand-navy text-on-brand`），杜绝另起炉灶。
+4. **`/statistics` 三线表精确复用基准**：
+   - `<table>`：`w-full border-collapse border-t-2 border-t-brand-navy border-b border-border-strong body-sm`（顶 `2px` 深蓝粗线、底 `1px` `border-strong`、零外框、零竖线、零斑马纹）；
+   - `<thead><tr>`：`border-b border-border bg-surface-sunken caption font-bold text-brand-navy`；
+   - `<tbody>`：`divide-y divide-border`，行悬停 `transition-colors duration-150 hover:bg-info-bg`；
+   - 数字列统一无千分位 + `tabular-nums` + 右对齐（表头与数据同对齐）。
+
+### 2. 国内外顶级智库与国际组织出版物门户 Best Practices（Subagent 2）
+
+横向调研 **IMF Publications（WEO / eLibrary）、OECD Publications、World Bank OKR、BIS（国际清算银行）、WHO Publications、Brookings、RAND、PIIE、Pew Research、Financial Times（Origami）、The Economist、Nature（Springer Nature Elements）、中国信通院（CAICT）、国家统计局、国家药监局（NMPA）** 后，提炼出 5 条高度一致的「印刷出版物编目（Broadsheet & Monograph）」法则：
+
+1. **去卡片化的五维秩序**：彻底取消灰底堆白卡片与四周边框盒；以 **两级印刷横线**（`2px` 深蓝黑一级宏观断代线 + `1px` 淡灰二级编目行线）+ **严格左对齐垂直基线** + **组内紧凑、组间宏阔（48–64px）的留白阶梯** + **大跨度字号字重落差** + **全页彩色面积 ≤ 5% 的墨纸色相** 建立权威感。
+2. **旗舰报告首屏无卡片排印**：直接铺在白底画布上，顶部一条 `2px` 机构深蓝线封顶，左上角纯文字眉标（零胶囊底色）；左栏放置无圆角、无浮夸阴影的出版物视觉锚点（国际组织与 CAICT 普遍偏好 **3:4 / A4 竖版书封**，新闻专题则用 **4:3 横版编辑摄影**），右栏依次排布大标题、横线分隔的编目元数据、无边框公报导读句及克制行动链接。
+3. **「本期章节」出版级目录**：严禁做成 5 个白底方盒。国际标杆（OECD / BIS / Economist Special Report）统一采用 **无底色印刷横线目录**——**双栏紧凑目录（左 3 右 2）**或单栏横线索引，每行以等宽章节号（`第一章` / `01`）+ 精简标题 + 底部 `1px` 细线收束，Hover 仅文字变深蓝与微下划线，无上浮无框线。
+4. **核心定量数据去 Dashboard 化**：不放 3–4 格 SaaS KPI 瓦片。优先采用 **公报叙事句内嵌加粗数字**（完全契合国家统计局公报与 MDES `/trade`、`/regulation/registrations`），或极克制的 **上下 `1px` 细线无底色编目指标带**，彻底消除监控看板感。
+5. **反 AI SaaS 味一票否决清单**：拒绝圆角阴影卡片盒、拒绝胶囊 Pill 徽章、拒绝带背景的 KPI 块、拒绝框式章节九宫格、拒绝渐变/毛玻璃、拒绝装饰性线框小图标泛滥、拒绝 `hover:-translate-y` 跳动与社交计数（阅读量/点赞）。
+
+### 3. 「全部报告」多视图归档与信息架构方案（Subagent 3）
+
+结合 **NN/g 多视图交互指南、Hick's Law、GOV.UK Finder、Swiss Editorial Ledger、Edward Tufte `booktabs` 与 WCAG 1.4.13**，形成面向当前 2 期 → 未来 30 期演进的多视图档案架构：
+
+1. **视图模式数量与去卡片化图文范式**：
+   - 推荐 **2 种完全正交的视图模式**（通过原生连体 Segmented Switch `图文编目 | 三线表` 一键切换，URL 同步 `?view=table` 并持久化本地偏好，切换视图不重置筛选、用 `replaceState` 避免污染返回栈）：
+     - **视图一 · 学术三线表（对齐 `/statistics` 统计成果库）**：0 外框、0 竖线、0 斑马纹，列结构建议为 `报告名称 | 专题领域 | 统计年度 | 核心截面数据 | 章节 / 发布日期`，兼顾高密度扫码比对与站内肌肉记忆。
+     - **视图二 · 去卡片化图文编目流（Editorial Index，替代原 SaaS 双列卡片）**：借鉴 FT / NYT / USWDS Collection，采用 **12 栏满宽横排条目流 + 上下 `1px` 细线分隔**（无外框、无底色、无页脚分割线）：左栏直角无框写实封面（约 220–260px）、中栏纯文字眉标 + 主标题 + 精炼提要 + 章节数、右栏核心截面数据（`tabular-nums`）与纯文字 `阅读报告 →`。在当前仅 2 期报告时饱满稳重，彻底杜绝多列网格的“空店效应”和“博客卡片感”。（若用户明确需要保留精简无框双列图集作为备选，可在 `/grill-me` 中确认取舍。）
+2. **三线表渐进披露对比（行内展开目录 vs 悬停预览浮窗）**：
+   - **行内展开目录（Inline Expandable Row）**：点击行首 `▸` 在行下方展开无框缩进抽屉，展示小幅封面缩略图 + 精炼摘要 + 可直接点击跳转锚点的完整章节清单；原生支持键盘与触屏，符合 WCAG 1.4.13，且沉稳如年鉴折页；
+   - **悬停预览浮窗（复用 `/statistics` `HoverCard` 机制）**：鼠标停在标题 120ms 浮出预览封面与章节目录，与 `/statistics` 肌肉记忆一致，但触屏不友好且略增浮层感。两者优劣交由 `/grill-me` 拍板。
+3. **默认视图与跨期演进（N=2 → N=6 → N=30）**：
+   - 当全库 N=2–8 期时，三线表总高不足 180px，默认推荐展示 **去卡片化图文编目流**（或视顶部是否保留旗舰推荐区而定：若顶部已有旗舰展示，下方全库也可直接默认 **三线表** 形成「上精读、下检索」的强烈层次反差）；
+   - 当未来扩充至 N ≥ 12–30 期，学术三线表成为高频比对主力，且双视图无需重构即可平滑承载。
+
+### 4. `/grill-me` 与本地 HTML 预览最终拍板结果（已落地）
+
+通过本地单文件三方案交互预览（仓库外 [`docs/reports-redesign-preview.html`](../../docs/reports-redesign-preview.html)）实机对比后，用户最终锁定 **方案二（国际组织专著风 + `/statistics` 同款三线表）** 并明确以下 6 项定稿细则，已 100% 落地至生产代码：
+
+1. **整页通栏交替骨架**：对齐 `/statistics`、`/trade`、` /regulation/registrations`，采用「白底单行刊头（`研究报告 | 依托平台核验数据与专题调研编制的医疗器械产业深度研究报告`，无底线）→ 白底通栏旗舰展台 → 浅灰通栏筛选与视图切换带 → 白底通栏全部报告」。
+2. **旗舰专著书封精简与单行题名**：`ReportMonographCover` 上半部保留 Imagen 写实摄影，下半部深蓝压印区**删除** `ITEI 年度旗舰报告 · 2025` 冗余眉标，书名（`2025医疗器械注册报告` / `2025医疗器械进出口分析报告`）与机构落款（`机械工业仪器仪表综合技术经济研究所`）均严格单行展示、不拆行不截断；**`阅读完整报告 →` 移至左侧书封正下方**。
+3. **首屏右栏去眉标 + 目录缩减视觉面积**：**删除** `最新一期 · 注册准入` 小字，主标题顶边与书封齐平；下方承接精炼导语 + 单行横排细线指标条（零 KPI 卡片）；「本期章节」改为**紧凑双栏印刷目录**（5 章收拢为 3 紧凑行，彻底消灭宽屏留白拉伸，与左侧书封整体等高齐平）。
+4. **全面回归部委与智库平实中文**：删除「核心截面数据」「章节体量」「无框图集」及搜索腔「命中」，三线表表头 100% 对齐 `/statistics`（**`报告名称 | 所属领域 | 主要数据 | 章节 | 发布日期`**），计数统一为 **`共 N 期`**，视图切换器使用原生连体 Segmented 控件 **`表格` | `封面`**（URL 同步 `?view=cover`）。
+5. **`/statistics` 同款三线表 + 悬停预览浮窗**：默认渲染无外框、无竖线、无斑马纹的学术三线表；新增 [`report-hover-preview-card.tsx`](../apps/web/src/pages/reports/report-hover-preview-card.tsx) 复刻 `/statistics` 悬停预览状态机（120ms 防误触开启 / 350ms 移出宽限 / 移入驻留 / `Esc` 与滚动关闭），悬停标题即可速览封面、导读与 5 章直达入口。
+6. **「封面」视图极简专著书架（≤ 2 档字体）**：彻底根治旧图文视图“塞得太满、字体混乱不统一”问题，复用同源 `ReportMonographCover`，封面下方仅保留 **2 行极简编目文字**（`body font-semibold` 标题 + `caption text-ink-muted` `所属领域 · 发布日期`），零摘要墙、零数据脚栏、零胶囊标签。
+
+---
+
+## 六、V2 变更清单、验证与分批提交
+
+### 1. 代码变更
+- 新增：`apps/web/src/pages/reports/report-hover-preview-card.tsx`（三线表悬停预览浮窗）
+- 修改：`apps/web/src/pages/reports/report-catalog-meta.ts`（补充 `primaryMetric`、`resolveReportPublishedDate` 与 `REPORT_INSTITUTE_IMPRINT`）
+- 修改：`apps/web/src/pages/reports/index.tsx`（全面重构为去卡片化专著首屏 + 紧凑双栏目录 + `表格` / `封面` 双视图与筛选工具带）
+- 修改：`apps/web/tests/flagship-reports-editorial.test.tsx`（更新去卡片化首屏、三线表、`?view=cover` 封面视图、专题与关键词筛选及零生造词契约断言）
+- 修改：`docs/MDES_研究报告页重构工作记录.md`（更新二轮调研、决策定稿与验收记录）
+
+### 2. 自动化与实景核验
+- **样式硬规则（`tests/style-rules.test.ts`）**：`13/13` 全部通过（零硬编码色值、零任意值、零 `dark:`、零圆角/阴影/渐变违规）。
+- **全量单元测试（`apps/web` `npm test`）**：`27` 个测试文件、`191` 条用例 **100% 通过**。
+- **类型检查与生产构建（`npm run build`）**：`tsc --noEmit && vite build` 零错误通过。
+- **Chrome DevTools 1440×900 实景核验**：逐一验证 `/reports`（默认三线表视图）与 `/reports?view=cover`（极简专著书架视图），确认两本专著书封单行标题与机构落款均零换行零截断、左右栏等高齐平、零卡片与 SaaS 痕迹。
+
+### 3. V2 分批 Git 提交记录（`refactor/reports-page-redesign`）
+
+| 批次 | Commit | 说明 |
+| :---: | :--- | :--- |
+| **Batch 5** | `73975ba` | `refactor(reports): 去卡片化重构研究报告页为专著首屏、紧凑双栏目录与三线表/封面双视图` |
+| **Batch 6** | *(本次提交)* | `test(reports): 更新去卡片化目录与双视图单测契约并落盘二轮重构工作记录` |
