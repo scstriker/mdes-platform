@@ -163,4 +163,45 @@
 | 批次 | Commit | 说明 |
 | :---: | :--- | :--- |
 | **Batch 5** | `73975ba` | `refactor(reports): 去卡片化重构研究报告页为专著首屏、紧凑双栏目录与三线表/封面双视图` |
-| **Batch 6** | *(本次提交)* | `test(reports): 更新去卡片化目录与双视图单测契约并落盘二轮重构工作记录` |
+| **Batch 6** | `a16797d` | `test(reports): 更新去卡片化目录与双视图单测契约并落盘二轮重构工作记录` |
+
+---
+
+## 七、三轮 `/grill-me` 逐题定稿与 MDPI 期刊封面终稿落地（V3 终版）
+
+在 V2 基础上，严格按 `/grill-me` 决策树逐题拍板全部剩余细节，并参照用户指定的 **MDPI *Remote Sensing* 竖版期刊封面与 4 列封面墙**完成最终打磨：
+
+### 1. `/grill-me` 逐题定稿清单（Q1–Q7 全锁定）
+
+| 题号 | 决策维度 | 最终拍板 |
+| :---: | :--- | :--- |
+| **Q1** | 总骨架与首屏去留 | 保留顶部去卡片化旗舰展台，整页采用 `/statistics` 通栏交替骨架 |
+| **Q2** | 首屏数据表达 | **去掉独立单行指标条**，将 **41268 项**、**94.02%**、**76 个**、**25 个** 直接融入政务公报导读句并加粗呈现（对齐 `/trade` 与 `/regulation/registrations`） |
+| **Q3** | 首屏目录视觉面积 | **紧凑双栏印刷目录**（左 3 章、右 2 章，3 行收束，与左侧竖版封面齐平） |
+| **Q4** | 下方视图模式与默认视图 | **3 视图切换**：`表格`（默认）｜ `图文`（`?view=editorial`）｜ `封面`（`?view=cover`） |
+| **Q5** | 三线表交互层 | **极简纯三线表**（删除悬停预览浮窗 `report-hover-preview-card.tsx`，不做行内展开），点击标题直达全文；5 列保持 `报告名称 \| 所属领域 \| 主要数据 \| 章节 \| 发布日期` |
+| **Q6** | `图文` 视图密度 | **极简两栏无框横排流**：左 `4:3` 无字写实图 + 右严格 3 行统一排印（标题 / 导语 / `所属领域 · 共 5 章 · 发布日期`），零右侧数字栏、零重复链接 |
+| **Q7** | 封面视觉与色系 | 派专属 `MDPI Journal Cover Designer` 子代理生成 **全系列统一 ITEI 深海军蓝（`#003056`）** 的 `3:4` 竖版期刊封面（上 50% 实色刊头与单行中文题名 + 下 50% 满幅科技/产业主题视觉图 + 左下 `ITEI` 压印）；`封面` 视图严格复刻 MDPI 4 列竖版封面墙，封面下方仅留极简领域框（`2025 年度 · 所属领域`）+ 左日期/右 `共 5 章` |
+
+### 2. 专属子代理生成 MDPI 竖版封面资产
+
+| 报告 | 资产路径 | 分辨率 | WebP 体积 | 版式构成 |
+| :--- | :--- | :---: | :---: | :--- |
+| 《2025医疗器械注册报告》 | `apps/web/src/assets/visuals/report-journal-2025-registration.webp` | `720 × 960` | `48.8 KB` | `#003056` 顶部刊头 + 高场强超导磁共振科研扫描平面视觉 |
+| 《2025医疗器械进出口分析报告》 | `apps/web/src/assets/visuals/report-journal-2025-trade.webp` | `720 × 960` | `89.1 KB` | `#003056` 顶部刊头 + 深水集装箱港区与全球贸易航线网络视觉 |
+
+### 3. 终版代码变更与全量验证
+- 新增：`apps/web/src/assets/visuals/report-journal-2025-registration.webp`、`report-journal-2025-trade.webp`
+- 删除：`apps/web/src/pages/reports/report-hover-preview-card.tsx`（按 Q5 决议移除悬停预览浮窗）
+- 修改：`apps/web/src/pages/reports/report-catalog-meta.ts`（接入 `journalCoverSrc` 与结构化公报导读句 `bulletinLead`）
+- 修改：`apps/web/src/pages/reports/index.tsx`（首屏换装 MDPI 竖版封面与公报导读句、清理独立指标条与悬停浮窗、升级为 `表格 | 图文 | 封面` 三视图）
+- 修改：`apps/web/tests/flagship-reports-editorial.test.tsx`（覆盖三视图、零 `<dl>` 独立指标条、零悬停浮窗及 MDPI 封面墙断言）
+- **验证结果**：`style-rules.test.ts` `13/13` 通过；全量单元测试 `27` 文件 `191/191` 通过；`tsc --noEmit && vite build` 零错误通过；Chrome DevTools `1440×900` 逐一实景截图核验 `表格`、`图文`（`?view=editorial`）、`封面`（`?view=cover`）三视图无缺图、无截断、零 SaaS 卡片痕迹。
+
+### 4. V3 分批 Git 提交记录（`refactor/reports-page-redesign`）
+
+| 批次 | Commit | 说明 |
+| :---: | :--- | :--- |
+| **Batch 7** | `2bdc567` | `assets(reports): 新增专属子代理生成的 MDPI 期刊版式竖版双封面 WebP` |
+| **Batch 8** | `62fc2bb` | `refactor(reports): 按 /grill-me 终稿定案升级公报导读首屏、纯三线表与表格/图文/封面三视图` |
+| **Batch 9** | *(本次提交)* | `test(reports): 更新三视图与公报导读单测契约并落盘终稿工作记录` |

@@ -210,7 +210,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     ]);
   });
 
-  it("ReportsPage 目录页采用去卡片化专著首屏 + 紧凑双栏目录 + 三线表/封面双视图与三维筛选（零 SaaS 卡片与生造词）", () => {
+  it("ReportsPage 目录页采用 MDPI 竖版期刊封面 + 公报导读句 + 紧凑双栏目录 + 表格/图文/封面三视图与三维筛选", () => {
     const qc = createTestQueryClient();
     const allReports = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
     qc.setQueryData(queryKeys.catalog({ kind: "report" }), {
@@ -229,13 +229,14 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     );
     const text = stripTags(html);
 
-    // 1. 首屏专著展台与去冗余校验：零「最新一期」小字、零「ITEI 年度旗舰报告」、零统计成果库跳转、零生造词
+    // 1. 首屏专著展台与去冗余校验：公报导读句内嵌核心数（无独立 <dl> KPI 指标条）、零生造词、零统计成果库跳转
     expect(text).not.toContain("最新一期");
-    expect(text).not.toContain("ITEI 年度旗舰报告");
     expect(text).not.toContain("核心截面数据");
     expect(text).not.toContain("章节体量");
     expect(text).not.toContain("无框图集");
     expect(text).not.toContain("命中");
+    expect(html).not.toContain("<dl");
+    expect(html).not.toContain("report-hover-preview");
     expect(text).toContain("全部报告");
     expect(text).toContain("共 2 期");
     expect(text).toContain("2025医疗器械注册报告");
@@ -243,6 +244,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(text).toContain("41268 项");
     expect(text).toContain("94.02%");
     expect(text).toContain("76 个");
+    expect(text).toContain("25 个");
     expect(text).toContain("1179.68 亿美元");
     expect(text).toContain("注册准入总体格局");
     expect(text).toContain("创新优先通道突破");
@@ -254,22 +256,39 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(text).not.toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(text).not.toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
     expect(text).not.toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
-    // 默认三线表表头对齐 /statistics
+    // 默认三线表表头对齐 /statistics，视图切换器提供 表格 | 图文 | 封面
     expect(text).toContain("报告名称");
     expect(text).toContain("所属领域");
     expect(text).toContain("主要数据");
     expect(text).toContain("章节");
     expect(text).toContain("发布日期");
+    expect(text).toContain("表格");
+    expect(text).toContain("图文");
+    expect(text).toContain("封面");
     expect(html).toContain("<table");
     expect(html).toContain("md:col-span-3");
     expect(html).toContain("md:col-span-9");
     expect(html).not.toContain('href="/statistics"');
     expect(html).not.toContain('href="/sources"');
     expect(html).toContain("?ch=1#ch-1");
-    // 默认表格视图仅渲染首屏 1 张专著封面图
+    // 默认表格视图仅渲染首屏 1 张竖版期刊封面
     expect(html.match(/<img\b/g) ?? []).toHaveLength(1);
 
-    // 2. 封面视图切换（?view=cover）：展示极简专著书架（首屏 1 张 + 归档 2 张 = 3 张图，不渲染 table）
+    // 2. 图文视图（?view=editorial）：极简两栏无框横排流
+    const editorialViewHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?view=editorial"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const editorialArchiveHtml = editorialViewHtml.slice(editorialViewHtml.indexOf('id="fig-reports-briefings"'));
+    expect(editorialArchiveHtml).not.toContain("<table");
+    expect(editorialViewHtml.match(/<img\b/g) ?? []).toHaveLength(3);
+    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗器械注册报告");
+    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗器械进出口分析报告");
+
+    // 3. 封面视图（?view=cover）：MDPI 4 列竖版期刊墙（封面下方仅极简领域框 + 日期 + 共 5 章，零重复摘要）
     const coverViewHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/reports?view=cover"]}>
@@ -278,12 +297,15 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       </QueryClientProvider>,
     );
     const coverArchiveHtml = coverViewHtml.slice(coverViewHtml.indexOf('id="fig-reports-briefings"'));
+    const coverArchiveText = stripTags(coverArchiveHtml);
     expect(coverArchiveHtml).not.toContain("<table");
     expect(coverViewHtml.match(/<img\b/g) ?? []).toHaveLength(3);
-    expect(stripTags(coverArchiveHtml)).toContain("2025医疗器械注册报告");
-    expect(stripTags(coverArchiveHtml)).toContain("2025医疗器械进出口分析报告");
+    expect(coverArchiveText).toContain("2025 年度 · 注册准入");
+    expect(coverArchiveText).toContain("2025 年度 · 进出口贸易");
+    expect(coverArchiveText).toContain("共 5 章");
+    expect(coverArchiveText).not.toContain("立足“十四五”收官截面");
 
-    // 3. 专题筛选（?topic=进出口贸易）：仅展示外贸报告并反馈共 1 期
+    // 4. 专题筛选（?topic=进出口贸易）：仅展示外贸报告并反馈共 1 期
     const tradeFilteredHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/reports?topic=%E8%BF%9B%E5%87%BA%E5%8F%A3%E8%B4%B8%E6%98%93"]}>
@@ -296,7 +318,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(tradeArchiveText).toContain("2025医疗器械进出口分析报告");
     expect(tradeArchiveText).not.toContain("2025医疗器械注册报告");
 
-    // 4. 关键词检索（?q=脑机接口）：命中注册报告标签
+    // 5. 关键词检索（?q=脑机接口）：命中注册报告标签
     const kwFilteredHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/reports?q=%E8%84%91%E6%9C%BA%E6%8E%A5%E5%8F%A3"]}>
@@ -309,7 +331,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(kwArchiveText).toContain("2025医疗器械注册报告");
     expect(kwArchiveText).not.toContain("2025医疗器械进出口分析报告");
 
-    // 5. 空态校验（无匹配关键词）
+    // 6. 空态校验（无匹配关键词）
     const emptyFilteredHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/reports?q=nonexistent-xyz"]}>
