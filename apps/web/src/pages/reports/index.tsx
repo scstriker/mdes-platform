@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { IconArrowRight } from "@tabler/icons-react";
+import { IconArrowRight, IconChevronDown, IconRotate, IconSearch } from "@tabler/icons-react";
 import {
   detectCatalogAliasCorrection,
   matchesQuery,
@@ -10,6 +10,7 @@ import {
 } from "@mdes/shared";
 import {
   DataTable,
+  EmptyState,
   Notice,
   SectionTitle,
   Tag,
@@ -17,25 +18,30 @@ import {
   type DataTableColumn,
 } from "@/components/itei";
 import { PageHead } from "@/components/layout/page-head";
-import { ReportCoverThumb } from "@/components/layout/report-cover-thumb";
 import { Button } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/input";
 import { useCatalogList } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
+import {
+  buildReportSearchHaystack,
+  resolveReportPresentation,
+  resolveReportTopic,
+  resolveReportYear,
+  resolveShortChapterTitle,
+} from "./report-catalog-meta";
 
 /**
  * MDES 旗舰研究报告出版物目录（/reports）：
- * - 主视图聚焦公开发布的年度旗舰专题研究报告（detail.featured_in_catalog !== false），
- *   以克制的智库出版物排版直呈核心结论、章节索引与统计图卡数量；
- * - 完整保留旧书签兼容：
- *   - ?tab=policies -> /policies
- *   - ?tab=guidelines -> /regulation/registrations?tab=guideline
- *   - ?tab=standards -> 历史年报与技术标准双库索引过渡页。
+ * - 首屏采用「写实封面 + 精炼导语与核心指标」5:7 画册式分栏，底部独立承接精简「本期章节」快速直达条；
+ * - 全部报告提供专题领域、报告年度与关键词三维即时筛选，并以双列带封面出版物卡片呈现；
+ * - 完整保留旧书签兼容（?tab=policies / guidelines / standards）。
  */
 export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const explicitTab = searchParams.get("tab") ?? "";
   const rawQuery = searchParams.get("q") ?? "";
+  const activeTopic = searchParams.get("topic") ?? "";
+  const activeYear = searchParams.get("year") ?? "";
   const trimmedQ = rawQuery.trim();
   const [localQuery, setLocalQuery] = useState(rawQuery);
   const isComposingRef = useRef(false);
@@ -71,9 +77,49 @@ export default function ReportsPage() {
   }, [allReportsQuery.data]);
 
   const latestIssue = useMemo<CatalogRecord | undefined>(
-    () => flagshipReports.find((r) => r.slug === "mdes-2025-medical-device-registration-report") ?? flagshipReports[0],
+    () =>
+      flagshipReports.find((r) => r.slug === "mdes-2025-medical-device-registration-report") ??
+      flagshipReports[0],
     [flagshipReports],
   );
+
+  const topicOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const rep of flagshipReports) {
+      const topic = resolveReportTopic(rep);
+      counts.set(topic, (counts.get(topic) ?? 0) + 1);
+    }
+    return [
+      { value: "", label: "全部专题", count: flagshipReports.length },
+      ...Array.from(counts.entries()).map(([topic, count]) => ({
+        value: topic,
+        label: topic,
+        count,
+      })),
+    ];
+  }, [flagshipReports]);
+
+  const yearOptions = useMemo(() => {
+    const years = new Set<string>();
+    for (const rep of flagshipReports) {
+      const y = resolveReportYear(rep);
+      if (y) years.add(y);
+    }
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [flagshipReports]);
+
+  const validTopic = topicOptions.some((o) => o.value === activeTopic) ? activeTopic : "";
+  const validYear = yearOptions.includes(activeYear) ? activeYear : "";
+  const hasFilters = Boolean(validTopic || validYear || trimmedQ);
+
+  const filteredReports = useMemo<CatalogRecord[]>(() => {
+    return flagshipReports.filter((rep) => {
+      if (validTopic && resolveReportTopic(rep) !== validTopic) return false;
+      if (validYear && resolveReportYear(rep) !== validYear) return false;
+      if (trimmedQ && !matchesQuery(buildReportSearchHaystack(rep), trimmedQ)) return false;
+      return true;
+    });
+  }, [flagshipReports, validTopic, validYear, trimmedQ]);
 
   const legacySources = useMemo<CatalogRecord[]>(() => {
     if (sourcesQuery.data) return sourcesQuery.data.items;
@@ -113,6 +159,11 @@ export default function ReportsPage() {
       else next.set(k, v);
     }
     setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
+
+  function resetFilters() {
+    setLocalQuery("");
+    updateParams({ topic: null, year: null, q: null });
   }
 
   const sourceColumns = useMemo<DataTableColumn<CatalogRecord>[]>(
@@ -309,147 +360,296 @@ export default function ReportsPage() {
   const latestChapters: ReportChapterSpec[] = Array.isArray(latestIssue?.detail?.chapters)
     ? (latestIssue.detail.chapters as ReportChapterSpec[])
     : [];
-  const latestIssueLabel =
-    typeof latestIssue?.detail?.issue_label === "string" ? latestIssue.detail.issue_label : "2025 年度注册报告";
-  const latestPublishedDate =
-    typeof latestIssue?.detail?.published_date === "string" ? latestIssue.detail.published_date : "2026-12-11";
-  const latestCoveragePeriod =
-    typeof latestIssue?.detail?.coverage_period === "string" ? latestIssue.detail.coverage_period : "2021–2025 年";
-  const latestConclusion =
-    typeof latestIssue?.detail?.core_conclusion === "string" ? latestIssue.detail.core_conclusion : "";
-  const latestMetaText = [
-    latestIssueLabel,
-    latestPublishedDate,
-    latestCoveragePeriod ? `覆盖 ${latestCoveragePeriod}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const latestPresentation = latestIssue ? resolveReportPresentation(latestIssue) : null;
 
   return (
-    <div className="mx-auto grid w-full max-w-content gap-8 px-4 py-8 md:px-8 md:py-10">
-      <PageHead title="研究报告" link={{ label: "统计成果库", to: "/statistics" }} />
+    <div className="mx-auto grid w-full max-w-content gap-10 px-4 py-8 md:px-8 md:py-10">
+      <PageHead title="研究报告" />
 
-      {/* 首屏 7:5 焦点头条：最新一期核心结论（左）+ 本期章节（右） */}
-      {latestIssue && (
+      {/* 首屏旗舰发布：左侧写实封面 + 右侧精炼导语与核心指标；底部独立承接精简章节直达条 */}
+      {latestIssue && latestPresentation && (
         <section
           aria-labelledby="latest-issue-heading"
-          className="grid gap-8 border border-border border-t-2 border-t-brand-navy bg-surface p-6 lg:grid-cols-12"
+          className="border border-border border-t-2 border-t-brand-navy bg-surface"
         >
-          <div className="grid content-between gap-5 lg:col-span-7">
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-2 caption text-ink-muted tabular-nums">
-                <Tag size="sm" tone="info">
+          <div className="grid lg:grid-cols-12">
+            <Link
+              to={`/reports/${encodeURIComponent(latestIssue.slug)}`}
+              aria-label={`阅读 ${latestIssue.title}`}
+              className="block overflow-hidden border-b border-border bg-surface-sunken focus-ring lg:col-span-5 lg:border-r lg:border-b-0"
+            >
+              <img
+                src={latestPresentation.coverSrc}
+                alt={latestPresentation.coverAlt}
+                width={960}
+                height={720}
+                loading="eager"
+                decoding="async"
+                className="h-60 w-full object-cover sm:h-72 lg:h-full"
+              />
+            </Link>
+
+            <div className="flex flex-col justify-between gap-6 p-6 md:p-8 lg:col-span-7">
+              <div className="grid gap-4">
+                <Tag size="sm" tone="info" className="w-fit">
                   最新一期
                 </Tag>
-                <span>{latestMetaText}</span>
+
+                <h2 id="latest-issue-heading" className="title-page-compact text-ink">
+                  <Link
+                    to={`/reports/${encodeURIComponent(latestIssue.slug)}`}
+                    className="transition-colors duration-150 hover:text-brand-navy hover:underline focus-ring"
+                  >
+                    {latestIssue.title}
+                  </Link>
+                </h2>
+
+                <p className="body leading-7 text-ink-muted">{latestPresentation.briefSummary}</p>
+
+                {latestPresentation.highlights.length > 0 && (
+                  <dl
+                    aria-label="核心数据概览"
+                    className="grid grid-cols-3 gap-4 border-y border-border py-4"
+                  >
+                    {latestPresentation.highlights.map((metric) => (
+                      <div key={metric.label} className="grid gap-1">
+                        <dt className="caption text-ink-muted">{metric.label}</dt>
+                        <dd className="title-sub text-brand-navy tabular-nums">{metric.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
 
-              <h2 id="latest-issue-heading" className="title-section text-ink">
-                <Link
-                  to={`/reports/${encodeURIComponent(latestIssue.slug)}`}
-                  className="hover:text-brand-navy hover:underline focus-ring"
-                >
-                  {latestIssue.title}
-                </Link>
-              </h2>
-
-              {latestConclusion && (
-                <p className="border-l-2 border-brand-navy pl-4 body text-ink">{latestConclusion}</p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild variant="primary">
-                <Link to={`/reports/${encodeURIComponent(latestIssue.slug)}`}>
-                  阅读完整报告
-                  <IconArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild variant="primary">
+                  <Link to={`/reports/${encodeURIComponent(latestIssue.slug)}`}>
+                    阅读完整报告
+                    <IconArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
             </div>
           </div>
 
-          <div className="grid content-start gap-3 border-t border-border pt-5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-            <p className="label text-ink-muted">本期章节</p>
-            <ol className="divide-y divide-border border-y border-border">
-              {latestChapters.map((ch, idx) => (
-                <li key={ch.chapter_no} className="grid gap-1 py-3">
-                  <TextLink
-                    to={`/reports/${encodeURIComponent(latestIssue.slug)}#ch-${idx + 1}`}
-                    className="body font-semibold text-brand-navy"
-                  >
-                    {ch.chapter_no} · {ch.title}
-                  </TextLink>
-                  <p className="line-clamp-2 caption text-ink-muted">{ch.judgment}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
+          {latestChapters.length > 0 && (
+            <div className="grid gap-3 border-t border-border bg-surface-sunken px-6 py-4 md:px-8">
+              <p className="label text-ink-muted">本期章节</p>
+              <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                {latestChapters.map((ch, idx) => (
+                  <li key={ch.chapter_no}>
+                    <Link
+                      to={`/reports/${encodeURIComponent(latestIssue.slug)}?ch=${idx + 1}#ch-${idx + 1}`}
+                      title={`${ch.chapter_no} · ${ch.title}`}
+                      className="group flex h-full flex-col justify-between gap-1 border border-border bg-surface px-3 py-2.5 transition-colors duration-150 hover:border-brand-navy focus-ring"
+                    >
+                      <span className="caption font-semibold text-brand-navy">{ch.chapter_no}</span>
+                      <span className="body-sm font-semibold text-ink transition-colors duration-150 group-hover:text-brand-navy">
+                        {resolveShortChapterTitle(latestIssue, ch)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </section>
       )}
 
-      {/* 全部报告无框细线列表（带左侧竖版刊物封面） */}
+      {/* 全部报告目录：专题领域 × 报告年度 × 关键词即时筛选 + 双列带封面出版物卡片 */}
       <section id="fig-reports-briefings" aria-labelledby="reports-archive-heading" className="grid gap-5">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <SectionTitle level={2} as="h2">
-            <span id="reports-archive-heading">全部报告</span>
-          </SectionTitle>
-          <span className="caption text-ink-muted tabular-nums">共 {flagshipReports.length} 期</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <SectionTitle level={2} as="h2">
+              <span id="reports-archive-heading">全部报告</span>
+            </SectionTitle>
+            <span className="caption text-ink-muted tabular-nums">
+              {hasFilters
+                ? `命中 ${filteredReports.length} / 共 ${flagshipReports.length} 期`
+                : `共 ${flagshipReports.length} 期`}
+            </span>
+          </div>
         </div>
 
-        <ul className="divide-y divide-border border-y border-border">
-          {flagshipReports.map((rep) => {
-            const rd = rep.detail ?? {};
-            const issueLabel = typeof rd.issue_label === "string" ? rd.issue_label : (rep.period ?? "");
-            const pubDate = typeof rd.published_date === "string" ? rd.published_date : "";
-            const cov = typeof rd.coverage_period === "string" ? rd.coverage_period : "";
-            const conclusion = typeof rd.core_conclusion === "string" ? rd.core_conclusion : rep.subtitle;
-            const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
-            const metaLine = [issueLabel, pubDate, rep.category, cov ? `覆盖 ${cov}` : ""]
-              .filter(Boolean)
-              .join(" · ");
+        {/* 单行浅灰筛选带：对齐 /statistics 视觉语法 */}
+        <div
+          role="search"
+          aria-label="报告筛选"
+          className="flex flex-wrap items-center justify-between gap-3 border-y border-border bg-surface-sunken px-4 py-3"
+        >
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="按专题领域筛选">
+            {topicOptions.map((opt) => {
+              const active = validTopic === opt.value;
+              return (
+                <button
+                  key={opt.value || "all"}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateParams({ topic: opt.value || null })}
+                  className={cn(
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-3 body-sm font-semibold transition-colors duration-150 focus-ring",
+                    active
+                      ? "border-brand-navy bg-brand-navy text-on-brand"
+                      : "border-border-strong bg-surface text-ink hover:border-brand-navy hover:text-brand-navy",
+                  )}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    className={cn(
+                      "caption tabular-nums",
+                      active ? "text-on-brand/80" : "text-ink-muted",
+                    )}
+                  >
+                    {opt.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-            return (
-              <li key={rep.id} className="flex flex-col gap-4 py-5 sm:flex-row sm:items-start">
-                <ReportCoverThumb
-                  variant={
-                    rd.cover_variant === "quarterly" || rd.cover_variant === "domestic"
-                      ? rd.cover_variant
-                      : rep.slug.includes("registration") || rep.slug.includes("2026q3")
-                        ? "quarterly"
-                        : "domestic"
-                  }
-                  label={
-                    typeof rd.cover_label === "string" && rd.cover_label.trim()
-                      ? rd.cover_label
-                      : issueLabel || "研究专报"
-                  }
-                  className="shrink-0"
+          <div className="flex flex-wrap items-center gap-2">
+            {yearOptions.length > 0 && (
+              <div className="relative">
+                <label htmlFor="reports-year-filter" className="sr-only">
+                  按报告年度筛选
+                </label>
+                <select
+                  id="reports-year-filter"
+                  value={validYear}
+                  onChange={(e) => updateParams({ year: e.target.value || null })}
+                  className={cn(
+                    controlClass,
+                    "h-8 w-auto cursor-pointer appearance-none pr-8 pl-3 body-sm tabular-nums",
+                  )}
+                >
+                  <option value="">全部年度</option>
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>
+                      {y} 年度
+                    </option>
+                  ))}
+                </select>
+                <IconChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-muted"
                 />
-                <div className="grid min-w-0 flex-1 gap-1.5">
-                  {metaLine && <p className="caption text-ink-muted tabular-nums">{metaLine}</p>}
+              </div>
+            )}
 
-                  <h3 className="title-sub text-brand-navy">
+            <label className="relative">
+              <span className="sr-only">搜索报告标题、专题或章节关键词</span>
+              <IconSearch
+                size={15}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-muted"
+              />
+              <input
+                type="search"
+                value={localQuery}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  const val = e.currentTarget.value;
+                  setLocalQuery(val);
+                  updateParams({ q: val || null });
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLocalQuery(val);
+                  if (!isComposingRef.current) {
+                    updateParams({ q: val || null });
+                  }
+                }}
+                placeholder="搜索标题、关键词或章节…"
+                className={cn(controlClass, "h-8 w-56 pl-8 body-sm")}
+              />
+            </label>
+
+            {hasFilters && (
+              <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+                <IconRotate size={14} aria-hidden="true" />
+                重置
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {filteredReports.length === 0 ? (
+          <EmptyState
+            title="未找到匹配的研究报告"
+            description="可切换专题领域、报告年度或清空关键词后重试。"
+            action={
+              <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
+                清除全部筛选
+              </Button>
+            }
+          />
+        ) : (
+          <ul className="grid gap-6 md:grid-cols-2">
+            {filteredReports.map((rep) => {
+              const rd = rep.detail ?? {};
+              const presentation = resolveReportPresentation(rep);
+              const year = resolveReportYear(rep);
+              const chapters = Array.isArray(rd.chapters) ? (rd.chapters as ReportChapterSpec[]) : [];
+
+              return (
+                <li key={rep.id}>
+                  <article className="flex h-full flex-col border border-border bg-surface transition-colors duration-150 hover:border-brand-navy">
                     <Link
                       to={`/reports/${encodeURIComponent(rep.slug)}`}
-                      className="hover:underline focus-ring"
+                      aria-label={`阅读 ${rep.title}`}
+                      className="block overflow-hidden border-b border-border bg-surface-sunken focus-ring"
                     >
-                      {rep.title}
+                      <img
+                        src={presentation.coverSrc}
+                        alt={presentation.coverAlt}
+                        width={960}
+                        height={720}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-48 w-full object-cover"
+                      />
                     </Link>
-                  </h3>
 
-                  <p className="line-clamp-2 body-sm text-ink">{conclusion}</p>
+                    <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                      <div className="grid gap-2">
+                        <div className="flex items-center gap-2 caption text-ink-muted tabular-nums">
+                          <Tag size="sm" tone="neutral">
+                            {presentation.topic}
+                          </Tag>
+                          {year && <span>{year} 年</span>}
+                        </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span className="caption text-ink-muted tabular-nums">共 {chapters.length} 章</span>
-                    <TextLink to={`/reports/${encodeURIComponent(rep.slug)}`} className="body-sm font-semibold">
-                      阅读完整报告 →
-                    </TextLink>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                        <h3 className="title-sub text-ink">
+                          <Link
+                            to={`/reports/${encodeURIComponent(rep.slug)}`}
+                            className="transition-colors duration-150 hover:text-brand-navy hover:underline focus-ring"
+                          >
+                            {rep.title}
+                          </Link>
+                        </h3>
+
+                        <p className="line-clamp-2 body-sm text-ink-muted">
+                          {presentation.briefSummary}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+                        <span className="caption text-ink-muted tabular-nums">共 {chapters.length} 章</span>
+                        <TextLink to={`/reports/${encodeURIComponent(rep.slug)}`} className="body-sm font-semibold">
+                          阅读完整报告 →
+                        </TextLink>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );
