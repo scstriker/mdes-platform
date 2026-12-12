@@ -210,7 +210,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     ]);
   });
 
-  it("ReportsPage 目录页恢复 7:5 焦点头条 + 下方带竖版封面的细线列表（聚焦 2 篇旗舰报告、无冗余下拉）", () => {
+  it("ReportsPage 目录页呈现画册式 5:7 焦点发布 + 独立精简章节条 + 三维筛选与双列写实封面卡片（零冗余统计跳转与元信息小字）", () => {
     const qc = createTestQueryClient();
     const allReports = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
     qc.setQueryData(queryKeys.catalog({ kind: "report" }), {
@@ -229,24 +229,71 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     );
     const text = stripTags(html);
 
+    // 1. 首屏结构与去冗余校验：保留最新一期、精炼导语与核心指标、独立精简章节条；彻底移除冗长元信息行与统计成果库跳转
     expect(text).toContain("最新一期");
     expect(text).toContain("本期章节");
     expect(text).toContain("全部报告");
     expect(text).toContain("共 2 期");
     expect(text).toContain("2025医疗器械注册报告");
     expect(text).toContain("2025医疗器械进出口分析报告");
-    expect(text).toContain("2025注册年报");
-    expect(text).toContain("2025外贸年报");
+    expect(text).toContain("41268 项");
+    expect(text).toContain("94.02%");
+    expect(text).toContain("76 个");
+    expect(text).toContain("注册准入总体格局");
+    expect(text).toContain("创新优先通道突破");
+    expect(text).not.toContain("2025 年度注册报告 · 2026-12-11");
+    expect(text).not.toContain("覆盖 2021–2025 年（核心截面 2025 全年）");
+    expect(text).not.toContain("国家药监局本级受理注册申请 14647 项");
     expect(text).not.toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
     expect(text).not.toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(text).not.toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
     expect(text).not.toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
-    expect(html).toContain("lg:col-span-7");
     expect(html).toContain("lg:col-span-5");
-    expect(html).toContain('href="/statistics"');
+    expect(html).toContain("lg:col-span-7");
+    expect(html).not.toContain('href="/statistics"');
     expect(html).not.toContain('href="/sources"');
-    expect(html).not.toContain("<select");
     expect(text).toContain("阅读完整报告");
+    expect(html).toContain("?ch=1#ch-1");
+    // 写实封面图（首屏 1 张 + 双列归档 2 张）
+    expect(html.match(/<img\b/g) ?? []).toHaveLength(3);
+
+    // 2. 专题筛选（?topic=进出口贸易）：仅展示外贸报告并反馈命中计数
+    const tradeFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?topic=%E8%BF%9B%E5%87%BA%E5%8F%A3%E8%B4%B8%E6%98%93"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const tradeArchiveHtml = tradeFilteredHtml.slice(tradeFilteredHtml.indexOf('id="fig-reports-briefings"'));
+    const tradeArchiveText = stripTags(tradeArchiveHtml);
+    expect(tradeArchiveText).toContain("命中 1 / 共 2 期");
+    expect(tradeArchiveText).toContain("2025医疗器械进出口分析报告");
+    expect(tradeArchiveText).not.toContain("2025医疗器械注册报告");
+
+    // 3. 关键词检索（?q=脑机接口）：命中注册报告标签
+    const kwFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?q=%E8%84%91%E6%9C%BA%E6%8E%A5%E5%8F%A3"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const kwArchiveText = stripTags(kwFilteredHtml.slice(kwFilteredHtml.indexOf('id="fig-reports-briefings"')));
+    expect(kwArchiveText).toContain("命中 1 / 共 2 期");
+    expect(kwArchiveText).toContain("2025医疗器械注册报告");
+    expect(kwArchiveText).not.toContain("2025医疗器械进出口分析报告");
+
+    // 4. 空态校验（无匹配关键词）
+    const emptyFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?q=nonexistent-xyz"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(stripTags(emptyFilteredHtml)).toContain("未找到匹配的研究报告");
+    expect(stripTags(emptyFilteredHtml)).toContain("清除全部筛选");
   });
 
   it("ReportDetailPage 按 output_form 原生渲染 Specification/Briefing/MatrixTable，使用 HashRouter 安全引文按钮与干净溯源标注", async () => {
