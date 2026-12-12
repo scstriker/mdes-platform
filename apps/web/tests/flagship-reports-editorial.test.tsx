@@ -9,6 +9,7 @@ import {
   V2_SEED_STATISTICS,
   type CatalogDetailResponse,
   type CatalogPage,
+  type CatalogRecord,
   type ReportChapterSpec,
   type Statistic,
   type StatisticDetailResponse,
@@ -210,7 +211,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     ]);
   });
 
-  it("ReportsPage 目录页恢复 7:5 焦点头条 + 下方带竖版封面的细线列表（聚焦 2 篇旗舰报告、无冗余下拉）", () => {
+  it("ReportsPage 目录页采用 MDPI 竖版期刊封面 + 公报导读句 + 紧凑双栏目录 + 表格/图文/封面三视图与三维筛选", () => {
     const qc = createTestQueryClient();
     const allReports = V2_SEED_CATALOG_RECORDS.filter((r) => r.kind === "report");
     qc.setQueryData(queryKeys.catalog({ kind: "report" }), {
@@ -229,24 +230,172 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     );
     const text = stripTags(html);
 
-    expect(text).toContain("最新一期");
-    expect(text).toContain("本期章节");
+    // 1. 首屏专著展台与去冗余校验：公报导读句内嵌核心数（无独立 <dl> KPI 指标条）、零生造词、零统计成果库跳转
+    expect(text).not.toContain("最新一期");
+    expect(text).not.toContain("核心截面数据");
+    expect(text).not.toContain("章节体量");
+    expect(text).not.toContain("无框图集");
+    expect(text).not.toContain("命中");
+    expect(html).not.toContain("<dl");
+    expect(html).not.toContain("report-hover-preview");
     expect(text).toContain("全部报告");
     expect(text).toContain("共 2 期");
     expect(text).toContain("2025医疗器械注册报告");
     expect(text).toContain("2025医疗器械进出口分析报告");
-    expect(text).toContain("2025注册年报");
-    expect(text).toContain("2025外贸年报");
+    expect(text).toContain("41268 项");
+    expect(text).toContain("94.02%");
+    expect(text).toContain("76 个");
+    expect(text).toContain("25 个");
+    expect(text).toContain("1179.68 亿美元");
+    expect(text).toContain("注册准入总体格局");
+    expect(text).toContain("创新优先通道突破");
+    expect(text).toContain("阅读完整报告");
+    expect(text).not.toContain("2025 年度注册报告 · 2026-12-11");
+    expect(text).not.toContain("覆盖 2021–2025 年（核心截面 2025 全年）");
+    expect(text).not.toContain("国家药监局本级受理注册申请 14647 项");
     expect(text).not.toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
     expect(text).not.toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(text).not.toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
     expect(text).not.toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
-    expect(html).toContain("lg:col-span-7");
-    expect(html).toContain("lg:col-span-5");
-    expect(html).toContain('href="/statistics"');
+    // 默认三线表表头对齐 /statistics，视图切换器提供 表格 | 图文 | 封面
+    expect(text).toContain("报告名称");
+    expect(text).toContain("所属领域");
+    expect(text).toContain("主要数据");
+    expect(text).toContain("章节");
+    expect(text).toContain("发布日期");
+    expect(text).toContain("表格");
+    expect(text).toContain("图文");
+    expect(text).toContain("封面");
+    expect(html).toContain("<table");
+    expect(html).toContain("md:col-span-3");
+    expect(html).toContain("md:col-span-9");
+    expect(html).not.toContain('href="/statistics"');
     expect(html).not.toContain('href="/sources"');
-    expect(html).not.toContain("<select");
-    expect(text).toContain("阅读完整报告");
+    expect(html).toContain("?ch=1#ch-1");
+    // 默认表格视图仅渲染首屏 1 张竖版期刊封面
+    expect(html.match(/<img\b/g) ?? []).toHaveLength(1);
+
+    // 2. 图文视图（?view=editorial）：极简两栏无框横排流
+    const editorialViewHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?view=editorial"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const editorialArchiveHtml = editorialViewHtml.slice(editorialViewHtml.indexOf('id="fig-reports-briefings"'));
+    expect(editorialArchiveHtml).not.toContain("<table");
+    expect(editorialViewHtml.match(/<img\b/g) ?? []).toHaveLength(3);
+    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗器械注册报告");
+    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗器械进出口分析报告");
+
+    // 3. 封面视图（?view=cover）：MDPI 4 列竖版期刊墙（封面下方仅极简领域框 + 日期 + 共 5 章，零重复摘要）
+    const coverViewHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?view=cover"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const coverArchiveHtml = coverViewHtml.slice(coverViewHtml.indexOf('id="fig-reports-briefings"'));
+    const coverArchiveText = stripTags(coverArchiveHtml);
+    expect(coverArchiveHtml).not.toContain("<table");
+    expect(coverViewHtml.match(/<img\b/g) ?? []).toHaveLength(3);
+    expect(coverArchiveText).toContain("2025 年度 · 注册准入");
+    expect(coverArchiveText).toContain("2025 年度 · 进出口贸易");
+    expect(coverArchiveText).toContain("共 5 章");
+    expect(coverArchiveText).not.toContain("立足“十四五”收官截面");
+
+    // 4. 专题筛选（?topic=进出口贸易）：仅展示外贸报告并反馈共 1 期
+    const tradeFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?topic=%E8%BF%9B%E5%87%BA%E5%8F%A3%E8%B4%B8%E6%98%93"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(stripTags(tradeFilteredHtml)).toContain("共 1 期");
+    const tradeArchiveText = stripTags(tradeFilteredHtml.slice(tradeFilteredHtml.indexOf('id="fig-reports-briefings"')));
+    expect(tradeArchiveText).toContain("2025医疗器械进出口分析报告");
+    expect(tradeArchiveText).not.toContain("2025医疗器械注册报告");
+
+    // 5. 关键词检索：同时支持标签关键词（脑机接口）与目录展示的精简章节名（创新优先通道突破）
+    const kwFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?q=%E8%84%91%E6%9C%BA%E6%8E%A5%E5%8F%A3"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(stripTags(kwFilteredHtml)).toContain("共 1 期");
+    const kwArchiveText = stripTags(kwFilteredHtml.slice(kwFilteredHtml.indexOf('id="fig-reports-briefings"')));
+    expect(kwArchiveText).toContain("2025医疗器械注册报告");
+    expect(kwArchiveText).not.toContain("2025医疗器械进出口分析报告");
+
+    const shortChapterFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?q=%E5%88%9B%E6%96%B0%E4%BC%98%E5%85%88%E9%80%9A%E9%81%93%E7%AA%81%E7%A0%B4"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(stripTags(shortChapterFilteredHtml)).toContain("共 1 期");
+    const shortChapterArchiveText = stripTags(
+      shortChapterFilteredHtml.slice(shortChapterFilteredHtml.indexOf('id="fig-reports-briefings"')),
+    );
+    expect(shortChapterArchiveText).toContain("2025医疗器械注册报告");
+
+    // 6. 指定无匹配年度（?year=2024）：保留 2024 年度筛选并渲染空态，而非静默回落展示 2025 报告
+    const unmatchedYearHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?year=2024"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(unmatchedYearHtml).toContain('value="2024" selected=""');
+    expect(stripTags(unmatchedYearHtml)).toContain("共 0 期");
+    expect(stripTags(unmatchedYearHtml)).toContain("未找到匹配的研究报告");
+
+    // 7. 通用无字封面报告在 ?view=cover 下必须补显可见题名
+    const qcExtra = createTestQueryClient();
+    const extraReport: CatalogRecord = {
+      ...allReports[0]!,
+      id: "rep-custom-2026-imaging",
+      slug: "custom-2026-imaging-report",
+      title: "2026医学影像产业链专题报告",
+      period: "2026",
+      detail: { ...allReports[0]!.detail, featured_in_catalog: true, published_date: "2026-12-20" },
+    };
+    qcExtra.setQueryData(queryKeys.catalog({ kind: "report" }), {
+      items: [...allReports, extraReport],
+      total: allReports.length + 1,
+      limit: 50,
+      offset: 0,
+    } satisfies CatalogPage);
+    const extraCoverHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qcExtra}>
+        <MemoryRouter initialEntries={["/reports?view=cover"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const extraCoverArchiveText = stripTags(
+      extraCoverHtml.slice(extraCoverHtml.indexOf('id="fig-reports-briefings"')),
+    );
+    expect(extraCoverArchiveText).toContain("2026医学影像产业链专题报告");
+    expect(extraCoverArchiveText).not.toContain("2025医疗器械注册报告");
+
+    // 8. 空态校验（无匹配关键词）
+    const emptyFilteredHtml = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/reports?q=nonexistent-xyz"]}>
+          <ReportsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(stripTags(emptyFilteredHtml)).toContain("未找到匹配的研究报告");
+    expect(stripTags(emptyFilteredHtml)).toContain("清除全部筛选");
   });
 
   it("ReportDetailPage 按 output_form 原生渲染 Specification/Briefing/MatrixTable，使用 HashRouter 安全引文按钮与干净溯源标注", async () => {
