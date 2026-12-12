@@ -3,37 +3,50 @@ import pubCoverDomestic from "@/assets/visuals/pub-cover-domestic.webp";
 import pubCoverQuarterly from "@/assets/visuals/pub-cover-quarterly.webp";
 import reportCover2025Registration from "@/assets/visuals/report-cover-2025-registration.webp";
 import reportCover2025Trade from "@/assets/visuals/report-cover-2025-trade.webp";
+import reportJournal2025Registration from "@/assets/visuals/report-journal-2025-registration.webp";
+import reportJournal2025Trade from "@/assets/visuals/report-journal-2025-trade.webp";
 
-export type ReportHighlightMetric = {
-  label: string;
-  value: string;
+export type ReportBulletinSegment = {
+  text: string;
+  emphasis?: boolean;
 };
 
 export type ReportEditorialPresentation = {
+  /** 4:3 无字实景配图（用于「图文」横排列表视图） */
   coverSrc: string;
+  /** 3:4 MDPI 期刊版式竖版封面图（用于首屏与「封面」书架视图） */
+  journalCoverSrc: string;
   coverAlt: string;
   topic: string;
   briefSummary: string;
+  /** 首屏政务公报导读句（核心数值行内加粗，零独立 KPI 指标条） */
+  bulletinLead: readonly ReportBulletinSegment[];
   primaryMetric: string;
-  highlights: readonly ReportHighlightMetric[];
   shortChapterTitles?: Readonly<Record<string, string>>;
 };
-
-export const REPORT_INSTITUTE_IMPRINT = "机械工业仪器仪表综合技术经济研究所";
 
 const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresentation>> = {
   "mdes-2025-medical-device-registration-report": {
     coverSrc: reportCover2025Registration,
-    coverAlt: "现代高场强磁共振医学影像设备与临床研发洁净实验室实景",
+    journalCoverSrc: reportJournal2025Registration,
+    coverAlt: "2025医疗器械注册报告封面",
     topic: "注册准入",
     briefSummary:
       "立足“十四五”收官截面，系统梳理 2025 年全国医疗器械注册准入全景、境内三类高端替代路径与创新优先审评突破。",
-    primaryMetric: "41268 项",
-    highlights: [
-      { value: "41268 项", label: "全国首次准入" },
-      { value: "94.02%", label: "国产首次占比" },
-      { value: "76 个", label: "创新器械获批" },
+    bulletinLead: [
+      {
+        text: "立足“十四五”收官截面，系统梳理 2025 年全国医疗器械注册准入全景、境内三类高端替代路径与创新优先审评突破。全年全国一、二、三类器械首次准入 ",
+      },
+      { text: "41268 项", emphasis: true },
+      { text: "，国产首次占比达 " },
+      { text: "94.02%", emphasis: true },
+      { text: "；国家药监局批准创新医疗器械 " },
+      { text: "76 个", emphasis: true },
+      { text: "、优先审批 " },
+      { text: "25 个", emphasis: true },
+      { text: "。" },
     ],
+    primaryMetric: "41268 项",
     shortChapterTitles: {
       第一章: "注册准入总体格局",
       第二章: "境内进口结构分化",
@@ -44,16 +57,21 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
   },
   "mdes-2025-medical-device-trade-report": {
     coverSrc: reportCover2025Trade,
-    coverAlt: "现代化深水集装箱港区与航空货运枢纽晨景",
+    journalCoverSrc: reportJournal2025Trade,
+    coverAlt: "2025医疗器械进出口分析报告封面",
     topic: "进出口贸易",
     briefSummary:
       "基于 164 项 8 位海关核心税号同口径核算，系统解析 2025 年中国医疗器械外贸顺差扩张、高技术诊疗装备出海与核心零部件供应链韧性。",
-    primaryMetric: "1179.68 亿美元",
-    highlights: [
-      { value: "1179.68 亿美元", label: "进出口总额" },
-      { value: "167.79 亿美元", label: "年度贸易顺差" },
-      { value: "31.92%", label: "出口伙伴 CR3" },
+    bulletinLead: [
+      {
+        text: "基于 164 项 8 位海关核心税号同口径核算，系统解析 2025 年中国医疗器械外贸顺差扩张、高技术诊疗装备出海与核心零部件供应链韧性。全年进出口总额达 ",
+      },
+      { text: "1179.68 亿美元", emphasis: true },
+      { text: "，实现贸易顺差 " },
+      { text: "167.79 亿美元", emphasis: true },
+      { text: "。" },
     ],
+    primaryMetric: "1179.68 亿美元",
     shortChapterTitles: {
       第一章: "外贸走势与区域韧性",
       第二章: "出口品类结构升级",
@@ -110,14 +128,16 @@ export function resolveReportPresentation(record: CatalogRecord): ReportEditoria
     typeof record.detail?.core_conclusion === "string" && record.detail.core_conclusion.trim()
       ? record.detail.core_conclusion.trim()
       : record.subtitle;
+  const fallbackImg = isRegistrationLike ? pubCoverQuarterly : pubCoverDomestic;
 
   return {
-    coverSrc: isRegistrationLike ? pubCoverQuarterly : pubCoverDomestic,
-    coverAlt: `${record.title}封面配图`,
+    coverSrc: fallbackImg,
+    journalCoverSrc: fallbackImg,
+    coverAlt: `${record.title}封面`,
     topic: resolveReportTopic(record),
     briefSummary: conclusion,
+    bulletinLead: [{ text: conclusion }],
     primaryMetric: "—",
-    highlights: [],
   };
 }
 
