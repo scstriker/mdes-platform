@@ -16,6 +16,8 @@ export type ReportEditorialPresentation = {
   coverSrc: string;
   /** 3:4 MDPI 期刊版式竖版封面图（用于首屏与「封面」书架视图） */
   journalCoverSrc: string;
+  /** 竖版封面图本身是否已内嵌题名（通用无字底图回落时需在封面下方补显题名） */
+  hasEmbeddedCoverTitle: boolean;
   coverAlt: string;
   topic: string;
   briefSummary: string;
@@ -29,6 +31,7 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
   "mdes-2025-medical-device-registration-report": {
     coverSrc: reportCover2025Registration,
     journalCoverSrc: reportJournal2025Registration,
+    hasEmbeddedCoverTitle: true,
     coverAlt: "2025医疗器械注册报告封面",
     topic: "注册准入",
     briefSummary:
@@ -58,6 +61,7 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
   "mdes-2025-medical-device-trade-report": {
     coverSrc: reportCover2025Trade,
     journalCoverSrc: reportJournal2025Trade,
+    hasEmbeddedCoverTitle: true,
     coverAlt: "2025医疗器械进出口分析报告封面",
     topic: "进出口贸易",
     briefSummary:
@@ -133,6 +137,7 @@ export function resolveReportPresentation(record: CatalogRecord): ReportEditoria
   return {
     coverSrc: fallbackImg,
     journalCoverSrc: fallbackImg,
+    hasEmbeddedCoverTitle: false,
     coverAlt: `${record.title}封面`,
     topic: resolveReportTopic(record),
     briefSummary: conclusion,
@@ -167,6 +172,6 @@ export function buildReportSearchHaystack(record: CatalogRecord): string {
     presentation.briefSummary,
     ...(record.tags ?? []),
     typeof rd.core_conclusion === "string" ? rd.core_conclusion : "",
-    ...chapters.map((ch) => `${ch.chapter_no} ${ch.title}`),
+    ...chapters.map((ch) => `${ch.chapter_no} ${ch.title} ${resolveShortChapterTitle(record, ch)}`),
   ].join(" ");
 }

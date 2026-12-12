@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from "react-router";
 import { IconCheck, IconCopy, IconExternalLink, IconRefresh } from "@tabler/icons-react";
 import type {
   CatalogRecord,
@@ -27,6 +27,9 @@ const LEGACY_REPORT_SLUG_MAP: Record<string, string> = {
   "rep-brf-01": "mdes-2026q3-high-end-imaging-report",
   "rep-brf-02": "mdes-2026q2-customs-supply-chain-briefing",
 };
+
+/** 记录已完成首次章节锚点定位的 history location.key，避免浏览器返回（POP）覆盖 ScrollRestoration 阅读位置 */
+const handledAnchorLocations = new Set<string>();
 
 const HASH_DERIVED_VERSION_RE = /(?:\.[0-9a-f]{8}\.r\d+|-r\.[0-9a-f]{8})$/i;
 
@@ -386,6 +389,7 @@ function ReportPinnedStatisticBlock({
 export default function ReportDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const [searchParams] = useSearchParams();
   const resolvedSlug = slug ? (LEGACY_REPORT_SLUG_MAP[slug] ?? slug) : undefined;
 
@@ -405,9 +409,23 @@ export default function ReportDetailPage() {
           ? hashId
           : "";
     if (!targetId) return;
-    const rafId = window.requestAnimationFrame(() => scrollToElement(targetId));
+    const visitKey = `${location.key}:${targetId}`;
+    if (
+      handledAnchorLocations.has(visitKey) ||
+      (navigationType === "POP" && window.scrollY > 0)
+    ) {
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      if (navigationType === "POP" && window.scrollY > 0) {
+        handledAnchorLocations.add(visitKey);
+        return;
+      }
+      handledAnchorLocations.add(visitKey);
+      scrollToElement(targetId);
+    });
     return () => window.cancelAnimationFrame(rafId);
-  }, [record, location.hash, searchParams]);
+  }, [record, location.hash, location.key, navigationType, searchParams]);
 
   const d = record?.detail ?? {};
   const issueLabel = typeof d.issue_label === "string" ? d.issue_label : (record?.period ?? "");

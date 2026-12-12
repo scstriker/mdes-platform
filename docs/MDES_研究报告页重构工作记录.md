@@ -204,4 +204,19 @@
 | :---: | :--- | :--- |
 | **Batch 7** | `2bdc567` | `assets(reports): 新增专属子代理生成的 MDPI 期刊版式竖版双封面 WebP` |
 | **Batch 8** | `62fc2bb` | `refactor(reports): 按 /grill-me 终稿定案升级公报导读首屏、纯三线表与表格/图文/封面三视图` |
-| **Batch 9** | *(本次提交)* | `test(reports): 更新三视图与公报导读单测契约并落盘终稿工作记录` |
+| **Batch 9** | `0dce49b` | `test(reports): 更新三视图与公报导读单测契约并落盘终稿工作记录` |
+
+---
+
+## 八、PR #11 独立审查 4 项 P2 缺陷评估与修复
+
+独立审查（base `b78fc0c` → head `0dce49b`）提出 4 项 P2 缺陷，经源码核查均属有效问题且改动极小、零架构侵扰，全部修复并补充回归单测：
+
+1. **目录精简章节名未入检索引擎**（`report-catalog-meta.ts`）：在 `buildReportSearchHaystack` 中同步拼入 `resolveShortChapterTitle(record, ch)`，搜索「创新优先通道突破」等目录短标题现可准确命中。
+2. **章节深链进入后浏览器返回丢失阅读位置**（`report-detail/index.tsx`）：引入 `useNavigationType()` 与 `handledAnchorLocations`（按 `${location.key}:${targetId}` 记录已完成首次定位的历史条目），并在 `requestAnimationFrame` 前后双重守卫 `navigationType === "POP" && window.scrollY > 0`，保留 `ScrollRestoration` 恢复的用户阅读位置。
+3. **无匹配年度链接静默展示其他年度报告**（`reports/index.tsx`）：保留 URL 中明确指定的 `year` 并并入下拉选项列表，打开 `/reports?year=2024` 诚实展示 `2024 年度`、`共 0 期` 及空态重置入口。
+4. **通用无字封面报告在 `封面` 视图缺少可见题名**（`report-catalog-meta.ts` & `reports/index.tsx`）：在 `ReportEditorialPresentation` 新增 `hasEmbeddedCoverTitle` 标识（2 份 MDPI 期刊封面为 `true`，通用回落底图为 `false`），仅对通用无字封面在封面下方补显可见题名 `rep.title`，既保证新增报告可辨识，又不破坏预设 MDPI 封面墙的零重复排布。
+
+| 批次 | Commit | 说明 |
+| :---: | :--- | :--- |
+| **Batch 10** | *(本次提交)* | `fix(reports): 修复 PR #11 审查的 4 项 P2 缺陷并补充回归测试` |

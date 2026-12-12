@@ -118,7 +118,11 @@ export default function ReportsPage() {
   }, [flagshipReports]);
 
   const validTopic = topicOptions.some((o) => o.value === activeTopic) ? activeTopic : "";
-  const validYear = yearOptions.includes(activeYear) ? activeYear : "";
+  const validYear = activeYear.trim();
+  const selectableYears = useMemo(() => {
+    if (!validYear || yearOptions.includes(validYear)) return yearOptions;
+    return [validYear, ...yearOptions].sort((a, b) => b.localeCompare(a));
+  }, [validYear, yearOptions]);
   const hasFilters = Boolean(validTopic || validYear || trimmedQ);
 
   const filteredReports = useMemo<CatalogRecord[]>(() => {
@@ -513,7 +517,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {yearOptions.length > 0 && (
+              {selectableYears.length > 0 && (
                 <div className="relative">
                   <label htmlFor="reports-year-filter" className="sr-only">
                     按报告年度筛选
@@ -528,7 +532,7 @@ export default function ReportsPage() {
                     )}
                   >
                     <option value="">全部年度</option>
-                    {yearOptions.map((y) => (
+                    {selectableYears.map((y) => (
                       <option key={y} value={y}>
                         {y} 年度
                       </option>
@@ -800,6 +804,11 @@ export default function ReportsPage() {
                         className="block w-full border border-border-strong transition-colors duration-150 group-hover:border-brand-navy"
                       />
                       <div className="mt-2.5 grid gap-1.5">
+                        {!presentation.hasEmbeddedCoverTitle && (
+                          <span className="body-sm font-semibold text-ink transition-colors duration-150 group-hover:text-brand-navy group-hover:underline">
+                            {rep.title}
+                          </span>
+                        )}
                         <span className="inline-block w-fit border border-border px-2 py-0.5 caption text-ink tabular-nums">
                           {year ? `${year} 年度 · ${presentation.topic}` : presentation.topic}
                         </span>
