@@ -14,9 +14,12 @@ export type ReportEditorialPresentation = {
   coverAlt: string;
   topic: string;
   briefSummary: string;
+  primaryMetric: string;
   highlights: readonly ReportHighlightMetric[];
   shortChapterTitles?: Readonly<Record<string, string>>;
 };
+
+export const REPORT_INSTITUTE_IMPRINT = "机械工业仪器仪表综合技术经济研究所";
 
 const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresentation>> = {
   "mdes-2025-medical-device-registration-report": {
@@ -25,6 +28,7 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
     topic: "注册准入",
     briefSummary:
       "立足“十四五”收官截面，系统梳理 2025 年全国医疗器械注册准入全景、境内三类高端替代路径与创新优先审评突破。",
+    primaryMetric: "41268 项",
     highlights: [
       { value: "41268 项", label: "全国首次准入" },
       { value: "94.02%", label: "国产首次占比" },
@@ -44,6 +48,7 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
     topic: "进出口贸易",
     briefSummary:
       "基于 164 项 8 位海关核心税号同口径核算，系统解析 2025 年中国医疗器械外贸顺差扩张、高技术诊疗装备出海与核心零部件供应链韧性。",
+    primaryMetric: "1179.68 亿美元",
     highlights: [
       { value: "1179.68 亿美元", label: "进出口总额" },
       { value: "167.79 亿美元", label: "年度贸易顺差" },
@@ -85,6 +90,14 @@ export function resolveReportYear(record: CatalogRecord): string {
   return "";
 }
 
+export function resolveReportPublishedDate(record: CatalogRecord): string {
+  if (typeof record.detail?.published_date === "string" && record.detail.published_date.trim()) {
+    return record.detail.published_date.trim();
+  }
+  const year = resolveReportYear(record);
+  return year ? `${year} 年` : "—";
+}
+
 export function resolveReportPresentation(record: CatalogRecord): ReportEditorialPresentation {
   const preset = REPORT_PRESENTATION_BY_SLUG[record.slug];
   if (preset) return preset;
@@ -103,6 +116,7 @@ export function resolveReportPresentation(record: CatalogRecord): ReportEditoria
     coverAlt: `${record.title}封面配图`,
     topic: resolveReportTopic(record),
     briefSummary: conclusion,
+    primaryMetric: "—",
     highlights: [],
   };
 }
