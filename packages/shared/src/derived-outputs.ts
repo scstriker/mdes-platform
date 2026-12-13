@@ -124,7 +124,7 @@ const STAGE_LABEL: Record<string, string> = {
 export function buildRegChannelsMatrixOutput(
   summary?: RegSummaryResponse,
   items: readonly RegReviewLike[] = REG_SEED_SPECIAL_REVIEWS,
-  publishedAt = "2026-12-09T12:00:00Z",
+  publishedAt = "2026-12-12T20:00:00Z",
 ): Statistic {
   const regRegular = summary?.regular
     ? {
@@ -206,13 +206,13 @@ export function buildRegChannelsMatrixOutput(
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-REG-CHANNELS-MATRIX",
     slug: "nmpa-three-channel-review-matrix",
-    version: "2026.12.2",
+    version: "2026.12.3",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["01", "02", "03"], v12_codes: ["REG-012", "INN-029", "REG-025"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["registration", "overview"],
-    title: "中国医疗器械三通道注册审评审批情况对照表",
-    subtitle: "常规第三类注册、创新特别审查与优先审批三通道汇总 · 区分已批准上市（个）与在审评项目（项）",
+    title: "医疗器械三通道注册审评情况对照",
+    subtitle: "",
     insight,
     summary_kpi: {
       headline_value: String(totalItems),
@@ -281,7 +281,7 @@ export function buildRegChannelsMatrixOutput(
         {
           id: "channels-overview",
           title: "表 1：三通道适用范围与审评阶段分布",
-          caption: "常规第三类注册仅统计已获批上市产品，不设公示及在审评环节，以“—”表示。",
+          caption: "",
           columns: [
             { key: "channel", label: "审批通道" },
             { key: "scope", label: "法定适用范围" },
@@ -391,7 +391,7 @@ export function buildRegChannelsMatrixOutput(
  */
 export function buildRegProductGalleryOutput(
   items: readonly RegReviewLike[] = REG_SEED_SPECIAL_REVIEWS,
-  publishedAt = "2026-12-09T12:00:00Z",
+  publishedAt = "2026-12-12T20:00:00Z",
 ): Statistic {
   const galleryItems: StatisticProductGalleryItem[] = items
     .map((it) => {
@@ -430,13 +430,13 @@ export function buildRegProductGalleryOutput(
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-REG-INNOV-GALLERY",
     slug: "nmpa-verified-medical-devices-product-gallery",
-    version: "2026.12.2",
+    version: "2026.12.3",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["01", "02", "03", "05"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["registration", "imaging", "product"],
-    title: "三通道重点医疗器械产品官方实拍图鉴",
-    subtitle: `收录 ${galleryItems.length} 款具官方实拍图的三通道代表医疗器械，均标注注册证号与图片来源`,
+    title: "重点医疗器械产品官方实拍图鉴",
+    subtitle: "",
     insight,
     summary_kpi: {
       headline_value: String(galleryItems.length),
@@ -530,7 +530,7 @@ function resolveRegApprovalDate(
  * 3. 产品与注册/标准指标簇（02/04/05/37）→ 技术规格对照（STAT-PRD-5T-MRI-SPEC）
  */
 export function buildMriSpecificationOutput(
-  publishedAt = "2026-12-10T00:00:00Z",
+  publishedAt = "2026-12-12T20:00:00Z",
   items: readonly Pick<RegSpecialReview, "reg_no" | "approval_date">[] = REG_SEED_SPECIAL_REVIEWS,
 ): Statistic {
   const primaryApprovalDate = resolveRegApprovalDate(items, MRI_PRIMARY_REG_NO, "2022-08-31");
@@ -542,7 +542,7 @@ export function buildMriSpecificationOutput(
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-PRD-5T-MRI-SPEC",
     slug: "superconducting-mri-5t-vs-3t-specification",
-    version: "2026.12.3",
+    version: "2026.12.4",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["02", "04", "05", "37"] },
     entity_refs: {
@@ -552,8 +552,8 @@ export function buildMriSpecificationOutput(
       standards: ["gb-9706-1-2020", "yy-9706-233-2021"],
     },
     topic_tags: ["imaging", "product", "registration"],
-    title: "5.0T 超导磁共振 uMR Jupiter 与 3.0T uMR 880 核心规格对照",
-    subtitle: "依据国家药监局 UDI 数据库、技术审评报告与现行强制性标准汇编",
+    title: "超导磁共振核心技术规格对照",
+    subtitle: "",
     insight,
     summary_kpi: {
       headline_value: "5.0",
@@ -734,7 +734,7 @@ export function buildMriSpecificationOutput(
 /**
  * 4. 企业与机构指标簇（09/13/16）→ 全球百强及中国上市医疗器械企业名录（STAT-ENT-BENCHMARK-POOL）
  */
-export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T12:00:00Z"): Statistic {
+export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"): Statistic {
   const big100Count = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "big100").length;
   const aShareCount = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "a_share").length;
   const hkShareCount = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "hk_share").length;
@@ -745,7 +745,7 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T12:00:00Z"):
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-ENT-BENCHMARK-POOL",
     slug: "medtech-global-big100-and-cn-listed-enterprise-pool",
-    version: "2026.12.2",
+    version: "2026.12.3",
     published_at: publishedAt,
     indicator_refs: { v3_seqs: ["09", "13", "16"] },
     entity_refs: {
@@ -753,8 +753,8 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-09T12:00:00Z"):
       regions: ["CN", "GLOBAL"],
     },
     topic_tags: ["enterprise", "overview"],
-    title: "全球百强及中国上市医疗器械企业名录（275 家）",
-    subtitle: "涵盖全球医疗器械百强 100 家与沪深北、港交所上市医疗器械企业 175 家",
+    title: "全球百强及中国上市械企名录",
+    subtitle: "",
     insight,
     summary_kpi: {
       headline_value: String(totalCount),

@@ -875,36 +875,61 @@ describe("PR #9 Round 2 任务 2：首页全量注册聚合 + 缺月数据不标
   });
 });
 
-describe("PR #9 Round 2 任务 3：离线 demo-api 同构升级（r1/r2/r3、月报版本隔离、退库搜索过滤、summary.all）", () => {
-  it("海关月报仅列 r3 版本且拒绝 r1/r2 历史回放；YoY 历史回放仅支持 r3；退库统计从 /api/search 彻底剔除并保留直链归档", async () => {
-    // 1. 月报版本列表不含 r1/r2，仅列 r3
+describe("PR #9 Round 2 任务 3：离线 demo-api 同构升级（r1/r2/r3/r4、月报版本隔离、退库搜索过滤、summary.all）", () => {
+  it("海关月报仅列 r4/r3 版本且拒绝 r1/r2 历史回放；YoY 历史回放仅支持 r4/r3；退库统计从 /api/search 彻底剔除并保留直链归档", async () => {
+    // 1. 月报版本列表不含 r1/r2，仅列 r4/r3
     const briefVerRes = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING/versions");
     expect(briefVerRes.status).toBe(200);
     const briefVers = (await briefVerRes.json()) as StatisticVersionsResponse;
-    expect(briefVers.latest_version).toBe("2026-10.20bd2985.r3");
-    expect(briefVers.items.map((v) => v.version)).toEqual(["2026-10.20bd2985.r3", "2025-12.11111111.r3"]);
+    expect(briefVers.latest_version).toBe("2026-10.20bd2985.r4");
+    expect(briefVers.items.map((v) => v.version)).toEqual([
+      "2026-10.20bd2985.r4",
+      "2026-10.20bd2985.r3",
+      "2025-12.11111111.r4",
+      "2025-12.11111111.r3",
+    ]);
 
     // 列表接口中月报的 versions 同样不含 r1/r2
     const listRes = await demoFetch("/api/statistics?form=briefing");
     const listPage = (await listRes.json()) as StatisticListPage;
     const briefListItem = listPage.items.find((i) => i.statistic_id === "STAT-TRD-MONTHLY-BRIEFING");
-    expect(briefListItem?.versions?.map((v) => v.version)).toEqual(["2026-10.20bd2985.r3", "2025-12.11111111.r3"]);
+    expect(briefListItem?.versions?.map((v) => v.version)).toEqual([
+      "2026-10.20bd2985.r4",
+      "2026-10.20bd2985.r3",
+      "2025-12.11111111.r4",
+      "2025-12.11111111.r3",
+    ]);
 
-    // 月报请求 r3 历史快照成功，请求 r1/r2 返回 404
+    // 月报请求 r4/r3 历史快照成功且内容独立，请求 r1/r2 返回 404
+    const briefHistR4 = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=2025-12.11111111.r4");
+    expect(briefHistR4.status).toBe(200);
+    const briefHistR4Body = (await briefHistR4.json()) as StatisticDetailResponse;
+    expect(briefHistR4Body.is_historical_version).toBe(true);
+    expect(briefHistR4Body.statistic.version).toBe("2025-12.11111111.r4");
+    expect(briefHistR4Body.statistic.title).toBe("2025 年 12 月医疗器械进出口简报");
+    expect(briefHistR4Body.statistic.subtitle).toBe("");
+
     const briefHistR3 = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=2025-12.11111111.r3");
     expect(briefHistR3.status).toBe(200);
     const briefHistBody = (await briefHistR3.json()) as StatisticDetailResponse;
     expect(briefHistBody.is_historical_version).toBe(true);
     expect(briefHistBody.statistic.version).toBe("2025-12.11111111.r3");
+    expect(briefHistBody.statistic.title).toBe("2025 年 12 月中国医疗器械海关进出口运行监测简报");
+    expect(briefHistBody.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号月度统计汇总");
 
     const briefR2 = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=2026-10.20bd2985.r2");
     expect(briefR2.status).toBe(404);
     const briefR1 = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=2026-10.20bd2985");
     expect(briefR1.status).toBe(404);
 
-    // 2. YoY 历史 ?v= 回放区分 r3（200）与 r1/r2（404）
+    // 2. YoY 历史 ?v= 回放区分 r4/r3（200）与 r1/r2（404）
+    const yoyR4 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985.r4");
+    expect(yoyR4.status).toBe(200);
     const yoyR3 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985.r3");
     expect(yoyR3.status).toBe(200);
+    const yoyR3Body = (await yoyR3.json()) as StatisticDetailResponse;
+    expect(yoyR3Body.statistic.title).toBe("中国医疗器械海关出口额年度同比增速走势");
+    expect(yoyR3Body.statistic.subtitle).toBe("完整年度同口径医疗器械海关出口额同比增速 · 单位：%");
     const yoyR2 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985.r2");
     expect(yoyR2.status).toBe(404);
     const yoyR1 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985");

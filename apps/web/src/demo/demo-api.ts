@@ -727,10 +727,18 @@ function findDemoCitedByReports(statisticId: string) {
   const cited: { slug: string; title: string; issue_label?: string; pinned_version?: string }[] = [];
   for (const rec of catalogRecords) {
     if (rec.kind !== "report") continue;
+    if (
+      rec.slug !== "mdes-2025-medical-device-registration-report" &&
+      rec.slug !== "mdes-2025-medical-device-trade-report"
+    ) {
+      continue;
+    }
     const detail = rec.detail as {
+      featured_in_catalog?: boolean;
       issue_label?: string;
       chapters?: Array<{ pinned_statistics?: Array<{ statistic_id: string; version?: string }> }>;
     };
+    if (detail.featured_in_catalog === false) continue;
     let pinnedVersion: string | undefined;
     let matched = false;
     for (const ch of detail.chapters ?? []) {
@@ -785,11 +793,11 @@ function listDemoAdaptedTradeStatisticVersions(
 ): StatisticVersionEntry[] {
   const seen = new Set<string>();
   const entries: StatisticVersionEntry[] = [];
-  // 严格按成果类型生成适用修订版本：年报支持 r3/r2/r1，月报/CR3/YoY 仅支持 r3（不列 r1/r2）
+  // 严格按成果类型生成适用修订版本：年报支持 r4/r3/r2/r1，月报/CR3/YoY 仅支持 r4/r3（不列 r1/r2）
   const revisions: readonly TradeStatisticAdapterRevision[] =
     latestAdapted.statistic_id === "STAT-TRD-OVERALL-ANNUAL"
-      ? [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r2", LEGACY_TRADE_STATISTIC_ADAPTER_REVISION]
-      : [LATEST_TRADE_STATISTIC_ADAPTER_REVISION];
+      ? [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r3", "r2", LEGACY_TRADE_STATISTIC_ADAPTER_REVISION]
+      : [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r3"];
 
   for (const rel of demoTradeReleases) {
     if (rel.dictVersion !== dictVersion) continue;

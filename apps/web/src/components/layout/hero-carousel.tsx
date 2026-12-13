@@ -106,14 +106,16 @@ export function HeroCarousel() {
             <SlideCanvas key={current.id} slide={current} />
           </div>
 
-          {/* 左侧底缘 4 枚可点击缩略图轨道 */}
+          {/* 左侧底缘 4 帧直角标签式切换轨道（序号 + 类别 + 帧标题，高对比度清晰可读） */}
           <div
             role="group"
             aria-label="焦点缩略图切换"
-            className="flex h-18 items-center justify-center gap-2 border-t border-banner-border bg-banner-bg px-2.5 sm:gap-3 sm:px-4"
+            className="grid grid-cols-2 divide-x divide-y divide-banner-border border-t border-banner-border bg-brand-navy-deep sm:grid-cols-4 sm:divide-y-0"
           >
             {slides.map((slide, idx) => {
               const isSelected = idx === active;
+              const indexBadge = String(idx + 1).padStart(2, "0");
+              const categoryLabel = slide.href.startsWith("/reports/") ? "年度报告" : "监测工作台";
               return (
                 <button
                   key={slide.id}
@@ -123,19 +125,40 @@ export function HeroCarousel() {
                   aria-label={`第 ${idx + 1} 帧：${slide.thumbLabel}`}
                   onClick={() => go(idx)}
                   className={cn(
-                    "relative flex h-12 w-18 cursor-pointer items-center justify-center overflow-hidden border-2 bg-banner-bg transition-opacity duration-150 focus-ring sm:w-24",
+                    "relative flex min-w-0 cursor-pointer flex-col items-start justify-center gap-1 rounded-none border-t-2 px-2.5 py-2.5 text-left transition-colors duration-150 focus-ring-inset",
                     isSelected
-                      ? "border-brand-sky opacity-100"
-                      : "border-transparent opacity-65 hover:opacity-95",
+                      ? "border-t-brand-sky bg-surface text-brand-navy"
+                      : "border-t-transparent bg-brand-navy-deep text-on-banner hover:bg-banner-bg",
                   )}
                 >
-                  <img
-                    src={SLIDE_COVER_SRC[slide.kind]}
-                    alt=""
-                    width={192}
-                    height={108}
-                    className="h-full w-full object-cover"
-                  />
+                  <span className="inline-flex items-center gap-1.5 caption tabular-nums">
+                    <span
+                      className={cn(
+                        "inline-flex h-4 items-center px-1 font-bold",
+                        isSelected
+                          ? "bg-brand-navy text-on-brand"
+                          : "border border-banner-border bg-banner-bg text-on-banner-muted",
+                      )}
+                    >
+                      {indexBadge}
+                    </span>
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        isSelected ? "text-brand-sky" : "text-on-banner-muted",
+                      )}
+                    >
+                      {categoryLabel}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "w-full truncate caption font-semibold",
+                      isSelected ? "text-brand-navy" : "text-on-banner",
+                    )}
+                  >
+                    {slide.thumbLabel}
+                  </span>
                 </button>
               );
             })}

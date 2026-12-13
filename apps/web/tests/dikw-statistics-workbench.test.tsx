@@ -494,15 +494,19 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(previewHtml).toContain("36 家");
   });
 
-  it("demoFetch /api/statistics 返回全部 21 项活跃真源成果（含 11 项 2025 年度报告锁版成果），且屏蔽 7 项已下线旧原型", async () => {
+  it("demoFetch /api/statistics 返回全部 25 项活跃真源成果（含 15 项 2025 年度报告 @2026.12.2 锁版成果），且屏蔽 7 项已下线旧原型", async () => {
     const res = await demoFetch("/api/statistics?limit=100");
     expect(res.status).toBe(200);
     const body = (await res.json()) as StatisticListPage;
     const ids = body.items.map((i) => i.statistic_id);
-    expect(ids).toHaveLength(21);
+    expect(ids).toHaveLength(25);
     expect(ids).toContain("STAT-REG-2025-NMPA-OVERVIEW");
     expect(ids).toContain("STAT-TRD-2025-ANNUAL-BALANCE");
     expect(ids).toContain("STAT-TRD-2025-MRI-PARTS");
+    expect(ids).toContain("STAT-REG-2025-INNOV-SPECTRUM");
+    expect(ids).toContain("STAT-REG-2025-STANDARDS-SYSTEM");
+    expect(ids).toContain("STAT-TRD-2025-TRADE-BARRIERS");
+    expect(ids).toContain("STAT-TRD-2025-LEADING-FIRMS-OVERSEAS");
     expect(ids).toContain("STAT-TRD-OVERALL-ANNUAL");
     expect(ids).toContain("STAT-TRD-MONTHLY-BRIEFING");
     expect(ids).toContain("STAT-REG-CHANNELS-MATRIX");
@@ -512,25 +516,69 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(ids).not.toContain("STAT-REG-CLASS3-TREND");
     expect(ids).not.toContain("STAT-MKT-MRI-PROCUREMENT");
 
+    // 校验新增 4 项 @2026.12.3 统计报表成果均已注册为 matrix_table 且可完整读取详情与渲染三线矩阵表
+    for (const newStatId of [
+      "STAT-REG-2025-INNOV-SPECTRUM",
+      "STAT-REG-2025-STANDARDS-SYSTEM",
+      "STAT-TRD-2025-TRADE-BARRIERS",
+      "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS",
+    ]) {
+      const listEntry = body.items.find((i) => i.statistic_id === newStatId);
+      expect(listEntry, `${newStatId} 应出现在目录列表中`).toBeDefined();
+      expect(listEntry?.version).toBe("2026.12.3");
+      expect(listEntry?.subtitle).toBe("");
+      expect(listEntry?.output_form).toBe("matrix_table");
+
+      const detailRes = await demoFetch(`/api/statistics/${newStatId}`);
+      expect(detailRes.status).toBe(200);
+      const detail = (await detailRes.json()) as StatisticDetailResponse;
+      expect(detail.statistic.output_form).toBe("matrix_table");
+      expect(detail.statistic.artifact_payload?.kind).toBe("matrix_table");
+      const renderedHtml = renderDetail(detail.statistic, { citedByReports: detail.cited_by_reports });
+      expect(renderedHtml, `${newStatId} 应正常渲染 matrix_table 表格`).toContain("<table");
+      expect(renderedHtml).not.toContain("container-itei");
+      expect(renderedHtml).toContain("引用报告：");
+    }
+
     const briefRes = await demoFetch("/api/statistics?form=briefing");
     const briefPage = (await briefRes.json()) as StatisticListPage;
     expect(briefPage.items.map((i) => i.statistic_id)).toEqual(["STAT-TRD-MONTHLY-BRIEFING"]);
 
+    // 反向引用白名单校验：公开年度旗舰报告正常透出，已退居直链归档的旧草稿报告不再泄露至 cited_by_reports
+    const annualBalRes = await demoFetch("/api/statistics/STAT-TRD-2025-ANNUAL-BALANCE");
+    const annualBalDetail = (await annualBalRes.json()) as StatisticDetailResponse;
+    expect(annualBalDetail.is_retired_archive).toBe(false);
+    expect(
+      annualBalDetail.cited_by_reports?.some((r) => r.slug === "mdes-2025-medical-device-trade-report"),
+    ).toBe(true);
+
     const uihDetailRes = await demoFetch("/api/statistics/STAT-ENT-UIH-RD-RATIO");
     const uihDetail = (await uihDetailRes.json()) as StatisticDetailResponse;
     expect(uihDetail.is_retired_archive).toBe(false);
-    expect(uihDetail.cited_by_reports?.some((r) => r.slug === "mdes-2026q3-high-end-imaging-report")).toBe(true);
+    expect(uihDetail.cited_by_reports ?? []).toEqual([]);
   });
 
   it("StatisticDetailPage 全 6 种形态严格遵守零卡片、零复述、无 container-itei 与极简公报骨架", async () => {
-    // 1. chart + cited_by_reports
+    // 1. chart + cited_by_reports（公开年度旗舰报告显示「引用报告：」，退居归档旧报告自动过滤不泄露）
     const uihStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-ENT-UIH-RD-RATIO")!;
     const chartHtml = renderDetail(uihStat, {
       citedByReports: [
         {
+          slug: "mdes-2025-medical-device-trade-report",
+          title: "2025医疗器械进出口分析报告",
+          issue_label: "2025 年度进出口报告",
+          pinned_version: "2026.12.2",
+        },
+        {
           slug: "mdes-2026q3-high-end-imaging-report",
           title: "中国高端医学影像装备运行监测与磁共振产业链专题报告（2026 年第 3 期）",
           issue_label: "2026 年第 3 期",
+          pinned_version: "2026.12.1",
+        },
+        {
+          slug: "mdes-topic-equipment-renewal-policy",
+          title: "医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）",
+          issue_label: "2026 政策专题",
           pinned_version: "2026.12.1",
         },
       ],
@@ -552,7 +600,9 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(chartHtml).not.toContain("被深度报告引用");
     expect(chartHtml).not.toContain("覆盖范围：");
     expect(chartHtml).not.toContain("统计口径与说明");
-    expect(chartHtml).toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
+    expect(chartHtml).toContain('href="/reports/mdes-2025-medical-device-trade-report"');
+    expect(chartHtml).not.toContain('href="/reports/mdes-2026q3-high-end-imaging-report"');
+    expect(chartHtml).not.toContain('href="/reports/mdes-topic-equipment-renewal-policy"');
     expect(chartHtml).not.toContain("企业档案（uih）");
     expect(chartHtml).not.toContain("复制供 AI 使用");
 
@@ -817,11 +867,19 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     const listRes = await demoFetch("/api/statistics");
     const listData = (await listRes.json()) as StatisticListPage;
 
-    // 确认 demo-api 列表接口直接附带 versions 清单（多版本成果 >= 2，单版本成果 === 1）
+    // 确认 demo-api 列表接口直接附带 versions 清单（2026.12.3 活跃版 + 2026.12.2 历史归档均 >= 2 版）
     const growthItem = listData.items.find((it) => it.statistic_id === "STAT-GROWTH-MEDTECH-YOY");
     const poolItem = listData.items.find((it) => it.statistic_id === "STAT-ENT-BENCHMARK-POOL");
     expect(growthItem?.versions?.length).toBeGreaterThanOrEqual(2);
-    expect(poolItem?.versions?.length).toBe(1);
+    expect(poolItem?.versions?.length).toBeGreaterThanOrEqual(2);
+
+    // 构造一条单版本列表项以同时覆盖列表页第 5 列「多版本下拉 vs 单版本纯文本」双分支渲染契约
+    const listDataForTableBranch: StatisticListPage = {
+      ...listData,
+      items: listData.items.map((it) =>
+        it.statistic_id === "STAT-ENT-BENCHMARK-POOL" ? { ...it, versions: it.versions?.slice(0, 1) } : it,
+      ),
+    };
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(
@@ -834,7 +892,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
         entity: undefined,
         limit: 50,
       }),
-      listData,
+      listDataForTableBranch,
     );
     const root = createRoot(container as unknown as HTMLElement);
 

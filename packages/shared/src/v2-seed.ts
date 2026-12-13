@@ -1,6 +1,10 @@
 import { V2_2025_TRADE_REPORT } from "./v2-2025-trade-report";
 import { V2_2025_REGISTRATION_REPORT } from "./v2-2025-registration-report";
-import { V2_2025_FLAGSHIP_STATISTICS } from "./v2-2025-flagship-statistics";
+import {
+  V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS,
+  V2_2025_FLAGSHIP_HISTORICAL_V2_STATISTICS,
+  V2_2025_FLAGSHIP_STATISTICS,
+} from "./v2-2025-flagship-statistics";
 import {
   buildEnterprisePoolOutput,
   buildMriSpecificationOutput,
@@ -892,7 +896,7 @@ export const V2_RETIRED_STATISTIC_SNAPSHOTS: readonly Statistic[] = V2_LEGACY_RA
 /**
  * 联影医疗 2021–2025 年研发投入占营业收入比例（经本地 2022–2025 年报及招股说明书 PDF 原文逐年核验，纠正 2022 年 15.82% -> 15.87%）。
  */
-const VERIFIED_UIH_RD_RATIO_DRAFT: Omit<Statistic, "content_hash"> = {
+const HISTORICAL_UIH_RD_RATIO_2026121_DRAFT: Omit<Statistic, "content_hash"> = {
   ...SEED_UIH_RD_LEGACY,
   version: "2026.12.1",
   published_at: "2026-12-09T08:00:00Z",
@@ -952,6 +956,19 @@ const VERIFIED_UIH_RD_RATIO_DRAFT: Omit<Statistic, "content_hash"> = {
   related_statistic_ids: ["STAT-ENT-BENCHMARK-POOL", "STAT-PRD-5T-MRI-SPEC", "STAT-TRD-MRI-HS8"],
 };
 
+const HISTORICAL_UIH_RD_RATIO_2026121: Statistic = {
+  ...HISTORICAL_UIH_RD_RATIO_2026121_DRAFT,
+  content_hash: computeStatisticContentHash(HISTORICAL_UIH_RD_RATIO_2026121_DRAFT),
+};
+
+const VERIFIED_UIH_RD_RATIO_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...HISTORICAL_UIH_RD_RATIO_2026121_DRAFT,
+  version: "2026.12.3",
+  published_at: "2026-12-12T20:00:00Z",
+  title: "上海联影医疗研发投入占营收比例",
+  subtitle: "",
+};
+
 const VERIFIED_UIH_RD_RATIO: Statistic = {
   ...VERIFIED_UIH_RD_RATIO_DRAFT,
   content_hash: computeStatisticContentHash(VERIFIED_UIH_RD_RATIO_DRAFT),
@@ -968,10 +985,45 @@ const VERIFIED_TRD_MRI_HS8: Statistic = adaptTradeMriHs8Statistic([
   { period: "2026-YTD-10", completeUsd: 73187727, partsUsd: 230210757, isPartial: true },
 ]);
 
+const HISTORICAL_TRD_MRI_HS8_2026121: Statistic = (() => {
+  const { content_hash: _omit, ...rest } = VERIFIED_TRD_MRI_HS8;
+  void _omit;
+  const draft: Omit<Statistic, "content_hash"> = {
+    ...rest,
+    version: "2026.12.1",
+    published_at: "2026-12-09T08:00:00Z",
+    title: "中国磁共振成像装置整机与零件年度进口金额对比",
+    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元",
+    visualization: {
+      ...rest.visualization,
+      metric_modes: [
+        {
+          key: "absolute",
+          label: "进口金额（百万美元）",
+          title_override: "中国磁共振成像装置整机与零件年度进口金额对比",
+          subtitle_override: "8 位海关税号 90181310 与 90181390 · 单位：百万美元",
+          unit: "百万美元",
+        },
+        {
+          key: "share_pct",
+          label: "整机/零件占比",
+          title_override: "中国磁共振成像装置整机与零件进口构成占比",
+          subtitle_override: "同统计期整机与零件进口额之和 = 100% · 单位：%",
+          unit: "%",
+        },
+      ],
+    },
+  };
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+})();
+
 /**
  * 11 大官方海关品类进口伙伴集中度 CR3 实采基线（2026 年 1–10 月，对齐 state-v3-local，API 运行时按最新累计快照动态重算）。
  */
-const VERIFIED_TRD_PARTNER_CR3_DRAFT: Omit<Statistic, "content_hash"> = {
+const HISTORICAL_TRD_PARTNER_CR3_2026121_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-TRD-PARTNER-CR3",
   slug: "medtech-key-categories-import-partner-cr3",
   version: "2026.12.1",
@@ -1063,6 +1115,19 @@ const VERIFIED_TRD_PARTNER_CR3_DRAFT: Omit<Statistic, "content_hash"> = {
   related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-MRI-HS8"],
 };
 
+const HISTORICAL_TRD_PARTNER_CR3_2026121: Statistic = {
+  ...HISTORICAL_TRD_PARTNER_CR3_2026121_DRAFT,
+  content_hash: computeStatisticContentHash(HISTORICAL_TRD_PARTNER_CR3_2026121_DRAFT),
+};
+
+const VERIFIED_TRD_PARTNER_CR3_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...HISTORICAL_TRD_PARTNER_CR3_2026121_DRAFT,
+  version: "2026.12.3",
+  published_at: "2026-12-12T20:00:00Z",
+  title: "十一大海关品类进口来源集中度排名",
+  subtitle: "",
+};
+
 const VERIFIED_TRD_PARTNER_CR3: Statistic = {
   ...VERIFIED_TRD_PARTNER_CR3_DRAFT,
   content_hash: computeStatisticContentHash(VERIFIED_TRD_PARTNER_CR3_DRAFT),
@@ -1071,7 +1136,7 @@ const VERIFIED_TRD_PARTNER_CR3: Statistic = {
 /**
  * 医疗器械海关出口额年度同比增速实采基线（对齐 state-v3-local 同口径适用范围 exportYoyPct）。
  */
-const VERIFIED_GROWTH_YOY_DRAFT: Omit<Statistic, "content_hash"> = {
+const HISTORICAL_GROWTH_YOY_2026121_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-GROWTH-MEDTECH-YOY",
   slug: "china-medtech-export-and-domestic-reg-growth-rate",
   version: "2026.12.1",
@@ -1143,14 +1208,27 @@ const VERIFIED_GROWTH_YOY_DRAFT: Omit<Statistic, "content_hash"> = {
   related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-PARTNER-CR3"],
 };
 
+const HISTORICAL_GROWTH_YOY_2026121: Statistic = {
+  ...HISTORICAL_GROWTH_YOY_2026121_DRAFT,
+  content_hash: computeStatisticContentHash(HISTORICAL_GROWTH_YOY_2026121_DRAFT),
+};
+
+const VERIFIED_GROWTH_YOY_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...HISTORICAL_GROWTH_YOY_2026121_DRAFT,
+  version: "2026.12.3",
+  published_at: "2026-12-12T20:00:00Z",
+  title: "医疗器械海关出口额年度同比增速",
+  subtitle: "",
+};
+
 const VERIFIED_GROWTH_YOY: Statistic = {
   ...VERIFIED_GROWTH_YOY_DRAFT,
   content_hash: computeStatisticContentHash(VERIFIED_GROWTH_YOY_DRAFT),
 };
 
 /**
- * DIKW 第二层「ITEI 研判 · 成果库」活跃全真基线清单（8 项：4 项实采/年报图表 + 4 项非图表多形态成果；
- * 运行时叠加上线海关快照实时派生的 STAT-TRD-OVERALL-ANNUAL 与 STAT-TRD-MONTHLY-BRIEFING，合计 10 项全真成果）。
+ * DIKW 第二层「ITEI 研判 · 成果库」活跃全真基线清单（23 项种子：8 项常态监测与派生多形态成果 + 15 项 2025 年度旗舰报告锁版成果 @2026.12.2；
+ * 运行时叠加上线海关快照实时派生的 STAT-TRD-OVERALL-ANNUAL 与 STAT-TRD-MONTHLY-BRIEFING，全库活跃成果合计 25 项）。
  */
 export const V2_SEED_STATISTICS: readonly Statistic[] = [
   VERIFIED_UIH_RD_RATIO,
@@ -1166,27 +1244,42 @@ export const V2_SEED_STATISTICS: readonly Statistic[] = [
 
 const CURRENT_MRI_SPEC_BASE = buildMriSpecificationOutput();
 
-const HISTORICAL_MRI_SPEC_2026122_DRAFT: Omit<Statistic, "content_hash"> = (() => {
+const HISTORICAL_MRI_SPEC_2026123_DRAFT: Omit<Statistic, "content_hash"> = (() => {
   const { content_hash: _omit, ...rest } = CURRENT_MRI_SPEC_BASE;
   void _omit;
+  return {
+    ...rest,
+    version: "2026.12.3",
+    published_at: "2026-12-10T00:00:00Z",
+    title: "5.0T 超导磁共振 uMR Jupiter 与 3.0T uMR 880 核心规格对照",
+    subtitle: "依据国家药监局 UDI 数据库、技术审评报告与现行强制性标准汇编",
+  };
+})();
+
+const HISTORICAL_MRI_SPEC_2026123: Statistic = {
+  ...HISTORICAL_MRI_SPEC_2026123_DRAFT,
+  content_hash: computeStatisticContentHash(HISTORICAL_MRI_SPEC_2026123_DRAFT),
+};
+
+const HISTORICAL_MRI_SPEC_2026122_DRAFT: Omit<Statistic, "content_hash"> = (() => {
   const specPayload =
-    rest.artifact_payload?.kind === "specification"
+    HISTORICAL_MRI_SPEC_2026123_DRAFT.artifact_payload?.kind === "specification"
       ? {
-          ...rest.artifact_payload,
+          ...HISTORICAL_MRI_SPEC_2026123_DRAFT.artifact_payload,
           primary_model: {
-            ...rest.artifact_payload.primary_model,
+            ...HISTORICAL_MRI_SPEC_2026123_DRAFT.artifact_payload.primary_model,
             approval_date: "2022-08-29",
           },
-          compare_model: rest.artifact_payload.compare_model
+          compare_model: HISTORICAL_MRI_SPEC_2026123_DRAFT.artifact_payload.compare_model
             ? {
-                ...rest.artifact_payload.compare_model,
+                ...HISTORICAL_MRI_SPEC_2026123_DRAFT.artifact_payload.compare_model,
                 approval_date: "2021-08-19",
               }
             : undefined,
         }
-      : rest.artifact_payload;
+      : HISTORICAL_MRI_SPEC_2026123_DRAFT.artifact_payload;
   return {
-    ...rest,
+    ...HISTORICAL_MRI_SPEC_2026123_DRAFT,
     version: "2026.12.2",
     published_at: "2026-12-09T12:00:00Z",
     artifact_payload: specPayload,
@@ -1198,6 +1291,71 @@ const HISTORICAL_MRI_SPEC_2026122: Statistic = {
   content_hash: computeStatisticContentHash(HISTORICAL_MRI_SPEC_2026122_DRAFT),
 };
 
+const HISTORICAL_REG_CHANNELS_MATRIX_2026122: Statistic = (() => {
+  const { content_hash: _omit, ...rest } = buildRegChannelsMatrixOutput();
+  void _omit;
+  const payload =
+    rest.artifact_payload?.kind === "matrix_table"
+      ? {
+          ...rest.artifact_payload,
+          tables: rest.artifact_payload.tables.map((tbl, idx) =>
+            idx === 0
+              ? {
+                  ...tbl,
+                  caption: "常规第三类注册仅统计已获批上市产品，不设公示及在审评环节，以“—”表示。",
+                }
+              : tbl,
+          ),
+        }
+      : rest.artifact_payload;
+  const draft: Omit<Statistic, "content_hash"> = {
+    ...rest,
+    version: "2026.12.2",
+    published_at: "2026-12-09T12:00:00Z",
+    title: "中国医疗器械三通道注册审评审批情况对照表",
+    subtitle: "常规第三类注册、创新特别审查与优先审批三通道汇总 · 区分已批准上市（个）与在审评项目（项）",
+    artifact_payload: payload,
+  };
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+})();
+
+const HISTORICAL_REG_INNOV_GALLERY_2026122: Statistic = (() => {
+  const { content_hash: _omit, ...rest } = buildRegProductGalleryOutput();
+  void _omit;
+  const totalItems =
+    rest.artifact_payload?.kind === "product_gallery" ? rest.artifact_payload.total_count : 32;
+  const draft: Omit<Statistic, "content_hash"> = {
+    ...rest,
+    version: "2026.12.2",
+    published_at: "2026-12-09T12:00:00Z",
+    title: "三通道重点医疗器械产品官方实拍图鉴",
+    subtitle: `收录 ${totalItems} 款具官方实拍图的三通道代表医疗器械，均标注注册证号与图片来源`,
+  };
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+})();
+
+const HISTORICAL_ENT_BENCHMARK_POOL_2026122: Statistic = (() => {
+  const { content_hash: _omit, ...rest } = buildEnterprisePoolOutput();
+  void _omit;
+  const draft: Omit<Statistic, "content_hash"> = {
+    ...rest,
+    version: "2026.12.2",
+    published_at: "2026-12-09T12:00:00Z",
+    title: "全球百强及中国上市医疗器械企业名录（275 家）",
+    subtitle: "涵盖全球医疗器械百强 100 家与沪深北、港交所上市医疗器械企业 175 家",
+  };
+  return {
+    ...draft,
+    content_hash: computeStatisticContentHash(draft),
+  };
+})();
+
 /**
  * 历史归档版本快照：
  * 1) STAT-ENT-UIH-RD-RATIO@2025.06.1 与 @2026.06.1 用于验证 ?v= 历史版本锁定与“报告发布后统计修订不影响原报告读数”；
@@ -1208,7 +1366,15 @@ export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
   SEED_MRI_HS8,
   SEED_PARTNER_CR3,
   SEED_GROWTH_YOY,
+  HISTORICAL_UIH_RD_RATIO_2026121,
+  HISTORICAL_TRD_MRI_HS8_2026121,
+  HISTORICAL_TRD_PARTNER_CR3_2026121,
+  HISTORICAL_GROWTH_YOY_2026121,
+  HISTORICAL_REG_CHANNELS_MATRIX_2026122,
+  HISTORICAL_REG_INNOV_GALLERY_2026122,
   HISTORICAL_MRI_SPEC_2026122,
+  HISTORICAL_MRI_SPEC_2026123,
+  HISTORICAL_ENT_BENCHMARK_POOL_2026122,
   {
     ...SEED_UIH_RD_LEGACY,
     version: "2025.06.1",
@@ -1316,6 +1482,8 @@ export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
       sample_scope: "164 项 8 位 HS 税号实采汇总",
     },
   },
+  ...V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS,
+  ...V2_2025_FLAGSHIP_HISTORICAL_V2_STATISTICS,
 ];
 
 export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
@@ -2913,6 +3081,18 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     updated_at: "2026-12-10T08:30:00Z",
   },
 ];
+
+export const PUBLIC_CATALOG_REPORT_SLUGS = [
+  "mdes-2025-medical-device-registration-report",
+  "mdes-2025-medical-device-trade-report",
+] as const;
+
+const PUBLIC_CATALOG_REPORT_SLUG_SET = new Set<string>(PUBLIC_CATALOG_REPORT_SLUGS);
+
+/** 仅允许正式公开的两篇年度旗舰报告出现在统计成果反向引用与公开目录中 */
+export function isPublicCatalogReportSlug(slug: string | null | undefined): boolean {
+  return typeof slug === "string" && PUBLIC_CATALOG_REPORT_SLUG_SET.has(slug);
+}
 
 export const V2_SEED_ENTITY_RELATIONS: readonly EntityRelation[] = [
   { from_id: "reg-cert-20223061141", to_id: "mdl-umr-jupiter", rel_type: "covers_model", note: "注册证覆盖型号" },

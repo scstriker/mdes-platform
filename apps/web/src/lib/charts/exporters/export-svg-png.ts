@@ -127,6 +127,8 @@ export function renderStatisticSvg(
     chartWidth?: number;
     exportHeight?: number;
     eyebrow?: string;
+    title?: string;
+    subtitle?: string;
   } = {},
 ): string {
   const { option, projected } = buildStatisticChartOption(stat, viewState, PUBLICATION_LIGHT_THEME);
@@ -135,22 +137,20 @@ export function renderStatisticSvg(
     ? `${firstSource.organization}《${firstSource.document_title}》${firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""} · 版本 v${stat.version}`
     : `MDES 医疗器械产业数据平台 · 版本 v${stat.version}`;
 
-  const noteParts: string[] = [stat.methodology.definition];
-  if (stat.methodology.methodology_breaks.length > 0) {
-    noteParts.push(
-      `口径变更：${stat.methodology.methodology_breaks.map((b) => `${b.effective_period} ${b.short_label}`).join("；")}`,
-    );
-  }
   const badgeText = `${stat.summary_kpi.period} ${stat.summary_kpi.headline_value}${stat.summary_kpi.headline_value.endsWith("%") ? "" : ` ${stat.summary_kpi.unit}`}`;
+  const hasExplicitEyebrow = Object.prototype.hasOwnProperty.call(opts, "eyebrow");
+  const resolvedEyebrow = hasExplicitEyebrow
+    ? opts.eyebrow
+    : `${stat.statistic_id} · V3 指标 ${stat.indicator_refs.v3_seqs.join("/")}`;
 
   return renderOffscreenOptionSvg({
     option: () => option,
-    eyebrow: opts.eyebrow ?? `${stat.statistic_id} · V3 指标 ${stat.indicator_refs.v3_seqs.join("/")}`,
-    title: projected.title,
-    subtitle: projected.subtitle,
+    eyebrow: resolvedEyebrow,
+    title: opts.title || projected.title,
+    subtitle: opts.subtitle !== undefined ? opts.subtitle : projected.subtitle,
     badgeLabel: badgeText.trim(),
     source: sourceLine,
-    note: noteParts.join(" "),
+    note: undefined,
     preset: opts.preset ?? "publication",
     chartWidth: opts.chartWidth ?? 920,
     exportHeight: opts.exportHeight ?? 400,
@@ -220,12 +220,18 @@ export async function exportOptionFigurePng(
 export function exportStatisticFigureSvg(
   stat: Statistic,
   viewState: StatisticViewState = {},
-  opts: { preset?: SvgExportPreset; filename?: string; eyebrow?: string } = {},
+  opts: { preset?: SvgExportPreset; filename?: string; eyebrow?: string; title?: string; subtitle?: string } = {},
 ): string {
   const preset = opts.preset ?? "publication";
   const suffix = preset === "bare" ? "-bare" : "";
   const filename = opts.filename ?? `${stat.slug || stat.statistic_id}-v${stat.version}${suffix}.svg`;
-  const svg = renderStatisticSvg(stat, viewState, { preset, eyebrow: opts.eyebrow });
+  const hasExplicitEyebrow = Object.prototype.hasOwnProperty.call(opts, "eyebrow");
+  const svg = renderStatisticSvg(stat, viewState, {
+    preset,
+    ...(hasExplicitEyebrow ? { eyebrow: opts.eyebrow } : {}),
+    ...(opts.title !== undefined ? { title: opts.title } : {}),
+    ...(opts.subtitle !== undefined ? { subtitle: opts.subtitle } : {}),
+  });
   downloadText(filename, svg, "image/svg+xml;charset=utf-8");
   return svg;
 }
@@ -233,11 +239,24 @@ export function exportStatisticFigureSvg(
 export async function exportFigurePng(
   stat: Statistic,
   viewState: StatisticViewState = {},
-  opts: { preset?: SvgExportPreset; scale?: number; filename?: string; eyebrow?: string } = {},
+  opts: {
+    preset?: SvgExportPreset;
+    scale?: number;
+    filename?: string;
+    eyebrow?: string;
+    title?: string;
+    subtitle?: string;
+  } = {},
 ): Promise<Blob> {
   const preset = opts.preset ?? "publication";
   const filename = opts.filename ?? `${stat.slug || stat.statistic_id}-v${stat.version}-2x.png`;
-  const svg = renderStatisticSvg(stat, viewState, { preset, eyebrow: opts.eyebrow });
+  const hasExplicitEyebrow = Object.prototype.hasOwnProperty.call(opts, "eyebrow");
+  const svg = renderStatisticSvg(stat, viewState, {
+    preset,
+    ...(hasExplicitEyebrow ? { eyebrow: opts.eyebrow } : {}),
+    ...(opts.title !== undefined ? { title: opts.title } : {}),
+    ...(opts.subtitle !== undefined ? { subtitle: opts.subtitle } : {}),
+  });
   const blob = await rasterizeSvgToPngBlob(svg, opts.scale ?? 2);
   downloadBlob(filename, blob);
   return blob;

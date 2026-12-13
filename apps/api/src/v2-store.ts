@@ -26,6 +26,91 @@ const sqlLit = (s: string | null | undefined): string =>
   s === null || s === undefined ? "NULL" : `'${String(s).replace(/'/g, "''")}'`;
 
 /**
+ * Cloudflare D1 限制单条 SQL 语句文本长度不超过 100 KB（超限抛 SQLITE_TOOBIG），
+ * 同时 statistic_version.payload_json 与 catalog_record.detail_json 均带有 CHECK (json_valid(...)) 约束。
+ * 对超过阈值的大 JSON 按 Unicode 码点切分：前 N-1 片以合法 JSON 包装对象 {"__partial__":"..."} 暂存并通过 json_object 累加，
+ * 最后一片拼回完整原始 JSON 字符串，确保每条中间语句均满足 json_valid() 且最终文本逐字节与 JSON.stringify 完全一致。
+ */
+const MAX_D1_INLINE_JSON_BYTES = 36_000;
+
+function splitSqlTextByCodePoints(text: string, maxBytes = MAX_D1_INLINE_JSON_BYTES): Array<{
+  chunk: string;
+  chunkCodePoints: number;
+  prefixCodePoints: number;
+}> {
+  if (new TextEncoder().encode(text).byteLength <= maxBytes) {
+    const len = Array.from(text).length;
+    return [{ chunk: text, chunkCodePoints: len, prefixCodePoints: 0 }];
+  }
+  const encoder = new TextEncoder();
+  const cps = Array.from(text);
+  const parts: Array<{ chunk: string; chunkCodePoints: number; prefixCodePoints: number }> = [];
+  let buf: string[] = [];
+  let bufBytes = 0;
+  let prefixCodePoints = 0;
+
+  for (const cp of cps) {
+    // 计入 JSON 二次转义与 SQL 单引号翻倍的保守字节开销
+    const cpBytes = cp === "'" || cp === '"' || cp === "\\" ? 4 : encoder.encode(cp).byteLength;
+    if (buf.length > 0 && bufBytes + cpBytes > maxBytes) {
+      parts.push({
+        chunk: buf.join(""),
+        chunkCodePoints: buf.length,
+        prefixCodePoints,
+      });
+      prefixCodePoints += buf.length;
+      buf = [];
+      bufBytes = 0;
+    }
+    buf.push(cp);
+    bufBytes += cpBytes;
+  }
+  if (buf.length > 0) {
+    parts.push({
+      chunk: buf.join(""),
+      chunkCodePoints: buf.length,
+      prefixCodePoints,
+    });
+  }
+  return parts;
+}
+
+function pushStatisticVersionInsertStatements(
+  out: string[],
+  stat: Pick<Statistic, "statistic_id" | "version" | "content_hash" | "published_at">,
+  payloadStr: string,
+): void {
+  const parts = splitSqlTextByCodePoints(payloadStr);
+  const first = parts[0]!;
+  const initialJson = parts.length === 1 ? first.chunk : JSON.stringify({ __partial__: first.chunk });
+  out.push(
+    `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (` +
+      [
+        sqlLit(stat.statistic_id),
+        sqlLit(stat.version),
+        sqlLit(stat.content_hash),
+        sqlLit(stat.published_at),
+        sqlLit(initialJson),
+      ].join(", ") +
+      `) ON CONFLICT(statistic_id, version) DO NOTHING`,
+  );
+  for (let i = 1; i < parts.length; i += 1) {
+    const part = parts[i]!;
+    const isLast = i === parts.length - 1;
+    const nextExpr = isLast
+      ? `json_extract(payload_json, '$.__partial__') || ${sqlLit(part.chunk)}`
+      : `json_object('__partial__', json_extract(payload_json, '$.__partial__') || ${sqlLit(part.chunk)})`;
+    out.push(
+      `UPDATE statistic_version SET payload_json = ${nextExpr} ` +
+        `WHERE statistic_id = ${sqlLit(stat.statistic_id)} AND version = ${sqlLit(stat.version)} ` +
+        `AND content_hash = ${sqlLit(stat.content_hash)} ` +
+        `AND json_type(payload_json, '$.__partial__') = 'text' ` +
+        `AND LENGTH(json_extract(payload_json, '$.__partial__')) = ${part.prefixCodePoints}`,
+    );
+  }
+}
+
+/**
  * 为 unicode61 FTS5 生成补充检索词元：
  * 保留原始 legacy_aliases 的同时，拆出中英文分界词元与中文二元/一元词组，
  * 使如 "湖北省医疗器械质量监督检验研究院"、"联影医疗"、"20223061141"、"GB 9706.233-2020" 均可走 FTS5 索引命中。
@@ -265,12 +350,8 @@ export function seedV2Statements(): string[] {
     out.push(
       `INSERT OR IGNORE INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${statDefValues})`,
     );
-    // 2. 先落盘不可变版本快照（同版本已存在则保留原快照）
-    out.push(
-      `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (` +
-        [sqlLit(stat.statistic_id), sqlLit(stat.version), sqlLit(stat.content_hash), sqlLit(stat.published_at), sqlLit(payloadStr)].join(", ") +
-        `) ON CONFLICT(statistic_id, version) DO NOTHING`,
-    );
+    // 2. 先落盘不可变版本快照（同版本已存在则保留原快照；超长 JSON 自动分片以防 D1 SQLITE_TOOBIG）
+    pushStatisticVersionInsertStatements(out, stat, payloadStr);
     // 3. 仅当不回退发布时间/版本，且 statistic_version 中目标版本确为当前种子哈希时，才更新 statistic_def
     out.push(
       `INSERT INTO statistic_def (statistic_id, slug, title, subtitle, insight, template_type, topic_tags_json, v3_seqs_json, entity_refs_json, summary_kpi_json, source_org, has_forecast, has_methodology_break, latest_version, latest_hash, published_at, updated_at) VALUES (${statDefValues}) ` +
@@ -288,14 +369,16 @@ export function seedV2Statements(): string[] {
   );
 
   for (const hist of V2_HISTORICAL_STATISTIC_VERSIONS) {
-    out.push(
-      `INSERT INTO statistic_version (statistic_id, version, content_hash, published_at, payload_json) VALUES (` +
-        [sqlLit(hist.statistic_id), sqlLit(hist.version), sqlLit(hist.content_hash), sqlLit(hist.published_at), sqlLit(JSON.stringify(hist))].join(", ") +
-        `) ON CONFLICT(statistic_id, version) DO NOTHING`,
-    );
+    pushStatisticVersionInsertStatements(out, hist, JSON.stringify(hist));
   }
 
   for (const rec of V2_SEED_CATALOG_RECORDS) {
+    const detailParts = splitSqlTextByCodePoints(JSON.stringify(rec.detail));
+    const firstDetail = detailParts[0]!;
+    const isChunkedDetail = detailParts.length > 1;
+    const initialDetailJson = isChunkedDetail
+      ? JSON.stringify({ __partial__: firstDetail.chunk })
+      : firstDetail.chunk;
     out.push(
       `INSERT INTO catalog_record (id, kind, slug, title, subtitle, code, region, period, category, subkind, tags_json, legacy_aliases_json, summary_fields_json, detail_json, source_title, source_page, source_url, updated_at) VALUES (` +
         [
@@ -312,15 +395,30 @@ export function seedV2Statements(): string[] {
           sqlLit(JSON.stringify(rec.tags)),
           sqlLit(JSON.stringify(rec.legacy_aliases ?? [])),
           sqlLit(JSON.stringify(rec.summary_fields)),
-          sqlLit(JSON.stringify(rec.detail)),
+          sqlLit(initialDetailJson),
           sqlLit(rec.source_title),
           sqlLit(rec.source_page ?? null),
           sqlLit(rec.source_url ?? null),
           sqlLit(rec.updated_at),
         ].join(", ") +
         `) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, slug = excluded.slug, title = excluded.title, subtitle = excluded.subtitle, code = excluded.code, region = excluded.region, period = excluded.period, category = excluded.category, subkind = excluded.subkind, tags_json = excluded.tags_json, legacy_aliases_json = excluded.legacy_aliases_json, summary_fields_json = excluded.summary_fields_json, detail_json = excluded.detail_json, source_title = excluded.source_title, source_page = excluded.source_page, source_url = excluded.source_url, updated_at = excluded.updated_at ` +
-        `WHERE excluded.updated_at > catalog_record.updated_at OR (excluded.updated_at = catalog_record.updated_at AND (excluded.title != catalog_record.title OR excluded.slug != catalog_record.slug OR excluded.detail_json != catalog_record.detail_json OR excluded.subtitle != catalog_record.subtitle OR excluded.summary_fields_json != catalog_record.summary_fields_json OR excluded.tags_json != catalog_record.tags_json))`,
+        (isChunkedDetail
+          ? `WHERE excluded.updated_at >= catalog_record.updated_at`
+          : `WHERE excluded.updated_at > catalog_record.updated_at OR (excluded.updated_at = catalog_record.updated_at AND (excluded.title != catalog_record.title OR excluded.slug != catalog_record.slug OR excluded.detail_json != catalog_record.detail_json OR excluded.subtitle != catalog_record.subtitle OR excluded.summary_fields_json != catalog_record.summary_fields_json OR excluded.tags_json != catalog_record.tags_json))`),
     );
+    for (let i = 1; i < detailParts.length; i += 1) {
+      const part = detailParts[i]!;
+      const isLast = i === detailParts.length - 1;
+      const nextDetailExpr = isLast
+        ? `json_extract(detail_json, '$.__partial__') || ${sqlLit(part.chunk)}`
+        : `json_object('__partial__', json_extract(detail_json, '$.__partial__') || ${sqlLit(part.chunk)})`;
+      out.push(
+        `UPDATE catalog_record SET detail_json = ${nextDetailExpr} ` +
+          `WHERE id = ${sqlLit(rec.id)} AND updated_at = ${sqlLit(rec.updated_at)} ` +
+          `AND json_type(detail_json, '$.__partial__') = 'text' ` +
+          `AND LENGTH(json_extract(detail_json, '$.__partial__')) = ${part.prefixCodePoints}`,
+      );
+    }
     catalogFtsEntries.push({ updated_at: rec.updated_at, fts: catalogToFtsEntry(rec) });
   }
 

@@ -95,10 +95,10 @@ const TOPIC_POLICY_PUBLISHED_DATE = readDetailString(TOPIC_POLICY_REPORT, "publi
 const TOPIC_POLICY_COVERAGE_PERIOD = readDetailString(TOPIC_POLICY_REPORT, "coverage_period", "2022–2025 年（核心截面 2025 全年）");
 
 const Q3_OBJECTIVE_SUMMARY =
-  "全面核算 2025 年国家药监局本级批准 14187 项（同比增长 8.03%）、省级二类批准 41925 项、境内三类首次占比升至 81.13%，以及创新器械获批 76 个、优先审批 25 个与脑机接口标准落地进展。";
+  "核算 2025 年全国一、二、三类医疗器械首次准入 41268 项（国产占比 94.02%）、国家药监局本级批准 14187 项（同比增长 8.03%）、省级二类批准 41925 项、境内三类首次占比 81.13%，以及创新器械获批 76 个、优先审批 25 个与 2082 项现行标准支撑进展。";
 
 const TOPIC_POLICY_SUMMARY =
-  "基于 164 项 8 位医疗器械海关税号核算 2025 年进出口总额 1179.68 亿美元（出口 673.74 亿美元、顺差 167.79 亿美元），系统剖析 11 大品类结构升级、多元市场集中度回落与核心部件进口结构。";
+  "基于 164 项 8 位医疗器械海关税号核算 2025 年进出口总额 1179.68 亿美元（出口 673.74 亿美元、顺差 167.79 亿美元），梳理 11 大品类出口变化、出口市场集中度回落、关键核心零部件进口结构及外部贸易规制与上市企业境外业务表现。";
 
 /**
  * 构建首页 4 帧焦点轮播内容（2 篇年度旗舰专题报告 + 2 个已上线核心数据工作台，零在建死链）。
@@ -113,7 +113,7 @@ export function buildHeroSlides(): readonly HeroCarouselSlide[] {
       synopsis: `发布于 ${Q3_PUBLISHED_DATE}，统计覆盖 ${Q3_COVERAGE_PERIOD}。${Q3_OBJECTIVE_SUMMARY}`,
       href: `/reports/${Q3_REPORT.slug}`,
       ctaLabel: "查看报告详情",
-      posterLines: ["2025医疗器械注册报告", "审评准入与创新转化分析"],
+      posterLines: ["2025医疗器械注册报告", "审评准入与标准支撑分析"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {
@@ -124,7 +124,7 @@ export function buildHeroSlides(): readonly HeroCarouselSlide[] {
       synopsis: `发布于 ${TOPIC_POLICY_PUBLISHED_DATE}，统计覆盖 ${TOPIC_POLICY_COVERAGE_PERIOD}。${TOPIC_POLICY_SUMMARY}`,
       href: `/reports/${TOPIC_POLICY_REPORT.slug}`,
       ctaLabel: "查看外贸报告",
-      posterLines: ["2025医疗器械进出口", "结构升级与供应链分析报告"],
+      posterLines: ["2025医疗器械进出口", "品类市场与核心部件分析"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {

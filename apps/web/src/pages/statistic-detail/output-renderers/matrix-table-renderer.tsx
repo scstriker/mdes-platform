@@ -87,10 +87,12 @@ export function downloadMatrixTablesCsv(statistic: Statistic): void {
 
 function MatrixBlock({
   block,
+  showBlockTitle,
   constrained = false,
   openLinksInNewTab = false,
 }: {
   block: StatisticMatrixTableBlock;
+  showBlockTitle: boolean;
   constrained?: boolean;
   openLinksInNewTab?: boolean;
 }) {
@@ -101,7 +103,7 @@ function MatrixBlock({
 
   return (
     <div aria-label={block.title} className={cn("grid content-start gap-3", constrained && "max-w-3xl")}>
-      <h2 className="body-sm font-bold text-ink">{block.title}</h2>
+      {showBlockTitle && <h2 className="body-sm font-bold text-ink">{block.title}</h2>}
 
       <div className="overflow-x-auto">
         <table className="w-full table-fixed border-collapse border-t-2 border-t-ink border-b-2 border-b-ink body-sm text-ink">
@@ -207,8 +209,6 @@ function MatrixBlock({
           )}
         </table>
       </div>
-
-      {block.caption && <p className="caption text-ink-muted">注：{block.caption}</p>}
     </div>
   );
 }
@@ -278,11 +278,22 @@ export function MatrixTableRenderer({
 
       {isShowingAll ? (
         <div className="grid gap-9">
-          {primaryTable && <MatrixBlock block={primaryTable} openLinksInNewTab={openLinksInNewTab} />}
+          {primaryTable && (
+            <MatrixBlock
+              block={primaryTable}
+              showBlockTitle={hasMultipleTables}
+              openLinksInNewTab={openLinksInNewTab}
+            />
+          )}
           {secondaryTables.length > 0 && (
             <div className={cn("grid gap-8", secondaryTables.length >= 2 && "lg:grid-cols-2")}>
               {secondaryTables.map((block) => (
-                <MatrixBlock key={block.id} block={block} openLinksInNewTab={openLinksInNewTab} />
+                <MatrixBlock
+                  key={block.id}
+                  block={block}
+                  showBlockTitle={hasMultipleTables}
+                  openLinksInNewTab={openLinksInNewTab}
+                />
               ))}
             </div>
           )}
@@ -291,6 +302,7 @@ export function MatrixTableRenderer({
         selectedTable && (
           <MatrixBlock
             block={selectedTable}
+            showBlockTitle={hasMultipleTables}
             constrained={selectedTable.columns.length <= 4}
             openLinksInNewTab={openLinksInNewTab}
           />

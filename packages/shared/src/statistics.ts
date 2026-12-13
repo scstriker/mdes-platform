@@ -963,10 +963,10 @@ export function computeStatisticContentHash(
   return `sha256-${sha256HexSync(JSON.stringify(canonical)).slice(0, 24)}`;
 }
 
-export type TradeStatisticAdapterRevision = "r1" | "r2" | "r3";
+export type TradeStatisticAdapterRevision = "r1" | "r2" | "r3" | "r4";
 
 export const LEGACY_TRADE_STATISTIC_ADAPTER_REVISION: TradeStatisticAdapterRevision = "r1";
-export const LATEST_TRADE_STATISTIC_ADAPTER_REVISION: TradeStatisticAdapterRevision = "r3";
+export const LATEST_TRADE_STATISTIC_ADAPTER_REVISION: TradeStatisticAdapterRevision = "r4";
 
 export type ParsedTradeStatisticVersion = {
   period: string | null;
@@ -978,7 +978,8 @@ export type ParsedTradeStatisticVersion = {
  * 格式化海关适配统计版本号：
  * - r1（历史不可变版，与 main@41c327e / 4010198a 完全一致）：`<period>.<releaseId前8位>`
  * - r2（4010198a 修订中文正文双序列版）：`<period>.<releaseId前8位>.r2`
- * - r3（四序列公报体与成果库元数据版）：`<period>.<releaseId前8位>.r3`
+ * - r3（四序列公报体与成果库元数据长标题版）：`<period>.<releaseId前8位>.r3`
+ * - r4（精简短标题与去冗余副标题最新版）：`<period>.<releaseId前8位>.r4`
  */
 export function formatTradeStatisticVersion(
   period: string,
@@ -990,7 +991,7 @@ export function formatTradeStatisticVersion(
 }
 
 /**
- * 解析海关适配统计版本参数（支持 r1 无后缀历史版、r2 历史版 `<period>.<releaseToken>.r2` 与 r3 最新版 `<period>.<releaseToken>.r3`）。
+ * 解析海关适配统计版本参数（支持 r1 无后缀历史版、r2/r3 历史版及 r4 最新版 `<period>.<releaseToken>.r4`）。
  * 拒绝 `.r1` 等非规范别名及未知修订号，返回 null 供接口返回 404。
  */
 export function parseTradeStatisticVersion(rawVersion: string): ParsedTradeStatisticVersion | null {
@@ -1003,7 +1004,7 @@ export function parseTradeStatisticVersion(rawVersion: string): ParsedTradeStati
     if (
       candidatePeriod &&
       candidateRelease &&
-      (candidateRev === "r2" || candidateRev === "r3") &&
+      (candidateRev === "r2" || candidateRev === "r3" || candidateRev === "r4") &&
       parseTradePeriod(candidatePeriod) &&
       /^[0-9a-zA-Z_-]{8,}$/.test(candidateRelease)
     ) {
@@ -1124,7 +1125,8 @@ function formatExportYoyYearClause(year: number, ratePct: number, withPrefix = f
 
 /**
  * 将已发布海关贸易快照零拷贝适配为标准单项统计对象，供 /statistics、品类页与报告直接引用。
- * - 默认输出最新修订版（r3）：四序列（总额/出口/进口/差额）、成果库元数据与精简公报体文案、版本号（.r3）及真实 SHA-256 哈希；
+ * - 默认输出最新修订版（r4）：四序列（总额/出口/进口/差额）、精简短标题、空副标题、版本号（.r4）及真实 SHA-256 哈希；
+ * - 显式指定 revision="r3" 时逐字节复现 main@62cb3a1 四序列公报体长标题与副标题版；
  * - 显式指定 revision="r2" 时逐字节复现 4010198a 的双序列中文修订版与真实 SHA-256 哈希；
  * - 显式指定 revision="r1" 时逐字节复现 4010198a / main@41c327e 原始正文、原发布时间、原版本号与原强 ETag（trd-annual-<releaseId>）。
  */
@@ -1275,7 +1277,8 @@ export function adaptTradeSnapshotToStatistics(
       return results;
     }
 
-    // revision === "r3": 四序列公报版
+    // revision === "r3" | "r4": 四序列公报版（r3 逐字节保留长标题与副标题，r4 使用精简短标题与空副标题）
+    const isLegacyR3 = revision === "r3";
     const fullYears = snap.annualTrend.filter((p) => !p.isPartial);
     const hasFullYear = fullYears.length > 0;
     const latestFullYear = hasFullYear ? fullYears[fullYears.length - 1]! : null;
@@ -1332,8 +1335,8 @@ export function adaptTradeSnapshotToStatistics(
       indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
       entity_refs: { regions: ["CN"] },
       topic_tags: ["overview", "trade"],
-      title: "中国医疗器械年度进出口总额与贸易差额走势",
-      subtitle: "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元",
+      title: isLegacyR3 ? "中国医疗器械年度进出口总额与贸易差额走势" : "医疗器械年度进出口额与贸易差额",
+      subtitle: isLegacyR3 ? "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元" : "",
       insight: r3Insight,
       summary_kpi: {
         headline_value: (latestPoint.totalUsd / 1e8).toFixed(2),
@@ -1402,15 +1405,15 @@ export function adaptTradeSnapshotToStatistics(
           {
             key: "absolute",
             label: "贸易金额",
-            title_override: "中国医疗器械年度进出口总额与贸易差额走势",
-            subtitle_override: "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元",
+            title_override: isLegacyR3 ? "中国医疗器械年度进出口总额与贸易差额走势" : "医疗器械年度进出口额与贸易差额",
+            subtitle_override: isLegacyR3 ? "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元" : "",
             unit: "亿美元",
           },
           {
             key: "yoy_growth",
             label: "同比增速",
-            title_override: "中国医疗器械年度进出口同比增速",
-            subtitle_override: "以相邻完整年度为比较基期 · 单位：%",
+            title_override: isLegacyR3 ? "中国医疗器械年度进出口同比增速" : "医疗器械年度进出口同比增速",
+            subtitle_override: isLegacyR3 ? "以相邻完整年度为比较基期 · 单位：%" : "",
             unit: "%",
           },
         ],
@@ -1506,6 +1509,7 @@ export function adaptTradeMonthlyBriefing(
 
   const insight = `${periodLabel}，我国医疗器械海关进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，${balanceSummary.clause}；${topCatPhrase}。`;
 
+  const isLegacyR3 = revision === "r3";
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-TRD-MONTHLY-BRIEFING",
     slug: "china-medtech-customs-monthly-briefing",
@@ -1514,8 +1518,8 @@ export function adaptTradeMonthlyBriefing(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002", "TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
-    title: `${periodLabel}中国医疗器械海关进出口运行监测简报`,
-    subtitle: "164 项 8 位医疗器械海关税号月度统计汇总",
+    title: isLegacyR3 ? `${periodLabel}中国医疗器械海关进出口运行监测简报` : `${periodLabel}医疗器械进出口简报`,
+    subtitle: isLegacyR3 ? "164 项 8 位医疗器械海关税号月度统计汇总" : "",
     insight,
     summary_kpi: {
       headline_value: totalYi,
@@ -1675,6 +1679,7 @@ export function adaptTradeCategoryCr3Statistic(
     insightParts.push(`另需注意 ${names} 因进口基数较小，集中度数值偏高，不宜直接按常规大类同比解读`);
   }
 
+  const isLegacyR3 = revision === "r3";
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-TRD-PARTNER-CR3",
     slug: "medtech-key-categories-import-partner-cr3",
@@ -1683,8 +1688,8 @@ export function adaptTradeCategoryCr3Statistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["trade", "supply_chain"],
-    title: "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名",
-    subtitle: `${periodLabel} · 官方 11 大医疗器械海关品类 · 单位：%`,
+    title: isLegacyR3 ? "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名" : "十一大海关品类进口来源集中度排名",
+    subtitle: isLegacyR3 ? `${periodLabel} · 官方 11 大医疗器械海关品类 · 单位：%` : "",
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: (topRegular?.importConcentration?.cr3 ?? 0).toFixed(2),
@@ -1772,10 +1777,11 @@ export type TradeMriHs8PeriodRow = {
  */
 export function adaptTradeMriHs8Statistic(
   rows: readonly TradeMriHs8PeriodRow[],
-  publishedAt = "2026-12-09T08:00:00Z",
-  version = "2026.12.1",
+  publishedAt = "2026-12-12T20:00:00Z",
+  version = "2026.12.3",
 ): Statistic {
-  const resolvedVersion = typeof version === "string" && version.trim().length > 0 ? version.trim() : "2026.12.1";
+  const resolvedVersion = typeof version === "string" && version.trim().length > 0 ? version.trim() : "2026.12.3";
+  const isLegacyR3 = parseTradeStatisticVersion(resolvedVersion)?.revision === "r3";
   const periods = rows.map((r) => r.period);
   const completeM = rows.map((r) => Math.round((r.completeUsd / 1e6) * 100) / 100);
   const partsM = rows.map((r) => Math.round((r.partsUsd / 1e6) * 100) / 100);
@@ -1813,8 +1819,8 @@ export function adaptTradeMriHs8Statistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-004"] },
     entity_refs: { product_categories: ["mri"], hs_codes: ["90181310", "90181390"] },
     topic_tags: ["trade", "imaging", "supply_chain"],
-    title: "中国磁共振成像装置整机与零件年度进口金额对比",
-    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元",
+    title: isLegacyR3 ? "中国磁共振成像装置整机与零件年度进口金额对比" : "磁共振装置整机与零件年度进口对比",
+    subtitle: isLegacyR3 ? "8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元" : "",
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: latestFullTotalM,
@@ -1869,15 +1875,15 @@ export function adaptTradeMriHs8Statistic(
         {
           key: "absolute",
           label: "进口金额（百万美元）",
-          title_override: "中国磁共振成像装置整机与零件年度进口金额对比",
-          subtitle_override: "8 位海关税号 90181310 与 90181390 · 单位：百万美元",
+          title_override: isLegacyR3 ? "中国磁共振成像装置整机与零件年度进口金额对比" : "磁共振装置整机与零件年度进口对比",
+          subtitle_override: isLegacyR3 ? "8 位海关税号 90181310 与 90181390 · 单位：百万美元" : "",
           unit: "百万美元",
         },
         {
           key: "share_pct",
           label: "整机/零件占比",
-          title_override: "中国磁共振成像装置整机与零件进口构成占比",
-          subtitle_override: "同统计期整机与零件进口额之和 = 100% · 单位：%",
+          title_override: isLegacyR3 ? "中国磁共振成像装置整机与零件进口构成占比" : "磁共振装置整机与零件进口构成占比",
+          subtitle_override: isLegacyR3 ? "同统计期整机与零件进口额之和 = 100% · 单位：%" : "",
           unit: "%",
         },
       ],
@@ -1949,6 +1955,7 @@ export function adaptTradeExportYoyStatistic(
       : `${prev.year} 年下降 ${Math.abs(safePrev).toFixed(2)}%`;
   })();
 
+  const isLegacyR3 = revision === "r3";
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-GROWTH-MEDTECH-YOY",
     slug: "china-medtech-export-and-domestic-reg-growth-rate",
@@ -1957,8 +1964,8 @@ export function adaptTradeExportYoyStatistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
-    title: "中国医疗器械海关出口额年度同比增速走势",
-    subtitle: "完整年度同口径医疗器械海关出口额同比增速 · 单位：%",
+    title: isLegacyR3 ? "中国医疗器械海关出口额年度同比增速走势" : "医疗器械海关出口额年度同比增速",
+    subtitle: isLegacyR3 ? "完整年度同口径医疗器械海关出口额同比增速 · 单位：%" : "",
     insight,
     summary_kpi: {
       headline_value: latestSigned,
@@ -2075,12 +2082,39 @@ export type ReportPinnedStatisticRef = {
   caption?: string;
 };
 
+export type ReportCitationKind = "platform" | "official" | "corporate" | "industry" | "research";
+
+export const REPORT_CITATION_KIND_LABEL: Record<ReportCitationKind, string> = {
+  official: "官方公报与法规",
+  corporate: "上市公司年报",
+  industry: "行业协会统计",
+  research: "市场与机构研报",
+  platform: "平台监测数据",
+};
+
 export type ReportCitationRef = {
   id: string;
   label: string;
   href: string;
-  kind?: "platform" | "official";
+  kind?: ReportCitationKind;
 };
+
+export interface ReportTertiaryItemSpec {
+  item_no: string;
+  title: string;
+  paragraphs: string[];
+}
+
+export interface ReportSubSectionSpec {
+  section_id?: string;
+  section_no: string;
+  title: string;
+  lead?: string;
+  paragraphs?: string[];
+  items?: ReportTertiaryItemSpec[];
+  tail_paragraphs?: string[];
+  pinned_statistics?: ReportPinnedStatisticRef[];
+}
 
 export type ReportChapterSpec = {
   chapter_no: string;
@@ -2089,6 +2123,8 @@ export type ReportChapterSpec = {
   body: string;
   /** 分段正文（支持文内角标 [1][2] 与文末/章末溯源清单锚定） */
   paragraphs?: string[];
+  /** 二级小节与三级子标题结构化章节正文（存在时按多级标题与就近穿插统计图卡渲染） */
+  sections?: ReportSubSectionSpec[];
   pinned_statistics: ReportPinnedStatisticRef[];
   source_refs: {
     label: string;
@@ -2096,6 +2132,103 @@ export type ReportChapterSpec = {
   }[];
   citations?: ReportCitationRef[];
 };
+
+export function finalizeReportChapter(
+  input: Omit<ReportChapterSpec, "body" | "pinned_statistics"> & {
+    body?: string;
+    pinned_statistics?: ReportPinnedStatisticRef[];
+  },
+): ReportChapterSpec {
+  if (input.sections && input.sections.length > 0) {
+    let paragraphs: string[];
+    if (input.paragraphs && input.paragraphs.length > 0) {
+      paragraphs = [...input.paragraphs];
+    } else {
+      const flattened: string[] = [];
+      for (const sec of input.sections) {
+        const secHeading = `${sec.section_no.trim()}${sec.title.trim()}`.trim();
+        if (secHeading) {
+          flattened.push(secHeading);
+        }
+        if (sec.lead && sec.lead.trim()) {
+          flattened.push(sec.lead.trim());
+        }
+        for (const para of sec.paragraphs ?? []) {
+          if (para.trim()) {
+            flattened.push(para.trim());
+          }
+        }
+        for (const item of sec.items ?? []) {
+          const itemPrefix = [item.item_no.trim(), item.title.trim()].filter(Boolean).join(" ");
+          const itemParas = item.paragraphs.map((para) => para.trim()).filter(Boolean);
+          if (itemParas.length > 0) {
+            flattened.push(itemPrefix ? `${itemPrefix}：${itemParas[0]}` : itemParas[0]!);
+            for (let i = 1; i < itemParas.length; i += 1) {
+              flattened.push(itemParas[i]!);
+            }
+          } else if (itemPrefix) {
+            flattened.push(itemPrefix);
+          }
+        }
+        for (const tailPara of sec.tail_paragraphs ?? []) {
+          if (tailPara.trim()) {
+            flattened.push(tailPara.trim());
+          }
+        }
+      }
+      if (flattened.length < 2 && input.judgment.trim()) {
+        flattened.unshift(input.judgment.trim());
+      }
+      if (flattened.length < 2 && input.title.trim()) {
+        flattened.unshift(`${input.chapter_no.trim()} ${input.title.trim()}`.trim());
+      }
+      paragraphs = flattened;
+    }
+
+    const body = paragraphs.join("\n\n");
+
+    const pinnedList: ReportPinnedStatisticRef[] = [];
+    const seenPinKeys = new Set<string>();
+    const pushUniquePin = (pin: ReportPinnedStatisticRef) => {
+      const key = `${pin.statistic_id}@${pin.version}`;
+      if (seenPinKeys.has(key)) return;
+      seenPinKeys.add(key);
+      pinnedList.push(pin);
+    };
+
+    if (input.pinned_statistics && input.pinned_statistics.length > 0) {
+      for (const pin of input.pinned_statistics) {
+        pushUniquePin(pin);
+      }
+    }
+    for (const sec of input.sections) {
+      for (const pin of sec.pinned_statistics ?? []) {
+        pushUniquePin(pin);
+      }
+    }
+
+    return {
+      ...input,
+      paragraphs,
+      body,
+      pinned_statistics: pinnedList,
+    };
+  }
+
+  const hasParagraphs = Boolean(input.paragraphs && input.paragraphs.length > 0);
+  const body =
+    input.body !== undefined
+      ? input.body
+      : hasParagraphs
+        ? input.paragraphs!.join("\n\n")
+        : "";
+
+  return {
+    ...input,
+    body,
+    pinned_statistics: input.pinned_statistics ?? [],
+  };
+}
 
 export type CatalogRecord = {
   id: string;

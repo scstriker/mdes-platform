@@ -1,10 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigationType, useParams, useSearchParams } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { IconCheck, IconCopy, IconExternalLink, IconRefresh } from "@tabler/icons-react";
-import type {
-  CatalogRecord,
-  ReportChapterSpec,
-  ReportCitationRef,
+import {
+  REPORT_CITATION_KIND_LABEL,
+  type CatalogRecord,
+  type ReportChapterSpec,
+  type ReportCitationKind,
+  type ReportCitationRef,
+  type ReportPinnedStatisticRef,
+  type ReportSubSectionSpec,
+  type Statistic,
 } from "@mdes/shared";
 import {
   Breadcrumbs,
@@ -17,9 +29,12 @@ import { StatisticFigure } from "@/components/layout/statista-figure";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, describeError, useCatalogDetail, useStatisticDetail } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import {
   BriefingRenderer,
+  EnterprisePoolRenderer,
   MatrixTableRenderer,
+  ProductGalleryRenderer,
   SpecificationRenderer,
 } from "@/pages/statistic-detail/output-renderers";
 
@@ -32,6 +47,14 @@ const LEGACY_REPORT_SLUG_MAP: Record<string, string> = {
 const handledAnchorLocations = new Set<string>();
 
 const HASH_DERIVED_VERSION_RE = /(?:\.[0-9a-f]{8}\.r\d+|-r\.[0-9a-f]{8})$/i;
+
+const CITATION_KIND_BADGE_CLASS: Record<ReportCitationKind, string> = {
+  official: "border-brand-navy bg-info-bg text-brand-navy",
+  corporate: "border-brand-sky bg-surface text-brand-navy",
+  industry: "border-border bg-surface-sunken text-ink",
+  research: "border-border bg-surface text-ink-muted",
+  platform: "border-brand-sky bg-info-bg text-brand-navy",
+};
 
 function resolveDataSourcesSummary(slug: string): string {
   if (slug === "mdes-2025-medical-device-registration-report") {
@@ -102,6 +125,77 @@ function scrollToElement(elementId: string) {
   target.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
 }
 
+export function resolveReportSectionDomId(
+  chapterIndex: number,
+  sectionIndex: number,
+  section: Pick<ReportSubSectionSpec, "section_id">,
+): string {
+  const prefix = `ch-${chapterIndex + 1}-`;
+  const raw = section.section_id?.trim() ?? "";
+  if (raw) {
+    return raw.startsWith(prefix) ? raw : `${prefix}${raw}`;
+  }
+  return `${prefix}sec-${sectionIndex + 1}`;
+}
+
+function resolveUrlAnchorTarget(
+  chapters: readonly ReportChapterSpec[],
+  chParam: string | null,
+  rawHash: string,
+): { targetId: string; chapterIndex: number; sectionId: string } {
+  const hashId = rawHash.replace(/^#/, "").trim();
+  const defaultFirstSectionId =
+    chapters[0]?.sections && chapters[0].sections.length > 0
+      ? resolveReportSectionDomId(0, 0, chapters[0].sections[0]!)
+      : "";
+
+  if (hashId) {
+    for (let cIdx = 0; cIdx < chapters.length; cIdx += 1) {
+      const secs = chapters[cIdx]?.sections ?? [];
+      for (let sIdx = 0; sIdx < secs.length; sIdx += 1) {
+        const domId = resolveReportSectionDomId(cIdx, sIdx, secs[sIdx]!);
+        if (domId === hashId) {
+          return { targetId: domId, chapterIndex: cIdx, sectionId: domId };
+        }
+      }
+    }
+
+    const secMatch = /^ch-(\d+)-([A-Za-z0-9_-]+)$/.exec(hashId);
+    if (secMatch) {
+      const parsedCh = Math.max(0, Number(secMatch[1]) - 1);
+      const clampedCh = chapters.length > 0 ? Math.min(parsedCh, chapters.length - 1) : parsedCh;
+      return { targetId: hashId, chapterIndex: clampedCh, sectionId: hashId };
+    }
+
+    const chMatch = /^ch-(\d+)$/.exec(hashId);
+    if (chMatch) {
+      const parsedCh = Math.max(0, Number(chMatch[1]) - 1);
+      const clampedCh = chapters.length > 0 ? Math.min(parsedCh, chapters.length - 1) : parsedCh;
+      const firstSec =
+        chapters[clampedCh]?.sections && chapters[clampedCh]!.sections!.length > 0
+          ? resolveReportSectionDomId(clampedCh, 0, chapters[clampedCh]!.sections![0]!)
+          : "";
+      return { targetId: hashId, chapterIndex: clampedCh, sectionId: firstSec };
+    }
+
+    if (/^(?:report-references|ref-\d+)$/.test(hashId)) {
+      return { targetId: hashId, chapterIndex: 0, sectionId: defaultFirstSectionId };
+    }
+  }
+
+  if (chParam && /^\d+$/.test(chParam)) {
+    const parsedCh = Math.max(0, Number(chParam) - 1);
+    const clampedCh = chapters.length > 0 ? Math.min(parsedCh, chapters.length - 1) : parsedCh;
+    const firstSec =
+      chapters[clampedCh]?.sections && chapters[clampedCh]!.sections!.length > 0
+        ? resolveReportSectionDomId(clampedCh, 0, chapters[clampedCh]!.sections![0]!)
+        : "";
+    return { targetId: `ch-${chParam}`, chapterIndex: clampedCh, sectionId: firstSec };
+  }
+
+  return { targetId: "", chapterIndex: 0, sectionId: defaultFirstSectionId };
+}
+
 type ReportBibliography = {
   references: ReportCitationRef[];
   resolveRefId: (chapterIndex: number, rawId: string) => string;
@@ -135,10 +229,20 @@ function buildReportBibliography(chapters: readonly ReportChapterSpec[]): Report
       for (const cit of ch.citations) {
         const existing = byHref.get(cit.href);
         if (existing) {
+          if (!existing.kind && cit.kind) {
+            existing.kind = cit.kind;
+          }
           chapterMap.set(`${chIdx}:${cit.id}`, existing.id);
         } else {
           const assignedId = allocId(cit.id);
-          const entry: ReportCitationRef = { ...cit, id: assignedId };
+          const fallbackKind: ReportCitationKind = cit.href.startsWith("http")
+            ? "official"
+            : "platform";
+          const entry: ReportCitationRef = {
+            ...cit,
+            id: assignedId,
+            kind: cit.kind ?? fallbackKind,
+          };
           byHref.set(cit.href, entry);
           chapterMap.set(`${chIdx}:${cit.id}`, assignedId);
         }
@@ -302,10 +406,18 @@ function ReportPinnedStatisticBlock({
   const latestVersion = detailQuery.data?.latest_version ?? statistic.version;
   const hasNewerRevision = !isLiveLatest && (isHistorical || latestVersion !== statistic.version);
   const isHashDerivedLatest = HASH_DERIVED_VERSION_RE.test(latestVersion);
-  const showNewerNotice = hasNewerRevision && !isHashDerivedLatest;
+  const showCompareLatest = hasNewerRevision && !isHashDerivedLatest;
+  const latestHref = `/statistics/${encodeURIComponent(statisticId)}`;
   const figureTitle = caption || statistic.title;
   const figureDomId = `fig-report-${figureIndex}-${statisticId.toLowerCase()}`;
   const firstSource = statistic.sources[0];
+  const outputForm = statistic.output_form ?? "chart";
+
+  const pinnedVersionBadge = showCompareLatest ? (
+    <span className="inline-flex items-center border border-border-strong bg-surface px-1.5 py-0.5 caption font-semibold text-brand-navy tabular-nums">
+      锁定版本 v{pinnedVersion}（已有新版 v{latestVersion}）
+    </span>
+  ) : undefined;
 
   const renderStructuredFigure = (content: ReactNode, detailLabel: string) => (
     <div
@@ -313,56 +425,106 @@ function ReportPinnedStatisticBlock({
       data-statistic-id={statistic.statistic_id}
       className="grid gap-5 border border-border border-t-2 border-t-brand-navy bg-surface p-4 md:p-5"
     >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <h3 className="title-sub text-ink">
+          {figureNo && <span className="mr-2 font-bold text-brand-navy tabular-nums">{figureNo}</span>}
+          <Link
+            to={targetHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-brand-navy hover:underline focus-ring"
+          >
+            {figureTitle}
+          </Link>
+        </h3>
+      </div>
       {content}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 caption text-ink-muted">
-        <div className="min-w-0 flex-1">
-          <span className="font-semibold text-ink">数据来源：</span>
-          {firstSource ? (
-            <span>
-              {firstSource.organization}《{firstSource.document_title}》
-              {firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""}
-            </span>
-          ) : (
-            <span>MDES 医疗器械产业数据平台</span>
-          )}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            <span className="font-semibold text-ink">数据来源：</span>
+            {firstSource ? (
+              <span>
+                {firstSource.organization}《{firstSource.document_title}》
+                {firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""}
+              </span>
+            ) : (
+              <span>MDES 医疗器械产业数据平台</span>
+            )}
+          </span>
+          {pinnedVersionBadge}
         </div>
-        <Link
-          to={targetHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 caption font-semibold text-link hover:underline focus-ring"
-        >
-          {detailLabel} →
-        </Link>
+        <div className="flex shrink-0 items-center gap-3">
+          {showCompareLatest && (
+            <Link
+              to={latestHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="caption font-semibold text-link hover:underline focus-ring"
+            >
+              对照最新版
+            </Link>
+          )}
+          <Link
+            to={targetHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 caption font-semibold text-link hover:underline focus-ring"
+          >
+            {detailLabel} →
+          </Link>
+        </div>
       </div>
     </div>
   );
 
   let figureBody: ReactNode;
-  if (statistic.output_form === "specification" && statistic.artifact_payload?.kind === "specification") {
+  if (outputForm === "specification" && statistic.artifact_payload?.kind === "specification") {
     figureBody = renderStructuredFigure(
       <SpecificationRenderer statistic={statistic} openLinksInNewTab />,
       "查看完整规格与出处",
     );
-  } else if (statistic.output_form === "briefing" && statistic.artifact_payload?.kind === "briefing") {
+  } else if (outputForm === "briefing" && statistic.artifact_payload?.kind === "briefing") {
     figureBody = renderStructuredFigure(
       <BriefingRenderer statistic={statistic} openLinksInNewTab />,
       "查看完整月度简报",
     );
-  } else if (statistic.output_form === "matrix_table" && statistic.artifact_payload?.kind === "matrix_table") {
+  } else if (outputForm === "matrix_table" && statistic.artifact_payload?.kind === "matrix_table") {
     figureBody = renderStructuredFigure(
       <MatrixTableRenderer statistic={statistic} openLinksInNewTab />,
       "查看完整统计报表",
+    );
+  } else if (outputForm === "product_gallery" && statistic.artifact_payload?.kind === "product_gallery") {
+    figureBody = renderStructuredFigure(
+      <ProductGalleryRenderer statistic={statistic} />,
+      "查看完整产品图鉴",
+    );
+  } else if (outputForm === "enterprise_pool" && statistic.artifact_payload?.kind === "enterprise_pool") {
+    const embeddedPoolStatistic: Statistic = {
+      ...statistic,
+      artifact_payload: {
+        ...statistic.artifact_payload,
+        items: statistic.artifact_payload.items.map(({ enterprise_slug: _omitSlug, ...entry }) => {
+          void _omitSlug;
+          return entry;
+        }),
+      },
+    };
+    figureBody = renderStructuredFigure(
+      <EnterprisePoolRenderer statistic={embeddedPoolStatistic} />,
+      "查看完整企业名录",
     );
   } else {
     figureBody = (
       <StatisticFigure
         id={figureDomId}
         variant="embedded"
-        eyebrow={figureNo ? `${figureNo} · ${figureTitle}` : figureTitle}
+        figureNo={figureNo}
+        titleOverride={caption || undefined}
         statistic={statistic}
         titleHref={targetHref}
-        compareLatestHref={showNewerNotice ? `/statistics/${encodeURIComponent(statisticId)}` : undefined}
+        footnote={pinnedVersionBadge}
+        compareLatestHref={showCompareLatest ? latestHref : undefined}
         compareLatestLabel="对照最新版"
         openLinksInNewTab
         height={288}
@@ -370,25 +532,19 @@ function ReportPinnedStatisticBlock({
     );
   }
 
-  return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-baseline gap-2">
-        {figureNo && <span className="label text-brand-navy tabular-nums">{figureNo}</span>}
-        <span className="body-sm font-semibold text-ink">{figureTitle}</span>
-      </div>
-      {figureBody}
-    </div>
-  );
+  return <>{figureBody}</>;
 }
 
 /**
  * MDES 研究出版物详情阅读页（/reports/:slug）：
- * - 采用智库年度专题双栏排版：左侧 3 列粘性目录与出版溯源说明，右侧 9 列舒适正文阅读栏；
- * - 支持分段长文、HashRouter 安全的文内上标引文按钮 [1][2]、按 output_form 原生分流多形态统计成果与完整参考文献清单。
+ * - 采用智库年度专题双栏排版：左侧 3 列粘性二级目录与出版溯源说明，右侧 9 列舒适正文阅读栏；
+ * - 支持章内二级节与三级子标题层级、按小节就近穿插统计图卡、HashRouter 安全引文按钮 [1][2]、
+ *   六大 output_form 完整分流及文末参考文献分类信源徽标。
  */
 export default function ReportDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const navigationType = useNavigationType();
   const [searchParams] = useSearchParams();
   const resolvedSlug = slug ? (LEGACY_REPORT_SLUG_MAP[slug] ?? slug) : undefined;
@@ -397,27 +553,49 @@ export default function ReportDetailPage() {
   const [copiedReportCitation, setCopiedReportCitation] = useState(false);
 
   const record: CatalogRecord | undefined = detailQuery.data?.record;
+  const d = record?.detail ?? {};
+  const issueLabel = typeof d.issue_label === "string" ? d.issue_label : (record?.period ?? "");
+  const publishedDate = typeof d.published_date === "string" ? d.published_date : "";
+  const coveragePeriod = typeof d.coverage_period === "string" ? d.coverage_period : "";
+  const authorUnit = typeof d.author_unit === "string" ? d.author_unit : (record?.source_title ?? "");
+  const coreConclusion = typeof d.core_conclusion === "string" ? d.core_conclusion : "";
+  const chapters: ReportChapterSpec[] = useMemo(
+    () => (Array.isArray(d.chapters) ? (d.chapters as ReportChapterSpec[]) : []),
+    [d.chapters],
+  );
+
+  const chParam = searchParams.get("ch");
+  const anchorStateFromUrl = useMemo(
+    () => resolveUrlAnchorTarget(chapters, chParam, location.hash),
+    [chapters, chParam, location.hash],
+  );
+
+  const [activeChapter, setActiveChapter] = useState<number>(() => anchorStateFromUrl.chapterIndex);
+  const [activeSectionId, setActiveSectionId] = useState<string>(() => anchorStateFromUrl.sectionId);
+  const skipHashScrollRef = useRef<string>("");
 
   useEffect(() => {
     if (!record) return;
-    const chParam = searchParams.get("ch");
-    const hashId = location.hash.replace(/^#/, "");
-    const targetId =
-      chParam && /^\d+$/.test(chParam)
-        ? `ch-${chParam}`
-        : /^(?:ch-\d+|report-references|ref-\d+)$/.test(hashId)
-          ? hashId
-          : "";
+    setActiveChapter(anchorStateFromUrl.chapterIndex);
+    setActiveSectionId(anchorStateFromUrl.sectionId);
+
+    const { targetId } = anchorStateFromUrl;
     if (!targetId) return;
+    if (skipHashScrollRef.current === targetId) {
+      skipHashScrollRef.current = "";
+      handledAnchorLocations.add(`${location.key}:${targetId}`);
+      return;
+    }
+
     const visitKey = `${location.key}:${targetId}`;
     if (
       handledAnchorLocations.has(visitKey) ||
-      (navigationType === "POP" && window.scrollY > 0)
+      (navigationType === "POP" && typeof window !== "undefined" && window.scrollY > 0)
     ) {
       return;
     }
     const rafId = window.requestAnimationFrame(() => {
-      if (navigationType === "POP" && window.scrollY > 0) {
+      if (navigationType === "POP" && typeof window !== "undefined" && window.scrollY > 0) {
         handledAnchorLocations.add(visitKey);
         return;
       }
@@ -425,15 +603,93 @@ export default function ReportDetailPage() {
       scrollToElement(targetId);
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [record, location.hash, location.key, navigationType, searchParams]);
+  }, [record, anchorStateFromUrl, location.key, navigationType]);
 
-  const d = record?.detail ?? {};
-  const issueLabel = typeof d.issue_label === "string" ? d.issue_label : (record?.period ?? "");
-  const publishedDate = typeof d.published_date === "string" ? d.published_date : "";
-  const coveragePeriod = typeof d.coverage_period === "string" ? d.coverage_period : "";
-  const authorUnit = typeof d.author_unit === "string" ? d.author_unit : (record?.source_title ?? "");
-  const coreConclusion = typeof d.core_conclusion === "string" ? d.core_conclusion : "";
-  const chapters: ReportChapterSpec[] = Array.isArray(d.chapters) ? (d.chapters as ReportChapterSpec[]) : [];
+  // 滚动阅读联动高亮当前激活章与当前二级小节
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined" || chapters.length === 0) {
+      return;
+    }
+    let ticking = false;
+    const syncActiveOnScroll = () => {
+      ticking = false;
+      const threshold = 148;
+      let nextChapterIdx = 0;
+
+      for (let cIdx = 0; cIdx < chapters.length; cIdx += 1) {
+        const chEl = document.getElementById(`ch-${cIdx + 1}`);
+        if (!chEl || typeof chEl.getBoundingClientRect !== "function") return;
+        if (chEl.getBoundingClientRect().top <= threshold) {
+          nextChapterIdx = cIdx;
+        }
+      }
+
+      const activeSecs = chapters[nextChapterIdx]?.sections ?? [];
+      let nextSectionId =
+        activeSecs.length > 0 ? resolveReportSectionDomId(nextChapterIdx, 0, activeSecs[0]!) : "";
+
+      for (let sIdx = 0; sIdx < activeSecs.length; sIdx += 1) {
+        const domId = resolveReportSectionDomId(nextChapterIdx, sIdx, activeSecs[sIdx]!);
+        const secEl = document.getElementById(domId);
+        if (secEl && typeof secEl.getBoundingClientRect === "function") {
+          if (secEl.getBoundingClientRect().top <= threshold) {
+            nextSectionId = domId;
+          }
+        }
+      }
+
+      setActiveChapter((prev) => (prev === nextChapterIdx ? prev : nextChapterIdx));
+      setActiveSectionId((prev) => (prev === nextSectionId ? prev : nextSectionId));
+    };
+
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(syncActiveOnScroll);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [chapters]);
+
+  const handleTocJump = useCallback(
+    (chapterIdx: number, targetDomId: string, nextSectionId?: string) => {
+      setActiveChapter(chapterIdx);
+      if (nextSectionId !== undefined) {
+        setActiveSectionId(nextSectionId);
+      } else {
+        const secs = chapters[chapterIdx]?.sections;
+        setActiveSectionId(
+          secs && secs.length > 0 ? resolveReportSectionDomId(chapterIdx, 0, secs[0]!) : "",
+        );
+      }
+
+      skipHashScrollRef.current = targetDomId;
+      navigate(
+        {
+          pathname: location.pathname,
+          search: location.search,
+          hash: `#${targetDomId}`,
+        },
+        { replace: true, preventScrollReset: true },
+      );
+      if (
+        typeof window !== "undefined" &&
+        !window.location.hash.startsWith("#/") &&
+        typeof window.history?.replaceState === "function"
+      ) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${window.location.search}#${targetDomId}`,
+        );
+      }
+      scrollToElement(targetDomId);
+    },
+    [chapters, location.pathname, location.search, navigate],
+  );
 
   const bibliography = useMemo(() => buildReportBibliography(chapters), [chapters]);
 
@@ -493,6 +749,8 @@ export default function ReportDetailPage() {
   }
 
   const provenanceParagraph = `本报告由${authorUnit || "机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室"}完成${coveragePeriod ? `，统计数据覆盖 ${coveragePeriod}` : ""}，主要数据来源于${resolveDataSourcesSummary(record.slug)}。`;
+  const safeActiveChapter =
+    chapters.length > 0 ? Math.min(Math.max(0, activeChapter), chapters.length - 1) : 0;
 
   let runningFigureIndex = 0;
 
@@ -534,7 +792,7 @@ export default function ReportDetailPage() {
         )}
       </header>
 
-      {/* 智库年报双栏阅读区：左侧粘性目录与弱化溯源说明 + 右侧正文与统计图卡 */}
+      {/* 智库年报双栏阅读区：左侧粘性二级目录与弱化溯源说明 + 右侧正文与统计图卡 */}
       <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
         <aside className="grid gap-6 lg:col-span-3 lg:sticky lg:top-20">
           {chapters.length > 0 && (
@@ -543,22 +801,86 @@ export default function ReportDetailPage() {
               <nav aria-label="报告章节导航" className="grid border-l border-border">
                 {chapters.map((ch, idx) => {
                   const chapterId = `ch-${idx + 1}`;
+                  const hasSubSections = Boolean(ch.sections && ch.sections.length > 0);
+                  const isChapterActive = safeActiveChapter === idx;
+
                   return (
-                    <button
-                      key={ch.chapter_no}
-                      type="button"
-                      onClick={() => scrollToElement(chapterId)}
-                      className="grid cursor-pointer gap-0.5 border-l-2 border-transparent py-2 pl-3 text-left transition-colors hover:border-brand-navy hover:text-brand-navy focus-ring"
-                    >
-                      <span className="caption font-semibold text-brand-navy">{ch.chapter_no}</span>
-                      <span className="body-sm text-ink">{ch.title}</span>
-                    </button>
+                    <div key={ch.chapter_no} className="grid">
+                      <button
+                        type="button"
+                        aria-current={isChapterActive && !hasSubSections ? "location" : undefined}
+                        aria-expanded={hasSubSections ? isChapterActive : undefined}
+                        onClick={() => handleTocJump(idx, chapterId)}
+                        className={cn(
+                          "grid cursor-pointer gap-0.5 border-l-2 py-2 pr-2 pl-3 text-left transition-colors focus-ring",
+                          isChapterActive
+                            ? "border-brand-navy bg-surface-sunken text-brand-navy"
+                            : "border-transparent hover:border-brand-navy hover:text-brand-navy",
+                        )}
+                      >
+                        <span className="caption font-semibold text-brand-navy">{ch.chapter_no}</span>
+                        <span className={cn("body-sm", isChapterActive ? "font-semibold text-brand-navy" : "text-ink")}>
+                          {ch.title}
+                        </span>
+                      </button>
+
+                      {hasSubSections && isChapterActive && (
+                        <div
+                          data-testid={`toc-sections-${chapterId}`}
+                          className="my-1 ml-3 grid border-l border-border"
+                        >
+                          {ch.sections!.map((sec, secIdx) => {
+                            const sectionDomId = resolveReportSectionDomId(idx, secIdx, sec);
+                            const isSectionActive = activeSectionId === sectionDomId;
+                            return (
+                              <button
+                                key={sectionDomId}
+                                type="button"
+                                aria-current={isSectionActive ? "location" : undefined}
+                                onClick={() => handleTocJump(idx, sectionDomId, sectionDomId)}
+                                className={cn(
+                                  "cursor-pointer border-l-2 py-1.5 pr-2 pl-2.5 text-left caption leading-5 transition-colors focus-ring",
+                                  isSectionActive
+                                    ? "border-brand-navy bg-info-bg font-semibold text-brand-navy"
+                                    : "border-transparent text-ink-muted hover:border-brand-sky hover:text-brand-navy",
+                                )}
+                              >
+                                {sec.section_no}
+                                {sec.title}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
                 {bibliography.references.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => scrollToElement("report-references")}
+                    onClick={() => {
+                      skipHashScrollRef.current = "report-references";
+                      navigate(
+                        {
+                          pathname: location.pathname,
+                          search: location.search,
+                          hash: "#report-references",
+                        },
+                        { replace: true, preventScrollReset: true },
+                      );
+                      if (
+                        typeof window !== "undefined" &&
+                        !window.location.hash.startsWith("#/") &&
+                        typeof window.history?.replaceState === "function"
+                      ) {
+                        window.history.replaceState(
+                          window.history.state,
+                          "",
+                          `${window.location.pathname}${window.location.search}#report-references`,
+                        );
+                      }
+                      scrollToElement("report-references");
+                    }}
                     className="cursor-pointer border-l-2 border-transparent py-2 pl-3 text-left body-sm font-semibold text-ink-muted transition-colors hover:border-brand-navy hover:text-brand-navy focus-ring"
                   >
                     参考文献与数据溯源
@@ -575,6 +897,146 @@ export default function ReportDetailPage() {
 
         <div className="grid min-w-0 gap-12 lg:col-span-9">
           {chapters.map((chapter, idx) => {
+            const hasSections = Boolean(chapter.sections && chapter.sections.length > 0);
+
+            if (hasSections) {
+              const renderedChapterStatIds = new Set<string>();
+
+              const sectionNodes = chapter.sections!.map((sec, secIdx) => {
+                const sectionDomId = resolveReportSectionDomId(idx, secIdx, sec);
+                const sectionPins: ReportPinnedStatisticRef[] = [];
+                for (const pin of sec.pinned_statistics ?? []) {
+                  if (renderedChapterStatIds.has(pin.statistic_id)) continue;
+                  renderedChapterStatIds.add(pin.statistic_id);
+                  sectionPins.push(pin);
+                }
+
+                return (
+                  <section
+                    key={sectionDomId}
+                    id={sectionDomId}
+                    data-testid={`report-subsection-${sectionDomId}`}
+                    aria-labelledby={`${sectionDomId}-heading`}
+                    className="scroll-mt-24 grid gap-4 pt-2"
+                  >
+                    <h3
+                      id={`${sectionDomId}-heading`}
+                      className="max-w-3xl border-l-4 border-brand-navy pl-3 title-nav font-bold text-brand-navy"
+                    >
+                      {sec.section_no}
+                      {sec.title}
+                    </h3>
+
+                    {sec.lead && (
+                      <p className="max-w-3xl border-l-2 border-brand-sky bg-info-bg px-3.5 py-2.5 body font-semibold leading-7 text-brand-navy">
+                        {renderParagraphWithCitations(sec.lead, idx, bibliography.resolveRefId)}
+                      </p>
+                    )}
+
+                    {sec.paragraphs && sec.paragraphs.length > 0 && (
+                      <div className="grid max-w-3xl gap-3.5">
+                        {sec.paragraphs.map((paragraph, pIdx) => (
+                          <p key={pIdx} className="max-w-3xl body leading-7 text-ink">
+                            {renderParagraphWithCitations(paragraph, idx, bibliography.resolveRefId)}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    {sec.items && sec.items.length > 0 && (
+                      <div className="grid max-w-3xl gap-4">
+                        {sec.items.map((item, itemIdx) => (
+                          <div key={`${sectionDomId}-item-${itemIdx + 1}`} className="grid gap-2.5">
+                            <h4 className="mt-1 flex items-baseline gap-1.5 body font-bold text-ink">
+                              <span className="font-bold text-brand-navy tabular-nums">{item.item_no}</span>
+                              <span>{item.title}</span>
+                            </h4>
+                            {item.paragraphs.map((paragraph, pIdx) => (
+                              <p key={pIdx} className="max-w-3xl body leading-7 text-ink">
+                                {renderParagraphWithCitations(paragraph, idx, bibliography.resolveRefId)}
+                              </p>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {sec.tail_paragraphs && sec.tail_paragraphs.length > 0 && (
+                      <div className="grid max-w-3xl gap-3.5">
+                        {sec.tail_paragraphs.map((paragraph, pIdx) => (
+                          <p key={pIdx} className="max-w-3xl body leading-7 text-ink">
+                            {renderParagraphWithCitations(paragraph, idx, bibliography.resolveRefId)}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    {sectionPins.length > 0 && (
+                      <div className="my-2 grid gap-6">
+                        {sectionPins.map((pinned) => {
+                          runningFigureIndex += 1;
+                          const currentFigIdx = runningFigureIndex;
+                          return (
+                            <ReportPinnedStatisticBlock
+                              key={`${sectionDomId}-${currentFigIdx}-${pinned.statistic_id}-${pinned.version}`}
+                              statisticId={pinned.statistic_id}
+                              pinnedVersion={pinned.version}
+                              figureNo={pinned.figure_no}
+                              caption={pinned.caption}
+                              figureIndex={currentFigIdx}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              });
+
+              const remainingChapterPins = (chapter.pinned_statistics ?? []).filter((pin) => {
+                if (renderedChapterStatIds.has(pin.statistic_id)) return false;
+                renderedChapterStatIds.add(pin.statistic_id);
+                return true;
+              });
+
+              return (
+                <article
+                  key={chapter.chapter_no}
+                  id={`ch-${idx + 1}`}
+                  aria-labelledby={`ch-heading-${idx + 1}`}
+                  className="scroll-mt-24 grid gap-6 border-b border-border pb-10"
+                >
+                  <div className="grid max-w-3xl gap-3.5">
+                    <SectionTitle level={2} as="h2" number={chapter.chapter_no}>
+                      <span id={`ch-heading-${idx + 1}`}>{chapter.title}</span>
+                    </SectionTitle>
+                    {chapter.judgment && <p className="title-nav text-brand-navy">{chapter.judgment}</p>}
+                  </div>
+
+                  <div className="grid gap-6">{sectionNodes}</div>
+
+                  {remainingChapterPins.length > 0 && (
+                    <div className="grid gap-6">
+                      {remainingChapterPins.map((pinned) => {
+                        runningFigureIndex += 1;
+                        const currentFigIdx = runningFigureIndex;
+                        return (
+                          <ReportPinnedStatisticBlock
+                            key={`${chapter.chapter_no}-${currentFigIdx}-${pinned.statistic_id}-${pinned.version}`}
+                            statisticId={pinned.statistic_id}
+                            pinnedVersion={pinned.version}
+                            figureNo={pinned.figure_no}
+                            caption={pinned.caption}
+                            figureIndex={currentFigIdx}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </article>
+              );
+            }
+
             const bodyParagraphs =
               chapter.paragraphs && chapter.paragraphs.length > 0 ? chapter.paragraphs : [chapter.body];
 
@@ -583,7 +1045,7 @@ export default function ReportDetailPage() {
                 key={chapter.chapter_no}
                 id={`ch-${idx + 1}`}
                 aria-labelledby={`ch-heading-${idx + 1}`}
-                className="grid gap-6 border-b border-border pb-10"
+                className="scroll-mt-24 grid gap-6 border-b border-border pb-10"
               >
                 <div className="grid max-w-3xl gap-3.5">
                   <SectionTitle level={2} as="h2" number={chapter.chapter_no}>
@@ -625,7 +1087,7 @@ export default function ReportDetailPage() {
             <section
               id="report-references"
               aria-labelledby="report-references-heading"
-              className="grid max-w-3xl gap-4"
+              className="scroll-mt-24 grid max-w-3xl gap-4"
             >
               <SectionTitle level={2} as="h2">
                 <span id="report-references-heading">参考文献与数据溯源</span>
@@ -633,35 +1095,46 @@ export default function ReportDetailPage() {
               <ol className="grid gap-2.5">
                 {bibliography.references.map((ref) => {
                   const isExternal = ref.href.startsWith("http");
+                  const resolvedKind: ReportCitationKind =
+                    ref.kind ?? (isExternal ? "official" : "platform");
+                  const kindLabel = REPORT_CITATION_KIND_LABEL[resolvedKind];
+                  const kindBadgeCls = CITATION_KIND_BADGE_CLASS[resolvedKind];
+
                   return (
                     <li
                       key={ref.id}
                       id={`ref-${ref.id}`}
+                      data-citation-kind={resolvedKind}
                       className="flex items-baseline gap-2.5 body-sm text-ink"
                     >
                       <span className="w-7 shrink-0 caption font-semibold text-brand-navy tabular-nums">
                         [{ref.id}]
                       </span>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 leading-6">
+                        <span
+                          className={`mr-2 inline-flex items-center border px-1.5 py-0.5 align-baseline caption font-semibold ${kindBadgeCls}`}
+                        >
+                          {kindLabel}
+                        </span>
                         {isExternal ? (
                           <a
                             href={ref.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-link hover:underline focus-ring"
+                            className="inline text-link hover:underline focus-ring"
                           >
                             <span>{ref.label}</span>
-                            <IconExternalLink size={13} aria-hidden="true" />
+                            <IconExternalLink size={13} aria-hidden="true" className="ml-1 inline align-text-bottom" />
                           </a>
                         ) : (
                           <Link
                             to={ref.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-link hover:underline focus-ring"
+                            className="inline text-link hover:underline focus-ring"
                           >
                             <span>{ref.label}</span>
-                            <IconExternalLink size={13} aria-hidden="true" />
+                            <IconExternalLink size={13} aria-hidden="true" className="ml-1 inline align-text-bottom" />
                           </Link>
                         )}
                       </div>

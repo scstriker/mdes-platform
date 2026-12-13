@@ -52,6 +52,17 @@ export function makeLabelCoordKey(seriesKey: string, period: string): string {
   return `${seriesKey}:${period}`;
 }
 
+/**
+ * 极简单一单位归一化：百分比（已在轴/柱端带 %）或空串返回 ""，其余剥离“单位：”前缀后原样保留简短量词。
+ */
+export function normalizeMinimalUnit(unit?: string): string {
+  const trimmed = unit?.trim() ?? "";
+  if (!trimmed || trimmed === "%") return "";
+  const stripped = trimmed.replace(/^单位[：:]\s*/, "").trim();
+  if (!stripped || stripped === "%") return "";
+  return stripped;
+}
+
 export function formatSignedGrowth(value: number | null, unit = "%"): string {
   if (value === null || !Number.isFinite(value)) return "—";
   const absFormatted = formatStatNumber(Math.abs(value), unit);
@@ -287,9 +298,53 @@ function buildTimeSeriesOption(
   const nonActualMarkArea = buildNonActualMarkAreas(projected, theme, isLineOrArea);
   const hasTopAnnotations = Boolean(breakMarkLine || nonActualMarkArea);
   const signedLabels = metricMode === "yoy_growth";
+  const axisUnitName = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit) || undefined;
 
   if (chartType === "line" || chartType === "area") {
     const lineSeriesList: LineSeriesOption[] = [];
+
+    // 多序列折线图按同年份数值邻近度分配上下标签方位，配合 moveOverlap: 'shiftY' 彻底消除标签压线与重叠
+    const pointLabelPlacement = new Map<string, { position: "top" | "bottom"; distance: number }>();
+    if (plottedSeries.length > 1) {
+      const allVals = plottedSeries.flatMap((s) =>
+        s.points.map((pt) => pt.value).filter((v): v is number => typeof v === "number" && Number.isFinite(v)),
+      );
+      const yMax = allVals.length > 0 ? Math.max(...allVals) : 1;
+      const yFloor = zeroBaseline ? Math.min(0, ...allVals) : (allVals.length > 0 ? Math.min(...allVals) : 0);
+      const ySpan = Math.max(1, yMax - yFloor);
+
+      periods.forEach((period, pIdx) => {
+        const ranked = plottedSeries
+          .map((s) => ({ key: s.key, val: s.points[pIdx]?.value }))
+          .filter((entry): entry is { key: string; val: number } => typeof entry.val === "number" && Number.isFinite(entry.val))
+          .sort((a, b) => b.val - a.val);
+
+        let prevPos: "top" | "bottom" = "top";
+        ranked.forEach((entry, rankIdx) => {
+          if (rankIdx === 0) {
+            pointLabelPlacement.set(makeLabelCoordKey(entry.key, period), { position: "top", distance: 6 });
+            prevPos = "top";
+            return;
+          }
+          const gapAbove = ranked[rankIdx - 1]!.val - entry.val;
+          const gapBelow = rankIdx + 1 < ranked.length ? entry.val - ranked[rankIdx + 1]!.val : entry.val - yFloor;
+          const roomBelow = entry.val - yFloor;
+          const tooCloseToAbove =
+            gapAbove < ySpan * 0.14 || (prevPos === "bottom" && gapAbove < ySpan * 0.18);
+          if (tooCloseToAbove && roomBelow > ySpan * 0.06) {
+            const bottomDist = gapBelow < ySpan * 0.12 ? 1 : 5;
+            pointLabelPlacement.set(makeLabelCoordKey(entry.key, period), {
+              position: "bottom",
+              distance: bottomDist,
+            });
+            prevPos = "bottom";
+          } else {
+            pointLabelPlacement.set(makeLabelCoordKey(entry.key, period), { position: "top", distance: 6 });
+            prevPos = "top";
+          }
+        });
+      });
+    }
 
     plottedSeries.forEach((s, sIdx) => {
       const color = theme.series[sIdx % theme.series.length]!;
@@ -298,7 +353,9 @@ function buildTimeSeriesOption(
 
       if (!hasNonActual) {
         const dataItems = s.points.map((pt) => {
+          const coordKey = makeLabelCoordKey(s.key, pt.period);
           const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+          const placement = pointLabelPlacement.get(coordKey);
           return {
             value: pt.value,
             seriesKey: s.key,
@@ -310,6 +367,7 @@ function buildTimeSeriesOption(
             drillHref: pt.drill_href,
             label: {
               show: visible,
+              ...(placement ? { position: placement.position, distance: placement.distance } : {}),
               formatter: () => formatAxisPointLabel(pt.value, s.unit, signedLabels),
             },
           };
@@ -334,8 +392,10 @@ function buildTimeSeriesOption(
             fontSize: 12,
             fontWeight: 600,
             fontFamily: theme.fontFamily,
+            textBorderColor: theme.surface,
+            textBorderWidth: 2.5,
           },
-          labelLayout: { hideOverlap: true },
+          labelLayout: { moveOverlap: "shiftY", hideOverlap: true },
           ...(sIdx === 0 && breakMarkLine ? { markLine: breakMarkLine } : {}),
           ...(sIdx === 0 && nonActualMarkArea ? { markArea: nonActualMarkArea } : {}),
         });
@@ -345,7 +405,9 @@ function buildTimeSeriesOption(
       // 拆分实线实际段（status === "A"）与虚线估算/预测/非完整期段（在衔接索引重叠保证不断线）
       const actualItems = s.points.map((pt) => {
         const isActual = pt.status === "A";
+        const coordKey = makeLabelCoordKey(s.key, pt.period);
         const visible = isActual && isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+        const placement = pointLabelPlacement.get(coordKey);
         return {
           value: isActual ? pt.value : null,
           seriesKey: s.key,
@@ -357,6 +419,7 @@ function buildTimeSeriesOption(
           drillHref: pt.drill_href,
           label: {
             show: visible,
+            ...(placement ? { position: placement.position, distance: placement.distance } : {}),
             formatter: () => (isActual ? formatAxisPointLabel(pt.value, s.unit, signedLabels) : ""),
           },
         };
@@ -368,7 +431,9 @@ function buildTimeSeriesOption(
           pIdx < s.points.length - 1 && s.points[pIdx + 1]!.status !== "A" && s.points[pIdx + 1]!.value !== null;
         const includeInDashed = pt.status !== "A" || prevNonActual || nextNonActual;
         const isNonActualPoint = pt.status !== "A";
+        const coordKey = makeLabelCoordKey(s.key, pt.period);
         const visible = isNonActualPoint && isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+        const placement = pointLabelPlacement.get(coordKey);
         return {
           value: includeInDashed ? pt.value : null,
           symbol: isNonActualPoint ? "emptyCircle" : "none",
@@ -382,6 +447,7 @@ function buildTimeSeriesOption(
           drillHref: pt.drill_href,
           label: {
             show: visible,
+            ...(placement ? { position: placement.position, distance: placement.distance } : {}),
             formatter: () => (isNonActualPoint ? formatAxisPointLabel(pt.value, s.unit, signedLabels) : ""),
           },
         };
@@ -406,7 +472,7 @@ function buildTimeSeriesOption(
           fontWeight: 600,
           fontFamily: theme.fontFamily,
         },
-        labelLayout: { hideOverlap: true },
+        labelLayout: { moveOverlap: "shiftY", hideOverlap: true },
         ...(sIdx === 0 && breakMarkLine ? { markLine: breakMarkLine } : {}),
         ...(sIdx === 0 && nonActualMarkArea ? { markArea: nonActualMarkArea } : {}),
       });
@@ -430,7 +496,7 @@ function buildTimeSeriesOption(
           fontWeight: 700,
           fontFamily: theme.fontFamily,
         },
-        labelLayout: { hideOverlap: true },
+        labelLayout: { moveOverlap: "shiftY", hideOverlap: true },
       });
     });
 
@@ -439,7 +505,18 @@ function buildTimeSeriesOption(
       grid: {
         left: 8,
         right: 28,
-        top: plottedSeries.length > 1 ? 52 : hasTopAnnotations ? 38 : 24,
+        top:
+          plottedSeries.length > 1
+            ? axisUnitName
+              ? 58
+              : 52
+            : hasTopAnnotations
+              ? axisUnitName
+                ? 44
+                : 38
+              : axisUnitName
+                ? 32
+                : 24,
         bottom: hasZoom ? 36 : 8,
         containLabel: true,
       },
@@ -450,7 +527,7 @@ function buildTimeSeriesOption(
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { signed: signedLabels }),
       xAxis: categoryAxis(theme, [...periods], { showAllLabels: periods.length <= 10 }),
-      yAxis: valueAxis(theme, { scale: !zeroBaseline }),
+      yAxis: valueAxis(theme, { name: axisUnitName, scale: !zeroBaseline }),
       ...(dataZoom ? { dataZoom } : {}),
       series: lineSeriesList,
     };
@@ -510,13 +587,24 @@ function buildTimeSeriesOption(
     grid: {
       left: 8,
       right: 24,
-      top: plottedSeries.length > 1 ? 52 : hasTopAnnotations ? 38 : 24,
+      top:
+        plottedSeries.length > 1
+          ? axisUnitName
+            ? 58
+            : 52
+          : hasTopAnnotations
+            ? axisUnitName
+              ? 44
+              : 38
+            : axisUnitName
+              ? 32
+              : 24,
       bottom: hasZoom ? 36 : 8,
       containLabel: true,
     },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { signed: signedLabels, pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: periods.length <= 10 }),
-    yAxis: valueAxis(theme, { scale: false }),
+    yAxis: valueAxis(theme, { name: axisUnitName, scale: false }),
     ...(dataZoom ? { dataZoom } : {}),
     series: barSeriesList,
   };
@@ -722,12 +810,43 @@ function buildEntityRankingOption(
   const axisMax = maxDataVal > 0 && projected.unit === "%" && maxDataVal <= 100 ? Math.min(100, Math.ceil(maxDataVal * 1.12)) : undefined;
 
   const refMarkLine = buildReferenceMarkLine(referenceLines, theme, isHorizontal ? "xAxis" : "yAxis");
+  const minimalUnit = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit);
+  const rawUnit = (plottedSeries[0]?.unit || projected.unit || "").replace(/^单位[：:]\s*/, "").trim();
+
+  // 横向条形图默认将单位挂在首个可见且有有效数值的柱端标签上；若首柱被隐藏则顺延至下一个可见柱，全部隐藏时回退至 xAxis.name
+  let unitCarrier: { sIdx: number; pIdx: number; unit: string } | null = null;
+  let hasVisibleBarLabel = false;
+  if (isHorizontal) {
+    for (let pIdx = 0; pIdx < periods.length; pIdx++) {
+      for (let sIdx = 0; sIdx < plottedSeries.length; sIdx++) {
+        const s = plottedSeries[sIdx]!;
+        const pt = s.points[pIdx];
+        if (!pt) continue;
+        const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+        const baseLabel = formatAxisPointLabel(pt.value, s.unit);
+        if (visible && baseLabel) {
+          hasVisibleBarLabel = true;
+          const seriesUnit = normalizeMinimalUnit(s.unit);
+          if (!unitCarrier && seriesUnit) {
+            unitCarrier = { sIdx, pIdx, unit: seriesUnit };
+          }
+        }
+      }
+    }
+  }
 
   const seriesList: BarSeriesOption[] = plottedSeries.map((s, sIdx) => {
     const baseColor = theme.series[sIdx % theme.series.length]!;
+    const seriesMinimalUnit = normalizeMinimalUnit(s.unit);
     const dataItems = s.points.map((pt, pIdx) => {
       const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
       const barColor = plottedSeries.length === 1 && pIdx >= 3 && periods.length >= 6 ? theme.series[1]! : baseColor;
+      const appendUnitOnBar =
+        isHorizontal &&
+        unitCarrier !== null &&
+        unitCarrier.sIdx === sIdx &&
+        unitCarrier.pIdx === pIdx &&
+        Boolean(seriesMinimalUnit);
       return {
         value: pt.value,
         seriesKey: s.key,
@@ -740,7 +859,10 @@ function buildEntityRankingOption(
         itemStyle: { color: barColor, borderRadius: 0 },
         label: {
           show: visible,
-          formatter: () => formatAxisPointLabel(pt.value, s.unit),
+          formatter: () => {
+            const baseLabel = formatAxisPointLabel(pt.value, s.unit);
+            return baseLabel && appendUnitOnBar ? `${baseLabel} ${seriesMinimalUnit}` : baseLabel;
+          },
         },
       };
     });
@@ -767,17 +889,34 @@ function buildEntityRankingOption(
   });
 
   if (isHorizontal) {
+    const fallbackAxisUnit =
+      unitCarrier === null
+        ? minimalUnit || (!hasVisibleBarLabel && rawUnit === "%" ? "%" : undefined)
+        : undefined;
+    const horizontalRight = unitCarrier
+      ? Math.max(96, 64 + unitCarrier.unit.length * 14)
+      : hasVisibleBarLabel
+        ? fallbackAxisUnit
+          ? Math.max(84, 24 + fallbackAxisUnit.length * 14)
+          : 72
+        : fallbackAxisUnit
+          ? Math.max(56, 20 + fallbackAxisUnit.length * 14)
+          : 28;
     return {
       ...base,
       grid: {
         left: 8,
-        right: showLabels ? 72 : 28,
+        right: horizontalRight,
         top: referenceLines.length > 0 ? 32 : plottedSeries.length > 1 ? 42 : 12,
         bottom: 8,
         containLabel: true,
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
-      xAxis: valueAxis(theme, { max: axisMax, scale: false }),
+      xAxis: valueAxis(theme, {
+        name: fallbackAxisUnit,
+        max: axisMax,
+        scale: false,
+      }),
       yAxis: {
         type: "category",
         inverse: true,
@@ -795,13 +934,24 @@ function buildEntityRankingOption(
     grid: {
       left: 8,
       right: 24,
-      top: referenceLines.length > 0 ? 36 : plottedSeries.length > 1 ? 42 : 24,
+      top:
+        referenceLines.length > 0
+          ? minimalUnit
+            ? 42
+            : 36
+          : plottedSeries.length > 1
+            ? minimalUnit
+              ? 54
+              : 42
+            : minimalUnit
+              ? 32
+              : 24,
       bottom: 8,
       containLabel: true,
     },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
-    yAxis: valueAxis(theme, { max: axisMax, scale: false }),
+    yAxis: valueAxis(theme, { name: minimalUnit || undefined, max: axisMax, scale: false }),
     series: seriesList,
   };
 }
@@ -823,6 +973,7 @@ function buildGroupedComparisonOption(
   }
 
   const base = baseOption(theme, plottedSeries.length);
+  const axisUnitName = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit) || undefined;
 
   if (chartType === "scatter") {
     const scatterSeries: ScatterSeriesOption[] = plottedSeries.map((s, sIdx) => {
@@ -861,9 +1012,13 @@ function buildGroupedComparisonOption(
     });
     return {
       ...base,
+      grid: {
+        ...(typeof base.grid === "object" && !Array.isArray(base.grid) ? base.grid : {}),
+        top: plottedSeries.length > 1 ? (axisUnitName ? 56 : 48) : axisUnitName ? 32 : 24,
+      },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip),
       xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
-      yAxis: valueAxis(theme, { scale: !projected.zeroBaseline }),
+      yAxis: valueAxis(theme, { name: axisUnitName, scale: !projected.zeroBaseline }),
       series: scatterSeries,
     };
   }
@@ -922,13 +1077,13 @@ function buildGroupedComparisonOption(
       ...base,
       grid: {
         left: 8,
-        right: showLabels ? 68 : 28,
+        right: showLabels ? (axisUnitName ? 84 : 68) : axisUnitName ? 56 : 28,
         top: plottedSeries.length > 1 ? 46 : 18,
         bottom: 8,
         containLabel: true,
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
-      xAxis: valueAxis(theme, { scale: false }),
+      xAxis: valueAxis(theme, { name: axisUnitName, scale: false }),
       yAxis: {
         type: "category",
         inverse: true,
@@ -946,13 +1101,13 @@ function buildGroupedComparisonOption(
     grid: {
       left: 8,
       right: 24,
-      top: plottedSeries.length > 1 ? 48 : 24,
+      top: plottedSeries.length > 1 ? (axisUnitName ? 56 : 48) : axisUnitName ? 32 : 24,
       bottom: 8,
       containLabel: true,
     },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
-    yAxis: valueAxis(theme, { scale: false }),
+    yAxis: valueAxis(theme, { name: axisUnitName, scale: false }),
     series: seriesList,
   };
 }
@@ -972,6 +1127,9 @@ function buildStructureChangeOption(
 
   const base = baseOption(theme, plottedSeries.length);
   const is100 = chartType === "stacked_bar_100";
+  const axisUnitName = is100
+    ? undefined
+    : normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit) || undefined;
   const pctMatrix = is100 ? computeStacked100Values(plottedSeries, periods.length) : null;
 
   const seriesList: BarSeriesOption[] = plottedSeries.map((s, sIdx) => {
@@ -1019,10 +1177,17 @@ function buildStructureChangeOption(
 
   return {
     ...base,
-    grid: { left: 8, right: 24, top: plottedSeries.length > 1 ? 48 : 24, bottom: 8, containLabel: true },
+    grid: {
+      left: 8,
+      right: 24,
+      top: plottedSeries.length > 1 ? (axisUnitName ? 56 : 48) : axisUnitName ? 32 : 24,
+      bottom: 8,
+      containLabel: true,
+    },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
     yAxis: valueAxis(theme, {
+      name: axisUnitName,
       max: is100 ? 100 : undefined,
       scale: false,
     }),
