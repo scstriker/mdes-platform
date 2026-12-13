@@ -4,12 +4,14 @@ import { computeStatisticContentHash, type Statistic } from "./statistics";
  * 2025 年度全真锁版统计成果库快照：
  * 1. V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS：字节级冻结原 "2026.12.1" 已发布快照（11 项），
  *    供 V2_HISTORICAL_STATISTIC_VERSIONS 承接 Cloudflare D1 不可变历史版本与 ?v=2026.12.1 锁版回放；
- * 2. V2_2025_FLAGSHIP_STATISTICS：升级原有 11 项并新增 4 项标准统计报表，合计 15 项（7 项药监注册与标准 + 8 项海关进出口与出海），
- *    版本统一为 "2026.12.2"，严格遵循全站无英文千分位逗号、金额 2 位小数、整数无小数及科研院所平实公报口径。
+ * 2. V2_2025_FLAGSHIP_HISTORICAL_V2_STATISTICS：字节级冻结原 "2026.12.2" 已部署快照（15 项），
+ *    确保线上 D1 历史 ?v=2026.12.2 请求 100% 不可变回放；
+ * 3. V2_2025_FLAGSHIP_STATISTICS：全部 15 项升级至 "2026.12.3"，统一采用 14～16 字短标题并清空副标题与表底附注。
  */
 
 const PUBLISHED_AT_2025_FLAGSHIP_V1 = "2026-12-11T08:00:00Z";
 const PUBLISHED_AT_2025_FLAGSHIP_V2 = "2026-12-12T16:00:00Z";
+const PUBLISHED_AT_2025_FLAGSHIP_V3 = "2026-12-12T20:00:00Z";
 
 const NMPA_2025_REPORT_URL =
   "https://www.nmpa.gov.cn/xxgk/fgwj/gzwj/gzwjylqx/20260224172356196.html";
@@ -1607,14 +1609,14 @@ export const V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS: readonly Statistic[] = [
   buildStatisticRecord(STAT_TRD_2025_MRI_PARTS_V1_DRAFT),
 ];
 
-// ==================== 现行活跃版：2026.12.2 旗舰统计成果（15 项 = A 组 7 项 + B 组 8 项） ====================
+// ==================== 历史冻结基线：2026.12.2 原始快照（15 项，适配线上 D1 不可变版本回放） ====================
 
 // -------------------- A 组：注册准入与技术标准系列（7 项） --------------------
 
 /**
  * 1. 国家药监局医疗器械注册批准总量及事项构成变化（2021–2025）
  */
-const STAT_REG_2025_NMPA_OVERVIEW_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -1651,14 +1653,11 @@ const STAT_REG_2025_NMPA_OVERVIEW_DRAFT: Omit<Statistic, "content_hash"> = {
   ],
 };
 
-export const STAT_REG_2025_NMPA_OVERVIEW: Statistic = buildStatisticRecord(
-  STAT_REG_2025_NMPA_OVERVIEW_DRAFT,
-);
 
 /**
  * 2. 中国境内第三类与进口医疗器械首次注册批准数量对比（2021–2025）
  */
-const STAT_REG_2025_DOMESTIC_IMPORT_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_DOMESTIC_IMPORT_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -1687,14 +1686,11 @@ const STAT_REG_2025_DOMESTIC_IMPORT_DRAFT: Omit<Statistic, "content_hash"> = {
   },
 };
 
-export const STAT_REG_2025_DOMESTIC_IMPORT: Statistic = buildStatisticRecord(
-  STAT_REG_2025_DOMESTIC_IMPORT_DRAFT,
-);
 
 /**
  * 3. 2025 年医疗器械与体外诊断试剂分管理类别注册受理及批准结构核算表（matrix_table）
  */
-const STAT_REG_2025_CATEGORY_MATRIX_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -1850,14 +1846,11 @@ const STAT_REG_2025_CATEGORY_MATRIX_DRAFT: Omit<Statistic, "content_hash"> = {
   },
 };
 
-export const STAT_REG_2025_CATEGORY_MATRIX: Statistic = buildStatisticRecord(
-  STAT_REG_2025_CATEGORY_MATRIX_DRAFT,
-);
 
 /**
  * 4. 国家药监局创新医疗器械与优先审批医疗器械年度获批走势（2021–2025）
  */
-const STAT_REG_2025_SPECIAL_CHANNELS_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_SPECIAL_CHANNELS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -1874,14 +1867,11 @@ const STAT_REG_2025_SPECIAL_CHANNELS_DRAFT: Omit<Statistic, "content_hash"> = {
   ],
 };
 
-export const STAT_REG_2025_SPECIAL_CHANNELS: Statistic = buildStatisticRecord(
-  STAT_REG_2025_SPECIAL_CHANNELS_DRAFT,
-);
 
 /**
  * 5. 全国省级药监部门境内第二类医疗器械批准总量与首次注册走势（2021–2025）
  */
-const STAT_REG_2025_PROVINCIAL_CLASS2_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_PROVINCIAL_CLASS2_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -1892,14 +1882,11 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_DRAFT: Omit<Statistic, "content_hash"> = {
   },
 };
 
-export const STAT_REG_2025_PROVINCIAL_CLASS2: Statistic = buildStatisticRecord(
-  STAT_REG_2025_PROVINCIAL_CLASS2_DRAFT,
-);
 
 /**
  * 6. [新增 1] 2025 年国家药监局获批创新医疗器械目录分布与累计省域构成核算表（matrix_table）
  */
-const STAT_REG_2025_INNOV_SPECTRUM_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-REG-2025-INNOV-SPECTRUM",
   slug: "nmpa-2025-innovative-devices-catalog-and-provincial-spectrum",
   version: "2026.12.2",
@@ -2259,14 +2246,11 @@ const STAT_REG_2025_INNOV_SPECTRUM_DRAFT: Omit<Statistic, "content_hash"> = {
   ],
 };
 
-export const STAT_REG_2025_INNOV_SPECTRUM: Statistic = buildStatisticRecord(
-  STAT_REG_2025_INNOV_SPECTRUM_DRAFT,
-);
 
 /**
  * 7. [新增 2] 中国现行医疗器械标准体系构成与五年制修订进展核算表（matrix_table）
  */
-const STAT_REG_2025_STANDARDS_SYSTEM_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-REG-2025-STANDARDS-SYSTEM",
   slug: "china-2025-medical-device-standards-system-matrix",
   version: "2026.12.2",
@@ -2536,16 +2520,13 @@ const STAT_REG_2025_STANDARDS_SYSTEM_DRAFT: Omit<Statistic, "content_hash"> = {
   ],
 };
 
-export const STAT_REG_2025_STANDARDS_SYSTEM: Statistic = buildStatisticRecord(
-  STAT_REG_2025_STANDARDS_SYSTEM_DRAFT,
-);
 
 // -------------------- B 组：海关进出口、外部规制与企业出海系列（8 项） --------------------
 
 /**
  * 8. 中国医疗器械进出口总额、出口额、进口额与贸易顺差变化（2022–2025）
  */
-const STAT_TRD_2025_ANNUAL_BALANCE_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -2589,14 +2570,11 @@ const STAT_TRD_2025_ANNUAL_BALANCE_DRAFT: Omit<Statistic, "content_hash"> = {
   ],
 };
 
-export const STAT_TRD_2025_ANNUAL_BALANCE: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_ANNUAL_BALANCE_DRAFT,
-);
 
 /**
  * 9. 2025 年中国医疗器械前十大外贸省市及主要海关贸易方式结构核算表（matrix_table）
  */
-const STAT_TRD_2025_PROVINCE_REGIME_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -2746,14 +2724,11 @@ const STAT_TRD_2025_PROVINCE_REGIME_DRAFT: Omit<Statistic, "content_hash"> = {
   },
 };
 
-export const STAT_TRD_2025_PROVINCE_REGIME: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_PROVINCE_REGIME_DRAFT,
-);
 
 /**
  * 10. 2025 年中国医疗器械 11 大海关品类出口规模排名与上年对照
  */
-const STAT_TRD_2025_EXPORT_CATEGORIES_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_EXPORT_CATEGORIES_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -2766,14 +2741,11 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_DRAFT: Omit<Statistic, "content_hash"> = {
   },
 };
 
-export const STAT_TRD_2025_EXPORT_CATEGORIES: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_EXPORT_CATEGORIES_DRAFT,
-);
 
 /**
  * 11. 2025 年中国医疗器械前 12 大贸易伙伴出口额与进口额双向对照
  */
-const STAT_TRD_2025_TOP_PARTNERS_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_TOP_PARTNERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_TOP_PARTNERS_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
@@ -2787,42 +2759,33 @@ const STAT_TRD_2025_TOP_PARTNERS_DRAFT: Omit<Statistic, "content_hash"> = {
   },
 };
 
-export const STAT_TRD_2025_TOP_PARTNERS: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_TOP_PARTNERS_DRAFT,
-);
 
 /**
  * 12. 2025 年中国医疗器械主要海关品类进口伙伴集中度（CR3）排名
  */
-const STAT_TRD_2025_IMPORT_CR3_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_IMPORT_CR3_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_IMPORT_CR3_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
   title: "2025 年中国医疗器械主要海关品类进口伙伴集中度（CR3）排名",
 };
 
-export const STAT_TRD_2025_IMPORT_CR3: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_IMPORT_CR3_DRAFT,
-);
 
 /**
  * 13. 中国磁共振成像装置成套整机与专用零件年度进口金额对比（2022–2025 完整年度锁版）
  */
-const STAT_TRD_2025_MRI_PARTS_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_MRI_PARTS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_MRI_PARTS_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
   title: "中国磁共振成像装置成套整机与专用零件年度进口金额对比",
 };
 
-export const STAT_TRD_2025_MRI_PARTS: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_MRI_PARTS_DRAFT,
-);
 
 /**
  * 14. [新增 3] 2025 年中外医疗器械主要关税调整、政府采购与法规准入措施对照表（matrix_table）
  */
-const STAT_TRD_2025_TRADE_BARRIERS_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-TRD-2025-TRADE-BARRIERS",
   slug: "medtech-2025-tariffs-procurement-and-regulatory-measures",
   version: "2026.12.2",
@@ -3021,14 +2984,11 @@ const STAT_TRD_2025_TRADE_BARRIERS_DRAFT: Omit<Statistic, "content_hash"> = {
   ],
 };
 
-export const STAT_TRD_2025_TRADE_BARRIERS: Statistic = buildStatisticRecord(
-  STAT_TRD_2025_TRADE_BARRIERS_DRAFT,
-);
 
 /**
  * 15. [新增 4] 2025 年中国代表性上市医疗器械企业境外业务收入与海外研产布局核算表（matrix_table）
  */
-const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_DRAFT: Omit<Statistic, "content_hash"> = {
+const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS",
   slug: "china-2025-leading-listed-medtech-overseas-revenue-and-layout",
   version: "2026.12.2",
@@ -3330,11 +3290,338 @@ const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_DRAFT: Omit<Statistic, "content_hash"
   ],
 };
 
+
+
+export const V2_2025_FLAGSHIP_HISTORICAL_V2_STATISTICS: readonly Statistic[] = [
+  buildStatisticRecord(STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT),
+  buildStatisticRecord(STAT_REG_2025_DOMESTIC_IMPORT_V2_DRAFT),
+  buildStatisticRecord(STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT),
+  buildStatisticRecord(STAT_REG_2025_SPECIAL_CHANNELS_V2_DRAFT),
+  buildStatisticRecord(STAT_REG_2025_PROVINCIAL_CLASS2_V2_DRAFT),
+  buildStatisticRecord(STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT),
+  buildStatisticRecord(STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_EXPORT_CATEGORIES_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_TOP_PARTNERS_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_IMPORT_CR3_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_MRI_PARTS_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT),
+  buildStatisticRecord(STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT),
+];
+
+// ==================== 现行活跃版：2026.12.3 旗舰统计成果（15 项短标题无副标无表注版） ====================
+
+function clearMatrixTableCaptions(
+  payload: Statistic["artifact_payload"],
+  titleOverrides?: Record<number, string>,
+): Statistic["artifact_payload"] {
+  if (!payload || payload.kind !== "matrix_table") return payload;
+  return {
+    ...payload,
+    tables: payload.tables.map((tbl, idx) => ({
+      ...tbl,
+      title: titleOverrides?.[idx] ?? tbl.title,
+      caption: "",
+    })),
+  };
+}
+
+// -------------------- A 组：《2025医疗器械注册报告》7 项（@2026.12.3） --------------------
+
+const STAT_REG_2025_NMPA_OVERVIEW_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "国家药监局注册批准量及事项构成",
+  subtitle: "",
+  visualization: {
+    ...STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT.visualization,
+    metric_modes: [
+      {
+        key: "absolute",
+        label: "批准项数",
+        title_override: "国家药监局注册批准量及事项构成",
+        subtitle_override: "",
+        unit: "项",
+      },
+      {
+        key: "yoy_growth",
+        label: "同比增速",
+        title_override: "国家药监局注册批准量同比增速",
+        subtitle_override: "",
+        unit: "%",
+      },
+    ],
+  },
+};
+
+export const STAT_REG_2025_NMPA_OVERVIEW: Statistic = buildStatisticRecord(
+  STAT_REG_2025_NMPA_OVERVIEW_DRAFT,
+);
+
+const STAT_REG_2025_DOMESTIC_IMPORT_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_DOMESTIC_IMPORT_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "境内三类与进口首次注册量对比",
+  subtitle: "",
+  visualization: {
+    ...STAT_REG_2025_DOMESTIC_IMPORT_V2_DRAFT.visualization,
+    metric_modes: [
+      {
+        key: "absolute",
+        label: "批准项数",
+        title_override: "境内三类与进口首次注册量对比",
+        subtitle_override: "",
+        unit: "项",
+      },
+      {
+        key: "share_pct",
+        label: "首次注册占比",
+        title_override: "境内三类与进口首次注册占比",
+        subtitle_override: "",
+        unit: "%",
+      },
+    ],
+  },
+};
+
+export const STAT_REG_2025_DOMESTIC_IMPORT: Statistic = buildStatisticRecord(
+  STAT_REG_2025_DOMESTIC_IMPORT_DRAFT,
+);
+
+const STAT_REG_2025_CATEGORY_MATRIX_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "分管理类别与体外诊断注册结构",
+  subtitle: "",
+  artifact_payload: clearMatrixTableCaptions(STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT.artifact_payload),
+};
+
+export const STAT_REG_2025_CATEGORY_MATRIX: Statistic = buildStatisticRecord(
+  STAT_REG_2025_CATEGORY_MATRIX_DRAFT,
+);
+
+const STAT_REG_2025_SPECIAL_CHANNELS_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_SPECIAL_CHANNELS_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "创新与优先审批器械年度获批数",
+  subtitle: "",
+};
+
+export const STAT_REG_2025_SPECIAL_CHANNELS: Statistic = buildStatisticRecord(
+  STAT_REG_2025_SPECIAL_CHANNELS_DRAFT,
+);
+
+const STAT_REG_2025_PROVINCIAL_CLASS2_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_PROVINCIAL_CLASS2_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "省级境内二类批准总量与首次注册",
+  subtitle: "",
+  visualization: {
+    ...STAT_REG_2025_PROVINCIAL_CLASS2_V2_DRAFT.visualization,
+    metric_modes: [
+      {
+        key: "absolute",
+        label: "批准项数",
+        title_override: "省级境内二类批准总量与首次注册",
+        subtitle_override: "",
+        unit: "项",
+      },
+      {
+        key: "yoy_growth",
+        label: "同比增速",
+        title_override: "省级境内二类批准量同比增速",
+        subtitle_override: "",
+        unit: "%",
+      },
+    ],
+  },
+};
+
+export const STAT_REG_2025_PROVINCIAL_CLASS2: Statistic = buildStatisticRecord(
+  STAT_REG_2025_PROVINCIAL_CLASS2_DRAFT,
+);
+
+const STAT_REG_2025_INNOV_SPECTRUM_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "创新器械目录分布与累计省域构成",
+  subtitle: "",
+  artifact_payload: clearMatrixTableCaptions(STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT.artifact_payload),
+};
+
+export const STAT_REG_2025_INNOV_SPECTRUM: Statistic = buildStatisticRecord(
+  STAT_REG_2025_INNOV_SPECTRUM_DRAFT,
+);
+
+const STAT_REG_2025_STANDARDS_SYSTEM_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "现行医疗器械标准构成与年度新发",
+  subtitle: "",
+  artifact_payload: clearMatrixTableCaptions(STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT.artifact_payload),
+};
+
+export const STAT_REG_2025_STANDARDS_SYSTEM: Statistic = buildStatisticRecord(
+  STAT_REG_2025_STANDARDS_SYSTEM_DRAFT,
+);
+
+// -------------------- B 组：《2025医疗器械进出口分析报告》8 项（@2026.12.3） --------------------
+
+const STAT_TRD_2025_ANNUAL_BALANCE_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "医疗器械年度进出口额与贸易顺差",
+  subtitle: "",
+  visualization: {
+    ...STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT.visualization,
+    metric_modes: [
+      {
+        key: "absolute",
+        label: "贸易金额",
+        title_override: "医疗器械年度进出口额与贸易顺差",
+        subtitle_override: "",
+        unit: "亿美元",
+      },
+      {
+        key: "yoy_growth",
+        label: "同比增速",
+        title_override: "医疗器械年度进出口同比增速",
+        subtitle_override: "",
+        unit: "%",
+      },
+    ],
+  },
+};
+
+export const STAT_TRD_2025_ANNUAL_BALANCE: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_ANNUAL_BALANCE_DRAFT,
+);
+
+const STAT_TRD_2025_PROVINCE_REGIME_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "前十大外贸省市与海关贸易方式",
+  subtitle: "",
+  artifact_payload: clearMatrixTableCaptions(STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT.artifact_payload),
+};
+
+export const STAT_TRD_2025_PROVINCE_REGIME: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_PROVINCE_REGIME_DRAFT,
+);
+
+const STAT_TRD_2025_EXPORT_CATEGORIES_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_EXPORT_CATEGORIES_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "十一大海关品类出口额与上年对比",
+  subtitle: "",
+};
+
+export const STAT_TRD_2025_EXPORT_CATEGORIES: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_EXPORT_CATEGORIES_DRAFT,
+);
+
+const STAT_TRD_2025_TOP_PARTNERS_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_TOP_PARTNERS_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "前十二大贸易伙伴进出口双向对比",
+  subtitle: "",
+};
+
+export const STAT_TRD_2025_TOP_PARTNERS: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_TOP_PARTNERS_DRAFT,
+);
+
+const STAT_TRD_2025_IMPORT_CR3_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_IMPORT_CR3_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "主要海关品类进口来源集中度排名",
+  subtitle: "",
+};
+
+export const STAT_TRD_2025_IMPORT_CR3: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_IMPORT_CR3_DRAFT,
+);
+
+const STAT_TRD_2025_MRI_PARTS_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_MRI_PARTS_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "磁共振整机与专用零件进口额对比",
+  subtitle: "",
+  visualization: {
+    ...STAT_TRD_2025_MRI_PARTS_V2_DRAFT.visualization,
+    metric_modes: [
+      {
+        key: "absolute",
+        label: "进口金额（百万美元）",
+        title_override: "磁共振整机与专用零件进口额对比",
+        subtitle_override: "",
+        unit: "百万美元",
+      },
+      {
+        key: "share_pct",
+        label: "整零进口占比",
+        title_override: "磁共振整机与专用零件进口占比",
+        subtitle_override: "",
+        unit: "%",
+      },
+    ],
+  },
+};
+
+export const STAT_TRD_2025_MRI_PARTS: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_MRI_PARTS_DRAFT,
+);
+
+const STAT_TRD_2025_TRADE_BARRIERS_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "中外医疗器械主要贸易与采购政策",
+  subtitle: "",
+  artifact_payload: clearMatrixTableCaptions(STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT.artifact_payload, {
+    0: "中外主要贸易与采购政策对照",
+  }),
+};
+
+export const STAT_TRD_2025_TRADE_BARRIERS: Statistic = buildStatisticRecord(
+  STAT_TRD_2025_TRADE_BARRIERS_DRAFT,
+);
+
+const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_DRAFT: Omit<Statistic, "content_hash"> = {
+  ...STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT,
+  version: "2026.12.3",
+  published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
+  title: "代表性上市械企境外收入与研产布局",
+  subtitle: "",
+  artifact_payload: clearMatrixTableCaptions(
+    STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT.artifact_payload,
+  ),
+  methodology: {
+    ...STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT.methodology,
+    denominator_note:
+      "联影医疗（688271.SH）与新产业（300832.SZ）采用全部营业收入分地区口径（与营业总收入分母一致）。",
+  },
+};
+
 export const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS: Statistic = buildStatisticRecord(
   STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_DRAFT,
 );
 
-// ==================== 分组与全量活跃导出集合（15 项 @ 2026.12.2） ====================
+// ==================== 分组与全量活跃导出集合（15 项 @ 2026.12.3） ====================
 
 export const V2_2025_REG_FLAGSHIP_STATISTICS: readonly Statistic[] = [
   STAT_REG_2025_NMPA_OVERVIEW,

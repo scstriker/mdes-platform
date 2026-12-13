@@ -425,6 +425,19 @@ function ReportPinnedStatisticBlock({
       data-statistic-id={statistic.statistic_id}
       className="grid gap-5 border border-border border-t-2 border-t-brand-navy bg-surface p-4 md:p-5"
     >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <h3 className="title-sub text-ink">
+          {figureNo && <span className="mr-2 font-bold text-brand-navy tabular-nums">{figureNo}</span>}
+          <Link
+            to={targetHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-brand-navy hover:underline focus-ring"
+          >
+            {figureTitle}
+          </Link>
+        </h3>
+      </div>
       {content}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 caption text-ink-muted">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
@@ -506,7 +519,8 @@ function ReportPinnedStatisticBlock({
       <StatisticFigure
         id={figureDomId}
         variant="embedded"
-        eyebrow={figureNo ? `${figureNo} · ${figureTitle}` : figureTitle}
+        figureNo={figureNo}
+        titleOverride={caption || undefined}
         statistic={statistic}
         titleHref={targetHref}
         footnote={pinnedVersionBadge}
@@ -518,15 +532,7 @@ function ReportPinnedStatisticBlock({
     );
   }
 
-  return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-baseline gap-2">
-        {figureNo && <span className="label text-brand-navy tabular-nums">{figureNo}</span>}
-        <span className="body-sm font-semibold text-ink">{figureTitle}</span>
-      </div>
-      {figureBody}
-    </div>
-  );
+  return <>{figureBody}</>;
 }
 
 /**

@@ -516,7 +516,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     expect(ids).not.toContain("STAT-REG-CLASS3-TREND");
     expect(ids).not.toContain("STAT-MKT-MRI-PROCUREMENT");
 
-    // 校验新增 4 项 @2026.12.2 统计报表成果均已注册为 matrix_table 且可完整读取详情与渲染三线矩阵表
+    // 校验新增 4 项 @2026.12.3 统计报表成果均已注册为 matrix_table 且可完整读取详情与渲染三线矩阵表
     for (const newStatId of [
       "STAT-REG-2025-INNOV-SPECTRUM",
       "STAT-REG-2025-STANDARDS-SYSTEM",
@@ -525,7 +525,8 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     ]) {
       const listEntry = body.items.find((i) => i.statistic_id === newStatId);
       expect(listEntry, `${newStatId} 应出现在目录列表中`).toBeDefined();
-      expect(listEntry?.version).toBe("2026.12.2");
+      expect(listEntry?.version).toBe("2026.12.3");
+      expect(listEntry?.subtitle).toBe("");
       expect(listEntry?.output_form).toBe("matrix_table");
 
       const detailRes = await demoFetch(`/api/statistics/${newStatId}`);
@@ -866,11 +867,19 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     const listRes = await demoFetch("/api/statistics");
     const listData = (await listRes.json()) as StatisticListPage;
 
-    // 确认 demo-api 列表接口直接附带 versions 清单（多版本成果 >= 2，单版本成果 === 1）
+    // 确认 demo-api 列表接口直接附带 versions 清单（2026.12.3 活跃版 + 2026.12.2 历史归档均 >= 2 版）
     const growthItem = listData.items.find((it) => it.statistic_id === "STAT-GROWTH-MEDTECH-YOY");
     const poolItem = listData.items.find((it) => it.statistic_id === "STAT-ENT-BENCHMARK-POOL");
     expect(growthItem?.versions?.length).toBeGreaterThanOrEqual(2);
-    expect(poolItem?.versions?.length).toBe(1);
+    expect(poolItem?.versions?.length).toBeGreaterThanOrEqual(2);
+
+    // 构造一条单版本列表项以同时覆盖列表页第 5 列「多版本下拉 vs 单版本纯文本」双分支渲染契约
+    const listDataForTableBranch: StatisticListPage = {
+      ...listData,
+      items: listData.items.map((it) =>
+        it.statistic_id === "STAT-ENT-BENCHMARK-POOL" ? { ...it, versions: it.versions?.slice(0, 1) } : it,
+      ),
+    };
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(
@@ -883,7 +892,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
         entity: undefined,
         limit: 50,
       }),
-      listData,
+      listDataForTableBranch,
     );
     const root = createRoot(container as unknown as HTMLElement);
 

@@ -53,7 +53,9 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(latestDetail.statistic.version).toBe("2026-10.20bd2985.r3");
     expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r3");
     expect(latestDetail.is_historical_version).toBe(false);
-    expect(latestDetail.statistic.subtitle).toMatch(/8 位(?:医疗器械)?海关税号/);
+    expect(latestDetail.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(latestDetail.statistic.subtitle).toBe("");
+    expect(latestDetail.statistic.coverage.sample_scope).toMatch(/8 位(?:医疗器械)?海关税号/);
     expect(latestDetail.statistic.dataset.series).toHaveLength(4);
     // demo parity: r3 使用真实发布时间戳（2026-11-26T12:00:00Z），不伪造 11-29
     expect(latestDetail.statistic.published_at).toBe("2026-11-26T12:00:00Z");
@@ -139,11 +141,11 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     const badRevRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985.r1");
     expect(badRevRes.status).toBe(404);
 
-    // P1-1 离线演示多版本一致：STAT-TRD-MRI-HS8 最新版为 2026.12.1，历史 ?v=2026.10.1 保留原出处与原 ETag
+    // P1-1 离线演示多版本一致：STAT-TRD-MRI-HS8 最新版为 2026.12.3，历史 ?v=2026.10.1 与 ?v=2026.12.1 保留原出处与原 ETag
     const mriLatestRes = await demoFetch("/api/statistics/STAT-TRD-MRI-HS8");
     expect(mriLatestRes.status).toBe(200);
     const mriLatest = (await mriLatestRes.json()) as StatisticDetailResponse;
-    expect(mriLatest.statistic.version).toBe("2026.12.1");
+    expect(mriLatest.statistic.version).toBe("2026.12.3");
     expect(mriLatest.statistic.sources[0]?.document_title).toContain("中国海关统计数据在线查询平台");
 
     const mriHistRes = await demoFetch("/api/statistics/STAT-TRD-MRI-HS8?v=2026.10.1");
@@ -151,12 +153,12 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(mriHistRes.headers.get("etag")).toBe('"sha256-trd-mri-hs8-2026101"');
     const mriHist = (await mriHistRes.json()) as StatisticDetailResponse;
     expect(mriHist.is_historical_version).toBe(true);
-    expect(mriHist.latest_version).toBe("2026.12.1");
+    expect(mriHist.latest_version).toBe("2026.12.3");
     expect(mriHist.statistic.sources[0]?.document_title).toBe(
       "中国海关统计数据在线查询平台 & MDES 2024 金标准对账表",
     );
 
-    const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("年度进出口总额")}`);
+    const searchRes = await demoFetch(`/api/search?q=${encodeURIComponent("年度进出口额")}`);
     expect(searchRes.status).toBe(200);
     const searchBody = (await searchRes.json()) as GlobalSearchResult;
     expect(searchBody.v2_hits?.some((h) => h.id === "STAT-TRD-OVERALL-ANNUAL")).toBe(true);

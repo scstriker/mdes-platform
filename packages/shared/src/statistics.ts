@@ -1332,8 +1332,8 @@ export function adaptTradeSnapshotToStatistics(
       indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
       entity_refs: { regions: ["CN"] },
       topic_tags: ["overview", "trade"],
-      title: "中国医疗器械年度进出口总额与贸易差额走势",
-      subtitle: "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元",
+      title: "医疗器械年度进出口额与贸易差额",
+      subtitle: "",
       insight: r3Insight,
       summary_kpi: {
         headline_value: (latestPoint.totalUsd / 1e8).toFixed(2),
@@ -1402,15 +1402,15 @@ export function adaptTradeSnapshotToStatistics(
           {
             key: "absolute",
             label: "贸易金额",
-            title_override: "中国医疗器械年度进出口总额与贸易差额走势",
-            subtitle_override: "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元",
+            title_override: "医疗器械年度进出口额与贸易差额",
+            subtitle_override: "",
             unit: "亿美元",
           },
           {
             key: "yoy_growth",
             label: "同比增速",
-            title_override: "中国医疗器械年度进出口同比增速",
-            subtitle_override: "以相邻完整年度为比较基期 · 单位：%",
+            title_override: "医疗器械年度进出口同比增速",
+            subtitle_override: "",
             unit: "%",
           },
         ],
@@ -1514,8 +1514,8 @@ export function adaptTradeMonthlyBriefing(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002", "TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
-    title: `${periodLabel}中国医疗器械海关进出口运行监测简报`,
-    subtitle: "164 项 8 位医疗器械海关税号月度统计汇总",
+    title: `${periodLabel}医疗器械进出口简报`,
+    subtitle: "",
     insight,
     summary_kpi: {
       headline_value: totalYi,
@@ -1683,8 +1683,8 @@ export function adaptTradeCategoryCr3Statistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["trade", "supply_chain"],
-    title: "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名",
-    subtitle: `${periodLabel} · 官方 11 大医疗器械海关品类 · 单位：%`,
+    title: "十一大海关品类进口来源集中度排名",
+    subtitle: "",
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: (topRegular?.importConcentration?.cr3 ?? 0).toFixed(2),
@@ -1772,10 +1772,10 @@ export type TradeMriHs8PeriodRow = {
  */
 export function adaptTradeMriHs8Statistic(
   rows: readonly TradeMriHs8PeriodRow[],
-  publishedAt = "2026-12-09T08:00:00Z",
-  version = "2026.12.1",
+  publishedAt = "2026-12-12T20:00:00Z",
+  version = "2026.12.3",
 ): Statistic {
-  const resolvedVersion = typeof version === "string" && version.trim().length > 0 ? version.trim() : "2026.12.1";
+  const resolvedVersion = typeof version === "string" && version.trim().length > 0 ? version.trim() : "2026.12.3";
   const periods = rows.map((r) => r.period);
   const completeM = rows.map((r) => Math.round((r.completeUsd / 1e6) * 100) / 100);
   const partsM = rows.map((r) => Math.round((r.partsUsd / 1e6) * 100) / 100);
@@ -1813,8 +1813,8 @@ export function adaptTradeMriHs8Statistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-004"] },
     entity_refs: { product_categories: ["mri"], hs_codes: ["90181310", "90181390"] },
     topic_tags: ["trade", "imaging", "supply_chain"],
-    title: "中国磁共振成像装置整机与零件年度进口金额对比",
-    subtitle: "8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元",
+    title: "磁共振装置整机与零件年度进口对比",
+    subtitle: "",
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: latestFullTotalM,
@@ -1869,15 +1869,15 @@ export function adaptTradeMriHs8Statistic(
         {
           key: "absolute",
           label: "进口金额（百万美元）",
-          title_override: "中国磁共振成像装置整机与零件年度进口金额对比",
-          subtitle_override: "8 位海关税号 90181310 与 90181390 · 单位：百万美元",
+          title_override: "磁共振装置整机与零件年度进口对比",
+          subtitle_override: "",
           unit: "百万美元",
         },
         {
           key: "share_pct",
           label: "整机/零件占比",
-          title_override: "中国磁共振成像装置整机与零件进口构成占比",
-          subtitle_override: "同统计期整机与零件进口额之和 = 100% · 单位：%",
+          title_override: "磁共振装置整机与零件进口构成占比",
+          subtitle_override: "",
           unit: "%",
         },
       ],
@@ -1957,8 +1957,8 @@ export function adaptTradeExportYoyStatistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
-    title: "中国医疗器械海关出口额年度同比增速走势",
-    subtitle: "完整年度同口径医疗器械海关出口额同比增速 · 单位：%",
+    title: "医疗器械海关出口额年度同比增速",
+    subtitle: "",
     insight,
     summary_kpi: {
       headline_value: latestSigned,

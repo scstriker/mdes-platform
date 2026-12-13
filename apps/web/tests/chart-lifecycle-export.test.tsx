@@ -366,7 +366,9 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
     expect(pubSvg).toContain("<svg");
     expect(pubSvg).toContain(`fill="${PUBLICATION_LIGHT_THEME.surface}"`);
     expect(pubSvg).toContain(MRI_FORECAST_STAT.title);
-    expect(pubSvg).toContain("2023新版大型医用设备配置目录实施");
+    expect(pubSvg).toContain("数据来源：");
+    expect(pubSvg).not.toContain("2023新版大型医用设备配置目录实施");
+    expect(pubSvg).not.toContain("口径变更：");
     expect(pubSvg).not.toContain("#0b1a2b");
 
     expect(bareSvg).toContain(`fill="${PUBLICATION_LIGHT_THEME.surface}"`);

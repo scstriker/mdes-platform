@@ -1,7 +1,7 @@
 import { finalizeReportChapter, type CatalogRecord } from "./statistics";
 
 /**
- * 《2025医疗器械注册报告》旗舰年度出版物（5 章 13 节 33 子项非对称详略架构，锁定 7 项 2026.12.2 统计快照，含五类规范分层信源引文）。
+ * 《2025医疗器械注册报告》旗舰年度出版物（5 章 13 节 33 子项非对称详略架构，锁定 7 项 2026.12.3 统计快照，含五类规范分层信源引文）。
  */
 export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
   "id": "rep-flagship-2025-registration",
@@ -39,7 +39,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
     },
     {
       "label": "内嵌统计成果",
-      "value": "国家药监局注册批准总量及事项构成变化（2026.12.2）、全国省级境内第二类器械批准与首次注册走势（2026.12.2）、境内第三类与进口首次注册对比（2026.12.2）、器械与体外诊断分管理类别核算表（2026.12.2）、创新与优先审批年度获批走势（2026.12.2）、2025 年获批 76 个创新器械目录与代表装备清单（2026.12.2）、现行医疗器械国家与行业标准构成核算表（2026.12.2）"
+      "value": "国家药监局注册批准量及事项构成（2026.12.3）、省级境内二类批准总量与首次注册（2026.12.3）、境内三类与进口首次注册量对比（2026.12.3）、分管理类别与体外诊断注册结构（2026.12.3）、创新与优先审批器械年度获批数（2026.12.3）、创新器械目录分布与累计省域构成（2026.12.3）、现行医疗器械标准构成与年度新发（2026.12.3）"
     }
   ],
   "detail": {
@@ -87,9 +87,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-NMPA-OVERVIEW",
-                "version": "2026.12.2",
-                "figure_no": "图 1",
-                "caption": "2021–2025 年国家药监局医疗器械注册批准总量及首次、延续、变更事项构成"
+                "version": "2026.12.3",
+                "figure_no": "图 1"
               }
             ]
           },
@@ -116,9 +115,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-PROVINCIAL-CLASS2",
-                "version": "2026.12.2",
-                "figure_no": "图 2",
-                "caption": "2021–2025 年全国省级药监部门境内第二类医疗器械批准总量与首次注册变化"
+                "version": "2026.12.3",
+                "figure_no": "图 2"
               }
             ]
           }
@@ -137,7 +135,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "href": "/regulation/registrations"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics"
           },
           {
@@ -166,7 +164,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
           },
           {
             "id": "28",
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -213,9 +211,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-DOMESTIC-IMPORT",
-                "version": "2026.12.2",
-                "figure_no": "图 3",
-                "caption": "2021–2025 年中国境内第三类与进口医疗器械首次注册批准数量对比"
+                "version": "2026.12.3",
+                "figure_no": "图 3"
               }
             ]
           },
@@ -242,9 +239,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-CATEGORY-MATRIX",
-                "version": "2026.12.2",
-                "figure_no": "图 4",
-                "caption": "2025 年医疗器械与体外诊断试剂分管理类别注册受理及批准结构核算表"
+                "version": "2026.12.3",
+                "figure_no": "图 4"
               }
             ]
           },
@@ -336,7 +332,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "href": "/regulation/registrations"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics"
           },
           {
@@ -431,7 +427,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
           },
           {
             "id": "28",
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -471,9 +467,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-SPECIAL-CHANNELS",
-                "version": "2026.12.2",
-                "figure_no": "图 5",
-                "caption": "2021–2025 年国家药监局创新医疗器械与优先审批医疗器械年度获批走势"
+                "version": "2026.12.3",
+                "figure_no": "图 5"
               }
             ]
           },
@@ -521,9 +516,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-INNOV-SPECTRUM",
-                "version": "2026.12.2",
-                "figure_no": "图 6",
-                "caption": "2025 年获批 76 个创新医疗器械产品目录分布与代表性高端装备清单"
+                "version": "2026.12.3",
+                "figure_no": "图 6"
               }
             ]
           },
@@ -600,7 +594,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "href": "/regulation/registrations"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics"
           }
         ],
@@ -679,7 +673,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
           },
           {
             "id": "28",
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics",
             "kind": "platform"
           }
@@ -713,9 +707,8 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-REG-2025-STANDARDS-SYSTEM",
-                "version": "2026.12.2",
-                "figure_no": "图 7",
-                "caption": "2025 年中国现行医疗器械国家标准与行业标准层级及功能类别构成核算表"
+                "version": "2026.12.3",
+                "figure_no": "图 7"
               }
             ]
           },
@@ -809,7 +802,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
             "href": "/regulation/registrations"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics"
           }
         ],
@@ -870,7 +863,7 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
           },
           {
             "id": "28",
-            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.2）",
+            "label": "MDES 医疗器械产业数据平台：统计成果库（2025年度医疗器械注册与标准体系锁版统计成果 2026.12.3）",
             "href": "/statistics",
             "kind": "platform"
           }
@@ -1062,5 +1055,5 @@ export const V2_2025_REGISTRATION_REPORT: CatalogRecord = {
   },
   "source_title": "机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室",
   "source_url": "https://www.nmpa.gov.cn/xxgk/fgwj/gzwj/gzwjylqx/20260224172356196.html",
-  "updated_at": "2026-12-12T16:00:00Z"
+  "updated_at": "2026-12-12T20:00:00Z"
 };

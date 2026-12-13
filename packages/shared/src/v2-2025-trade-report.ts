@@ -38,7 +38,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
       },
       {
           "label": "内嵌统计成果",
-          "value": "年度进出口与顺差变化（2026.12.2）、前十大省市与贸易方式核算表（2026.12.2）、11 大品类出口规模排名（2026.12.2）、前 12 大贸易伙伴双向对照（2026.12.2）、品类进口 CR3 排名（2026.12.2）、磁共振整零进口对比（2026.12.2）、外部贸易限制与支持政策对照表（2026.12.2）、代表性上市械企境外业务核算表（2026.12.2）"
+          "value": "医疗器械年度进出口额与贸易顺差（2026.12.3）、前十大外贸省市与海关贸易方式（2026.12.3）、十一大海关品类出口额与上年对比（2026.12.3）、前十二大贸易伙伴进出口双向对比（2026.12.3）、主要海关品类进口来源集中度排名（2026.12.3）、磁共振整机与专用零件进口额对比（2026.12.3）、中外医疗器械主要贸易与采购政策（2026.12.3）、代表性上市械企境外收入与研产布局（2026.12.3）"
       }
   ],
   "detail": {
@@ -79,9 +79,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-ANNUAL-BALANCE",
-                "version": "2026.12.2",
-                "figure_no": "图 1",
-                "caption": "2022–2025 年中国医疗器械进出口总额、出口额、进口额与贸易顺差变化"
+                "version": "2026.12.3",
+                "figure_no": "图 1"
               }
             ]
           },
@@ -108,9 +107,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-PROVINCE-REGIME",
-                "version": "2026.12.2",
-                "figure_no": "图 2",
-                "caption": "2025 年中国医疗器械前十大外贸省市及主要海关贸易方式结构核算表"
+                "version": "2026.12.3",
+                "figure_no": "图 2"
               }
             ]
           }
@@ -121,7 +119,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "href": "/trade"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics"
           },
           {
@@ -150,7 +148,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
           },
           {
             "id": "2",
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -215,9 +213,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-EXPORT-CATEGORIES",
-                "version": "2026.12.2",
-                "figure_no": "图 3",
-                "caption": "2025 年中国医疗器械 11 大海关品类出口规模排名与上年对照"
+                "version": "2026.12.3",
+                "figure_no": "图 3"
               }
             ]
           },
@@ -279,7 +276,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "href": "/trade"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics"
           },
           {
@@ -364,7 +361,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
           },
           {
             "id": "2",
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -506,9 +503,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-TOP-PARTNERS",
-                "version": "2026.12.2",
-                "figure_no": "图 4",
-                "caption": "2025 年中国医疗器械前 12 大贸易伙伴出口额与进口额双向对照"
+                "version": "2026.12.3",
+                "figure_no": "图 4"
               }
             ]
           },
@@ -563,7 +559,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "href": "/trade"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics"
           },
           {
@@ -624,7 +620,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
           },
           {
             "id": "2",
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -730,9 +726,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-IMPORT-CR3",
-                "version": "2026.12.2",
-                "figure_no": "图 5",
-                "caption": "2025 年中国医疗器械主要海关品类进口伙伴集中度（CR3）排名"
+                "version": "2026.12.3",
+                "figure_no": "图 5"
               }
             ]
           },
@@ -795,9 +790,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-MRI-PARTS",
-                "version": "2026.12.2",
-                "figure_no": "图 6",
-                "caption": "2022–2025 年中国磁共振成像装置成套整机（90181310）与专用零件（90181390）进口对比"
+                "version": "2026.12.3",
+                "figure_no": "图 6"
               }
             ]
           }
@@ -808,7 +802,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "href": "/trade"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics"
           },
           {
@@ -889,7 +883,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
           },
           {
             "id": "2",
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -1032,9 +1026,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-TRADE-BARRIERS",
-                "version": "2026.12.2",
-                "figure_no": "图 7",
-                "caption": "2025 年医疗器械主要外部贸易限制、技术法规节点与我国对等及支持政策对照表"
+                "version": "2026.12.3",
+                "figure_no": "图 7"
               }
             ]
           },
@@ -1068,9 +1061,8 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "pinned_statistics": [
               {
                 "statistic_id": "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS",
-                "version": "2026.12.2",
-                "figure_no": "图 8",
-                "caption": "2025 年中国代表性上市医疗器械企业经审计年报境外业务收入与研发投入核算表"
+                "version": "2026.12.3",
+                "figure_no": "图 8"
               }
             ]
           },
@@ -1110,7 +1102,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
             "href": "/trade"
           },
           {
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics"
           },
           {
@@ -1207,7 +1199,7 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
           },
           {
             "id": "2",
-            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.2 锁版快照）",
+            "label": "MDES 医疗器械产业数据平台：医疗器械统计成果库（2026.12.3 锁版快照）",
             "href": "/statistics",
             "kind": "platform"
           },
@@ -1342,6 +1334,6 @@ export const V2_2025_TRADE_REPORT: CatalogRecord = {
     ]
   },
   "source_title": "机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室",
-  "updated_at": "2026-12-12T16:00:00Z",
+  "updated_at": "2026-12-12T20:00:00Z",
   "source_url": "http://stats.customs.gov.cn/"
 };

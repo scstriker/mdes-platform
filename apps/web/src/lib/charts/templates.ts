@@ -52,6 +52,17 @@ export function makeLabelCoordKey(seriesKey: string, period: string): string {
   return `${seriesKey}:${period}`;
 }
 
+/**
+ * 极简单一单位归一化：百分比（已在轴/柱端带 %）或空串返回 ""，其余剥离“单位：”前缀后原样保留简短量词。
+ */
+export function normalizeMinimalUnit(unit?: string): string {
+  const trimmed = unit?.trim() ?? "";
+  if (!trimmed || trimmed === "%") return "";
+  const stripped = trimmed.replace(/^单位[：:]\s*/, "").trim();
+  if (!stripped || stripped === "%") return "";
+  return stripped;
+}
+
 export function formatSignedGrowth(value: number | null, unit = "%"): string {
   if (value === null || !Number.isFinite(value)) return "—";
   const absFormatted = formatStatNumber(Math.abs(value), unit);
@@ -287,6 +298,7 @@ function buildTimeSeriesOption(
   const nonActualMarkArea = buildNonActualMarkAreas(projected, theme, isLineOrArea);
   const hasTopAnnotations = Boolean(breakMarkLine || nonActualMarkArea);
   const signedLabels = metricMode === "yoy_growth";
+  const axisUnitName = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit) || undefined;
 
   if (chartType === "line" || chartType === "area") {
     const lineSeriesList: LineSeriesOption[] = [];
@@ -493,7 +505,18 @@ function buildTimeSeriesOption(
       grid: {
         left: 8,
         right: 28,
-        top: plottedSeries.length > 1 ? 52 : hasTopAnnotations ? 38 : 24,
+        top:
+          plottedSeries.length > 1
+            ? axisUnitName
+              ? 58
+              : 52
+            : hasTopAnnotations
+              ? axisUnitName
+                ? 44
+                : 38
+              : axisUnitName
+                ? 32
+                : 24,
         bottom: hasZoom ? 36 : 8,
         containLabel: true,
       },
@@ -504,7 +527,7 @@ function buildTimeSeriesOption(
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { signed: signedLabels }),
       xAxis: categoryAxis(theme, [...periods], { showAllLabels: periods.length <= 10 }),
-      yAxis: valueAxis(theme, { scale: !zeroBaseline }),
+      yAxis: valueAxis(theme, { name: axisUnitName, scale: !zeroBaseline }),
       ...(dataZoom ? { dataZoom } : {}),
       series: lineSeriesList,
     };
@@ -564,13 +587,24 @@ function buildTimeSeriesOption(
     grid: {
       left: 8,
       right: 24,
-      top: plottedSeries.length > 1 ? 52 : hasTopAnnotations ? 38 : 24,
+      top:
+        plottedSeries.length > 1
+          ? axisUnitName
+            ? 58
+            : 52
+          : hasTopAnnotations
+            ? axisUnitName
+              ? 44
+              : 38
+            : axisUnitName
+              ? 32
+              : 24,
       bottom: hasZoom ? 36 : 8,
       containLabel: true,
     },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { signed: signedLabels, pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: periods.length <= 10 }),
-    yAxis: valueAxis(theme, { scale: false }),
+    yAxis: valueAxis(theme, { name: axisUnitName, scale: false }),
     ...(dataZoom ? { dataZoom } : {}),
     series: barSeriesList,
   };
@@ -776,12 +810,15 @@ function buildEntityRankingOption(
   const axisMax = maxDataVal > 0 && projected.unit === "%" && maxDataVal <= 100 ? Math.min(100, Math.ceil(maxDataVal * 1.12)) : undefined;
 
   const refMarkLine = buildReferenceMarkLine(referenceLines, theme, isHorizontal ? "xAxis" : "yAxis");
+  const minimalUnit = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit);
 
   const seriesList: BarSeriesOption[] = plottedSeries.map((s, sIdx) => {
     const baseColor = theme.series[sIdx % theme.series.length]!;
+    const seriesMinimalUnit = normalizeMinimalUnit(s.unit);
     const dataItems = s.points.map((pt, pIdx) => {
       const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
       const barColor = plottedSeries.length === 1 && pIdx >= 3 && periods.length >= 6 ? theme.series[1]! : baseColor;
+      const appendFirstBarUnit = isHorizontal && sIdx === 0 && pIdx === 0 && Boolean(seriesMinimalUnit);
       return {
         value: pt.value,
         seriesKey: s.key,
@@ -794,7 +831,10 @@ function buildEntityRankingOption(
         itemStyle: { color: barColor, borderRadius: 0 },
         label: {
           show: visible,
-          formatter: () => formatAxisPointLabel(pt.value, s.unit),
+          formatter: () => {
+            const baseLabel = formatAxisPointLabel(pt.value, s.unit);
+            return baseLabel && appendFirstBarUnit ? `${baseLabel} ${seriesMinimalUnit}` : baseLabel;
+          },
         },
       };
     });
@@ -821,17 +861,28 @@ function buildEntityRankingOption(
   });
 
   if (isHorizontal) {
+    const horizontalRight = showLabels
+      ? minimalUnit
+        ? Math.max(96, 64 + minimalUnit.length * 14)
+        : 72
+      : minimalUnit
+        ? 56
+        : 28;
     return {
       ...base,
       grid: {
         left: 8,
-        right: showLabels ? 72 : 28,
+        right: horizontalRight,
         top: referenceLines.length > 0 ? 32 : plottedSeries.length > 1 ? 42 : 12,
         bottom: 8,
         containLabel: true,
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
-      xAxis: valueAxis(theme, { max: axisMax, scale: false }),
+      xAxis: valueAxis(theme, {
+        name: !showLabels && minimalUnit ? minimalUnit : undefined,
+        max: axisMax,
+        scale: false,
+      }),
       yAxis: {
         type: "category",
         inverse: true,
@@ -849,13 +900,24 @@ function buildEntityRankingOption(
     grid: {
       left: 8,
       right: 24,
-      top: referenceLines.length > 0 ? 36 : plottedSeries.length > 1 ? 42 : 24,
+      top:
+        referenceLines.length > 0
+          ? minimalUnit
+            ? 42
+            : 36
+          : plottedSeries.length > 1
+            ? minimalUnit
+              ? 54
+              : 42
+            : minimalUnit
+              ? 32
+              : 24,
       bottom: 8,
       containLabel: true,
     },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
-    yAxis: valueAxis(theme, { max: axisMax, scale: false }),
+    yAxis: valueAxis(theme, { name: minimalUnit || undefined, max: axisMax, scale: false }),
     series: seriesList,
   };
 }
@@ -877,6 +939,7 @@ function buildGroupedComparisonOption(
   }
 
   const base = baseOption(theme, plottedSeries.length);
+  const axisUnitName = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit) || undefined;
 
   if (chartType === "scatter") {
     const scatterSeries: ScatterSeriesOption[] = plottedSeries.map((s, sIdx) => {
@@ -915,9 +978,13 @@ function buildGroupedComparisonOption(
     });
     return {
       ...base,
+      grid: {
+        ...(typeof base.grid === "object" && !Array.isArray(base.grid) ? base.grid : {}),
+        top: plottedSeries.length > 1 ? (axisUnitName ? 56 : 48) : axisUnitName ? 32 : 24,
+      },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip),
       xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
-      yAxis: valueAxis(theme, { scale: !projected.zeroBaseline }),
+      yAxis: valueAxis(theme, { name: axisUnitName, scale: !projected.zeroBaseline }),
       series: scatterSeries,
     };
   }
@@ -976,13 +1043,13 @@ function buildGroupedComparisonOption(
       ...base,
       grid: {
         left: 8,
-        right: showLabels ? 68 : 28,
+        right: showLabels ? (axisUnitName ? 84 : 68) : axisUnitName ? 56 : 28,
         top: plottedSeries.length > 1 ? 46 : 18,
         bottom: 8,
         containLabel: true,
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
-      xAxis: valueAxis(theme, { scale: false }),
+      xAxis: valueAxis(theme, { name: axisUnitName, scale: false }),
       yAxis: {
         type: "category",
         inverse: true,
@@ -1000,13 +1067,13 @@ function buildGroupedComparisonOption(
     grid: {
       left: 8,
       right: 24,
-      top: plottedSeries.length > 1 ? 48 : 24,
+      top: plottedSeries.length > 1 ? (axisUnitName ? 56 : 48) : axisUnitName ? 32 : 24,
       bottom: 8,
       containLabel: true,
     },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
-    yAxis: valueAxis(theme, { scale: false }),
+    yAxis: valueAxis(theme, { name: axisUnitName, scale: false }),
     series: seriesList,
   };
 }
@@ -1026,6 +1093,9 @@ function buildStructureChangeOption(
 
   const base = baseOption(theme, plottedSeries.length);
   const is100 = chartType === "stacked_bar_100";
+  const axisUnitName = is100
+    ? undefined
+    : normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit) || undefined;
   const pctMatrix = is100 ? computeStacked100Values(plottedSeries, periods.length) : null;
 
   const seriesList: BarSeriesOption[] = plottedSeries.map((s, sIdx) => {
@@ -1073,10 +1143,17 @@ function buildStructureChangeOption(
 
   return {
     ...base,
-    grid: { left: 8, right: 24, top: plottedSeries.length > 1 ? 48 : 24, bottom: 8, containLabel: true },
+    grid: {
+      left: 8,
+      right: 24,
+      top: plottedSeries.length > 1 ? (axisUnitName ? 56 : 48) : axisUnitName ? 32 : 24,
+      bottom: 8,
+      containLabel: true,
+    },
     tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
     xAxis: categoryAxis(theme, [...periods], { showAllLabels: true }),
     yAxis: valueAxis(theme, {
+      name: axisUnitName,
       max: is100 ? 100 : undefined,
       scale: false,
     }),

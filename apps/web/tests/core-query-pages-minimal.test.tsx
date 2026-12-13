@@ -567,7 +567,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     }
 
     // 具体内容核验（联影研发占比 + 简明所属领域链接）
-    expect(text).toContain("上海联影医疗研发投入总额占营业收入比例变化");
+    expect(text).toContain("上海联影医疗研发投入占营收比例");
     expect(text).toContain("18.99%");
     expect(text).toContain("企业机构");
     expect(html).toContain('href="/system/09"');

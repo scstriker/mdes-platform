@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildEnterprisePoolOutput,
   buildMriSpecificationOutput,
-  buildRegChannelsMatrixOutput,
   buildRegProductGalleryOutput,
+  V2_HISTORICAL_STATISTIC_VERSIONS,
   V2_SEED_CATALOG_RECORDS,
   V2_SEED_STATISTICS,
   type CatalogDetailResponse,
@@ -140,24 +140,24 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
 
     const newRegPins = (newReg.detail.chapters as ReportChapterSpec[]).flatMap((c) => c.pinned_statistics);
     expect(newRegPins.map((p) => `${p.statistic_id}@${p.version}`)).toEqual([
-      "STAT-REG-2025-NMPA-OVERVIEW@2026.12.2",
-      "STAT-REG-2025-PROVINCIAL-CLASS2@2026.12.2",
-      "STAT-REG-2025-DOMESTIC-IMPORT@2026.12.2",
-      "STAT-REG-2025-CATEGORY-MATRIX@2026.12.2",
-      "STAT-REG-2025-SPECIAL-CHANNELS@2026.12.2",
-      "STAT-REG-2025-INNOV-SPECTRUM@2026.12.2",
-      "STAT-REG-2025-STANDARDS-SYSTEM@2026.12.2",
+      "STAT-REG-2025-NMPA-OVERVIEW@2026.12.3",
+      "STAT-REG-2025-PROVINCIAL-CLASS2@2026.12.3",
+      "STAT-REG-2025-DOMESTIC-IMPORT@2026.12.3",
+      "STAT-REG-2025-CATEGORY-MATRIX@2026.12.3",
+      "STAT-REG-2025-SPECIAL-CHANNELS@2026.12.3",
+      "STAT-REG-2025-INNOV-SPECTRUM@2026.12.3",
+      "STAT-REG-2025-STANDARDS-SYSTEM@2026.12.3",
     ]);
     const newTrdPins = (newTrd.detail.chapters as ReportChapterSpec[]).flatMap((c) => c.pinned_statistics);
     expect(newTrdPins.map((p) => `${p.statistic_id}@${p.version}`)).toEqual([
-      "STAT-TRD-2025-ANNUAL-BALANCE@2026.12.2",
-      "STAT-TRD-2025-PROVINCE-REGIME@2026.12.2",
-      "STAT-TRD-2025-EXPORT-CATEGORIES@2026.12.2",
-      "STAT-TRD-2025-TOP-PARTNERS@2026.12.2",
-      "STAT-TRD-2025-IMPORT-CR3@2026.12.2",
-      "STAT-TRD-2025-MRI-PARTS@2026.12.2",
-      "STAT-TRD-2025-TRADE-BARRIERS@2026.12.2",
-      "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS@2026.12.2",
+      "STAT-TRD-2025-ANNUAL-BALANCE@2026.12.3",
+      "STAT-TRD-2025-PROVINCE-REGIME@2026.12.3",
+      "STAT-TRD-2025-EXPORT-CATEGORIES@2026.12.3",
+      "STAT-TRD-2025-TOP-PARTNERS@2026.12.3",
+      "STAT-TRD-2025-IMPORT-CR3@2026.12.3",
+      "STAT-TRD-2025-MRI-PARTS@2026.12.3",
+      "STAT-TRD-2025-TRADE-BARRIERS@2026.12.3",
+      "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS@2026.12.3",
     ]);
 
     for (const rep of [flagship1, flagship2]) {
@@ -466,6 +466,15 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     } satisfies StatisticDetailResponse);
 
     const mriSpec = buildMriSpecificationOutput();
+    const latestVerMap = new Map(V2_SEED_STATISTICS.map((s) => [s.statistic_id, s.version]));
+    for (const histStat of V2_HISTORICAL_STATISTIC_VERSIONS) {
+      qc1.setQueryData(queryKeys.statisticDetail(histStat.statistic_id, histStat.version), {
+        statistic: histStat,
+        latest_version: latestVerMap.get(histStat.statistic_id) ?? histStat.version,
+        is_historical_version: true,
+        related: [],
+      } satisfies StatisticDetailResponse);
+    }
     for (const stat of V2_SEED_STATISTICS) {
       qc1.setQueryData(queryKeys.statisticDetail(stat.statistic_id, stat.version), {
         statistic: stat.statistic_id === "STAT-PRD-5T-MRI-SPEC" ? mriSpec : stat,
@@ -498,7 +507,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(text1).toContain("本报告由机械工业仪器仪表综合技术经济研究所（ITEI）医疗装备研究室完成");
     expect(text1).not.toContain("出版与溯源说明");
     expect(text1).not.toContain("本章数据与依据");
-    expect(text1).not.toContain("锁定版本 v2026.12.1");
+    expect(text1).toContain("锁定版本 v2026.12.1（已有新版 v2026.12.3）");
     expect(text1).not.toContain("实时联动快照");
     expect(text1).toContain("参考文献与数据溯源");
     expect(html1).toContain('id="report-references"');
@@ -541,17 +550,22 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       related_records: [],
       related_statistics: [],
     } satisfies CatalogDetailResponse);
+    const histChannels2026122 = V2_HISTORICAL_STATISTIC_VERSIONS.find(
+      (s) => s.statistic_id === "STAT-REG-CHANNELS-MATRIX" && s.version === "2026.12.2",
+    )!;
     qc2.setQueryData(queryKeys.statisticDetail("STAT-REG-CHANNELS-MATRIX", "2026.12.2"), {
-      statistic: buildRegChannelsMatrixOutput(),
-      latest_version: "2026.12.2",
-      is_historical_version: false,
+      statistic: histChannels2026122,
+      latest_version: "2026.12.3",
+      is_historical_version: true,
       related: [],
     } satisfies StatisticDetailResponse);
-    const yoyStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-GROWTH-MEDTECH-YOY")!;
+    const yoyStat = V2_HISTORICAL_STATISTIC_VERSIONS.find(
+      (s) => s.statistic_id === "STAT-GROWTH-MEDTECH-YOY" && s.version === "2026.12.1",
+    )!;
     qc2.setQueryData(queryKeys.statisticDetail("STAT-GROWTH-MEDTECH-YOY", "2026.12.1"), {
       statistic: yoyStat,
-      latest_version: "2026.12.1",
-      is_historical_version: false,
+      latest_version: "2026.12.3",
+      is_historical_version: true,
       related: [],
     } satisfies StatisticDetailResponse);
     qc2.setQueryData(queryKeys.statisticDetail("STAT-TRD-MONTHLY-BRIEFING", ""), demoBriefDetail);
@@ -794,14 +808,14 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
                 title: "产品图鉴与企业池内嵌验证",
                 items: [{ item_no: "1.", title: "双渲染器挂载", paragraphs: ["验证图鉴与企业名录内嵌渲染。"] }],
                 pinned_statistics: [
-                  { statistic_id: "STAT-REG-INNOV-GALLERY", version: "2026.12.2", figure_no: "图 1" },
-                  { statistic_id: "STAT-ENT-BENCHMARK-POOL", version: "2026.12.2", figure_no: "图 2" },
+                  { statistic_id: "STAT-REG-INNOV-GALLERY", version: "2026.12.3", figure_no: "图 1" },
+                  { statistic_id: "STAT-ENT-BENCHMARK-POOL", version: "2026.12.3", figure_no: "图 2" },
                 ],
               },
             ],
             pinned_statistics: [
-              { statistic_id: "STAT-REG-INNOV-GALLERY", version: "2026.12.2", figure_no: "图 1" },
-              { statistic_id: "STAT-ENT-BENCHMARK-POOL", version: "2026.12.2", figure_no: "图 2" },
+              { statistic_id: "STAT-REG-INNOV-GALLERY", version: "2026.12.3", figure_no: "图 1" },
+              { statistic_id: "STAT-ENT-BENCHMARK-POOL", version: "2026.12.3", figure_no: "图 2" },
             ],
           },
         ],
@@ -812,15 +826,15 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       related_records: [],
       related_statistics: [],
     } satisfies CatalogDetailResponse);
-    qcEmbed.setQueryData(queryKeys.statisticDetail("STAT-REG-INNOV-GALLERY", "2026.12.2"), {
+    qcEmbed.setQueryData(queryKeys.statisticDetail("STAT-REG-INNOV-GALLERY", "2026.12.3"), {
       statistic: buildRegProductGalleryOutput(),
-      latest_version: "2026.12.2",
+      latest_version: "2026.12.3",
       is_historical_version: false,
       related: [],
     } satisfies StatisticDetailResponse);
-    qcEmbed.setQueryData(queryKeys.statisticDetail("STAT-ENT-BENCHMARK-POOL", "2026.12.2"), {
+    qcEmbed.setQueryData(queryKeys.statisticDetail("STAT-ENT-BENCHMARK-POOL", "2026.12.3"), {
       statistic: buildEnterprisePoolOutput(),
-      latest_version: "2026.12.2",
+      latest_version: "2026.12.3",
       is_historical_version: false,
       related: [],
     } satisfies StatisticDetailResponse);
@@ -867,8 +881,154 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       expect(histRes.status, `${histId}?v=2026.12.1 历史快照应可正常读取`).toBe(200);
       const histBody = (await histRes.json()) as StatisticDetailResponse;
       expect(histBody.statistic.version).toBe("2026.12.1");
-      expect(histBody.latest_version).toBe("2026.12.2");
+      expect(histBody.latest_version).toBe("2026.12.3");
       expect(histBody.is_historical_version).toBe(true);
     }
+
+    for (const hist122Id of [
+      "STAT-REG-2025-NMPA-OVERVIEW",
+      "STAT-REG-2025-DOMESTIC-IMPORT",
+      "STAT-REG-2025-CATEGORY-MATRIX",
+      "STAT-REG-2025-SPECIAL-CHANNELS",
+      "STAT-REG-2025-PROVINCIAL-CLASS2",
+      "STAT-REG-2025-INNOV-SPECTRUM",
+      "STAT-REG-2025-STANDARDS-SYSTEM",
+      "STAT-TRD-2025-ANNUAL-BALANCE",
+      "STAT-TRD-2025-PROVINCE-REGIME",
+      "STAT-TRD-2025-EXPORT-CATEGORIES",
+      "STAT-TRD-2025-TOP-PARTNERS",
+      "STAT-TRD-2025-IMPORT-CR3",
+      "STAT-TRD-2025-MRI-PARTS",
+      "STAT-TRD-2025-TRADE-BARRIERS",
+      "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS",
+    ]) {
+      const hist122Res = await demoFetch(`/api/statistics/${hist122Id}?v=2026.12.2`);
+      expect(hist122Res.status, `${hist122Id}?v=2026.12.2 历史快照应可正常读取`).toBe(200);
+      const hist122Body = (await hist122Res.json()) as StatisticDetailResponse;
+      expect(hist122Body.statistic.version).toBe("2026.12.2");
+      expect(hist122Body.latest_version).toBe("2026.12.3");
+      expect(hist122Body.is_historical_version).toBe(true);
+    }
   }, 15_000);
+
+  it("双旗舰报告内嵌图表/三线表极简排版契约：唯一单行短图题（14～16字）、零双标题、零副标题行、零表底注记、单表隐藏表1重复头", () => {
+    const newReg = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-flagship-2025-registration")!;
+    const newTrd = V2_SEED_CATALOG_RECORDS.find((r) => r.id === "rep-flagship-2025-trade")!;
+
+    const renderFullReport = (record: CatalogRecord) => {
+      const qc = createTestQueryClient();
+      qc.setQueryData(queryKeys.catalogDetail("report", record.slug), {
+        record,
+        related_records: [],
+        related_statistics: [],
+      } satisfies CatalogDetailResponse);
+      for (const stat of V2_SEED_STATISTICS) {
+        qc.setQueryData(queryKeys.statisticDetail(stat.statistic_id, stat.version), {
+          statistic: stat,
+          latest_version: stat.version,
+          is_historical_version: false,
+          related: [],
+        } satisfies StatisticDetailResponse);
+      }
+      return renderToStaticMarkup(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={[`/reports/${record.slug}`]}>
+            <Routes>
+              <Route path="/reports/:slug" element={<ReportDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    };
+
+    const regHtml = renderFullReport(newReg);
+    const trdHtml = renderFullReport(newTrd);
+
+    const expectedRegFigures = [
+      ["图 1", "fig-report-1-stat-reg-2025-nmpa-overview", "国家药监局注册批准量及事项构成"],
+      ["图 2", "fig-report-2-stat-reg-2025-provincial-class2", "省级境内二类批准总量与首次注册"],
+      ["图 3", "fig-report-3-stat-reg-2025-domestic-import", "境内三类与进口首次注册量对比"],
+      ["图 4", "fig-report-4-stat-reg-2025-category-matrix", "分管理类别与体外诊断注册结构"],
+      ["图 5", "fig-report-5-stat-reg-2025-special-channels", "创新与优先审批器械年度获批数"],
+      ["图 6", "fig-report-6-stat-reg-2025-innov-spectrum", "创新器械目录分布与累计省域构成"],
+      ["图 7", "fig-report-7-stat-reg-2025-standards-system", "现行医疗器械标准构成与年度新发"],
+    ] as const;
+
+    const expectedTrdFigures = [
+      ["图 1", "fig-report-1-stat-trd-2025-annual-balance", "医疗器械年度进出口额与贸易顺差"],
+      ["图 2", "fig-report-2-stat-trd-2025-province-regime", "前十大外贸省市与海关贸易方式"],
+      ["图 3", "fig-report-3-stat-trd-2025-export-categories", "十一大海关品类出口额与上年对比"],
+      ["图 4", "fig-report-4-stat-trd-2025-top-partners", "前十二大贸易伙伴进出口双向对比"],
+      ["图 5", "fig-report-5-stat-trd-2025-import-cr3", "主要海关品类进口来源集中度排名"],
+      ["图 6", "fig-report-6-stat-trd-2025-mri-parts", "磁共振整机与专用零件进口额对比"],
+      ["图 7", "fig-report-7-stat-trd-2025-trade-barriers", "中外医疗器械主要贸易与采购政策"],
+      ["图 8", "fig-report-8-stat-trd-2025-leading-firms-overseas", "代表性上市械企境外收入与研产布局"],
+    ] as const;
+
+    const extractFigureSection = (fullHtml: string, figId: string) => {
+      const start = fullHtml.indexOf(`id="${figId}"`);
+      expect(start, `应找到内嵌图卡锚点 ${figId}`).toBeGreaterThan(0);
+      // 向前检查 160 字符：卡片外上方绝不渲染旧外层标题包装（label tabular-nums + body-sm font-semibold）
+      const beforeSnippet = fullHtml.slice(Math.max(0, start - 160), start);
+      expect(beforeSnippet).not.toContain("body-sm font-semibold text-ink");
+
+      // 截取到下一个图卡、下一小节/章或参考文献之前
+      const rest = fullHtml.slice(start);
+      const nextBoundaries = [
+        rest.indexOf('id="fig-report-', 20),
+        rest.indexOf('<section id="ch-', 20),
+        rest.indexOf('<article id="ch-', 20),
+        rest.indexOf('id="report-references"', 20),
+      ].filter((idx) => idx > 0);
+      const endOffset = nextBoundaries.length > 0 ? Math.min(...nextBoundaries) : rest.length;
+      return rest.slice(0, endOffset);
+    };
+
+    for (const [html, list] of [
+      [regHtml, expectedRegFigures],
+      [trdHtml, expectedTrdFigures],
+    ] as const) {
+      for (const [figNo, figId, shortTitle] of list) {
+        expect(shortTitle.length, `${shortTitle} 必须为 14～16 字短标题`).toBeGreaterThanOrEqual(14);
+        expect(shortTitle.length, `${shortTitle} 必须为 14～16 字短标题`).toBeLessThanOrEqual(16);
+
+        const figHtml = extractFigureSection(html, figId);
+        const figText = stripTags(figHtml);
+
+        // 1. 仅渲染唯一一道 <h3> 图题（含 图 X 与短标题），无外层+内层重复标题
+        const h3List = figHtml.match(/<h3\b[^>]*>[\s\S]*?<\/h3>/g) ?? [];
+        expect(h3List, `${figId} 框内仅允许唯一一道 <h3> 主图题`).toHaveLength(1);
+        const h3Text = stripTags(h3List[0]!);
+        expect(h3Text).toContain(figNo);
+        expect(h3Text).toContain(shortTitle);
+
+        // 可见文本中短标题仅出现 1 次（排除 sr-only 的 <caption> 与 aria-label 属性）
+        const visibleOnlyHtml = figHtml.replace(/<caption\b[^>]*>[\s\S]*?<\/caption>/g, "");
+        const visibleOnlyText = stripTags(visibleOnlyHtml);
+        expect(visibleOnlyText.split(shortTitle).length - 1, `${figId} 可见图题严禁重复出现`).toBe(1);
+
+        // 2. 不渲染任何副标题 <p class="body-sm text-ink-muted">，且无冗余单位/年度副标题行
+        expect(figHtml).not.toContain('<p class="body-sm text-ink-muted">');
+        expect(figText).not.toContain("2021–2025 年度 ·");
+        expect(figText).not.toContain("· 单位：");
+
+        // 3. 不渲染任何表底「注：」附注与红色「口径调整」提示条
+        expect(figText).not.toContain("注：");
+        expect(figText).not.toContain("口径调整（");
+      }
+    }
+
+    // 4. 专项校验单表 STAT-TRD-2025-TRADE-BARRIERS（外贸图 7）：绝不渲染内部 <h2>「表 1：...」重复标题
+    const trdFig7Html = extractFigureSection(trdHtml, "fig-report-7-stat-trd-2025-trade-barriers");
+    expect(trdFig7Html).not.toMatch(/<h2\b/);
+    expect(stripTags(trdFig7Html)).not.toContain("表 1");
+
+    // 对照校验多子表 STAT-REG-2025-CATEGORY-MATRIX（注册图 4）：多表模式下正常保留子表区分标题且零表底注记
+    const regFig4Html = extractFigureSection(regHtml, "fig-report-4-stat-reg-2025-category-matrix");
+    expect(stripTags(regFig4Html)).toContain("表 1");
+    expect(stripTags(regFig4Html)).toContain("表 2");
+    expect(stripTags(regFig4Html)).not.toContain("注：各省");
+    expect(stripTags(regHtml)).not.toContain("锁定版本 v");
+    expect(stripTags(trdHtml)).not.toContain("锁定版本 v");
+  });
 });

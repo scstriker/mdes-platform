@@ -139,19 +139,19 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
   it("生成 gbt7714、apa7、brief 三种带 ?v= 版本锁定的标准引文", () => {
     const gbt = formatStatisticCitation(uihStat, "gbt7714", "https://mdes.example.org", "2026-11-27");
     expect(gbt).toContain("[DB/OL]");
-    expect(gbt).toContain("版本 2026.12.1");
+    expect(gbt).toContain("版本 2026.12.3");
     expect(gbt).toContain("[2026-11-27]");
-    expect(gbt).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
+    expect(gbt).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.3");
 
     const apa = formatStatisticCitation(uihStat, "apa7", "https://mdes.example.org");
     expect(apa).toContain("ITEI. (2026).");
-    expect(apa).toContain("[Statistic, Version 2026.12.1]");
-    expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
+    expect(apa).toContain("[Statistic, Version 2026.12.3]");
+    expect(apa).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.3");
 
     const brief = formatStatisticCitation(uihStat, "brief", "https://mdes.example.org");
     expect(brief).toContain("上海联影医疗科技股份有限公司《2022—2025 年年度报告及招股说明书》");
-    expect(brief).toContain("版本 2026.12.1");
-    expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.1");
+    expect(brief).toContain("版本 2026.12.3");
+    expect(brief).toContain("https://mdes.example.org/statistics/STAT-ENT-UIH-RD-RATIO?v=2026.12.3");
   });
 
   it("生成完整结构化 Copy for AI Markdown（含口径变更章节、来源定位与全部禁止推断红线）", () => {
@@ -270,7 +270,8 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       "STAT-TRD-MRI-HS8",
       "STAT-GROWTH-MEDTECH-YOY",
     ]);
-    expect(latestStat.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(latestStat.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(latestStat.subtitle).toBe("");
     expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号）");
     expect(latestStat.coverage.sample_scope).toBe("覆盖 164 项 8 位医疗器械海关税号");
     expect(latestStat.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);

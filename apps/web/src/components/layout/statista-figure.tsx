@@ -256,11 +256,16 @@ export function StatistaFigure({
       )}
     >
       <div className="min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5">
-          <div className="grid min-w-0 basis-56 flex-1 grid-cols-1 gap-1">
+        <div
+          className={cn(
+            "flex flex-wrap justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5",
+            eyebrow || subtitle?.trim() ? "items-start" : "items-center",
+          )}
+        >
+          <div className={cn("grid min-w-0 basis-56 flex-1 grid-cols-1", (eyebrow || subtitle?.trim()) && "gap-1")}>
             {eyebrow && <p className="label text-brand-navy">{eyebrow}</p>}
             <h3 className="title-nav text-ink">{title}</h3>
-            {subtitle && <p className="body-sm text-ink-muted">{subtitle}</p>}
+            {subtitle?.trim() ? <p className="body-sm text-ink-muted">{subtitle}</p> : null}
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {badge && (
@@ -467,6 +472,10 @@ export type StatisticFigureProps = {
   id?: string;
   /** 仅用于离屏 SVG 出版图卡的可选眉标，不在嵌入页头渲染 */
   eyebrow?: string;
+  /** 可选出版图序编号（如 "图 1"），在嵌入页头主标题左侧紧邻渲染，导出时合并入主标题 */
+  figureNo?: string;
+  /** 可选主标题覆盖文本（如研究报告内嵌图题） */
+  titleOverride?: string;
   statistic: Statistic;
   /** 呈现模式：embedded（嵌入图卡，默认）或 bare（纯画布/数据表，供 /statistics/:id 使用） */
   variant?: StatisticFigureVariant;
@@ -504,6 +513,8 @@ function normalizeRowNote(note: string | null | undefined): string {
 export function StatisticFigure({
   id,
   eyebrow,
+  figureNo,
+  titleOverride,
   statistic,
   variant = "embedded",
   viewMode,
@@ -567,6 +578,8 @@ export function StatisticFigure({
   );
 
   const resolvedHeight = height ?? (compact ? 236 : 296);
+
+  const displayTitle = titleOverride || projected.title;
 
   const resolvedTitleHref =
     titleHref === undefined
@@ -665,11 +678,18 @@ export function StatisticFigure({
     );
   }
 
+  const exportTitle = figureNo ? `${figureNo}  ${displayTitle}` : titleOverride || undefined;
+
   async function handleExportSvg(preset: "publication" | "bare") {
     setExportBusy("svg");
     try {
       const { exportStatisticFigureSvg } = await import("@/lib/charts/exporters/export-svg-png");
-      exportStatisticFigureSvg(statistic, effectiveViewState, { preset, eyebrow });
+      exportStatisticFigureSvg(statistic, effectiveViewState, {
+        preset,
+        ...(figureNo ? { eyebrow: undefined } : eyebrow !== undefined ? { eyebrow } : {}),
+        ...(exportTitle ? { title: exportTitle } : {}),
+        subtitle: "",
+      });
     } finally {
       setExportBusy(null);
     }
@@ -679,7 +699,12 @@ export function StatisticFigure({
     setExportBusy("png");
     try {
       const { exportFigurePng } = await import("@/lib/charts/exporters/export-svg-png");
-      await exportFigurePng(statistic, effectiveViewState, { eyebrow, scale: 2 });
+      await exportFigurePng(statistic, effectiveViewState, {
+        scale: 2,
+        ...(figureNo ? { eyebrow: undefined } : eyebrow !== undefined ? { eyebrow } : {}),
+        ...(exportTitle ? { title: exportTitle } : {}),
+        subtitle: "",
+      });
     } finally {
       setExportBusy(null);
     }
@@ -709,7 +734,6 @@ export function StatisticFigure({
 
   const hasAnnotationStrip =
     nonActualSummary.length > 0 ||
-    projected.methodologyBreaks.length > 0 ||
     projected.unplottedSeries.length > 0 ||
     drillPrompt !== null;
 
@@ -720,7 +744,7 @@ export function StatisticFigure({
       <div className="grid gap-2">
         <Table dense>
           <TableCaption className="sr-only">
-            {variant === "bare" ? "统计数据表" : `${projected.title}统计数据表`}
+            {variant === "bare" ? "统计数据表" : `${displayTitle}统计数据表`}
           </TableCaption>
           <TableHeader>
             <TableRow>
@@ -750,9 +774,6 @@ export function StatisticFigure({
             ))}
           </TableBody>
         </Table>
-        {projected.unplottedSeries.length > 0 && (
-          <p className="caption text-ink-muted">注：图表展示前 5 项，全部数据见下表。</p>
-        )}
       </div>
     );
   };
@@ -762,7 +783,13 @@ export function StatisticFigure({
       <div className="grid gap-2.5">
         <LazyChart
           option={chartOptionBuilder}
-          ariaLabel={variant === "bare" ? `${projected.subtitle}统计图表` : `${projected.title}（${projected.subtitle}）`}
+          ariaLabel={
+            variant === "bare"
+              ? `${projected.subtitle || displayTitle}统计图表`
+              : projected.subtitle
+                ? `${displayTitle}（${projected.subtitle}）`
+                : `${displayTitle}统计图表`
+          }
           height={resolvedHeight}
           onPointClick={handlePointClick}
         />
@@ -776,12 +803,6 @@ export function StatisticFigure({
                   <span>虚线标注：{nonActualSummary.join("、")}</span>
                 </span>
               )}
-              {projected.methodologyBreaks.map((brk) => (
-                <span key={brk.effective_period} className="inline-flex items-center gap-1 text-danger">
-                  <span className="font-semibold">口径调整（{brk.effective_period}）：</span>
-                  <span>{brk.short_label}</span>
-                </span>
-              ))}
               {projected.unplottedSeries.length > 0 && (
                 <span>图表展示前 5 项，全部数据见下表</span>
               )}
@@ -844,10 +865,11 @@ export function StatisticFigure({
       {inRouter && <RouterNavigateBridge bridgeRef={routerBridgeRef} />}
 
       <div className="min-w-0">
-        {/* 精简页头：结论标题 + 一行范围单位 + 图表/数据表切换 */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5">
-          <div className="grid min-w-0 basis-56 flex-1 grid-cols-1 gap-1">
+        {/* 极简页头：单行标题（含可选图序）+ 图表/数据表切换 */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5">
+          <div className="min-w-0 basis-56 flex-1">
             <h3 className="title-sub text-ink">
+              {figureNo && <span className="mr-2 font-bold text-brand-navy tabular-nums">{figureNo}</span>}
               {resolvedTitleHref ? (
                 inRouter ? (
                   <Link
@@ -856,7 +878,7 @@ export function StatisticFigure({
                     rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
                     className="hover:text-brand-navy hover:underline focus-ring"
                   >
-                    {projected.title}
+                    {displayTitle}
                   </Link>
                 ) : (
                   <a
@@ -865,14 +887,13 @@ export function StatisticFigure({
                     rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
                     className="hover:text-brand-navy hover:underline focus-ring"
                   >
-                    {projected.title}
+                    {displayTitle}
                   </a>
                 )
               ) : (
-                projected.title
+                displayTitle
               )}
             </h3>
-            <p className="body-sm text-ink-muted">{projected.subtitle}</p>
           </div>
 
           <div

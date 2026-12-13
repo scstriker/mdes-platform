@@ -645,7 +645,7 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     }
   });
 
-  it("成果类型标签、月度简报公报体同比副注与 4 项派生统计 2026.12.2 版本契约", () => {
+  it("成果类型标签、月度简报公报体同比副注、全库短标题零副标题及 4 项派生统计 2026.12.3/12.4 版本契约", () => {
     expect(STATISTIC_OUTPUT_FORM_LABEL.matrix_table).toBe("统计报表");
     for (const label of Object.values(STATISTIC_OUTPUT_FORM_LABEL)) {
       expect(label.length, `成果类型标签 "${label}" 应为四字正式称谓`).toBe(4);
@@ -672,15 +672,26 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
     }
 
     const expectedDerivedVersions: Record<string, string> = {
-      "STAT-REG-CHANNELS-MATRIX": "2026.12.2",
-      "STAT-REG-INNOV-GALLERY": "2026.12.2",
-      "STAT-PRD-5T-MRI-SPEC": "2026.12.3",
-      "STAT-ENT-BENCHMARK-POOL": "2026.12.2",
+      "STAT-REG-CHANNELS-MATRIX": "2026.12.3",
+      "STAT-REG-INNOV-GALLERY": "2026.12.3",
+      "STAT-PRD-5T-MRI-SPEC": "2026.12.4",
+      "STAT-ENT-BENCHMARK-POOL": "2026.12.3",
     };
     for (const [id, expectedVersion] of Object.entries(expectedDerivedVersions)) {
       const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === id);
       expect(stat, `应存在派生统计 ${id}`).toBeDefined();
       expect(stat!.version, `${id} 版本号应为 ${expectedVersion}`).toBe(expectedVersion);
+    }
+
+    for (const stat of V2_SEED_STATISTICS) {
+      expect(stat.title.length, `${stat.statistic_id} 标题应精简至 13–16 字`).toBeGreaterThanOrEqual(13);
+      expect(stat.title.length, `${stat.statistic_id} 标题应精简至 13–16 字`).toBeLessThanOrEqual(16);
+      expect(stat.subtitle, `${stat.statistic_id} 活跃快照应清空冗余副标题`).toBe("");
+      if (stat.artifact_payload?.kind === "matrix_table") {
+        for (const tbl of stat.artifact_payload.tables) {
+          expect(tbl.caption ?? "", `${stat.statistic_id}/${tbl.id} 应清空表底附注`).toBe("");
+        }
+      }
     }
   });
 });

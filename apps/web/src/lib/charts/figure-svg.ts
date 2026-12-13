@@ -96,7 +96,7 @@ export function extractInnerSvgPayload(svg: SVGSVGElement, fallbackHeight: numbe
 
 /**
  * 将 StatistaFigure 的图序眉标、结论主标题、时间/量纲副标题、极值徽标、ECharts 矢量图区、
- * 数据来源与口径注释合成为一张完整可独立传播的出版物级矢量 SVG 图卡。
+ * 数据来源与可选注释合成为一张完整可独立传播的出版物级矢量 SVG 图卡。
  */
 export function buildFigureCardSvg(options: FigureSvgComposeOptions): string {
   const {
@@ -163,12 +163,14 @@ export function buildFigureCardSvg(options: FigureSvgComposeOptions): string {
     cursorY += 23;
   }
 
-  cursorY += 4;
-  for (const line of subtitleLines) {
-    headerNodes.push(
-      `<text x="${padX}" y="${cursorY + 13}" fill="${muted}" font-family="${fontFamily}" font-size="12.5">${escapeXml(line)}</text>`,
-    );
-    cursorY += 18;
+  if (subtitleLines.length > 0) {
+    cursorY += 4;
+    for (const line of subtitleLines) {
+      headerNodes.push(
+        `<text x="${padX}" y="${cursorY + 13}" fill="${muted}" font-family="${fontFamily}" font-size="12.5">${escapeXml(line)}</text>`,
+      );
+      cursorY += 18;
+    }
   }
 
   const headerBottomY = Math.max(cursorY + 12, badgeLabel ? 52 : 44);
@@ -194,7 +196,8 @@ export function buildFigureCardSvg(options: FigureSvgComposeOptions): string {
     return `<text x="${padX}" y="${lineY}" fill="${muted}" font-family="${fontFamily}" font-size="12">${escapeXml(line)}</text>`;
   });
 
-  const descText = `${subtitle} ${fullFooterText}`;
+  const cleanSubtitle = subtitle.trim();
+  const descText = cleanSubtitle ? `${cleanSubtitle} ${fullFooterText}` : fullFooterText;
 
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,

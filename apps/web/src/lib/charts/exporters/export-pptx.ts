@@ -50,6 +50,12 @@ export async function buildPptxBlob(
   const slide = pptx.addSlide();
   slide.background = { color: surface };
 
+  const subtitleText = proj.subtitle.trim();
+  const hasSubtitle = subtitleText.length > 0;
+  const headerDividerY = hasSubtitle ? 1.04 : 0.84;
+  const chartY = hasSubtitle ? 1.14 : 0.94;
+  const chartH = hasSubtitle ? 3.92 : 4.12;
+
   // 1. 顶部 ITEI 深蓝标尺线
   slide.addShape(pptx.ShapeType.rect, {
     x: 0,
@@ -60,7 +66,7 @@ export async function buildPptxBlob(
     line: { type: "none" },
   });
 
-  // 2. 眉标 + 主标题 + 量纲副标题
+  // 2. 眉标 + 主标题（当 proj.subtitle 为空时跳过副标文本框并上提图表区）
   slide.addText(`${stat.statistic_id} · V3-${stat.indicator_refs.v3_seqs.join("/")} · 版本 v${stat.version}`, {
     x: 0.42,
     y: 0.14,
@@ -85,16 +91,18 @@ export async function buildPptxBlob(
     margin: 0,
   });
 
-  slide.addText(proj.subtitle, {
-    x: 0.42,
-    y: 0.74,
-    w: 6.9,
-    h: 0.24,
-    fontFace: PUBLICATION_PPTX_FONT_FACE,
-    fontSize: 10,
-    color: muted,
-    margin: 0,
-  });
+  if (hasSubtitle) {
+    slide.addText(subtitleText, {
+      x: 0.42,
+      y: 0.74,
+      w: 6.9,
+      h: 0.24,
+      fontFace: PUBLICATION_PPTX_FONT_FACE,
+      fontSize: 10,
+      color: muted,
+      margin: 0,
+    });
+  }
 
   // 3. 右上角核心 KPI 徽标框
   const kpiValueText = stat.summary_kpi.headline_value.endsWith("%")
@@ -103,9 +111,9 @@ export async function buildPptxBlob(
 
   slide.addShape(pptx.ShapeType.rect, {
     x: 7.45,
-    y: 0.18,
+    y: 0.16,
     w: 2.13,
-    h: 0.76,
+    h: hasSubtitle ? 0.78 : 0.6,
     fill: { color: infoBg },
     line: { color: border, width: 0.75 },
   });
@@ -123,9 +131,9 @@ export async function buildPptxBlob(
     ],
     {
       x: 7.52,
-      y: 0.22,
+      y: 0.2,
       w: 1.99,
-      h: 0.68,
+      h: hasSubtitle ? 0.7 : 0.52,
       fontFace: PUBLICATION_PPTX_FONT_FACE,
       align: "right",
       valign: "middle",
@@ -136,7 +144,7 @@ export async function buildPptxBlob(
   // Header 下分割线
   slide.addShape(pptx.ShapeType.line, {
     x: 0.42,
-    y: 1.04,
+    y: headerDividerY,
     w: 9.16,
     h: 0,
     line: { color: border, width: 0.75 },
@@ -157,9 +165,9 @@ export async function buildPptxBlob(
       ],
       {
         x: 0.45,
-        y: 1.14,
+        y: chartY,
         w: 9.1,
-        h: 3.74,
+        h: chartH,
         chartColors: slices.map((_, idx) => seriesPalette[idx % seriesPalette.length]!),
         showLegend: true,
         legendPos: "r",
@@ -199,9 +207,9 @@ export async function buildPptxBlob(
 
     slide.addChart(pptChartType, chartData, {
       x: 0.45,
-      y: 1.14,
+      y: chartY,
       w: 9.1,
-      h: 3.74,
+      h: chartH,
       chartColors: proj.plottedSeries.map((_, idx) => seriesPalette[idx % seriesPalette.length]!),
       ...(isGrowth ? { invertedColors: [stripHexPrefix(PUBLICATION_LIGHT_TOKENS["chart-4"])] } : {}),
       ...(pptChartType === pptx.ChartType.bar ? { barDir, barGrouping, barGapWidthPct: 90 } : {}),
@@ -228,12 +236,12 @@ export async function buildPptxBlob(
     });
   }
 
-  // 5. 底部数据来源、版本与红线提示条
+  // 5. 底部单行数据来源条（不含开发者口径免责小字）
   slide.addShape(pptx.ShapeType.rect, {
     x: 0,
-    y: 5.02,
+    y: 5.18,
     w: 10,
-    h: 0.605,
+    h: 0.445,
     fill: { color: sunken },
     line: { color: border, width: 0.5 },
   });
@@ -242,17 +250,14 @@ export async function buildPptxBlob(
   const sourceLine = firstSource
     ? `数据来源：${firstSource.organization}《${firstSource.document_title}》${firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""} · MDES 版本 v${stat.version}`
     : `数据来源：MDES 医疗器械产业数据平台 · 版本 v${stat.version}`;
-  const cautionLine = stat.methodology.prohibited_inferences[0]
-    ? `口径红线：${stat.methodology.prohibited_inferences[0]}`
-    : `统计口径：${stat.methodology.definition}`;
 
-  slide.addText(`${sourceLine}\n${cautionLine}`, {
+  slide.addText(sourceLine, {
     x: 0.42,
-    y: 5.07,
+    y: 5.21,
     w: 9.16,
-    h: 0.5,
+    h: 0.38,
     fontFace: PUBLICATION_PPTX_FONT_FACE,
-    fontSize: 8,
+    fontSize: 8.5,
     color: muted,
     valign: "middle",
     margin: 0,
