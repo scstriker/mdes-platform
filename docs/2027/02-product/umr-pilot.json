@@ -1,0 +1,351 @@
+{
+  "purpose": "研究档案回归样例。source_checked 表示核对公开资料，正式发布另需审核及清单。",
+  "as_of": "2026-12-13",
+  "release_id": null,
+  "org_id": "ent-united-imaging",
+  "jurisdiction": "CN",
+  "evidence": {
+    "cn4": {
+      "source_record_id": "doc:cmde-pdf:CQZ2200057",
+      "url": "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=4",
+      "locator": "p.4 结构、范围、型号、工作原理"
+    },
+    "cn5": {
+      "source_record_id": "doc:cmde-pdf:CQZ2200057",
+      "url": "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=5",
+      "locator": "p.5 全项目自测"
+    },
+    "cn7": {
+      "source_record_id": "doc:cmde-pdf:CQZ2200057",
+      "url": "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=7",
+      "locator": "p.7 有源设备安全性指标"
+    },
+    "cn8": {
+      "source_record_id": "doc:cmde-pdf:CQZ2200057",
+      "url": "https://www.cmde.org.cn/directory/web/cmde/images/1663555209371083806.pdf#page=8",
+      "locator": "pp.7–8 临床评价"
+    },
+    "ys21": {
+      "source_record_id": "UIH-2025",
+      "url": "https://www.united-imaging.com/-/media/uih/pdf/investor/20260618cn/summary-of-shanghai-united-imaging-healthcare-co-ltd-2025-annual-report.pdf#page=21",
+      "locator": "p.21 MR 产品 1"
+    },
+    "ys22": {
+      "source_record_id": "UIH-2025",
+      "url": "https://www.united-imaging.com/-/media/uih/pdf/investor/20260618cn/summary-of-shanghai-united-imaging-healthcare-co-ltd-2025-annual-report.pdf#page=22",
+      "locator": "p.22 MR 产品 7"
+    },
+    "diJ": {
+      "source_record_id": "06971576830336",
+      "url": "../../../data/registrations/mri_udi.json",
+      "locator": "model_slug=umr-jupiter"
+    },
+    "di8": {
+      "source_record_id": "06971576830268",
+      "url": "../../../data/registrations/mri_udi.json",
+      "locator": "model_slug=umr-880"
+    },
+    "rJ": {
+      "source_record_id": "innov:2022-CQZ2200057",
+      "url": "../../../data/registrations/special_reviews.json",
+      "locator": "id=innov:2022-CQZ2200057"
+    },
+    "r8": {
+      "source_record_id": "regular:国械注准20213060700",
+      "url": "../../../data/registrations/special_reviews.json",
+      "locator": "id=regular:国械注准20213060700"
+    },
+    "us9": {
+      "source_record_id": "K250246",
+      "url": "https://www.accessdata.fda.gov/cdrh_docs/pdf25/K250246.pdf#page=9",
+      "locator": "Table 1, PDF pp.8–9, SuperFlex Large-24"
+    },
+    "sz": {
+      "source_record_id": "post_11499809",
+      "url": "https://www.szlhq.gov.cn/lhwshjhsyj/gkmlpt/content/11/11499/post_11499809.html",
+      "locator": "正文首段"
+    },
+    "xa": {
+      "source_record_id": "WXZB(2024)-016",
+      "url": "https://www.xjefy.cn/defsyy/info/2191/424301.htm",
+      "locator": "第三、四项第1行"
+    },
+    "hnp": {
+      "source_record_id": "2043880",
+      "url": "https://pyssfq.zfcg.henan.gov.cn/henan/content?channelCode=H601301&infoId=2043880",
+      "locator": "一、项目信息 3、4"
+    },
+    "hna": {
+      "source_record_id": "2058396",
+      "url": "https://pyshlq.zfcg.henan.gov.cn/henan/content?infoId=2058396",
+      "locator": "二、成交情况 行1"
+    },
+    "old": {
+      "source_record_id": "deal-henan-lankao-2023",
+      "url": "../../../packages/shared/src/v2-seed.ts",
+      "locator": "id=deal-henan-lankao-2023"
+    },
+    "sh": {
+      "source_record_id": "310000000250210170933-00197742",
+      "url": "https://www.ccgp.gov.cn/cggg/dfgg/zbgg/202508/t20250822_25213485.htm",
+      "locator": "公告概要及第三、四项包2、3"
+    },
+    "zj": {
+      "source_record_id": "330000253210280000279-0625-26215107",
+      "url": "https://www.ccgp.gov.cn/cggg/dfgg/zbgg/202603/t20260311_26259374.htm",
+      "locator": "第三、四项 行1"
+    },
+    "ba": {
+      "source_record_id": "mpost_9379505",
+      "url": "https://www.sz.gov.cn/hospital/bayy/baqzyy/content/mpost_9379505.html",
+      "locator": "医院介绍，uMR880"
+    }
+  },
+  "products": [
+    {
+      "product_id": "mdl-umr-jupiter",
+      "slug": "umr-jupiter",
+      "model": "uMR Jupiter",
+      "variant_id": null,
+      "access_id": "reg-cert-20223061141",
+      "reg_no": "国械注准20223061141",
+      "udi_di": "06971576830336",
+      "udi_review_state": "repository_only",
+      "current_access_status": "unknown",
+      "evidence_ids": [
+        "diJ",
+        "rJ"
+      ],
+      "parameter": {
+        "indicator_id": "06",
+        "predicate": "nominal_static_field",
+        "typed_value": "5.0",
+        "unit": "T",
+        "evidence_ids": [
+          "cn4",
+          "ys21"
+        ]
+      }
+    },
+    {
+      "product_id": "mdl-umr-880",
+      "slug": "umr-880",
+      "model": "uMR 880",
+      "variant_id": null,
+      "access_id": "reg-cert-20213060700",
+      "reg_no": "国械注准20213060700",
+      "udi_di": "06971576830268",
+      "udi_review_state": "repository_only",
+      "current_access_status": "unknown",
+      "evidence_ids": [
+        "di8",
+        "r8"
+      ],
+      "parameter": {
+        "indicator_id": "06",
+        "predicate": "nominal_static_field",
+        "typed_value": "3.0",
+        "unit": "T",
+        "evidence_ids": [
+          "ys22"
+        ]
+      }
+    }
+  ],
+  "observations": [
+    {
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "37",
+      "predicate": "review_reports_self_test",
+      "value": "YY 9706.233-2021",
+      "evidence_ids": [
+        "cn5"
+      ]
+    },
+    {
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "37",
+      "predicate": "review_lists_conformity",
+      "value": [
+        "GB 9706.1-2007",
+        "GB 9706.15-2008",
+        "YY 0505-2012",
+        "YY 0319-2008",
+        "GB 7247.1-2012"
+      ],
+      "evidence_ids": [
+        "cn7"
+      ]
+    },
+    {
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "06",
+      "predicate": "single_arm_study",
+      "value": {
+        "participants": 149,
+        "images": 284
+      },
+      "evidence_ids": [
+        "cn8"
+      ]
+    }
+  ],
+  "foreign_candidates": [
+    {
+      "jurisdiction": "US",
+      "product_id": null,
+      "model": "uMR Jupiter",
+      "subject": "K250246",
+      "predicate": "cites_predicate",
+      "object": "K233673",
+      "coil": "SuperFlex Large-24",
+      "subject_has": true,
+      "object_has": false,
+      "evidence_ids": [
+        "us9"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "event_id": "e01",
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "08",
+      "event_date": "2024-08-10",
+      "event_type": "activation",
+      "amount_cny": null,
+      "review_state": "source_checked",
+      "evidence_ids": [
+        "sz"
+      ],
+      "note": "深圳龙华，公告日 2024-08-15"
+    },
+    {
+      "event_id": "e02",
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "07",
+      "event_date": "2024-12-13",
+      "event_type": "award",
+      "amount_cny": 49800000,
+      "review_state": "source_checked",
+      "evidence_ids": [
+        "xa"
+      ],
+      "note": "西安交大二附院，1 套"
+    },
+    {
+      "event_id": "e03",
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": null,
+      "event_date": "2026-11-12",
+      "event_type": "budget",
+      "amount_cny": 48000000,
+      "review_state": "source_checked",
+      "evidence_ids": [
+        "hnp"
+      ],
+      "note": "河南省人民医院，公示"
+    },
+    {
+      "event_id": "e04",
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "07",
+      "event_date": "2026-12-10",
+      "event_type": "award",
+      "amount_cny": 47860000,
+      "review_state": "source_checked",
+      "evidence_ids": [
+        "hna"
+      ],
+      "note": "河南省人民医院，含服务"
+    },
+    {
+      "event_id": "e05",
+      "product_id": "mdl-umr-jupiter",
+      "indicator_id": "07",
+      "event_date": "2023-11-20",
+      "event_type": "award",
+      "amount_cny": 46500000,
+      "review_state": "conflict",
+      "evidence_ids": [
+        "old",
+        "hnp"
+      ],
+      "note": "旧行与来源不符"
+    },
+    {
+      "event_id": "e06",
+      "product_id": "mdl-umr-880",
+      "indicator_id": "07",
+      "event_date": "2025-08-22",
+      "event_type": "award",
+      "amount_cny": 15000000,
+      "review_state": "conflict",
+      "evidence_ids": [
+        "sh"
+      ],
+      "note": "包2，型号 uMR880，摘要金额冲突"
+    },
+    {
+      "event_id": "e07",
+      "product_id": null,
+      "indicator_id": "07",
+      "event_date": "2025-08-22",
+      "event_type": "award",
+      "amount_cny": 12995000,
+      "review_state": "family_only",
+      "evidence_ids": [
+        "sh"
+      ],
+      "note": "包3，仅写 uMR 系列"
+    },
+    {
+      "event_id": "e08",
+      "product_id": "mdl-umr-880",
+      "indicator_id": "07",
+      "event_date": "2026-03-11",
+      "event_type": "award",
+      "amount_cny": 14200000,
+      "review_state": "source_checked",
+      "evidence_ids": [
+        "zj"
+      ],
+      "note": "浙江省中医院，供应商与品牌方不同"
+    },
+    {
+      "event_id": "e09",
+      "product_id": "mdl-umr-880",
+      "indicator_id": "08",
+      "event_date": null,
+      "event_type": "possession",
+      "amount_cny": null,
+      "review_state": "source_checked",
+      "evidence_ids": [
+        "ba"
+      ],
+      "note": "深圳宝安，具体启用日未知"
+    }
+  ],
+  "expected": {
+    "checked_award_event_ids": [
+      "e02",
+      "e04",
+      "e08"
+    ],
+    "checked_awards_through_2026_12_01": [
+      "e02",
+      "e08"
+    ],
+    "nominal_static_field_delta_t": "2.0",
+    "published_facts": 0,
+    "blocked": [
+      "swap_certificates",
+      "same_variant_across_markets",
+      "clinical_superiority",
+      "current_conformity",
+      "budget_as_award",
+      "award_as_activation",
+      "hs_as_product_sales"
+    ]
+  }
+}
