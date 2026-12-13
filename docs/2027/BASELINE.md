@@ -13,27 +13,27 @@
 | 问答演示 V2，企业出海案例 | 拆问题、核对指标、取数、引用、图表，保留逐步反馈 | 页面标 V18.0，含示意数。沿用任务，不复制旧编号、示例趋势或虚构的海外机构 |
 | 2022 年产业发展报告图表版，国际竞争篇及展望 | 选取外贸、企业海外布局、进口注册三种观察角度，检验报告能否追到原数据 | 历史描述仅供组织研究问题，不能作为 2027 年现行底数 |
 | 美、欧、日准入调研，分别核对对象、最小字段、主键及纳排章节 | 逐域拆分路径、企业角色、器械标识、技术文档、状态及事件 | 名称、分类和证件只在其作用范围内使用。扩域时对来源可得性重新验收 |
-| Ontology、DIKW 与技术选型稿，方法论和更新版选型表 | 目标采用 TypeScript、Pi、本地模型、离线加工、自建 PostgreSQL，分开事实、统计、论断与建议 | 仓库目前仍为 D1。提到的开发启动目录、校验脚本不在此基线；ADR-007 和 008 均已有内容，另取未占用号评审 |
+| Ontology、DIKW 与技术选型稿，方法论和更新版选型表 | 目标采用 TypeScript、Pi、本地模型、离线加工、自建 PostgreSQL，分开事实、统计、论断与建议 | 仓库目前仍为 D1。提到的开发启动目录、校验脚本不在此基线。ADR-007 和 008 均已有内容，另取未占用号评审 |
 
 ## 三套目录如何共存
 
 [系统目录](../../apps/web/src/content/system-v3.ts)是业务导航口径，[工程种子](../../data/indicators_seed.json)含 7 簇 99 码，[注册表](../../apps/api/migrations/0011_reg_special_and_udi.sql)同时有 `v3_seq` 和 `indicator_id`。首次核对结果见 [逐项桥接表](catalog-bridge.csv)。表中前六列来自代码和种子，末列为审阅建议。CSV 按 UTF-8 读取，编号列强制文本。
 
-1. 业务主键以 `(catalog_version='V3', seq='05')` 表示。下文新契约中的 `indicator_id='05'` 均指 V3；对接一期时显式命名 `v3_seq='05'`、`legacy_indicator_id='REG-022'`。禁止覆盖原 D1 的 `indicator_id` 外键。一级簇代码 05 和三级项 05 同样不可混用。
+1. 业务主键以 `(catalog_version='V3', seq='05')` 表示。下文新契约中的 `indicator_id='05'` 均指 V3。对接一期时显式命名 `v3_seq='05'`、`legacy_indicator_id='REG-022'`。禁止覆盖原 D1 的 `indicator_id` 外键。一级簇代码 05 和三级项 05 同样不可混用。
 2. 按 `SYSTEM_INDICATORS[].v12Codes` 展开有 41 对关联，命中 40 个不同工程码，全部存在于种子。其余 59 码保留原义。13、14 共用 ENT-086，不能从一条营收值反推出企业入样资格。16、20、28、29、30、32 的映射为空，其中 28 仍有年报型成果。空映射须另查目录、报告和来源，不得补零。
 3. 用 `catalog_version + seq + metric_id + definition_version` 选择实际计算规则。桥表只供定位来源。07 的价格带无法还原采购包，37 的标准参与情况无法认定产品符合性。没有合法计算规则时返回缺口，不让模型自行拼表。
-4. 三层发布物继续沿用原职能。型号页从多个簇组织材料；图表绑定成果 ID、版本与哈希；研报保留历史引用。新关联只影响新版读视图，勘误另附。
+4. 三层发布物继续沿用原职能。型号页从多个簇组织材料。图表绑定成果 ID、版本与哈希。研报保留历史引用。新关联只影响新版读视图，勘误另附。
 
 ## 实际可复用到哪一步
 
 | 领域 | 随库证据 | 对下一轮的约束 |
 |---|---|---|
-| 注册 | [41 条记录](../../data/registrations/special_reviews.json)与 [45 条来源元数据](../../data/registrations/source_docs.json)。获批 26、在审 10、公示 5 | 普通 14 全部获批；创新 15 中获批 9、在审 4、公示 2；优先 12 中获批 3、在审 6、公示 3。和旧 ADR 仅写创新、优先的建设范围有差异，以当前文件为回归样本 |
+| 注册 | [41 条记录](../../data/registrations/special_reviews.json)与 [45 条来源元数据](../../data/registrations/source_docs.json)。获批 26、在审 10、公示 5 | 普通 14 全部获批。创新 15 中获批 9、在审 4、公示 2。优先 12 中获批 3、在审 6、公示 3。和旧 ADR 仅写创新、优先的建设范围有差异，以当前文件为回归样本 |
 | 型号 | [5 条磁共振 DI](../../data/registrations/mri_udi.json)，[0012](../../apps/api/migrations/0012_fix_umr880_cert_and_reg_indexes.sql) 修正 880 的证号 | 旧库升级与空库自举都要验，两个型号不能共用 Jupiter 证号。DI 不作全球型号主键 |
 | 目录与关系 | [0010](../../apps/api/migrations/0010_v2_statistics_entities.sql) 的 `catalog_record`、`entity_relation` 及搜索索引 | 三列边主键不能表达同一关联的多次审定、有效期和证据版本。增加审定历史，原关系可作已发布投影 |
 | Web | [路由](../../apps/web/src/app/router.tsx)与 [产品详情](../../apps/web/src/pages/product-detail/index.tsx) | 产品页受门控，预览可供验收。现有页面、架构图和示意数据都不能证明正式对外供数 |
 | 统计与贸易 | [统计实现](../../apps/api/src/routes/statistics.ts)、[贸易批次](../../apps/api/src/trade.ts)、[派生成果](../../packages/shared/src/derived-outputs.ts) | 区分年度锁版、滚动监测、贸易修订。保存版本清单，核对原精度、显示精度、税号版本及截期 |
-| 问答 | [初始迁移](../../apps/api/migrations/0001_init.sql) 有文档、分块、运行及工具日志表；[路由注册](../../apps/api/src/app.ts) 还没有问答服务 | 预留表不能当现成服务。首版从有版本的成果和核准字段取数，不把搜索命中当证据 |
+| 问答 | [初始迁移](../../apps/api/migrations/0001_init.sql) 有文档、分块、运行及工具日志表。[路由注册](../../apps/api/src/app.ts) 还没有问答服务 | 预留表不能当现成服务。首版从有版本的成果和核准字段取数，不把搜索命中当证据 |
 
 ## 迁移要改动多少
 
@@ -43,7 +43,7 @@
 |---|---:|---|
 | trade.ts | 82 / 11 | 多批次发布中断不污染当前版本，CAS 竞争只有一个胜者，原精度金额和同窗比较一致 |
 | reg-store.ts、routes/registrations.ts | 36 / 7 | 证号与 DI 的前导零、冲突更新、FTS 与精确查询、非获批日期约束和幂等自举一致 |
-| v2-store.ts、routes/catalog.ts、routes/search.ts | 35 / 2 | 目录别名、中文及编号检索、旧链接与排序一致；FTS5 分词与 PG 检索需分别测量 |
+| v2-store.ts、routes/catalog.ts、routes/search.ts | 35 / 2 | 目录别名、中文及编号检索、旧链接与排序一致。FTS5 分词与 PG 检索需分别测量 |
 | routes/statistics.ts | 27 / 0 | 指定版本、哈希、ETag、旧版报告引用与精确数值可重放 |
 | import.ts、routes/import.ts | 7 / 2 | 整批回滚、错误行定位、JSON 展开和写权限一致 |
 | db.ts 及 indicators、observations、meta、stats 四个路由文件 | 10 / 0 | 分页、维度规范化及空值一致。再查 env.ts、worker.ts、seed.ts、测试脚手架与离线 demo |

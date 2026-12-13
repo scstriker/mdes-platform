@@ -25,7 +25,7 @@ K250246 的检索库收件日为 2025-01-27，决定日为 2025-08-05。[同号 
 
 | 来源与粒度 | 业务键及字段转换 | 允许计入的统计 |
 |---|---|---|
-| CN 注册／备案 | 路径＋签发方命名空间＋完整 `reg_no`。创新／优先项目另用通道＋受理号；仅有批次号时加清单内稳定项目号，无号暂存。申请人、注册人分角色 | 首次注册、变更、延续、备案、注销分项。公示、审评、批准按项目状态切片。仅有公示不得推算受理日 |
+| CN 注册／备案 | 路径＋签发方命名空间＋完整 `reg_no`。创新／优先项目另用通道＋受理号。仅有批次号时加清单内稳定项目号，无号暂存。申请人、注册人分角色 | 首次注册、变更、延续、备案、注销分项。公示、审评、批准按项目状态切片。仅有公示不得推算受理日 |
 | US 510(k) | `k_number` 标识一次申报，`device_name` 作来源名称，`applicant` 作申请人，`decision_code` 与说明并存，`date_received`、`decision_date` 作库内时间 | 明确 SE 才计 cleared。Summary 和 Statement 区分，缺少公开摘要不补写技术参数 |
 | US PMA／De Novo | `pma_number` 和明确的原始件标志或 `supplement_number` 构成键，补充件指向母件。De Novo 用 DEN 号。保留决定、补充原因及有效的撤回文件 | 原始批准、补充决定、De Novo granted 分开。撤回申请与撤回已生效批准分别处理 |
 | US 场所与 GUDID | 注册号加财年标识年度登记，单存场所、运营者和列名。GUDID 用 Public Device Record Key 识别来源，Public Version Number 标版，Primary DI 配发码方，逐条解析 Premarket Submission | 登记、列名、标识发布各自计数。无申报号保留原因或未知，不补造决定 |
@@ -38,14 +38,14 @@ K250246 的检索库收件日为 2025-01-27，决定日为 2025-08-05。[同号 
 
 - **中国**按[条例第十三、二十一、二十二条](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2023/art_70607fc4160041a383e68ff6bfb2826f.html)区分备案、注册、变更与延续。衔接[一期来源清单](../../../data/registrations/source_docs.json)，证件、通道、UDI、审评原文各自保留。
 - **美国**先核 [510(k) 字段](https://open.fda.gov/apis/device/510k/searchable-fields/)及决定函，再扩展到 [PMA 字段](https://open.fda.gov/apis/device/pma/searchable-fields/)、[De Novo](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/denovo.cfm)、[GUDID 版本说明](https://www.fda.gov/medical-devices/global-unique-device-identification-database-gudid/gudid-enhancements-and-fixes)和[登记与列名边界](https://www.fda.gov/medical-devices/consumers-medical-devices/are-there-fda-registered-or-fda-certified-medical-devices-how-do-i-know-what-fda-approved)。不同公开库未覆盖的拒绝与撤回不能补为零。
-- **欧盟**[四模块启用说明](https://health.ec.europa.eu/medical-devices-eudamed/overview_en)所列 2026-05-28 是强制使用节点，不能推导历史数据已完整公开。[欧委会说明](https://health.ec.europa.eu/medical-devices-eudamed/udidevices-registration_en)可核模块范围。[生产门户](https://webgate.ec.europa.eu/eudamed/landing-page)关于预生成公开 CSV／JSON 压缩包的检索线索尚待核验。先试下载、比对字段和覆盖期，再确定增量方式；调研中的逐条 UDI 检索参数只作历史线索。[技术字典](https://webgate.ec.europa.eu/eudamed-help/en/documentation/technical-documentation.html)涵盖的数据可能多于公开下载。另查[角色](https://health.ec.europa.eu/system/files/2022-03/md_actor_module_q-a_en.pdf#page=3)、[标识分组](https://health.ec.europa.eu/document/download/add107c5-0ca8-45d3-b049-63bb84c4ce31_en?filename=md_faq_udi_en.pdf#page=2)、[证书模块](https://health.ec.europa.eu/medical-devices-eudamed/notified-bodies-and-certificates-module_en)与 [MDR 第 52、56 条](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32017R0745)。不依赖未文档化的页面接口。
+- **欧盟**[四模块启用说明](https://health.ec.europa.eu/medical-devices-eudamed/overview_en)所列 2026-05-28 是强制使用节点，不能推导历史数据已完整公开。[欧委会说明](https://health.ec.europa.eu/medical-devices-eudamed/udidevices-registration_en)可核模块范围。[生产门户](https://webgate.ec.europa.eu/eudamed/landing-page)关于预生成公开 CSV／JSON 压缩包的检索线索尚待核验。先试下载、比对字段和覆盖期，再确定增量方式。调研中的逐条 UDI 检索参数只作历史线索。[技术字典](https://webgate.ec.europa.eu/eudamed-help/en/documentation/technical-documentation.html)涵盖的数据可能多于公开下载。另查[角色](https://health.ec.europa.eu/system/files/2022-03/md_actor_module_q-a_en.pdf#page=3)、[标识分组](https://health.ec.europa.eu/document/download/add107c5-0ca8-45d3-b049-63bb84c4ce31_en?filename=md_faq_udi_en.pdf#page=2)、[证书模块](https://health.ec.europa.eu/medical-devices-eudamed/notified-bodies-and-certificates-module_en)与 [MDR 第 52、56 条](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32017R0745)。不依赖未文档化的页面接口。
 - **日本**从[年度承认清单](https://www.pmda.go.jp/review-services/drug-reviews/review-information/devices/0018.html)和[累计认证清单](https://www.pmda.go.jp/review-services/drug-reviews/about-reviews/devices/0026.html)发现当期文件。承认须分别核新、改良、后发等分表。参见[路径分类](https://www.pmda.go.jp/files/000273985.pdf#page=18)及[电子添文多品目规则](https://www.mhlw.go.jp/web/t_doc?dataId=00tc8975&dataType=1&pageNo=1)。届出先做有官方证据的样本，整体覆盖率未知。
 
 ## 怎么比较，哪些数字必须留空
 
 | 研究问题 | 分子和范围 | 暂缓显示的条件 |
 |---|---|---|
-| 当年发生多少件决定 | 同法域、同路径、同对象粒度，按决定日落年，按已核 `event_id` 去重。分开报原始决定和补充决定 | 将签证数、UDI 数、备案数加总成获批数；或年份只有文件发布日期 |
+| 当年发生多少件决定 | 同法域、同路径、同对象粒度，按决定日落年，按已核 `event_id` 去重。分开报原始决定和补充决定 | 将签证数、UDI 数、备案数加总成获批数。或年份只有文件发布日期 |
 | 截止某日有多少在册对象 | 仅对具有状态依据的路径，在指定 `release_id` 内回放生效事件，按 `access_id` 去重。列明有效、暂停、失效、未知 | 只有历史决定、未核到状态覆盖，或把欧盟机构证书状态当作所有型号的在售状态 |
 | 同类设备跨区重合多少 | 固定类别、窗口和证据门槛。A 地已核型号中在 B 地也有已核关联的型号数，除以 A 地有合格证据且已解析到型号的去重数。另列未解析对象和双方覆盖范围 | 任一侧缺少覆盖说明、分母为零，或把已核样本重合率外推为市场渗透率 |
 | 有多久 | 同一来源同一路径，决定日减收件日，按自然日，报告有效样本数、排除数与原因，样本允许时报告中位数和四分位数 | 缺日、逆序、争议日期或不同计时规则。按[美国计时说明](https://www.fda.gov/medical-devices/premarket-notification-510k/510k-submission-process)，自然日差不能称为扣除补件停钟后的 FDA Days |
@@ -54,10 +54,10 @@ K250246 的检索库收件日为 2025-01-27，决定日为 2025-08-05。[同号 
 
 ## 增量入库、发布和撤回
 
-1. **登记批次。** 记录来源、查询参数或文件名、覆盖起止、完整性声明、文件哈希、授权范围、采集时间和解析器版本。首期离线处理，按来源发布节奏检查更新。可下载全包的按包做差异；有可靠更新游标的回扫上一发布周期并定期全量对账。保留本期失败清单，失败不推进游标。
+1. **登记批次。** 记录来源、查询参数或文件名、覆盖起止、完整性声明、文件哈希、授权范围、采集时间和解析器版本。首期离线处理，按来源发布节奏检查更新。可下载全包的按包做差异。有可靠更新游标的回扫上一发布周期并定期全量对账。保留本期失败清单，失败不推进游标。
 2. **分清三种变化。** 同键同哈希只记录再次观察。内容更正追加来源版本并替代错误断言。真实法律状态变化新增事件，依赖来源原生事件号或 `access_id + 事件类型 + 生效时间精度和值 + 官方修订号或序次`。键不足以区分同日两件事时暂停归并。多份证据可支持同一事件，撤回证据不等于撤销准入。
 3. **重算状态。** 以业务生效日排序，迟到事件从该日重算。同日相反事件无权威顺序时标待核。来源失联、分页减少、条目消失只改覆盖标志。已明示暂停的证书即使未到期也保留暂停。明示恢复后新快照才恢复。过期和撤销分列。
 4. **发布。** 先在独立暂存数据集核验关系、哈希、证据定位、语言、日期精度和计数。批次全部行须能解释为新增、更新、重复或隔离。未识别字段变化影响主键、状态或范围时冻结对应数据集。通过后写只读版本，按[贸易版本方案](../../../apps/api/migrations/0005_trade_publish_cas.sql)的并发控制思路有条件切换发布指针，失败沿用上一版。证据链、查询与导出绑定同一 `release_id`。
 5. **回退。** 数据误发则指回上一版，保留事故版本和影响清单。监管撤销则正常发布新事件，绝不回滚掉历史决定。发出更正标记，旧成果按原版回放，新问答引用更正版本。
 
-**验收顺序**先冻结国内基准，再用真实 K 号复核一对多、日期冲突和证据定位，再加日本异型反例与欧方证书状态演练。保持[一期接口](../../API.md)兼容。运行[回放清单](admission-cases.json)时每条预期同步对照原始记录、产品详情、指标汇总和问答；任何一处把候选写为同款、数据缺失写为零或证据重复计数均阻断该批发布。
+**验收顺序**先冻结国内基准，再用真实 K 号复核一对多、日期冲突和证据定位，再加日本异型反例与欧方证书状态演练。保持[一期接口](../../API.md)兼容。运行[回放清单](admission-cases.json)时每条预期同步对照原始记录、产品详情、指标汇总和问答。任何一处把候选写为同款、数据缺失写为零或证据重复计数均阻断该批发布。

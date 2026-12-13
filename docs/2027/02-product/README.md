@@ -30,7 +30,7 @@
 | 3　交互 | 详情、对比、注册侧栏、[查询缓存](../../../apps/web/src/lib/api/queries.ts)、[离线演示](../../../apps/web/src/demo/demo-api.ts) 共同接入。更新站内搜索、成果和报告回链 | 从注册到原件再返回，筛选和滚动位置保留。离线版标出演示批次。浅色、深色、桌面与手机均验收 |
 | 4　发布 | 标准研究员复核标准关系，数据发布人签核，先开两型号。新成果与问答只读同一发布版本 | 所有对外陈述可追到发布批次与证据。下述否决项为零。下一品类用仓库 `toumai-mt-1000` 验证模板扩展，磁共振专用字段不应出现 |
 
-建议新增 `GET /api/products/:slug/dossier?jurisdiction=CN&release_id=…&variant_id=…`。省略批次则解析最新可见发布版，响应必带实际 `release_id`、`as_of`、`product_id`、`slug`、可见配置与分区结果。分区含 `state`、`rows`、`next_cursor`、`scope`。行含 `indicator_id`、事实或事件 ID、归属层级、限定条件、证据引用及可执行跳转。前端按型号、法域、配置、版本、权限域隔离缓存。游标同时绑定这些维度，过期提示重载。未发布或无权访问的型号统一返回不可用，避免通过计数或错误消息泄露详情。
+建议新增 `GET /api/products/:slug/dossier?jurisdiction=CN&release_id=…&variant_id=…`。省略批次则解析最新可见发布版，响应必带实际 `release_id`、`as_of`、`product_id`、`slug`、可见配置与分区结果。分区含 `state`、`rows`、`next_cursor`、`scope`。行含 `indicator_id`（未纳入指标的背景事件为 null）、事实或事件 ID、归属层级、限定条件、证据引用及可执行跳转。前端按型号、法域、配置、版本、权限域隔离缓存。游标同时绑定这些维度，过期提示重载。未发布或无权访问的型号统一返回不可用，避免通过计数或错误消息泄露详情。
 
 读取顺序为 `slug → product_id → 审定关系 → 时间与权限过滤 → 分区事实 → 证据位置`。现有 `/api/catalog/model/:slug` 与 `/api/registrations/udi?model_slug=…` 保持可用。按 `(release_id, product_id, jurisdiction, event_type, event_date, event_id)` 建事件读取索引，批量取证，拒绝逐行查库。测试注入一条型号成交到第 2 页，合计和翻页都应能找到。回滚时恢复上个已签核的批次指针与页面开关，失效对应缓存，保留勘误与撤回记录。
 

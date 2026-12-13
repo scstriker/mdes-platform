@@ -52,13 +52,13 @@
 | [马德里自治区政府 2026-09-28 消息](https://www.comunidad.madrid/noticias/2026/09/28/comunidad-madrid-pionera-europa-primera-unidad-resonancia-magnetica-5t)提到 San Rafael 医院 5 T 设备启用。[运营方 HT Médica 9 月 29 日文章](https://htmedica.com/ht-medica-san-rafael-inauguran-primera-unidad-resonancia-magnetica-5-teslas-europa/)在介绍 5 T 的段落明确写出 uMR Jupiter | 08，辖区 EU，成员国 ES。前者支持场所与事件，后者支持型号。两条证据共指一次启用，保存各自发布日期。确认后可列为该型号的西班牙使用线索，具体配置留空 | 可说当地有该型号启用报道。不能据此填写 CE 证号、首获证日、销售价格或在欧销量。也不能把[企业在 2024 年展会时的状态说明](https://www.united-imaging.com/en/news-center/uih-news-list/2024-02-23-en)直接当作今天的状态 |
 | [北海道大学 3 T 成交](https://www.jetro.go.jp/gov_procurement/national/articles/384874/2026031101230163.html)没有型号。[日本添文](https://www.pmda.go.jp/PmdaSearch/kikiDetail/ResultDataSetPDF/820990_307AIBZX00035000_A_01_01#page=1)明确命名 uMR Ultra | 前者只可进入 07 的品类成交。后者保留其自己的认证号。两个来源没有足够证据彼此连接 | 不得把采购分配给 880，也不得用 Ultra 的认证号给 880 或 Jupiter 补空 |
 
-**回放步骤**　仅加载马德里政府稿时保留品类事件；加入运营方资料时出现型号关联候选，审定前不入型号合计。重复加载两文不增加事件。撤回型号证据后保留品类启用事件，撤回型号关联并使引用它的当前回答失效。全程欧洲准入计数不增加。08 的此项小样用于验证归因，境外批量装机采集仍按扩展矩阵排在 C 波。
+**回放步骤**　仅加载马德里政府稿时保留品类事件。加入运营方资料时出现型号关联候选，审定前不入型号合计。重复加载两文不增加事件。撤回型号证据后保留品类启用事件，撤回型号关联并使引用它的当前回答失效。全程欧洲准入计数不增加。08 的此项小样用于验证归因，境外批量装机采集仍按扩展矩阵排在 C 波。
 
 企业关联只跳转联影法人档案。政策可引用上海名单的产品名称、企业和证号，不能据该名单新增一笔审批。专利及论文没有完成型号级审定，暂留检索入口。贸易只显示磁共振所属品类的整机与零件背景。三处均不自动计算本型号贡献。
 
 ## 4　如何复演
 
-[JSON](umr-pilot.json) 是未发布的核查样例，短键只在样例内唯一。`evidence` 的键为 `evidence_id`，以文档和页段定位。`events` 演示一个原件多行以及预算、成交、启用分开。`expected` 供未来接口测试对照，**不表示已写入生产**。
+[JSON](umr-pilot.json) 是未发布的核查样例，短键只在样例内唯一。`evidence` 的键为 `evidence_id`，以文档和页段定位。`events` 演示一个原件多行以及预算、成交、启用分开。预算 e03 只作背景，`indicator_id=null`，不得写入 07 成交明细。`expected` 供未来接口测试对照，**不表示已写入生产**。
 
 1. 以两条 `product_id` 连接一期 UDI 与审评样本。证号、DI 均保留字符串及前导零。将 880 的证号替换成 Jupiter 的证号，预期整条错误映射被隔离。
 2. 仅取 `event_type=award`、`review_state=source_checked`、型号已明确的行。样例 Jupiter 得两条、880 得一条。按 2026-12-01 截止时，河南成交不能提前出现。发布过滤还须检查正式审核及发布成员，本样例正式可答条数为零。
