@@ -1,0 +1,34 @@
+indicator_id,level1,level2,name,source_object,grain,business_key_suffix,CN,US,US_level,EU,EU_level,JP,JP_level,product_scope,guardrail,wave,cn_frequency,cn_phase,v12_codes
+01,一、审评注册与上市准入,（一）注册与备案,医疗器械注册与备案明细,access_event,一次法定事件,access_id+event_id,国家药监局,FDA 各路径决定,P,EUDAMED 登记和证书,P,承认、认证及届出分列,P,明示型号,期末存量与新增分开,A,日,phase1,REG-012|REG-013|REG-018
+02,一、审评注册与上市准入,（二）创新与优先通道,创新医疗器械审查、获批产品,special_event,项目阶段,受理号或公示批次及稳定项目号+event_id,国家药监局,Breakthrough 获准上市子集,P,未核统一项目清单,G,PMDA 先驱指定,P,经证件覆盖,入选不计上市,C,月,phase1,INN-029|INN-030
+03,一、审评注册与上市准入,（二）创新与优先通道,优先审批医疗器械,priority_event,申请阶段,批次及稳定项目号+event_id,国家药监局,不重复计入 Breakthrough,G,缺项目清单,G,厚劳省优先审查制度通知,P,经证件覆盖,制度不生成项目数,C,月,phase1,REG-025
+04,一、审评注册与上市准入,（二）创新与优先通道,医疗器械临床试验登记,trial_revision,登记版本,注册库+试验号+版本,中国临床试验注册中心,ClinicalTrials.gov,H,WHO ICTRP 成员国样本,H,jRCT,H,明确试验型号,消交叉登记,C,月,later,INN-040
+05,二、产品,（三）产品档案,医疗器械UDI规格型号明细,device_identifier,标识与包装,发码机构+DI+包装层+版本,国家药监局,AccessGUDID,H,EUDAMED UDI-DI,H,电子添文不能补全 DI,G,明示型号及包装,DI 数不等于型号数,A,日,phase1,REG-022
+06,二、产品,（三）产品档案,医疗器械产品技术档案,technical_claim,参数陈述,文档版本+位置+参数码+条件序号,国家药监局、注册人,FDA 摘要或标签,H,说明书或可用 SSCP,H,PMDA 电子添文及审查报告,H,明确型号与配置,不跨配置拼值,A,季,later,PRD-049
+07,二、产品,（四）产品价格与装机,医疗器械招采成交明细,award_line,成交分包行,采购人+公告号+版本+包号+行号,中国政府采购网,USAspending 联邦合同,P,TED 成交公告,P,JETRO 落札公告,P,明示型号,包价不作单价,B,月,later,PRD-056
+08,二、产品,（四）产品价格与装机,大型医用设备配置许可、装机证据与统计,installation_event,许可或装机,地点+类型+来源行+event_id,省级卫生健康部门,未核统一装机源,G,分成员国核实,G,未核统一装机源,G,地点与型号明确,许可成交装机分列,C,年,later,PRD-066
+09,三、企业与机构,（五）医疗器械企业,医疗器械企业目录及规模统计,org_role,主体角色,机构或场所源号+角色+有效起日,国家药监局、市场监管总局,FDA 场所与列名,P,EUDAMED Actor,P,PMDA 制造销售业者线索,P,法人背景,场所不并法人,A,年,later,ENT-068|ENT-069
+10,三、企业与机构,（五）医疗器械企业,企业持证产品,access_role,主体准入关系,org_id+access_id+角色+有效起日,国家药监局,FDA 申请人与决定,P,EUDAMED 制造商及器械,P,PMDA 制造销售业者及品目,P,经证件范围,申请人不推为当前权利人,A,季,later,ENT-089
+11,三、企业与机构,（六）企业资质认定,专精特新与“小巨人”医疗器械企业名录及统计,org_qualification,企业资格,org_id+层级+批次+有效起日,工业和信息化部,中国专项,N,中国专项,N,中国专项,N,法人背景,公示与认定分列,C,年,later,ENT-073|ENT-074
+12,三、企业与机构,（六）企业资质认定,医疗器械制造业单项冠军企业与统计,champion_item,认定产品,org_id+批次+条目号,工业和信息化部,中国专项,N,中国专项,N,中国专项,N,企业与品类背景,荣誉不下传型号,C,年,phase1,ENT-075
+13,三、企业与机构,（七）上市企业年报数据,医疗器械上市企业,issuer_membership,上市样本成员,样本版+org_id+交易所+证券号,Wind数据库,EDGAR 与交易所名单,H,成员国 OAM 与市场名单,H,EDINET 与交易所名单,H,法人背景,筛上市状态，双重上市去重,B,季,phase1,ENT-072|ENT-086
+14,三、企业与机构,（七）上市企业年报数据,医疗器械上市企业经营与盈利,financial_fact,报表科目,org_id+报表版+期间+并表范围+分部+科目+单位,上市公司年报,EDGAR,H,成员国 OAM 及 ESEF,H,EDINET,H,发行人背景,器械分部与集团分开,B,年,later,ENT-086|ENT-087
+15,三、企业与机构,（七）上市企业年报数据,医疗器械上市企业研发投入,research_expense,研发科目,org_id+报表版+期间+并表范围+科目+单位,上市公司年报,EDGAR 研发披露,P,成员国 OAM 年报,P,EDINET 研发披露,P,发行人背景,费用化与资本化分开,C,年,later,INN-034|INN-035
+16,三、企业与机构,（七）上市企业年报数据,上市企业境外信息,geo_segment / overseas_site,地域收入或机构关系,报表版+org_id+期间+分部+地域依据及地区+科目 / org_id+机构号+关系+有效起日,上市公司年报,EDGAR 地域附注,P,成员国 OAM 附注,P,EDINET 地域附注,P,发行人背景,不以出口额或机构地址倒推收入,B,年,later,unmapped
+19,三、企业与机构,（八）研发与服务机构,医疗器械研发创新平台及其分布,research_platform,平台与依托机构,机关+批准号+机构号,工业和信息化部、科技部,NIH 项目不替代资质,G,CORDIS 项目不替代资质,G,AMED 项目不替代资质,G,机构背景,层级分列,C,年,later,ENT-083
+20,三、企业与机构,（八）研发与服务机构,医学中心与临床研究平台及其分布,clinical_center,中心与医院,机关+认定号+医院号,国家卫生健康委、科技部,未核同类认定,G,待核成员国认定,G,未核同类认定,G,机构背景,不推试验备案,C,年,later,unmapped
+21,三、企业与机构,（八）研发与服务机构,医疗器械检验检测机构,lab_scope,资质项目,机构号+资质号+附表版+条目,国家药监局、国家认监委,FDA ASCA 实验室范围,P,公告机构不替代实验室,G,待核附表,G,检测项目背景,在册不推定可承检,C,年,later,CHN-110
+22,三、企业与机构,（八）研发与服务机构,医疗器械临床试验机构,trial_site_qualification,备案专业,备案号+专业+有效起日,国家药监局,试验地点不替代备案,G,逐国核实,G,jRCT 地点不作资质,G,机构背景,不推在研项目,C,年,later,CHN-111
+23,四、政策与监管,（九）政策法规文件,国家及地方医疗器械政策条款,policy_clause,政策条款,机关+文号+版本+条款路径,国务院及有关部门；省级人民政府及有关部门,Federal Register,P,EUR-Lex,P,e-Gov,P,适用对象背景,提案公布施行分开,C,月,partial,POL-116|POL-117
+24,四、政策与监管,（九）政策法规文件,医疗器械注册审查指导原则,guidance_clause,指南条款,机关+指南号+版次+条款路径,国家药监局,FDA Guidance,P,MDCG 指南,P,PMDA 审查指南,P,用途类别候选,草案不作正式要求,B,月,phase1,REG-024
+25,四、政策与监管,（十）政策支持名单,国家科技计划医疗器械立项项目,funding_award,项目资助年度,计划+项目号+年度+拨款序号,科技部,NIH RePORTER,P,CORDIS,P,AMEDfind,P,项目背景,预算与拨付分列,C,年,later,INN-032
+26,四、政策与监管,（十）政策支持名单,首台（套）医疗装备目录,first_equipment_entry,目录条目,机关+批次+条目号,工业和信息化部,中国专项,N,中国专项,N,中国专项,N,明示型号,不推采购装机,C,年,later,INN-044
+27,四、政策与监管,（十）政策支持名单,医疗装备揭榜挂帅任务,challenge_event,任务阶段,批次+任务号+承担方+event_id,工业和信息化部、国家药监局,中国专项,N,中国专项,N,中国专项,N,任务背景,揭榜不推验收,C,年,later,INN-046
+28,四、政策与监管,（十一）年报,药监注册监管年度报告,reg_report_cell,报告表项,报告版+期间+表号+行列+分组,国家药监局,FDA MDUFA,P,欧委会公告机构调查,P,PMDA 年度审查统计,P,辖区及品类背景,分母与财年必列,B,年,phase1,unmapped
+29,四、政策与监管,（十一）年报,医疗器械不良事件年度报告,vigilance_cell,监测统计组,报告版+期间+品类+事件口径,国家药监局,MAUDE 报告样本,P,待核同口径年报,G,PMDA 疑似故障报告,P,仅品类背景,不推风险率,C,年,later,unmapped
+30,四、政策与监管,（十一）年报,医药工业经济运行报告,industry_cell,行业表项,统计版+期间+行业码版及码+指标,工业和信息化部,Census AIES,P,Eurostat SBS,P,e-Stat 药事生产统计,P,行业背景,产值出货营收分开,C,年,later,unmapped
+32,四、政策与监管,（十一）年报,医保集采与支付统计公报,payment_rule,集采或支付条目,支付方+公报版+批次+条目号,国家医保局,CMS Medicare 覆盖政策,P,分成员国核实,G,厚劳省保险材料价格基准,P,支付品类背景,支付标准不替代成交价,C,年,later,unmapped
+35,五、知识产权与标准,（十二）专利与论文,医疗器械企业专利清单,patent_event,专利法律事件,专利局+申请号+event_id,国家知识产权局,Espacenet 美国公开件,H,Espacenet 分专利局,H,Espacenet 日本公开件,H,需要技术对应证明,专利族另计，公开不推授权,C,年,later,INN-036|INN-037
+36,五、知识产权与标准,（十二）专利与论文,医疗器械研究论文,publication,论文版本,规范 DOI 或库及文献号，另加版本,PubMed、中文文献库,PubMed,H,PubMed 按成员国筛,H,PubMed,H,研究明示型号,固定多国计数法,C,年,later,INN-042
+37,五、知识产权与标准,（十三）标准,医疗器械国家与行业标准,standard_status,标准版次及状态,发布机构+标准号+版次+状态来源+生效日,国家标准委、国家药监局,FDA 认可标准库,P,欧委会协调标准公报,P,JISC 标准与 PMDA 基准,P,适用候选,引用适用符合分别举证,A,年,later,INN-039
+38,六、进出口贸易,（十四）进出口规模与市场,医疗器械进出口贸易明细、结构与集中度,trade_cell,贸易统计单元,报告方+地域范围+期次+流向+税则版及码+伙伴+分组维度值+估价+单位,海关总署、联合国,USITC DataWeb,H,Eurostat Comext 区外流,H,财务省贸易统计,H,仅商品类目背景,不按型号分摊，不叠加镜像流,B,月,phase1,TRD-001|TRD-002|TRD-005|TRD-006|TRD-007

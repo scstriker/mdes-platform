@@ -1,0 +1,113 @@
+{
+  "version": "proposal-1",
+  "as_of": "2026-12-13",
+  "purpose": "验收输入和期望值。逐条独立回放，不将其中的示例或检索线索作为已发布数据。",
+  "origin_legend": {
+    "repo": "一期仓库快照 62cb3a1",
+    "official": "公开官方材料的人工摘核，出处见 02-admission.md",
+    "index": "官方检索索引线索，须重新取得原始记录",
+    "synthetic": "虚构的最小反例或模拟事件"
+  },
+  "cases": [
+    {
+      "id": "CN01", "origin": "repo", "test": "国内回归基准",
+      "input": {"files": ["special_reviews.json", "mri_udi.json", "source_docs.json"]},
+      "expect": {"reviews": 41, "regular": 14, "innovation": 15, "priority": 12, "approved": 26, "under_review": 10, "publicized": 5, "udi": 5, "documents": 45, "national_total": false}
+    },
+    {
+      "id": "CN02", "origin": "repo", "test": "证号不串挂且保留前导零",
+      "input": {"model_slugs": ["umr-jupiter", "umr-880"], "enterprise_slug": "united-imaging"},
+      "expect": {"org_id": "ent-united-imaging", "bindings": [["mdl-umr-jupiter","国械注准20223061141","06971576830336"],["mdl-umr-880","国械注准20213060700","06971576830268"]]}
+    },
+    {
+      "id": "CN03", "origin": "official", "test": "两个受理号分角色",
+      "input": {"document": "CQZ2200057", "pages": [4,11]},
+      "expect": {"registration_application": "CQZ2200057", "innovation_application": "CQTS2100202", "model": "uMR Jupiter", "field_t": 5, "rf_transmit_count_from_page_4": null, "approval_date_from_review_opinion": null}
+    },
+    {
+      "id": "US01", "origin": "official", "test": "美国同名两决定",
+      "input": {"device_name": "uMR Jupiter", "cases": [["K233673","2024-04-26","SESE"],["K250246","2025-08-05","SESE"]]},
+      "expect": {"access_objects": 2, "clearance_decisions": 2, "new_models_inferred": null, "approved_pma": 0, "cn_same_model": "candidate"}
+    },
+    {
+      "id": "US02", "origin": "official", "test": "来源字段冲突不改原文",
+      "input": {"k_number": "K250246", "database_received_date": "2025-01-27", "database_decision_date": "2025-08-05", "letter_date": "2024-08-05", "letter_received_date": "2025-07-08"},
+      "expect": {"display_date_with_warning": "2025-08-05", "date_conflict": true, "elapsed_days_for_aggregate": null, "keep_all_source_dates": true}
+    },
+    {
+      "id": "US03", "origin": "official", "test": "自然日不等同审评计时",
+      "input": {"k_number": "K233673", "database_received_date": "2023-11-16", "database_decision_date": "2024-04-26", "letter_received_date": "2024-03-11"},
+      "expect": {"database_calendar_days": 162, "fda_days": null}
+    },
+    {
+      "id": "US04", "origin": "official", "test": "对比和参考分列",
+      "input": {"document": "K250246", "pages": [5,6]},
+      "expect": {"cites_predicate": ["K233673"], "cites_reference": ["K234154","K240540"], "automatic_same_model": [], "copied_to_cn": []}
+    },
+    {
+      "id": "US05", "origin": "index", "test": "同一主 DI 多个申报号",
+      "input": {"public_record_key": "e1fd9dd8-9554-4d72-9513-96b6ef6ba08b", "public_version": 3, "primary_di": "06971576830435", "issuing_agency": "GS1", "premarket_numbers": ["K233673","K250246"]},
+      "expect": {"identifier_count": 1, "candidate_links": 2, "published_links_before_source_verification": 0, "replace_cn_di": false}
+    },
+    {
+      "id": "US06", "origin": "synthetic", "test": "原始 PMA 与补充件独立",
+      "input": {"original": "SIM-P", "approved_supplements": ["S001","S002"], "original_decision": "approved"},
+      "expect": {"original_approvals": 1, "supplement_approvals": 2, "distinct_applications": 3}
+    },
+    {
+      "id": "US07", "origin": "synthetic", "test": "仅见登记与列名",
+      "input": {"registration": "SIM-R", "listing": "SIM-L", "decision_evidence": []},
+      "expect": {"decision_status": "unknown", "confirmed_decisions_in_input": 0}
+    },
+    {
+      "id": "EU01", "origin": "synthetic", "test": "公告机构、修订、证书去重",
+      "input": {"certificates": [["NB-A","C","1"],["NB-A","C","2"],["NB-B","C","1"]]},
+      "expect": {"certificates": 2, "paper_revisions": 3, "device_count": null}
+    },
+    {
+      "id": "EU02", "origin": "synthetic", "test": "迟到的暂停事件及历史回放",
+      "input": {"observations": [["R1","issued","2026-01-01"],["R2","reinstated","2026-03-01"],["R3","suspended","2026-02-01"]], "nominal_expiry": "2027-01-01"},
+      "expect": {"as_of_2026_02_15_in_R1": "issued", "as_of_2026_02_15_in_R3": "suspended", "as_of_2026_03_02_in_R3": "reinstated", "history_changed_in_R1": false}
+    },
+    {
+      "id": "EU03", "origin": "synthetic", "test": "网页查询失联不撤证",
+      "input": {"last_known": "issued", "next_snapshot": "partial", "record_found": false},
+      "expect": {"coverage_warning": true, "withdrawal_events": 0, "confirmed_current_status": null}
+    },
+    {
+      "id": "EU04", "origin": "synthetic", "test": "一法人两监管角色及两层包装",
+      "input": {"verified_org_id": "SIM-O", "actor_ids": ["SIM-MF","SIM-IM"], "basic_udi_di": "SIM-B", "device_di": "SIM-D", "package_di": "SIM-P"},
+      "expect": {"legal_entities": 1, "actor_roles": 2, "regulatory_groups": 1, "device_identifiers": 1, "package_identifiers": 1, "global_model_count": null}
+    },
+    {
+      "id": "JP01", "origin": "official", "test": "日方异型与添文编制月",
+      "input": {"document": "820990_307AIBZX00035000_A_01_01", "page": 1},
+      "expect": {"certification_number": "307AIBZX00035000", "model": "uMR Ultra", "jmdn": "37654000", "document_month": "2026-01", "certification_date_from_page": null, "jupiter_match": false}
+    },
+    {
+      "id": "JP02", "origin": "synthetic", "test": "电子添文覆盖多个品目",
+      "input": {"links": [["SIM-D1","SIM-A"],["SIM-D1","SIM-B"],["SIM-D2","SIM-A"]]},
+      "expect": {"documents": 2, "items": 2, "document_item_links": 3}
+    },
+    {
+      "id": "JP03", "origin": "synthetic", "test": "元号和届出不变成批准",
+      "input": {"path": "届出", "raw_date": "令和元年5月", "shelf_life": "3年"},
+      "expect": {"date_iso": "2019-05", "precision": "month", "approvals": 0, "expiry_of_authorization": null}
+    },
+    {
+      "id": "X01", "origin": "synthetic", "test": "规范名只做检索",
+      "input": {"queries": ["ｕＭＲ　Ｊｕｐｉｔｅｒ","uMR Jupiter"], "source_ids": ["SIM-1","SIM-2"]},
+      "expect": {"search_key_count": 1, "distinct_source_records": 2, "auto_merges": 0}
+    },
+    {
+      "id": "X02", "origin": "synthetic", "test": "同事件多证据与幂等重放",
+      "input": {"official_event_id": "SIM-E", "evidence_ids": ["SIM-A","SIM-B","SIM-A"], "replays": 2},
+      "expect": {"events": 1, "evidence_links": 2, "second_run_inserted_events": 0}
+    },
+    {
+      "id": "X03", "origin": "synthetic", "test": "已审错挂回退",
+      "input": {"mapping_versions": [["R1","SIM-1","SIM-A"],["R2","SIM-1","SIM-B"]], "new_release": "R2"},
+      "expect": {"old_report_target": "SIM-A", "latest_target": "SIM-B", "active_targets_in_R2": 1, "latest_cache_rebuilt": true}
+    }
+  ]
+}
