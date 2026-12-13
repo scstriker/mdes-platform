@@ -1154,10 +1154,54 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(regClusterIds.has("STAT-REG-INNOV-GALLERY")).toBe(true);
     expect(regClusterIds.has("STAT-ENT-BENCHMARK-POOL")).toBe(false);
 
+    // 离线 seedV2Statements 单条 SQL 严格控制在 D1 100 KB 上限以内
+    const maxSeedStmtBytes = Math.max(...seedV2Statements().map((s) => Buffer.byteLength(s, "utf8")));
+    expect(maxSeedStmtBytes).toBeLessThan(65_000);
+
+    // 活跃总库（23 静态/派生种子 + 2 海关实时派生；无海关快照时列表返回 23 项，包含新增 4 项 2026.12.2 统计报表）
+    for (const newId of [
+      "STAT-REG-2025-INNOV-SPECTRUM",
+      "STAT-REG-2025-STANDARDS-SYSTEM",
+      "STAT-TRD-2025-TRADE-BARRIERS",
+      "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS",
+    ]) {
+      expect(ids.has(newId), `活跃统计列表应包含新增成果 ${newId}`).toBe(true);
+    }
+
+    // 深度报告反向溯源：仅暴露两篇公开年度旗舰报告（@2026.12.2），屏蔽退居归档的旧专题报告草稿
+    const stdRes = await h.request("/api/statistics/STAT-REG-2025-STANDARDS-SYSTEM");
+    expect(stdRes.status).toBe(200);
+    const stdDetail = (await stdRes.json()) as StatisticDetailResponse;
+    expect(stdDetail.statistic.version).toBe("2026.12.2");
+    expect(stdDetail.cited_by_reports).toEqual([
+      expect.objectContaining({
+        slug: "mdes-2025-medical-device-registration-report",
+        pinned_version: "2026.12.2",
+      }),
+    ]);
+
+    const barrierRes = await h.request("/api/statistics/STAT-TRD-2025-TRADE-BARRIERS");
+    expect(barrierRes.status).toBe(200);
+    const barrierDetail = (await barrierRes.json()) as StatisticDetailResponse;
+    expect(barrierDetail.cited_by_reports).toEqual([
+      expect.objectContaining({
+        slug: "mdes-2025-medical-device-trade-report",
+        pinned_version: "2026.12.2",
+      }),
+    ]);
+
+    // 原 11 项 2026.12.1 历史快照冻结保留，支持 ?v=2026.12.1 不可变只读回放
+    const histOverviewRes = await h.request("/api/statistics/STAT-REG-2025-NMPA-OVERVIEW?v=2026.12.1");
+    expect(histOverviewRes.status).toBe(200);
+    const histOverview = (await histOverviewRes.json()) as StatisticDetailResponse;
+    expect(histOverview.statistic.version).toBe("2026.12.1");
+    expect(histOverview.latest_version).toBe("2026.12.2");
+    expect(histOverview.is_historical_version).toBe(true);
+
     const mriRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8");
     expect(mriRes.status).toBe(200);
     const mriDetail = (await mriRes.json()) as StatisticDetailResponse;
-    expect(mriDetail.cited_by_reports?.some((r) => r.slug === "mdes-topic-5t-mri-clinical-chain")).toBe(true);
+    expect(mriDetail.cited_by_reports ?? []).toEqual([]);
 
     const retiredRes = await h.request("/api/statistics/STAT-MKT-MRI-PROCUREMENT?v=2026.10.2");
     expect(retiredRes.status).toBe(200);

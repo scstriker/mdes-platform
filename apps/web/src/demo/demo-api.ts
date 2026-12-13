@@ -727,10 +727,18 @@ function findDemoCitedByReports(statisticId: string) {
   const cited: { slug: string; title: string; issue_label?: string; pinned_version?: string }[] = [];
   for (const rec of catalogRecords) {
     if (rec.kind !== "report") continue;
+    if (
+      rec.slug !== "mdes-2025-medical-device-registration-report" &&
+      rec.slug !== "mdes-2025-medical-device-trade-report"
+    ) {
+      continue;
+    }
     const detail = rec.detail as {
+      featured_in_catalog?: boolean;
       issue_label?: string;
       chapters?: Array<{ pinned_statistics?: Array<{ statistic_id: string; version?: string }> }>;
     };
+    if (detail.featured_in_catalog === false) continue;
     let pinnedVersion: string | undefined;
     let matched = false;
     for (const ch of detail.chapters ?? []) {

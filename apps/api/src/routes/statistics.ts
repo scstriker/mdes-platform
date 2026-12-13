@@ -595,12 +595,20 @@ async function findCitedByReports(db: D1Database, statisticId: string): Promise<
       .all<{ slug: string; title: string; detail_json: string }>();
     const cited: StatisticCitedByReport[] = [];
     for (const row of results) {
+      if (
+        row.slug !== "mdes-2025-medical-device-registration-report" &&
+        row.slug !== "mdes-2025-medical-device-trade-report"
+      ) {
+        continue;
+      }
       if (!row.detail_json || !row.detail_json.includes(statisticId)) continue;
       try {
         const detail = JSON.parse(row.detail_json) as {
+          featured_in_catalog?: boolean;
           issue_label?: string;
           chapters?: Array<{ pinned_statistics?: Array<{ statistic_id: string; version?: string }> }>;
         };
+        if (detail.featured_in_catalog === false) continue;
         let pinnedVersion: string | undefined;
         let matched = false;
         for (const ch of detail.chapters ?? []) {

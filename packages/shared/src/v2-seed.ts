@@ -1,6 +1,9 @@
 import { V2_2025_TRADE_REPORT } from "./v2-2025-trade-report";
 import { V2_2025_REGISTRATION_REPORT } from "./v2-2025-registration-report";
-import { V2_2025_FLAGSHIP_STATISTICS } from "./v2-2025-flagship-statistics";
+import {
+  V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS,
+  V2_2025_FLAGSHIP_STATISTICS,
+} from "./v2-2025-flagship-statistics";
 import {
   buildEnterprisePoolOutput,
   buildMriSpecificationOutput,
@@ -1149,8 +1152,8 @@ const VERIFIED_GROWTH_YOY: Statistic = {
 };
 
 /**
- * DIKW 第二层「ITEI 研判 · 成果库」活跃全真基线清单（8 项：4 项实采/年报图表 + 4 项非图表多形态成果；
- * 运行时叠加上线海关快照实时派生的 STAT-TRD-OVERALL-ANNUAL 与 STAT-TRD-MONTHLY-BRIEFING，合计 10 项全真成果）。
+ * DIKW 第二层「ITEI 研判 · 成果库」活跃全真基线清单（23 项种子：8 项常态监测与派生多形态成果 + 15 项 2025 年度旗舰报告锁版成果 @2026.12.2；
+ * 运行时叠加上线海关快照实时派生的 STAT-TRD-OVERALL-ANNUAL 与 STAT-TRD-MONTHLY-BRIEFING，全库活跃成果合计 25 项）。
  */
 export const V2_SEED_STATISTICS: readonly Statistic[] = [
   VERIFIED_UIH_RD_RATIO,
@@ -1316,6 +1319,7 @@ export const V2_HISTORICAL_STATISTIC_VERSIONS: readonly Statistic[] = [
       sample_scope: "164 项 8 位 HS 税号实采汇总",
     },
   },
+  ...V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS,
 ];
 
 export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
@@ -2913,6 +2917,18 @@ export const V2_SEED_CATALOG_RECORDS: readonly CatalogRecord[] = [
     updated_at: "2026-12-10T08:30:00Z",
   },
 ];
+
+export const PUBLIC_CATALOG_REPORT_SLUGS = [
+  "mdes-2025-medical-device-registration-report",
+  "mdes-2025-medical-device-trade-report",
+] as const;
+
+const PUBLIC_CATALOG_REPORT_SLUG_SET = new Set<string>(PUBLIC_CATALOG_REPORT_SLUGS);
+
+/** 仅允许正式公开的两篇年度旗舰报告出现在统计成果反向引用与公开目录中 */
+export function isPublicCatalogReportSlug(slug: string | null | undefined): boolean {
+  return typeof slug === "string" && PUBLIC_CATALOG_REPORT_SLUG_SET.has(slug);
+}
 
 export const V2_SEED_ENTITY_RELATIONS: readonly EntityRelation[] = [
   { from_id: "reg-cert-20223061141", to_id: "mdl-umr-jupiter", rel_type: "covers_model", note: "注册证覆盖型号" },

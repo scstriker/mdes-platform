@@ -2075,12 +2075,39 @@ export type ReportPinnedStatisticRef = {
   caption?: string;
 };
 
+export type ReportCitationKind = "platform" | "official" | "corporate" | "industry" | "research";
+
+export const REPORT_CITATION_KIND_LABEL: Record<ReportCitationKind, string> = {
+  official: "官方公报与法规",
+  corporate: "上市公司年报",
+  industry: "行业协会统计",
+  research: "市场与机构研报",
+  platform: "平台监测数据",
+};
+
 export type ReportCitationRef = {
   id: string;
   label: string;
   href: string;
-  kind?: "platform" | "official";
+  kind?: ReportCitationKind;
 };
+
+export interface ReportTertiaryItemSpec {
+  item_no: string;
+  title: string;
+  paragraphs: string[];
+}
+
+export interface ReportSubSectionSpec {
+  section_id?: string;
+  section_no: string;
+  title: string;
+  lead?: string;
+  paragraphs?: string[];
+  items?: ReportTertiaryItemSpec[];
+  tail_paragraphs?: string[];
+  pinned_statistics?: ReportPinnedStatisticRef[];
+}
 
 export type ReportChapterSpec = {
   chapter_no: string;
@@ -2089,6 +2116,8 @@ export type ReportChapterSpec = {
   body: string;
   /** 分段正文（支持文内角标 [1][2] 与文末/章末溯源清单锚定） */
   paragraphs?: string[];
+  /** 二级小节与三级子标题结构化章节正文（存在时按多级标题与就近穿插统计图卡渲染） */
+  sections?: ReportSubSectionSpec[];
   pinned_statistics: ReportPinnedStatisticRef[];
   source_refs: {
     label: string;
@@ -2096,6 +2125,103 @@ export type ReportChapterSpec = {
   }[];
   citations?: ReportCitationRef[];
 };
+
+export function finalizeReportChapter(
+  input: Omit<ReportChapterSpec, "body" | "pinned_statistics"> & {
+    body?: string;
+    pinned_statistics?: ReportPinnedStatisticRef[];
+  },
+): ReportChapterSpec {
+  if (input.sections && input.sections.length > 0) {
+    let paragraphs: string[];
+    if (input.paragraphs && input.paragraphs.length > 0) {
+      paragraphs = [...input.paragraphs];
+    } else {
+      const flattened: string[] = [];
+      for (const sec of input.sections) {
+        const secHeading = `${sec.section_no.trim()}${sec.title.trim()}`.trim();
+        if (secHeading) {
+          flattened.push(secHeading);
+        }
+        if (sec.lead && sec.lead.trim()) {
+          flattened.push(sec.lead.trim());
+        }
+        for (const para of sec.paragraphs ?? []) {
+          if (para.trim()) {
+            flattened.push(para.trim());
+          }
+        }
+        for (const item of sec.items ?? []) {
+          const itemPrefix = [item.item_no.trim(), item.title.trim()].filter(Boolean).join(" ");
+          const itemParas = item.paragraphs.map((para) => para.trim()).filter(Boolean);
+          if (itemParas.length > 0) {
+            flattened.push(itemPrefix ? `${itemPrefix}：${itemParas[0]}` : itemParas[0]!);
+            for (let i = 1; i < itemParas.length; i += 1) {
+              flattened.push(itemParas[i]!);
+            }
+          } else if (itemPrefix) {
+            flattened.push(itemPrefix);
+          }
+        }
+        for (const tailPara of sec.tail_paragraphs ?? []) {
+          if (tailPara.trim()) {
+            flattened.push(tailPara.trim());
+          }
+        }
+      }
+      if (flattened.length < 2 && input.judgment.trim()) {
+        flattened.unshift(input.judgment.trim());
+      }
+      if (flattened.length < 2 && input.title.trim()) {
+        flattened.unshift(`${input.chapter_no.trim()} ${input.title.trim()}`.trim());
+      }
+      paragraphs = flattened;
+    }
+
+    const body = paragraphs.join("\n\n");
+
+    const pinnedList: ReportPinnedStatisticRef[] = [];
+    const seenPinKeys = new Set<string>();
+    const pushUniquePin = (pin: ReportPinnedStatisticRef) => {
+      const key = `${pin.statistic_id}@${pin.version}`;
+      if (seenPinKeys.has(key)) return;
+      seenPinKeys.add(key);
+      pinnedList.push(pin);
+    };
+
+    if (input.pinned_statistics && input.pinned_statistics.length > 0) {
+      for (const pin of input.pinned_statistics) {
+        pushUniquePin(pin);
+      }
+    }
+    for (const sec of input.sections) {
+      for (const pin of sec.pinned_statistics ?? []) {
+        pushUniquePin(pin);
+      }
+    }
+
+    return {
+      ...input,
+      paragraphs,
+      body,
+      pinned_statistics: pinnedList,
+    };
+  }
+
+  const hasParagraphs = Boolean(input.paragraphs && input.paragraphs.length > 0);
+  const body =
+    input.body !== undefined
+      ? input.body
+      : hasParagraphs
+        ? input.paragraphs!.join("\n\n")
+        : "";
+
+  return {
+    ...input,
+    body,
+    pinned_statistics: input.pinned_statistics ?? [],
+  };
+}
 
 export type CatalogRecord = {
   id: string;

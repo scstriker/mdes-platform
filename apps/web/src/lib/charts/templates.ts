@@ -291,6 +291,49 @@ function buildTimeSeriesOption(
   if (chartType === "line" || chartType === "area") {
     const lineSeriesList: LineSeriesOption[] = [];
 
+    // 多序列折线图按同年份数值邻近度分配上下标签方位，配合 moveOverlap: 'shiftY' 彻底消除标签压线与重叠
+    const pointLabelPlacement = new Map<string, { position: "top" | "bottom"; distance: number }>();
+    if (plottedSeries.length > 1) {
+      const allVals = plottedSeries.flatMap((s) =>
+        s.points.map((pt) => pt.value).filter((v): v is number => typeof v === "number" && Number.isFinite(v)),
+      );
+      const yMax = allVals.length > 0 ? Math.max(...allVals) : 1;
+      const yFloor = zeroBaseline ? Math.min(0, ...allVals) : (allVals.length > 0 ? Math.min(...allVals) : 0);
+      const ySpan = Math.max(1, yMax - yFloor);
+
+      periods.forEach((period, pIdx) => {
+        const ranked = plottedSeries
+          .map((s) => ({ key: s.key, val: s.points[pIdx]?.value }))
+          .filter((entry): entry is { key: string; val: number } => typeof entry.val === "number" && Number.isFinite(entry.val))
+          .sort((a, b) => b.val - a.val);
+
+        let prevPos: "top" | "bottom" = "top";
+        ranked.forEach((entry, rankIdx) => {
+          if (rankIdx === 0) {
+            pointLabelPlacement.set(makeLabelCoordKey(entry.key, period), { position: "top", distance: 6 });
+            prevPos = "top";
+            return;
+          }
+          const gapAbove = ranked[rankIdx - 1]!.val - entry.val;
+          const gapBelow = rankIdx + 1 < ranked.length ? entry.val - ranked[rankIdx + 1]!.val : entry.val - yFloor;
+          const roomBelow = entry.val - yFloor;
+          const tooCloseToAbove =
+            gapAbove < ySpan * 0.14 || (prevPos === "bottom" && gapAbove < ySpan * 0.18);
+          if (tooCloseToAbove && roomBelow > ySpan * 0.06) {
+            const bottomDist = gapBelow < ySpan * 0.12 ? 1 : 5;
+            pointLabelPlacement.set(makeLabelCoordKey(entry.key, period), {
+              position: "bottom",
+              distance: bottomDist,
+            });
+            prevPos = "bottom";
+          } else {
+            pointLabelPlacement.set(makeLabelCoordKey(entry.key, period), { position: "top", distance: 6 });
+            prevPos = "top";
+          }
+        });
+      });
+    }
+
     plottedSeries.forEach((s, sIdx) => {
       const color = theme.series[sIdx % theme.series.length]!;
       const symbol = SERIES_SYMBOLS[sIdx % SERIES_SYMBOLS.length]!;
@@ -298,7 +341,9 @@ function buildTimeSeriesOption(
 
       if (!hasNonActual) {
         const dataItems = s.points.map((pt) => {
+          const coordKey = makeLabelCoordKey(s.key, pt.period);
           const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+          const placement = pointLabelPlacement.get(coordKey);
           return {
             value: pt.value,
             seriesKey: s.key,
@@ -310,6 +355,7 @@ function buildTimeSeriesOption(
             drillHref: pt.drill_href,
             label: {
               show: visible,
+              ...(placement ? { position: placement.position, distance: placement.distance } : {}),
               formatter: () => formatAxisPointLabel(pt.value, s.unit, signedLabels),
             },
           };
@@ -334,8 +380,10 @@ function buildTimeSeriesOption(
             fontSize: 12,
             fontWeight: 600,
             fontFamily: theme.fontFamily,
+            textBorderColor: theme.surface,
+            textBorderWidth: 2.5,
           },
-          labelLayout: { hideOverlap: true },
+          labelLayout: { moveOverlap: "shiftY", hideOverlap: true },
           ...(sIdx === 0 && breakMarkLine ? { markLine: breakMarkLine } : {}),
           ...(sIdx === 0 && nonActualMarkArea ? { markArea: nonActualMarkArea } : {}),
         });
@@ -345,7 +393,9 @@ function buildTimeSeriesOption(
       // 拆分实线实际段（status === "A"）与虚线估算/预测/非完整期段（在衔接索引重叠保证不断线）
       const actualItems = s.points.map((pt) => {
         const isActual = pt.status === "A";
+        const coordKey = makeLabelCoordKey(s.key, pt.period);
         const visible = isActual && isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+        const placement = pointLabelPlacement.get(coordKey);
         return {
           value: isActual ? pt.value : null,
           seriesKey: s.key,
@@ -357,6 +407,7 @@ function buildTimeSeriesOption(
           drillHref: pt.drill_href,
           label: {
             show: visible,
+            ...(placement ? { position: placement.position, distance: placement.distance } : {}),
             formatter: () => (isActual ? formatAxisPointLabel(pt.value, s.unit, signedLabels) : ""),
           },
         };
@@ -368,7 +419,9 @@ function buildTimeSeriesOption(
           pIdx < s.points.length - 1 && s.points[pIdx + 1]!.status !== "A" && s.points[pIdx + 1]!.value !== null;
         const includeInDashed = pt.status !== "A" || prevNonActual || nextNonActual;
         const isNonActualPoint = pt.status !== "A";
+        const coordKey = makeLabelCoordKey(s.key, pt.period);
         const visible = isNonActualPoint && isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+        const placement = pointLabelPlacement.get(coordKey);
         return {
           value: includeInDashed ? pt.value : null,
           symbol: isNonActualPoint ? "emptyCircle" : "none",
@@ -382,6 +435,7 @@ function buildTimeSeriesOption(
           drillHref: pt.drill_href,
           label: {
             show: visible,
+            ...(placement ? { position: placement.position, distance: placement.distance } : {}),
             formatter: () => (isNonActualPoint ? formatAxisPointLabel(pt.value, s.unit, signedLabels) : ""),
           },
         };
@@ -406,7 +460,7 @@ function buildTimeSeriesOption(
           fontWeight: 600,
           fontFamily: theme.fontFamily,
         },
-        labelLayout: { hideOverlap: true },
+        labelLayout: { moveOverlap: "shiftY", hideOverlap: true },
         ...(sIdx === 0 && breakMarkLine ? { markLine: breakMarkLine } : {}),
         ...(sIdx === 0 && nonActualMarkArea ? { markArea: nonActualMarkArea } : {}),
       });
@@ -430,7 +484,7 @@ function buildTimeSeriesOption(
           fontWeight: 700,
           fontFamily: theme.fontFamily,
         },
-        labelLayout: { hideOverlap: true },
+        labelLayout: { moveOverlap: "shiftY", hideOverlap: true },
       });
     });
 

@@ -913,26 +913,33 @@ export function StatisticFigure({
         </div>
       </div>
 
-      {/* 精简页脚：单行来源（含可选锁定版本底注）+ 下载下拉与详情轻链接 */}
+      {/* 精简页脚：单行来源（含可选锁定版本底注）+ 右侧对照最新版、下载下拉与详情轻链接 */}
       <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-surface-sunken px-4 py-2.5 caption text-ink-muted md:px-5">
-        <div className="min-w-0 basis-48 flex-1">
-          <span className="font-semibold text-ink">数据来源：</span>
-          {firstSource ? (
-            <span>
-              {firstSource.organization}《{firstSource.document_title}》
-              {firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""}
-            </span>
-          ) : (
-            <span>MDES 医疗器械产业数据平台</span>
+        <div className="flex min-w-0 basis-48 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            <span className="font-semibold text-ink">数据来源：</span>
+            {firstSource ? (
+              <span>
+                {firstSource.organization}《{firstSource.document_title}》
+                {firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""}
+              </span>
+            ) : (
+              <span>MDES 医疗器械产业数据平台</span>
+            )}
+          </span>
+          {footnote && (
+            <span>{typeof footnote === "string" ? `· ${footnote}` : footnote}</span>
           )}
-          {footnote && <span> · {footnote}</span>}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
           {compareLatestHref &&
             (inRouter ? (
               <Link
                 to={compareLatestHref}
                 target={openLinksInNewTab ? "_blank" : undefined}
                 rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
-                className="ml-2 font-semibold text-link hover:underline focus-ring"
+                className="caption font-semibold text-link hover:underline focus-ring"
               >
                 {compareLatestLabel}
               </Link>
@@ -941,14 +948,11 @@ export function StatisticFigure({
                 href={compareLatestHref}
                 target={openLinksInNewTab ? "_blank" : undefined}
                 rel={openLinksInNewTab ? "noopener noreferrer" : undefined}
-                className="ml-2 font-semibold text-link hover:underline focus-ring"
+                className="caption font-semibold text-link hover:underline focus-ring"
               >
                 {compareLatestLabel}
               </a>
             ))}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-3">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button

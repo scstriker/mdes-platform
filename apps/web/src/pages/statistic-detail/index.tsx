@@ -15,6 +15,7 @@ import {
   formatStatisticCitation,
   formatStatNumber,
   formatStatPeriodLabel,
+  isPublicCatalogReportSlug,
   projectStatisticView,
   STATISTIC_OUTPUT_FORM_LABEL,
   type ChartTypeId,
@@ -472,6 +473,13 @@ export default function StatisticDetailPage() {
     related,
     cited_by_reports: citedByReports = [],
   } = detailQuery.data;
+
+  const publicCitedByReports = citedByReports.filter(
+    (rep) =>
+      isPublicCatalogReportSlug(rep.slug) &&
+      !rep.slug.includes("equipment-renewal") &&
+      !rep.title.includes("大规模设备更新"),
+  );
 
   const outputForm: StatisticOutputForm = stat.output_form ?? "chart";
   const isChartForm = outputForm === "chart";
@@ -1207,10 +1215,10 @@ export default function StatisticDetailPage() {
                   </li>
                 )}
 
-                {citedByReports.length > 0 && (
+                {publicCitedByReports.length > 0 ? (
                   <li className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
                     <strong className="font-semibold text-ink">引用报告：</strong>
-                    {citedByReports.map((rep, idx) => (
+                    {publicCitedByReports.map((rep, idx) => (
                       <span key={`${rep.slug}-${rep.pinned_version ?? idx}`}>
                         {idx > 0 && "、"}
                         <Link
@@ -1222,7 +1230,12 @@ export default function StatisticDetailPage() {
                       </span>
                     ))}
                   </li>
-                )}
+                ) : outputForm === "briefing" ? (
+                  <li>
+                    <strong className="font-semibold text-ink">成果定位：</strong>
+                    日常滚动监测成果（供各期报告摘编）
+                  </li>
+                ) : null}
 
                 {workbenchDrills.length > 1 && (
                   <li className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
