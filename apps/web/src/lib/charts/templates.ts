@@ -811,6 +811,29 @@ function buildEntityRankingOption(
 
   const refMarkLine = buildReferenceMarkLine(referenceLines, theme, isHorizontal ? "xAxis" : "yAxis");
   const minimalUnit = normalizeMinimalUnit(plottedSeries[0]?.unit || projected.unit);
+  const rawUnit = (plottedSeries[0]?.unit || projected.unit || "").replace(/^单位[：:]\s*/, "").trim();
+
+  // 横向条形图默认将单位挂在首个可见且有有效数值的柱端标签上；若首柱被隐藏则顺延至下一个可见柱，全部隐藏时回退至 xAxis.name
+  let unitCarrier: { sIdx: number; pIdx: number; unit: string } | null = null;
+  let hasVisibleBarLabel = false;
+  if (isHorizontal) {
+    for (let pIdx = 0; pIdx < periods.length; pIdx++) {
+      for (let sIdx = 0; sIdx < plottedSeries.length; sIdx++) {
+        const s = plottedSeries[sIdx]!;
+        const pt = s.points[pIdx];
+        if (!pt) continue;
+        const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
+        const baseLabel = formatAxisPointLabel(pt.value, s.unit);
+        if (visible && baseLabel) {
+          hasVisibleBarLabel = true;
+          const seriesUnit = normalizeMinimalUnit(s.unit);
+          if (!unitCarrier && seriesUnit) {
+            unitCarrier = { sIdx, pIdx, unit: seriesUnit };
+          }
+        }
+      }
+    }
+  }
 
   const seriesList: BarSeriesOption[] = plottedSeries.map((s, sIdx) => {
     const baseColor = theme.series[sIdx % theme.series.length]!;
@@ -818,7 +841,12 @@ function buildEntityRankingOption(
     const dataItems = s.points.map((pt, pIdx) => {
       const visible = isLabelVisible(showLabels, hiddenSet, s.key, pt.period);
       const barColor = plottedSeries.length === 1 && pIdx >= 3 && periods.length >= 6 ? theme.series[1]! : baseColor;
-      const appendFirstBarUnit = isHorizontal && sIdx === 0 && pIdx === 0 && Boolean(seriesMinimalUnit);
+      const appendUnitOnBar =
+        isHorizontal &&
+        unitCarrier !== null &&
+        unitCarrier.sIdx === sIdx &&
+        unitCarrier.pIdx === pIdx &&
+        Boolean(seriesMinimalUnit);
       return {
         value: pt.value,
         seriesKey: s.key,
@@ -833,7 +861,7 @@ function buildEntityRankingOption(
           show: visible,
           formatter: () => {
             const baseLabel = formatAxisPointLabel(pt.value, s.unit);
-            return baseLabel && appendFirstBarUnit ? `${baseLabel} ${seriesMinimalUnit}` : baseLabel;
+            return baseLabel && appendUnitOnBar ? `${baseLabel} ${seriesMinimalUnit}` : baseLabel;
           },
         },
       };
@@ -861,13 +889,19 @@ function buildEntityRankingOption(
   });
 
   if (isHorizontal) {
-    const horizontalRight = showLabels
-      ? minimalUnit
-        ? Math.max(96, 64 + minimalUnit.length * 14)
-        : 72
-      : minimalUnit
-        ? 56
-        : 28;
+    const fallbackAxisUnit =
+      unitCarrier === null
+        ? minimalUnit || (!hasVisibleBarLabel && rawUnit === "%" ? "%" : undefined)
+        : undefined;
+    const horizontalRight = unitCarrier
+      ? Math.max(96, 64 + unitCarrier.unit.length * 14)
+      : hasVisibleBarLabel
+        ? fallbackAxisUnit
+          ? Math.max(84, 24 + fallbackAxisUnit.length * 14)
+          : 72
+        : fallbackAxisUnit
+          ? Math.max(56, 20 + fallbackAxisUnit.length * 14)
+          : 28;
     return {
       ...base,
       grid: {
@@ -879,7 +913,7 @@ function buildEntityRankingOption(
       },
       tooltip: buildUnifiedAxisTooltip(theme, base.tooltip, { pointerType: "shadow" }),
       xAxis: valueAxis(theme, {
-        name: !showLabels && minimalUnit ? minimalUnit : undefined,
+        name: fallbackAxisUnit,
         max: axisMax,
         scale: false,
       }),

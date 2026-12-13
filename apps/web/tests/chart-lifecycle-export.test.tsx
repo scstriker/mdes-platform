@@ -353,6 +353,84 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
     const uihData = (hiddenBuilt.option.series as Array<{ data: Array<{ period: string; label: { show: boolean } }> }>)[0]!.data;
     expect(uihData.find((d) => d.period === "2024")?.label.show).toBe(false);
     expect(uihData.find((d) => d.period === "2025")?.label.show).toBe(true);
+
+    // 5) entity_ranking 横向条形图隐藏首柱后自动顺延单位至下一个可见有效柱，全隐藏时回退至 xAxis.name
+    const rankingUsdStat: Statistic = {
+      ...uihStat,
+      statistic_id: "STAT-TEST-RANKING-USD",
+      title: "主要贸易伙伴进出口额排名",
+      subtitle: "",
+      template_type: "entity_ranking",
+      dataset: {
+        periods: ["美国", "德国", "日本"],
+        period_label: "国家/地区",
+        series: [
+          {
+            key: "trade_usd_100m",
+            label: "贸易额",
+            unit: "亿美元",
+            values: [123.4, 98.2, 75.1],
+          },
+        ],
+      },
+      visualization: {
+        default_chart_type: "horizontal_bar",
+        allowed_chart_types: ["horizontal_bar", "bar"],
+        zero_baseline: true,
+        default_show_labels: true,
+      },
+    };
+
+    type RankingSeriesData = Array<{
+      period: string;
+      label: { show: boolean; formatter: () => string };
+    }>;
+
+    // 默认状态：首柱（美国）带「亿美元」，次柱仅显示纯数字，xAxis 无重复单位
+    const defaultRank = buildStatisticChartOption(rankingUsdStat, {}, PUBLICATION_LIGHT_THEME);
+    const defaultRankData = (defaultRank.option.series as Array<{ data: RankingSeriesData }>)[0]!.data;
+    expect(defaultRankData[0]!.label.show).toBe(true);
+    expect(defaultRankData[0]!.label.formatter()).toBe("123.40 亿美元");
+    expect(defaultRankData[1]!.label.formatter()).toBe("98.20");
+    expect((defaultRank.option.xAxis as { name?: string }).name).toBeUndefined();
+
+    // 隐藏首柱后：次柱（德国）自动承接「亿美元」，离线 SVG 仍保留单位
+    const hideFirstRank = buildStatisticChartOption(
+      rankingUsdStat,
+      { showLabels: true, hiddenLabelCoords: ["trade_usd_100m:美国"] },
+      PUBLICATION_LIGHT_THEME,
+    );
+    const hideFirstData = (hideFirstRank.option.series as Array<{ data: RankingSeriesData }>)[0]!.data;
+    expect(hideFirstData[0]!.label.show).toBe(false);
+    expect(hideFirstData[1]!.label.show).toBe(true);
+    expect(hideFirstData[1]!.label.formatter()).toBe("98.20 亿美元");
+    expect(hideFirstData[2]!.label.formatter()).toBe("75.10");
+    expect((hideFirstRank.option.xAxis as { name?: string }).name).toBeUndefined();
+    const hideFirstSvg = renderStatisticSvg(rankingUsdStat, {
+      showLabels: true,
+      hiddenLabelCoords: ["trade_usd_100m:美国"],
+    });
+    expect(hideFirstSvg).toContain("亿美元");
+
+    // 全部柱标签均被点击隐藏后：自动回退至 xAxis.name = "亿美元"
+    const hideAllRank = buildStatisticChartOption(
+      rankingUsdStat,
+      {
+        showLabels: true,
+        hiddenLabelCoords: ["trade_usd_100m:美国", "trade_usd_100m:德国", "trade_usd_100m:日本"],
+      },
+      PUBLICATION_LIGHT_THEME,
+    );
+    expect((hideAllRank.option.xAxis as { name?: string }).name).toBe("亿美元");
+    const hideAllSvg = renderStatisticSvg(rankingUsdStat, {
+      showLabels: true,
+      hiddenLabelCoords: ["trade_usd_100m:美国", "trade_usd_100m:德国", "trade_usd_100m:日本"],
+    });
+    expect(hideAllSvg).toContain("亿美元");
+
+    // showLabels: false 同样回退至 xAxis.name = "亿美元"
+    const labelsOffRank = buildStatisticChartOption(rankingUsdStat, { showLabels: false }, PUBLICATION_LIGHT_THEME);
+    expect((labelsOffRank.option.xAxis as { name?: string }).name).toBe("亿美元");
   });
 
   it("离屏 SVG 导出在 document.documentElement.dataset.theme = 'dark' 时仍输出固定浅色白底出版物图卡", () => {
@@ -408,7 +486,13 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
     expect(denomStrings).toContain("医疗器械生产企业数（分母）");
   });
 
-  it("buildPptxBlob 生成合法 16:9 ZIP/PPTX 二进制且内嵌原生可编辑 OOXML 图表 ppt/charts/chart1.xml", async () => {
+  it("buildPptxBlob 生成合法 16:9 ZIP/PPTX 二进制且内嵌原生可编辑 OOXML 图表与数值轴单位", async () => {
+    const readChartXml = (archive: Record<string, Uint8Array>) => {
+      const chartKey = Object.keys(archive).find((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k));
+      expect(chartKey).toBeDefined();
+      return strFromU8(archive[chartKey!]!);
+    };
+
     const stat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-TRD-MRI-HS8")!;
     const blob = await buildPptxBlob(stat, { chartType: "stacked_bar_100" });
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -418,13 +502,32 @@ describe("Batch 3：ECharts 6.1 三阶段生命周期、6 类视觉语法模板�
 
     const archive = unzipSync(bytes);
     expect(archive["ppt/slides/slide1.xml"]).toBeDefined();
-    expect(archive["ppt/charts/chart1.xml"]).toBeDefined();
 
-    const chartXml = strFromU8(archive["ppt/charts/chart1.xml"]!);
+    const chartXml = readChartXml(archive);
     expect(chartXml).toContain("chartSpace");
     expect(chartXml).toContain("barChart");
     expect(chartXml).toContain("percentStacked");
     expect(chartXml).toContain("90181310");
+    // 100% 堆叠柱状图数值轴单位必须切换为 %，不得误标原始货币单位
+    expect(chartXml).toContain("单位：%");
+    expect(chartXml).not.toContain("单位：百万美元");
+    expect(chartXml).toContain('formatCode="0%"');
+
+    // 空副标题 + 右上角 % 徽标 + 亿美元序列：原生 PPTX 数值轴必须显式标明「单位：亿美元」防误读
+    const topPartnersStat = V2_SEED_STATISTICS.find((s) => s.statistic_id === "STAT-TRD-2025-TOP-PARTNERS")!;
+    expect(topPartnersStat).toBeDefined();
+    expect(topPartnersStat.subtitle).toBe("");
+    const partnersBlob = await buildPptxBlob(topPartnersStat);
+    const partnersArchive = unzipSync(new Uint8Array(await partnersBlob.arrayBuffer()));
+    const partnersChartXml = readChartXml(partnersArchive);
+    expect(partnersChartXml).toContain("<c:valAx>");
+    expect(partnersChartXml).toContain("单位：亿美元");
+
+    // 常规分组柱图（百万美元）同样在数值轴注明单位
+    const mriGroupedBlob = await buildPptxBlob(stat, { chartType: "grouped_bar" });
+    const mriGroupedArchive = unzipSync(new Uint8Array(await mriGroupedBlob.arrayBuffer()));
+    const mriGroupedChartXml = readChartXml(mriGroupedArchive);
+    expect(mriGroupedChartXml).toContain("单位：百万美元");
   }, 15_000);
 
   it("StatisticFigure 嵌入模式仅渲染精简出版契约且零卡片阴影，bare 模式仅渲染画布不重复标题页脚", () => {

@@ -35,13 +35,13 @@ function renderReportPageWithClient(qc: QueryClient, slug = "mdes-2026q3-high-en
 }
 
 describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快照、海关修订 ETag 与研究报告锁版防回退", () => {
-  it("离线 demo-api 在 /api/statistics 列表、详情、历史 ?v=、强 ETag 与版本列表中完整支持海关修订版（r3/r2/r1）与种子多版本不可变快照", async () => {
+  it("离线 demo-api 在 /api/statistics 列表、详情、历史 ?v=、强 ETag 与版本列表中完整支持海关修订版（r4/r3/r2/r1）与种子多版本不可变快照", async () => {
     const listRes = await demoFetch("/api/statistics?topic=trade");
     expect(listRes.status).toBe(200);
     const listPage = (await listRes.json()) as StatisticListPage;
     const trdItem = listPage.items.find((i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL");
     expect(trdItem).toBeDefined();
-    expect(trdItem?.version).toBe("2026-10.20bd2985.r3");
+    expect(trdItem?.version).toBe("2026-10.20bd2985.r4");
 
     const latestRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
     expect(latestRes.status).toBe(200);
@@ -50,14 +50,14 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(latestEtag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
     expect(latestEtag).not.toBe(legacyLatestEtag);
     const latestDetail = (await latestRes.json()) as StatisticDetailResponse;
-    expect(latestDetail.statistic.version).toBe("2026-10.20bd2985.r3");
-    expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r3");
+    expect(latestDetail.statistic.version).toBe("2026-10.20bd2985.r4");
+    expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r4");
     expect(latestDetail.is_historical_version).toBe(false);
     expect(latestDetail.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
     expect(latestDetail.statistic.subtitle).toBe("");
     expect(latestDetail.statistic.coverage.sample_scope).toMatch(/8 位(?:医疗器械)?海关税号/);
     expect(latestDetail.statistic.dataset.series).toHaveLength(4);
-    // demo parity: r3 使用真实发布时间戳（2026-11-26T12:00:00Z），不伪造 11-29
+    // demo parity: r4 使用真实发布时间戳（2026-11-26T12:00:00Z），不伪造 11-29
     expect(latestDetail.statistic.published_at).toBe("2026-11-26T12:00:00Z");
     expect(trdItem?.published_at).toBe("2026-11-26T12:00:00Z");
 
@@ -71,13 +71,24 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     });
     expect(notModLatest.status).toBe(304);
 
-    // 显式请求同一 release 的历史 r2 与 r1 版本分别返回各自不可变快照与强 ETag
+    // 显式请求同一 release 的历史 r3、r2 与 r1 版本分别返回各自不可变快照与强 ETag
+    const r3SameRelRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985.r3");
+    expect(r3SameRelRes.status).toBe(200);
+    expect(r3SameRelRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const r3SameRel = (await r3SameRelRes.json()) as StatisticDetailResponse;
+    expect(r3SameRel.statistic.version).toBe("2026-10.20bd2985.r3");
+    expect(r3SameRel.latest_version).toBe("2026-10.20bd2985.r4");
+    expect(r3SameRel.is_historical_version).toBe(true);
+    expect(r3SameRel.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(r3SameRel.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(r3SameRel.statistic.content_hash).not.toBe(latestDetail.statistic.content_hash);
+
     const r2SameRelRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985.r2");
     expect(r2SameRelRes.status).toBe(200);
     expect(r2SameRelRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     const r2SameRel = (await r2SameRelRes.json()) as StatisticDetailResponse;
     expect(r2SameRel.statistic.version).toBe("2026-10.20bd2985.r2");
-    expect(r2SameRel.latest_version).toBe("2026-10.20bd2985.r3");
+    expect(r2SameRel.latest_version).toBe("2026-10.20bd2985.r4");
     expect(r2SameRel.is_historical_version).toBe(true);
     expect(r2SameRel.statistic.dataset.series).toHaveLength(2);
     expect(r2SameRel.statistic.content_hash).not.toBe(latestDetail.statistic.content_hash);
@@ -88,7 +99,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(legacySameRelRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     const legacySameRel = (await legacySameRelRes.json()) as StatisticDetailResponse;
     expect(legacySameRel.statistic.version).toBe("2026-10.20bd2985");
-    expect(legacySameRel.latest_version).toBe("2026-10.20bd2985.r3");
+    expect(legacySameRel.latest_version).toBe("2026-10.20bd2985.r4");
     expect(legacySameRel.is_historical_version).toBe(true);
     expect(legacySameRel.statistic.subtitle).toContain("164 项 HS8 汇总");
 
@@ -99,7 +110,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(histRes.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     const histDetail = (await histRes.json()) as StatisticDetailResponse;
     expect(histDetail.statistic.version).toBe("2025-12.11111111");
-    expect(histDetail.latest_version).toBe("2026-10.20bd2985.r3");
+    expect(histDetail.latest_version).toBe("2026-10.20bd2985.r4");
     expect(histDetail.is_historical_version).toBe(true);
     expect(histDetail.statistic.dataset.periods).toEqual(["2022", "2023", "2024", "2025"]);
 
@@ -107,16 +118,20 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(verRes.status).toBe(200);
     const verBody = (await verRes.json()) as StatisticVersionsResponse;
     expect(verBody.items.map((v) => v.version)).toEqual([
+      "2026-10.20bd2985.r4",
       "2026-10.20bd2985.r3",
       "2026-10.20bd2985.r2",
       "2026-10.20bd2985",
+      "2025-12.11111111.r4",
       "2025-12.11111111.r3",
       "2025-12.11111111.r2",
       "2025-12.11111111",
     ]);
-    // demo parity: 2025-12 批次于 2026-02-15 发布，r3/r2 详情与 /versions 均输出 2026-02-15T08:00:00Z；r1 保持 2025-11-27
+    // demo parity: 2025-12 批次于 2026-02-15 发布，r4/r3/r2 详情与 /versions 均输出 2026-02-15T08:00:00Z；r1 保持 2025-11-27
+    expect(verBody.items.find((v) => v.version === "2026-10.20bd2985.r4")?.published_at).toBe("2026-11-26T12:00:00Z");
     expect(verBody.items.find((v) => v.version === "2026-10.20bd2985.r3")?.published_at).toBe("2026-11-26T12:00:00Z");
     expect(verBody.items.find((v) => v.version === "2026-10.20bd2985.r2")?.published_at).toBe("2026-11-26T12:00:00Z");
+    expect(verBody.items.find((v) => v.version === "2025-12.11111111.r4")?.published_at).toBe("2026-02-15T08:00:00Z");
     expect(verBody.items.find((v) => v.version === "2025-12.11111111.r3")?.published_at).toBe("2026-02-15T08:00:00Z");
     expect(verBody.items.find((v) => v.version === "2025-12.11111111.r2")?.published_at).toBe("2026-02-15T08:00:00Z");
     expect(verBody.items.find((v) => v.version === "2025-12.11111111")?.published_at).toBe("2025-11-27T00:00:00Z");
@@ -131,8 +146,19 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(histR3Res.status).toBe(200);
     const histR3Detail = (await histR3Res.json()) as StatisticDetailResponse;
     expect(histR3Detail.statistic.published_at).toBe("2026-02-15T08:00:00Z");
+    expect(histR3Detail.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(histR3Detail.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
     expect(histR3Detail.statistic.content_hash).toBe(
       verBody.items.find((v) => v.version === "2025-12.11111111.r3")?.content_hash,
+    );
+    const histR4Res = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2025-12.11111111.r4");
+    expect(histR4Res.status).toBe(200);
+    const histR4Detail = (await histR4Res.json()) as StatisticDetailResponse;
+    expect(histR4Detail.statistic.published_at).toBe("2026-02-15T08:00:00Z");
+    expect(histR4Detail.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(histR4Detail.statistic.subtitle).toBe("");
+    expect(histR4Detail.statistic.content_hash).toBe(
+      verBody.items.find((v) => v.version === "2025-12.11111111.r4")?.content_hash,
     );
     expect(histDetail.statistic.published_at).toBe("2025-11-27T00:00:00Z");
 

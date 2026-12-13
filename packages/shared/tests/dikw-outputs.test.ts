@@ -247,7 +247,14 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
   it("adaptTradeMonthlyBriefing 生成单一指标簇月度监测简报（STAT-TRD-MONTHLY-BRIEFING）", () => {
     const briefing = adaptTradeMonthlyBriefing(MOCK_TRADE_2026_10);
     expect(briefing.statistic_id).toBe("STAT-TRD-MONTHLY-BRIEFING");
-    expect(briefing.version).toBe("2026-10.e1091ec8.r3");
+    expect(briefing.version).toBe("2026-10.e1091ec8.r4");
+    expect(briefing.title).toBe("2026 年 10 月医疗器械进出口简报");
+    expect(briefing.subtitle).toBe("");
+    const briefingR3 = adaptTradeMonthlyBriefing(MOCK_TRADE_2026_10, undefined, "r3");
+    expect(briefingR3.version).toBe("2026-10.e1091ec8.r3");
+    expect(briefingR3.title).toBe("2026 年 10 月中国医疗器械海关进出口运行监测简报");
+    expect(briefingR3.subtitle).toBe("164 项 8 位医疗器械海关税号月度统计汇总");
+    expect(briefingR3.content_hash).not.toBe(briefing.content_hash);
     expect(briefing.output_form).toBe("briefing");
     expect(briefing.provenance_tier).toBe("live_derived");
     expect(briefing.workbench_drill?.[0]?.label).toBe("查看 2026 年 10 月进出口明细");
@@ -277,7 +284,14 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
   it("adaptTradeCategoryCr3Statistic / MRI HS8 / Export YoY 全部忠实派生真实海关数据", () => {
     const cr3 = adaptTradeCategoryCr3Statistic({ ...MOCK_TRADE_2026_10, period: "2026-YTD-10" });
     expect(cr3.statistic_id).toBe("STAT-TRD-PARTNER-CR3");
-    expect(cr3.version).toBe("2026-YTD-10.e1091ec8.r3");
+    expect(cr3.version).toBe("2026-YTD-10.e1091ec8.r4");
+    expect(cr3.title).toBe("十一大海关品类进口来源集中度排名");
+    expect(cr3.subtitle).toBe("");
+    const cr3R3 = adaptTradeCategoryCr3Statistic({ ...MOCK_TRADE_2026_10, period: "2026-YTD-10" }, undefined, "r3");
+    expect(cr3R3.version).toBe("2026-YTD-10.e1091ec8.r3");
+    expect(cr3R3.title).toBe("中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名");
+    expect(cr3R3.subtitle).toBe("2026 年 1–10 月 · 官方 11 大医疗器械海关品类 · 单位：%");
+    expect(cr3R3.content_hash).not.toBe(cr3.content_hash);
     expect(cr3.provenance_tier).toBe("live_derived");
     const ivdIdx = cr3.dataset.periods.indexOf("IVD");
     expect(ivdIdx).toBeGreaterThanOrEqual(0);
@@ -307,11 +321,29 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
       "2026-12-10T00:00:00Z",
       mriBatchVersion,
     );
-    expect(mriLive.version).toBe("2026-10.e1091ec8.r3");
+    expect(mriLive.version).toBe("2026-10.e1091ec8.r4");
+    expect(mriLive.title).toBe("磁共振装置整机与零件年度进口对比");
+    expect(mriLive.subtitle).toBe("");
+    const mriLiveR3 = adaptTradeMriHs8Statistic(
+      [{ period: "2025", completeUsd: 171458019, partsUsd: 284799833, isPartial: false }],
+      "2026-12-10T00:00:00Z",
+      formatTradeStatisticVersion("2026-10", MOCK_TRADE_2026_10.releaseId, "r3"),
+    );
+    expect(mriLiveR3.version).toBe("2026-10.e1091ec8.r3");
+    expect(mriLiveR3.title).toBe("中国磁共振成像装置整机与零件年度进口金额对比");
+    expect(mriLiveR3.subtitle).toBe("8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元");
+    expect(mriLiveR3.content_hash).not.toBe(mriLive.content_hash);
 
     const yoy = adaptTradeExportYoyStatistic(MOCK_TRADE_2026_10);
     expect(yoy.statistic_id).toBe("STAT-GROWTH-MEDTECH-YOY");
-    expect(yoy.version).toBe("2026-10.e1091ec8.r3");
+    expect(yoy.version).toBe("2026-10.e1091ec8.r4");
+    expect(yoy.title).toBe("医疗器械海关出口额年度同比增速");
+    expect(yoy.subtitle).toBe("");
+    const yoyR3 = adaptTradeExportYoyStatistic(MOCK_TRADE_2026_10, undefined, "r3");
+    expect(yoyR3.version).toBe("2026-10.e1091ec8.r3");
+    expect(yoyR3.title).toBe("中国医疗器械海关出口额年度同比增速走势");
+    expect(yoyR3.subtitle).toBe("完整年度同口径医疗器械海关出口额同比增速 · 单位：%");
+    expect(yoyR3.content_hash).not.toBe(yoy.content_hash);
     expect(yoy.indicator_refs.v3_seqs).toEqual(["38"]);
     expect(yoy.dataset.series[0]!.values).toEqual([-19.79, 7.7, 2.3]);
     expect(yoy.sources[0]!.document_title).not.toContain("20bd2985");
@@ -451,7 +483,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
 
     // 2. 月度简报在逆差与零差额下全部使用 formatTradeBalanceSummary
     const deficitBriefing = adaptTradeMonthlyBriefing(partialOnlyDeficitSnap);
-    expect(deficitBriefing.version).toBe("2026-03.e1091ec8.r3");
+    expect(deficitBriefing.version).toBe("2026-03.e1091ec8.r4");
     expect(deficitBriefing.insight).toContain("贸易逆差 13.00 亿美元");
     expect(deficitBriefing.insight).not.toContain("顺差 -");
     if (deficitBriefing.artifact_payload?.kind === "briefing") {
@@ -555,13 +587,13 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(
       shouldPreferLiveDerivedStatistic(
         { published_at: "2099-01-01T00:00:00Z", version: "2099.01.1" },
-        { statistic_id: "STAT-TRD-OVERALL-ANNUAL", published_at: "2026-12-10T00:00:00Z", version: "2026-10.e1091ec8.r3" },
+        { statistic_id: "STAT-TRD-OVERALL-ANNUAL", published_at: "2026-12-10T00:00:00Z", version: "2026-10.e1091ec8.r4" },
       ),
     ).toBe(true);
     expect(
       shouldPreferLiveDerivedStatistic(
         { published_at: "2099-01-01T00:00:00Z", version: "2099.01.1" },
-        { statistic_id: "STAT-TRD-MONTHLY-BRIEFING", published_at: "2026-12-10T00:00:00Z", version: "2026-10.e1091ec8.r3" },
+        { statistic_id: "STAT-TRD-MONTHLY-BRIEFING", published_at: "2026-12-10T00:00:00Z", version: "2026-10.e1091ec8.r4" },
       ),
     ).toBe(true);
     expect(
@@ -586,13 +618,13 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(
       shouldPreferLiveDerivedStatistic(
         { published_at: "2026-12-09T08:00:00Z", version: "2026.12.1", is_seed_baseline: true },
-        { statistic_id: "STAT-TRD-MRI-HS8", published_at: "2026-12-03T03:00:21Z", version: "2026-10.e1091ec8.r3" },
+        { statistic_id: "STAT-TRD-MRI-HS8", published_at: "2026-12-03T03:00:21Z", version: "2026-10.e1091ec8.r4" },
       ),
     ).toBe(true);
     expect(
       shouldPreferLiveDerivedStatistic(
         { published_at: "2026-12-09T08:00:00Z", version: "2026.12.9", is_seed_baseline: false },
-        { statistic_id: "STAT-TRD-MRI-HS8", published_at: "2026-12-03T03:00:21Z", version: "2026-10.e1091ec8.r3" },
+        { statistic_id: "STAT-TRD-MRI-HS8", published_at: "2026-12-03T03:00:21Z", version: "2026-10.e1091ec8.r4" },
       ),
     ).toBe(false);
   });

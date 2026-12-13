@@ -250,11 +250,11 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     };
 
     expect(LEGACY_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r1");
-    expect(LATEST_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r3");
+    expect(LATEST_TRADE_STATISTIC_ADAPTER_REVISION).toBe("r4");
 
-    // 默认最新版（r3）分配新版本号、四序列公报体文案与内容派生的真实 SHA-256 哈希
+    // 默认最新版（r4）分配新版本号、四序列公报体短标题与内容派生的真实 SHA-256 哈希
     const latestStat = adaptTradeSnapshotToStatistics(sampleSnap)[0]!;
-    expect(latestStat.version).toBe("2026-10.20bd2985.r3");
+    expect(latestStat.version).toBe("2026-10.20bd2985.r4");
     expect(latestStat.output_form).toBe("chart");
     expect(latestStat.provenance_tier).toBe("live_derived");
     expect(latestStat.workbench_drill?.[0]?.href).toBe("/trade");
@@ -331,15 +331,31 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     expect(legacyR2.content_hash).not.toBe(latestStat.content_hash);
     expect(legacyR2.content_hash).not.toBe(legacyR1.content_hash);
 
+    // 历史修订 r3 逐字节还原 main@62cb3a1（四序列长标题+副标题、独立 SHA-256）
+    const legacyR3 = adaptTradeSnapshotToStatistics(sampleSnap, "r3")[0]!;
+    expect(legacyR3.version).toBe("2026-10.20bd2985.r3");
+    expect(legacyR3.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(legacyR3.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(legacyR3.dataset.series).toHaveLength(4);
+    expect(legacyR3.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(legacyR3.visualization.metric_modes?.[0]?.subtitle_override).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(legacyR3.visualization.metric_modes?.[1]?.title_override).toBe("中国医疗器械年度进出口同比增速");
+    expect(legacyR3.visualization.metric_modes?.[1]?.subtitle_override).toBe("以相邻完整年度为比较基期 · 单位：%");
+    expect(legacyR3.content_hash).toBe(computeStatisticContentHash(legacyR3));
+    expect(legacyR3.content_hash).not.toBe(latestStat.content_hash);
+    expect(legacyR3.content_hash).not.toBe(legacyR2.content_hash);
+    expect(legacyR3.content_hash).not.toBe(legacyR1.content_hash);
+
     // resolveTradePublishedAt 与 resolveTradeR2PublishedAt 导出兼容
     expect(resolveTradePublishedAt(sampleSnap)).toBe("2026-10-01T00:00:00Z");
     expect(resolveTradeR2PublishedAt(sampleSnap)).toBe(resolveTradePublishedAt(sampleSnap));
 
-    // 版本格式化与解析契约（r1 无后缀 / r2 / r3）
+    // 版本格式化与解析契约（r1 无后缀 / r2 / r3 / r4）
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r1")).toBe("2026-10.20bd2985");
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r2")).toBe("2026-10.20bd2985.r2");
     expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r3")).toBe("2026-10.20bd2985.r3");
-    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId)).toBe("2026-10.20bd2985.r3");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId, "r4")).toBe("2026-10.20bd2985.r4");
+    expect(formatTradeStatisticVersion("2026-10", sampleSnap.releaseId)).toBe("2026-10.20bd2985.r4");
     expect(parseTradeStatisticVersion("2026-10.20bd2985")).toEqual({
       period: "2026-10",
       releaseToken: "20bd2985",
@@ -355,8 +371,13 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       releaseToken: "20bd2985",
       revision: "r3",
     });
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r4")).toEqual({
+      period: "2026-10",
+      releaseToken: "20bd2985",
+      revision: "r4",
+    });
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r1")).toBeNull();
-    expect(parseTradeStatisticVersion("2026-10.20bd2985.r4")).toBeNull();
+    expect(parseTradeStatisticVersion("2026-10.20bd2985.r5")).toBeNull();
     expect(parseTradeStatisticVersion("2026-10.20bd2985.r99")).toBeNull();
   });
 

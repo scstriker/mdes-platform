@@ -360,16 +360,18 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(statsPage.items.some((i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL")).toBe(true);
 
     const release2 = snap2.releaseId;
-    const expectedLatestTradeVer = `2024-12.${release2.slice(0, 8)}.r3`;
+    const expectedLatestTradeVer = `2024-12.${release2.slice(0, 8)}.r4`;
+    const expectedLatestR3TradeVer = `2024-12.${release2.slice(0, 8)}.r3`;
     const expectedLatestR2TradeVer = `2024-12.${release2.slice(0, 8)}.r2`;
     const expectedLegacyLatestTradeVer = `2024-12.${release2.slice(0, 8)}`;
+    const expectedHistR4TradeVer = `2024-12.${release1.slice(0, 8)}.r4`;
     const expectedHistR3TradeVer = `2024-12.${release1.slice(0, 8)}.r3`;
     const expectedHistR2TradeVer = `2024-12.${release1.slice(0, 8)}.r2`;
     const expectedHistR1TradeVer = `2024-12.${release1.slice(0, 8)}`;
     const legacyLatestEtag = `"trd-annual-${release2}"`;
     const legacyHistEtag = `"trd-annual-${release1}"`;
 
-    // 默认最新 URL 返回 r3 四序列公报版、修订后中文正文与全新内容派生强 ETag
+    // 默认最新 URL 返回 r4 四序列精简短标题版与全新内容派生强 ETag
     const trdLatestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
     expect(trdLatestRes.status).toBe(200);
     const latestTradeEtag = trdLatestRes.headers.get("etag");
@@ -387,6 +389,24 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const fullYears = snap2.annualTrend.filter((p) => !p.isPartial);
     const latestFullYear = fullYears[fullYears.length - 1] ?? snap2.annualTrend[snap2.annualTrend.length - 1]!;
     expect(trdLatest.statistic.summary_kpi.headline_value).toBe((latestFullYear.totalUsd / 1e8).toFixed(2));
+
+    // 同一 release2 的 r3 历史版仍可逐字节精确回放（四序列长标题+副标题版，独立 ETag 与 immutable 强缓存）
+    const trdLatestR3Res = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedLatestR3TradeVer)}`,
+    );
+    expect(trdLatestR3Res.status).toBe(200);
+    expect(trdLatestR3Res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const trdLatestR3Etag = trdLatestR3Res.headers.get("etag");
+    expect(trdLatestR3Etag).toMatch(/^"sha256-[0-9a-f]{24}"$/);
+    expect(trdLatestR3Etag).not.toBe(latestTradeEtag);
+    expect(trdLatestR3Etag).not.toBe(legacyLatestEtag);
+    const trdLatestR3 = (await trdLatestR3Res.json()) as StatisticDetailResponse;
+    expect(trdLatestR3.statistic.version).toBe(expectedLatestR3TradeVer);
+    expect(trdLatestR3.latest_version).toBe(expectedLatestTradeVer);
+    expect(trdLatestR3.is_historical_version).toBe(true);
+    expect(trdLatestR3.statistic.dataset.series).toHaveLength(4);
+    expect(trdLatestR3.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(trdLatestR3.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
 
     // 同一 release2 的 r2 历史版仍可精确回放（双序列中文修订版，独立 ETag）
     const trdLatestR2Res = await h.request(
@@ -474,26 +494,48 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdHistR3.statistic.version).toBe(expectedHistR3TradeVer);
     expect(trdHistR3.is_historical_version).toBe(true);
     expect(trdHistR3.statistic.dataset.series).toHaveLength(4);
+    expect(trdHistR3.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
+    expect(trdHistR3.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
 
-    // /versions 列表包含 r3 / r2 / r1 全部修订版本，且每条 content_hash 与对应 ETag 一致
+    const trdHistR4Res = await h.request(
+      `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistR4TradeVer)}`,
+    );
+    expect(trdHistR4Res.status).toBe(200);
+    const trdHistR4 = (await trdHistR4Res.json()) as StatisticDetailResponse;
+    expect(trdHistR4.statistic.version).toBe(expectedHistR4TradeVer);
+    expect(trdHistR4.is_historical_version).toBe(true);
+    expect(trdHistR4.statistic.dataset.series).toHaveLength(4);
+    expect(trdHistR4.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(trdHistR4.statistic.subtitle).toBe("");
+    expect(trdHistR4.statistic.content_hash).not.toBe(trdHistR3.statistic.content_hash);
+
+    // /versions 列表包含 r4 / r3 / r2 / r1 全部修订版本，且每条 content_hash 与对应 ETag 一致
     const trdVersRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     expect(trdVersRes.status).toBe(200);
     const trdVers = (await trdVersRes.json()) as StatisticVersionsResponse;
     expect(trdVers.latest_version).toBe(expectedLatestTradeVer);
     expect(trdVers.items[0]?.version).toBe(expectedLatestTradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedLatestR3TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedLatestR2TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedLegacyLatestTradeVer);
+    expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR4TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR3TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR2TradeVer);
     expect(trdVers.items.map((v) => v.version)).toContain(expectedHistR1TradeVer);
     expect(trdVers.items.find((v) => v.version === expectedLatestTradeVer)?.content_hash).toBe(
       trdLatest.statistic.content_hash,
     );
+    expect(trdVers.items.find((v) => v.version === expectedLatestR3TradeVer)?.content_hash).toBe(
+      trdLatestR3.statistic.content_hash,
+    );
     expect(trdVers.items.find((v) => v.version === expectedLatestR2TradeVer)?.content_hash).toBe(
       trdLatestR2.statistic.content_hash,
     );
     expect(trdVers.items.find((v) => v.version === expectedLegacyLatestTradeVer)?.content_hash).toBe(
       `trd-annual-${release2}`,
+    );
+    expect(trdVers.items.find((v) => v.version === expectedHistR4TradeVer)?.content_hash).toBe(
+      trdHistR4.statistic.content_hash,
     );
     expect(trdVers.items.find((v) => v.version === expectedHistR3TradeVer)?.content_hash).toBe(
       trdHistR3.statistic.content_hash,
@@ -775,6 +817,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     });
 
     const totalReleases = 25;
+    const expectedR4VersionsNewestFirst: string[] = [];
     const expectedR3VersionsNewestFirst: string[] = [];
     const expectedR2VersionsNewestFirst: string[] = [];
     const expectedR1VersionsNewestFirst: string[] = [];
@@ -805,6 +848,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
         );
       }
 
+      expectedR4VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}.r4`);
       expectedR3VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}.r3`);
       expectedR2VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}.r2`);
       expectedR1VersionsNewestFirst.unshift(`${period}.${releaseId.slice(0, 8)}`);
@@ -816,9 +860,12 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const res = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     expect(res.status).toBe(200);
     const body = (await res.json()) as StatisticVersionsResponse;
-    expect(body.items).toHaveLength(totalReleases * 3);
+    expect(body.items).toHaveLength(totalReleases * 4);
 
     const returnedVersions = body.items.map((v) => v.version);
+    for (const v of expectedR4VersionsNewestFirst) {
+      expect(returnedVersions).toContain(v);
+    }
     for (const v of expectedR3VersionsNewestFirst) {
       expect(returnedVersions).toContain(v);
     }
@@ -828,8 +875,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     for (const v of expectedR1VersionsNewestFirst) {
       expect(returnedVersions).toContain(v);
     }
-    // 首尾顺序确定：第 25 批 r3 位于最前，第 1 批（最早期发布）r1 完整保留在末尾
-    expect(returnedVersions[0]).toBe(expectedR3VersionsNewestFirst[0]);
+    // 首尾顺序确定：第 25 批 r4 位于最前，第 1 批（最早期发布）r1 完整保留在末尾
+    expect(returnedVersions[0]).toBe(expectedR4VersionsNewestFirst[0]);
     expect(returnedVersions[returnedVersions.length - 1]).toBe(
       expectedR1VersionsNewestFirst[expectedR1VersionsNewestFirst.length - 1],
     );
@@ -912,36 +959,42 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       `INSERT INTO trade_current_snapshot (dict_version, period, is_latest_month, release_id, available_periods_json, payload_json, updated_at) VALUES (${sqlLit(DICT_VERSION)}, '2024-12', 1, ${sqlLit(releaseId)}, '["2024","2024-12"]', ${sqlLit(payloadJson)}, ${sqlLit(realPublishedAt)})`,
     ]);
 
+    const r4Version = `2024-12.${releaseId.slice(0, 8)}.r4`;
     const r3Version = `2024-12.${releaseId.slice(0, 8)}.r3`;
     const r2Version = `2024-12.${releaseId.slice(0, 8)}.r2`;
     const r1Version = `2024-12.${releaseId.slice(0, 8)}`;
 
-    // 1. 列表接口返回真实 published_at 与 r3 最新版
+    // 1. 列表接口返回真实 published_at 与 r4 最新版
     const listRes = await h.request("/api/statistics?topic=trade");
     expect(listRes.status).toBe(200);
     const listItem = ((await listRes.json()) as StatisticListPage).items.find(
       (i) => i.statistic_id === "STAT-TRD-OVERALL-ANNUAL",
     )!;
-    expect(listItem.version).toBe(r3Version);
+    expect(listItem.version).toBe(r4Version);
     expect(listItem.published_at).toBe(realPublishedAt);
 
-    // 2. 最新详情与显式 ?v=<r3> 详情均返回真实 published_at、一致 content_hash/ETag 与准确 GB/T 7714 引文
+    // 2. 最新详情与显式 ?v=<r4>/<r3>/<r2> 详情均返回真实 published_at、一致 content_hash/ETag 与准确 GB/T 7714 引文
     const latestRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL");
+    const pinnedR4Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r4Version)}`);
     const pinnedR3Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r3Version)}`);
     const pinnedR2Res = await h.request(`/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(r2Version)}`);
     expect(latestRes.status).toBe(200);
+    expect(pinnedR4Res.status).toBe(200);
     expect(pinnedR3Res.status).toBe(200);
     expect(pinnedR2Res.status).toBe(200);
-    expect(pinnedR3Res.headers.get("etag")).toBe(latestRes.headers.get("etag"));
+    expect(pinnedR4Res.headers.get("etag")).toBe(latestRes.headers.get("etag"));
+    expect(pinnedR3Res.headers.get("etag")).not.toBe(latestRes.headers.get("etag"));
     expect(pinnedR2Res.headers.get("etag")).not.toBe(latestRes.headers.get("etag"));
 
     const latestDetail = (await latestRes.json()) as StatisticDetailResponse;
+    const pinnedR4Detail = (await pinnedR4Res.json()) as StatisticDetailResponse;
     const pinnedR3Detail = (await pinnedR3Res.json()) as StatisticDetailResponse;
     const pinnedR2Detail = (await pinnedR2Res.json()) as StatisticDetailResponse;
     expect(latestDetail.statistic.published_at).toBe(realPublishedAt);
+    expect(pinnedR4Detail.statistic.published_at).toBe(realPublishedAt);
     expect(pinnedR3Detail.statistic.published_at).toBe(realPublishedAt);
     expect(pinnedR2Detail.statistic.published_at).toBe(realPublishedAt);
-    expect(latestDetail.statistic.content_hash).toBe(pinnedR3Detail.statistic.content_hash);
+    expect(latestDetail.statistic.content_hash).toBe(pinnedR4Detail.statistic.content_hash);
     expect(listItem.content_hash).toBe(latestDetail.statistic.content_hash);
 
     const gbtCitation = formatStatisticCitation(
@@ -954,14 +1007,17 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(gbtCitation).not.toContain("2024-11-29");
     expect(gbtCitation).not.toContain("2026-11-29");
 
-    // 3. /versions 列表中 r3 / r2 / r1 条目的 published_at 与 content_hash 完全一致
+    // 3. /versions 列表中 r4 / r3 / r2 / r1 条目的 published_at 与 content_hash 完全一致
     const versRes = await h.request("/api/statistics/STAT-TRD-OVERALL-ANNUAL/versions");
     const vers = (await versRes.json()) as StatisticVersionsResponse;
+    const v4Entry = vers.items.find((v) => v.version === r4Version)!;
     const v3Entry = vers.items.find((v) => v.version === r3Version)!;
     const v2Entry = vers.items.find((v) => v.version === r2Version)!;
     const v1Entry = vers.items.find((v) => v.version === r1Version)!;
+    expect(v4Entry.published_at).toBe(realPublishedAt);
+    expect(v4Entry.content_hash).toBe(latestDetail.statistic.content_hash);
     expect(v3Entry.published_at).toBe(realPublishedAt);
-    expect(v3Entry.content_hash).toBe(latestDetail.statistic.content_hash);
+    expect(v3Entry.content_hash).toBe(pinnedR3Detail.statistic.content_hash);
     expect(v2Entry.published_at).toBe(realPublishedAt);
     expect(v2Entry.content_hash).toBe(pinnedR2Detail.statistic.content_hash);
     expect(v1Entry.published_at).toBe("2024-11-27T00:00:00Z");
@@ -1414,25 +1470,46 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     }
     await h.sql(setupSql);
 
-    // 1. 月度监测简报：多批次历史不 404，版本列表仅列 r3（绝不列 r1/r2）且哈希与 ETag 一致
+    // 1. 月度监测简报：多批次历史不 404，版本列表仅列 r4/r3（绝不列 r1/r2）且哈希与 ETag 一致
     const briefVersRes = await h.request("/api/statistics/STAT-TRD-MONTHLY-BRIEFING/versions");
     expect(briefVersRes.status).toBe(200);
     const briefVers = (await briefVersRes.json()) as StatisticVersionsResponse;
-    expect(briefVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(briefVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r4`);
     expect(briefVers.items.map((v) => v.version)).toEqual([
+      `2025-02.${rel2.slice(0, 8)}.r4`,
       `2025-02.${rel2.slice(0, 8)}.r3`,
+      `2025-01.${rel1.slice(0, 8)}.r4`,
       `2025-01.${rel1.slice(0, 8)}.r3`,
     ]);
-    expect(briefVers.items.some((v) => v.version.endsWith(".r2") || !v.version.endsWith(".r3"))).toBe(false);
+    expect(
+      briefVers.items.some((v) => v.version.endsWith(".r2") || (!v.version.endsWith(".r4") && !v.version.endsWith(".r3"))),
+    ).toBe(false);
 
-    const briefHistRes = await h.request(
+    const briefHistR4Res = await h.request(
+      `/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r4`)}`,
+    );
+    expect(briefHistR4Res.status).toBe(200);
+    const briefHistR4 = (await briefHistR4Res.json()) as StatisticDetailResponse;
+    expect(briefHistR4.is_historical_version).toBe(true);
+    expect(briefHistR4.statistic.title).toBe("2025 年 1 月医疗器械进出口简报");
+    expect(briefHistR4.statistic.subtitle).toBe("");
+    expect(briefVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r4`)?.content_hash).toBe(
+      briefHistR4.statistic.content_hash,
+    );
+
+    const briefHistR3Res = await h.request(
       `/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
     );
-    expect(briefHistRes.status).toBe(200);
-    const briefHist = (await briefHistRes.json()) as StatisticDetailResponse;
-    expect(briefHist.is_historical_version).toBe(true);
-    expect(briefHist.statistic.title).toContain("2025 年 1 月");
-    expect(briefVers.items[1]?.content_hash).toBe(briefHist.statistic.content_hash);
+    expect(briefHistR3Res.status).toBe(200);
+    expect(briefHistR3Res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const briefHistR3 = (await briefHistR3Res.json()) as StatisticDetailResponse;
+    expect(briefHistR3.is_historical_version).toBe(true);
+    expect(briefHistR3.statistic.title).toBe("2025 年 1 月中国医疗器械海关进出口运行监测简报");
+    expect(briefHistR3.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号月度统计汇总");
+    expect(briefHistR3.statistic.content_hash).not.toBe(briefHistR4.statistic.content_hash);
+    expect(briefVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      briefHistR3.statistic.content_hash,
+    );
 
     // 月报不存在 r2 / r1 版本 -> 404
     expect(
@@ -1442,51 +1519,80 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
       (await h.request(`/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}`)}`)).status,
     ).toBe(404);
 
-    // 2. STAT-TRD-PARTNER-CR3：合并实时 YTD .r3 与 DB 历史种子版本，历史 ?v= 精确回放
+    // 2. STAT-TRD-PARTNER-CR3：合并实时 YTD .r4/.r3 与 DB 历史种子版本，历史 ?v= 精确回放
     const cr3VersRes = await h.request("/api/statistics/STAT-TRD-PARTNER-CR3/versions");
     expect(cr3VersRes.status).toBe(200);
     const cr3Vers = (await cr3VersRes.json()) as StatisticVersionsResponse;
-    expect(cr3Vers.latest_version).toBe(`2025-YTD-02.${rel2.slice(0, 8)}.r3`);
+    expect(cr3Vers.latest_version).toBe(`2025-YTD-02.${rel2.slice(0, 8)}.r4`);
+    expect(cr3Vers.items.map((v) => v.version)).toContain(`2025-YTD-02.${rel2.slice(0, 8)}.r4`);
     expect(cr3Vers.items.map((v) => v.version)).toContain(`2025-YTD-02.${rel2.slice(0, 8)}.r3`);
+    expect(cr3Vers.items.map((v) => v.version)).toContain(`2025-YTD-01.${rel1.slice(0, 8)}.r4`);
     expect(cr3Vers.items.map((v) => v.version)).toContain(`2025-YTD-01.${rel1.slice(0, 8)}.r3`);
     expect(cr3Vers.items.map((v) => v.version)).toContain("2026.12.1");
     expect(cr3Vers.items.some((v) => v.version.endsWith(".r2"))).toBe(false);
 
     const cr3HistRes = await h.request(
-      `/api/statistics/STAT-TRD-PARTNER-CR3?v=${encodeURIComponent(`2025-YTD-01.${rel1.slice(0, 8)}.r3`)}`,
+      `/api/statistics/STAT-TRD-PARTNER-CR3?v=${encodeURIComponent(`2025-YTD-01.${rel1.slice(0, 8)}.r4`)}`,
     );
     expect(cr3HistRes.status).toBe(200);
     const cr3Hist = (await cr3HistRes.json()) as StatisticDetailResponse;
     expect(cr3Hist.is_historical_version).toBe(true);
+    expect(cr3Hist.statistic.title).toBe("十一大海关品类进口来源集中度排名");
+    expect(cr3Hist.statistic.subtitle).toBe("");
     expect(cr3Hist.statistic.summary_kpi.headline_value).toBe("66.50");
-    expect(cr3Vers.items.find((v) => v.version === `2025-YTD-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+    expect(cr3Vers.items.find((v) => v.version === `2025-YTD-01.${rel1.slice(0, 8)}.r4`)?.content_hash).toBe(
       cr3Hist.statistic.content_hash,
     );
 
-    // 3. STAT-GROWTH-MEDTECH-YOY：合并实时 .r3 与 DB 种子，历史 ?v= 精确回放且无 r2
+    const cr3HistR3Res = await h.request(
+      `/api/statistics/STAT-TRD-PARTNER-CR3?v=${encodeURIComponent(`2025-YTD-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(cr3HistR3Res.status).toBe(200);
+    const cr3HistR3 = (await cr3HistR3Res.json()) as StatisticDetailResponse;
+    expect(cr3HistR3.statistic.title).toBe("中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名");
+    expect(cr3HistR3.statistic.subtitle).toContain("官方 11 大医疗器械海关品类");
+    expect(cr3Vers.items.find((v) => v.version === `2025-YTD-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      cr3HistR3.statistic.content_hash,
+    );
+
+    // 3. STAT-GROWTH-MEDTECH-YOY：合并实时 .r4/.r3 与 DB 种子，历史 ?v= 精确回放且无 r2
     const yoyVersRes = await h.request("/api/statistics/STAT-GROWTH-MEDTECH-YOY/versions");
     expect(yoyVersRes.status).toBe(200);
     const yoyVers = (await yoyVersRes.json()) as StatisticVersionsResponse;
-    expect(yoyVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(yoyVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r4`);
+    expect(yoyVers.items.map((v) => v.version)).toContain(`2025-01.${rel1.slice(0, 8)}.r4`);
     expect(yoyVers.items.map((v) => v.version)).toContain(`2025-01.${rel1.slice(0, 8)}.r3`);
     expect(yoyVers.items.map((v) => v.version)).toContain("2026.12.1");
     expect(yoyVers.items.some((v) => v.version.endsWith(".r2"))).toBe(false);
 
     const yoyHistRes = await h.request(
-      `/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+      `/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r4`)}`,
     );
     expect(yoyHistRes.status).toBe(200);
     const yoyHist = (await yoyHistRes.json()) as StatisticDetailResponse;
+    expect(yoyHist.statistic.title).toBe("医疗器械海关出口额年度同比增速");
+    expect(yoyHist.statistic.subtitle).toBe("");
     expect(yoyHist.statistic.summary_kpi.headline_value).toBe("+7.94");
-    expect(yoyVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+    expect(yoyVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r4`)?.content_hash).toBe(
       yoyHist.statistic.content_hash,
     );
 
-    // 4. STAT-TRD-MRI-HS8：按 trade_fact 实时派生（2024 完整年 + 2025-YTD-02），历史 rel1 按 2025-YTD-01 回放
+    const yoyHistR3Res = await h.request(
+      `/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(yoyHistR3Res.status).toBe(200);
+    const yoyHistR3 = (await yoyHistR3Res.json()) as StatisticDetailResponse;
+    expect(yoyHistR3.statistic.title).toBe("中国医疗器械海关出口额年度同比增速走势");
+    expect(yoyHistR3.statistic.subtitle).toBe("完整年度同口径医疗器械海关出口额同比增速 · 单位：%");
+    expect(yoyVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      yoyHistR3.statistic.content_hash,
+    );
+
+    // 4. STAT-TRD-MRI-HS8：按 trade_fact 实时派生（2024 完整年 + 2025-YTD-02），历史 rel1 按 2025-YTD-01 回放 r4/r3
     const mriLatestRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8");
     expect(mriLatestRes.status).toBe(200);
     const mriLatest = (await mriLatestRes.json()) as StatisticDetailResponse;
-    expect(mriLatest.statistic.version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(mriLatest.statistic.version).toBe(`2025-02.${rel2.slice(0, 8)}.r4`);
     expect(mriLatest.statistic.dataset.periods).toEqual(["2024", "2025-YTD-02"]);
     expect(mriLatest.statistic.dataset.series[0]?.values).toEqual([120, 24]); // 90181310 (M USD)
     expect(mriLatest.statistic.dataset.series[1]?.values).toEqual([180, 40]); // 90181390 (M USD)
@@ -1494,23 +1600,39 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     const mriVersRes = await h.request("/api/statistics/STAT-TRD-MRI-HS8/versions");
     expect(mriVersRes.status).toBe(200);
     const mriVers = (await mriVersRes.json()) as StatisticVersionsResponse;
-    expect(mriVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(mriVers.latest_version).toBe(`2025-02.${rel2.slice(0, 8)}.r4`);
+    expect(mriVers.items.map((v) => v.version)).toContain(`2025-02.${rel2.slice(0, 8)}.r4`);
     expect(mriVers.items.map((v) => v.version)).toContain(`2025-02.${rel2.slice(0, 8)}.r3`);
+    expect(mriVers.items.map((v) => v.version)).toContain(`2025-01.${rel1.slice(0, 8)}.r4`);
     expect(mriVers.items.map((v) => v.version)).toContain(`2025-01.${rel1.slice(0, 8)}.r3`);
     expect(mriVers.items.map((v) => v.version)).toContain("2026.12.1");
     expect(mriVers.items.some((v) => v.version.endsWith(".r2"))).toBe(false);
 
     const mriHistRes = await h.request(
-      `/api/statistics/STAT-TRD-MRI-HS8?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+      `/api/statistics/STAT-TRD-MRI-HS8?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r4`)}`,
     );
     expect(mriHistRes.status).toBe(200);
     const mriHist = (await mriHistRes.json()) as StatisticDetailResponse;
     expect(mriHist.is_historical_version).toBe(true);
+    expect(mriHist.statistic.title).toBe("磁共振装置整机与零件年度进口对比");
+    expect(mriHist.statistic.subtitle).toBe("");
     expect(mriHist.statistic.dataset.periods).toEqual(["2024", "2025-YTD-01"]);
     expect(mriHist.statistic.dataset.series[0]?.values).toEqual([120, 12]);
     expect(mriHist.statistic.dataset.series[1]?.values).toEqual([180, 20]);
-    expect(mriVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+    expect(mriVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r4`)?.content_hash).toBe(
       mriHist.statistic.content_hash,
+    );
+
+    const mriHistR3Res = await h.request(
+      `/api/statistics/STAT-TRD-MRI-HS8?v=${encodeURIComponent(`2025-01.${rel1.slice(0, 8)}.r3`)}`,
+    );
+    expect(mriHistR3Res.status).toBe(200);
+    const mriHistR3 = (await mriHistR3Res.json()) as StatisticDetailResponse;
+    expect(mriHistR3.is_historical_version).toBe(true);
+    expect(mriHistR3.statistic.title).toBe("中国磁共振成像装置整机与零件年度进口金额对比");
+    expect(mriHistR3.statistic.subtitle).toBe("8 位海关税号 90181310（成套装置）与 90181390（专用零件） · 单位：百万美元");
+    expect(mriVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
+      mriHistR3.statistic.content_hash,
     );
   });
 

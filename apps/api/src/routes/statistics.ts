@@ -35,6 +35,7 @@ import {
   type StatisticVersionsResponse,
   type TradeMriHs8PeriodRow,
   type TradeOverviewPublished,
+  type TradeStatisticAdapterRevision,
 } from "@mdes/shared";
 import { parseJson } from "../db";
 import type { AppEnv } from "../env";
@@ -155,17 +156,14 @@ type MriFactMonthRow = {
   sum_scaled_str: string;
 };
 
-async function loadTradeMriHs8Statistic(
+async function loadTradeMriHs8Rows(
   db: D1Database,
   opts: {
     dictVersion: string;
-    period: string;
-    releaseId: string;
-    publishedAt: string;
     publishedMonths: readonly string[];
     historicalRelease?: { versionSeq: number | null; rowId: number };
   },
-): Promise<Statistic | null> {
+): Promise<TradeMriHs8PeriodRow[] | null> {
   let months = [...new Set(opts.publishedMonths.filter((m) => MONTHLY_PERIOD_RE.test(m)))].sort();
   if (months.length === 0 && !opts.historicalRelease) {
     const scopeMonthsRes = await db
@@ -340,11 +338,28 @@ async function loadTradeMriHs8Statistic(
   }
 
   if (mriRows.length === 0) return null;
+  return mriRows;
+}
+
+async function loadTradeMriHs8Statistic(
+  db: D1Database,
+  opts: {
+    dictVersion: string;
+    period: string;
+    releaseId: string;
+    publishedAt: string;
+    publishedMonths: readonly string[];
+    historicalRelease?: { versionSeq: number | null; rowId: number };
+    revision?: TradeStatisticAdapterRevision;
+  },
+): Promise<Statistic | null> {
+  const mriRows = await loadTradeMriHs8Rows(db, opts);
+  if (!mriRows) return null;
 
   return adaptTradeMriHs8Statistic(
     mriRows,
     opts.publishedAt,
-    formatTradeStatisticVersion(opts.period, opts.releaseId, LATEST_TRADE_STATISTIC_ADAPTER_REVISION),
+    formatTradeStatisticVersion(opts.period, opts.releaseId, opts.revision ?? LATEST_TRADE_STATISTIC_ADAPTER_REVISION),
   );
 }
 
@@ -699,22 +714,22 @@ async function loadHistoricalAdaptedTradeStatistics(
     });
   }
 
-  // r3：按成果类型完整重建
+  // r3 / r4：按成果类型与指定修订号完整重建
   const results: Statistic[] = [
-    ...adaptTradeSnapshotToStatistics(normalized, "r3", { publishedAt: releasePublishedAt }),
+    ...adaptTradeSnapshotToStatistics(normalized, parsed.revision, { publishedAt: releasePublishedAt }),
   ];
 
   if (MONTHLY_PERIOD_RE.test(targetPeriod)) {
-    results.push(adaptTradeMonthlyBriefing(normalized, { publishedAt: releasePublishedAt }));
+    results.push(adaptTradeMonthlyBriefing(normalized, { publishedAt: releasePublishedAt }, parsed.revision));
   }
 
   if (normalized.annualTrend.filter((p) => !p.isPartial && p.exportYoyPct !== null).length >= 2) {
-    results.push(adaptTradeExportYoyStatistic(normalized, { publishedAt: releasePublishedAt }));
+    results.push(adaptTradeExportYoyStatistic(normalized, { publishedAt: releasePublishedAt }, parsed.revision));
   }
 
   if (YTD_PERIOD_RE.test(targetPeriod)) {
     if (normalized.categories.length > 0) {
-      results.push(adaptTradeCategoryCr3Statistic(normalized, { publishedAt: releasePublishedAt }));
+      results.push(adaptTradeCategoryCr3Statistic(normalized, { publishedAt: releasePublishedAt }, parsed.revision));
     }
   } else {
     const ytdSnapRow = await db
@@ -733,9 +748,11 @@ async function loadHistoricalAdaptedTradeStatistics(
       const normalizedYtd = normalizeTradeOverviewSnapshot(ytdSnap);
       if (normalizedYtd.categories.length > 0) {
         results.push(
-          adaptTradeCategoryCr3Statistic(normalizedYtd, {
-            publishedAt: relRow.created_at || ytdSnapRow.created_at,
-          }),
+          adaptTradeCategoryCr3Statistic(
+            normalizedYtd,
+            { publishedAt: relRow.created_at || ytdSnapRow.created_at },
+            parsed.revision,
+          ),
         );
       }
     }
@@ -751,6 +768,7 @@ async function loadHistoricalAdaptedTradeStatistics(
       versionSeq: relRow.version_seq ?? null,
       rowId: relRow.row_id,
     },
+    revision: parsed.revision,
   });
   if (mriStat) {
     results.push(mriStat);
@@ -888,62 +906,56 @@ async function listAdaptedTradeStatisticVersions(
         const normalizedYtd = normalizeTradeOverviewSnapshot(ytdSnap);
         if (normalizedYtd.categories.length === 0) continue;
 
-        const v3Version = formatTradeStatisticVersion(
-          normalizedYtd.period,
-          r.releaseId,
-          LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-        );
-        if (seen.has(v3Version)) continue;
-        seen.add(v3Version);
-        if (v3Version === targetStat.version) {
-          entries.push({
-            version: v3Version,
-            content_hash: targetStat.content_hash,
-            published_at: targetStat.published_at,
-          });
-        } else {
-          const adapted = adaptTradeCategoryCr3Statistic(normalizedYtd, {
-            publishedAt: r.createdAt || ytdRow.created_at,
-          });
-          entries.push({
-            version: adapted.version,
-            content_hash: adapted.content_hash,
-            published_at: adapted.published_at,
-          });
+        for (const rev of [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r3"] as const) {
+          const revVersion = formatTradeStatisticVersion(normalizedYtd.period, r.releaseId, rev);
+          if (seen.has(revVersion)) continue;
+          seen.add(revVersion);
+          if (revVersion === targetStat.version) {
+            entries.push({
+              version: revVersion,
+              content_hash: targetStat.content_hash,
+              published_at: targetStat.published_at,
+            });
+          } else {
+            const adapted = adaptTradeCategoryCr3Statistic(
+              normalizedYtd,
+              { publishedAt: r.createdAt || ytdRow.created_at },
+              rev,
+            );
+            entries.push({
+              version: adapted.version,
+              content_hash: adapted.content_hash,
+              published_at: adapted.published_at,
+            });
+          }
         }
       }
     } else if (targetStat.statistic_id === "STAT-TRD-MRI-HS8") {
       for (const r of resolvedReleases) {
-        const v3Version = formatTradeStatisticVersion(
-          r.latestMonth,
-          r.releaseId,
-          LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-        );
-        if (seen.has(v3Version)) continue;
-        if (v3Version === targetStat.version) {
-          seen.add(v3Version);
-          entries.push({
-            version: v3Version,
-            content_hash: targetStat.content_hash,
-            published_at: targetStat.published_at,
-          });
-          continue;
-        }
-        const mri = await loadTradeMriHs8Statistic(db, {
+        const mriRows = await loadTradeMriHs8Rows(db, {
           dictVersion,
-          period: r.latestMonth,
-          releaseId: r.releaseId,
-          publishedAt: r.createdAt,
           publishedMonths: r.months,
           historicalRelease: { versionSeq: r.versionSeq, rowId: r.rowId },
         });
-        if (mri) {
-          seen.add(mri.version);
-          entries.push({
-            version: mri.version,
-            content_hash: mri.content_hash,
-            published_at: mri.published_at,
-          });
+        if (!mriRows) continue;
+        for (const rev of [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r3"] as const) {
+          const revVersion = formatTradeStatisticVersion(r.latestMonth, r.releaseId, rev);
+          if (seen.has(revVersion)) continue;
+          seen.add(revVersion);
+          if (revVersion === targetStat.version) {
+            entries.push({
+              version: revVersion,
+              content_hash: targetStat.content_hash,
+              published_at: targetStat.published_at,
+            });
+          } else {
+            const mri = adaptTradeMriHs8Statistic(mriRows, r.createdAt, revVersion);
+            entries.push({
+              version: mri.version,
+              content_hash: mri.content_hash,
+              published_at: mri.published_at,
+            });
+          }
         }
       }
     } else {
@@ -974,92 +986,57 @@ async function listAdaptedTradeStatisticVersions(
         const releasePublishedAt = r.createdAt || snapRow?.created_at;
 
         if (targetStat.statistic_id === "STAT-TRD-OVERALL-ANNUAL") {
-          const v3Version = formatTradeStatisticVersion(
-            r.latestMonth,
-            r.releaseId,
+          for (const rev of [
             LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-          );
-          if (!seen.has(v3Version)) {
-            if (v3Version === targetStat.version) {
-              seen.add(v3Version);
+            "r3",
+            "r2",
+            LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
+          ] as const) {
+            const revVersion = formatTradeStatisticVersion(r.latestMonth, r.releaseId, rev);
+            if (seen.has(revVersion)) continue;
+            if (revVersion === targetStat.version) {
+              seen.add(revVersion);
               entries.push({
-                version: v3Version,
+                version: revVersion,
                 content_hash: targetStat.content_hash,
                 published_at: targetStat.published_at,
               });
             } else if (normalizedSnap) {
-              const adaptedV3 = adaptTradeSnapshotToStatistics(normalizedSnap, "r3", {
-                publishedAt: releasePublishedAt,
-              }).find((s) => s.statistic_id === "STAT-TRD-OVERALL-ANNUAL");
-              if (adaptedV3) {
-                seen.add(v3Version);
+              const adapted = adaptTradeSnapshotToStatistics(
+                normalizedSnap,
+                rev,
+                rev === LEGACY_TRADE_STATISTIC_ADAPTER_REVISION ? undefined : { publishedAt: releasePublishedAt },
+              ).find((s) => s.statistic_id === "STAT-TRD-OVERALL-ANNUAL");
+              if (adapted) {
+                seen.add(revVersion);
                 entries.push({
-                  version: adaptedV3.version,
-                  content_hash: adaptedV3.content_hash,
-                  published_at: adaptedV3.published_at,
+                  version: adapted.version,
+                  content_hash: adapted.content_hash,
+                  published_at: adapted.published_at,
                 });
               }
             }
           }
-
-          const v2Version = formatTradeStatisticVersion(r.latestMonth, r.releaseId, "r2");
-          if (!seen.has(v2Version) && normalizedSnap) {
-            const adaptedV2 = adaptTradeSnapshotToStatistics(normalizedSnap, "r2", {
-              publishedAt: releasePublishedAt,
-            }).find((s) => s.statistic_id === "STAT-TRD-OVERALL-ANNUAL");
-            if (adaptedV2) {
-              seen.add(v2Version);
-              entries.push({
-                version: adaptedV2.version,
-                content_hash: adaptedV2.content_hash,
-                published_at: adaptedV2.published_at,
-              });
-            }
-          }
-
-          const v1Version = formatTradeStatisticVersion(
-            r.latestMonth,
-            r.releaseId,
-            LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
-          );
-          if (!seen.has(v1Version) && normalizedSnap) {
-            const adaptedV1 = adaptTradeSnapshotToStatistics(
-              normalizedSnap,
-              LEGACY_TRADE_STATISTIC_ADAPTER_REVISION,
-            ).find((s) => s.statistic_id === "STAT-TRD-OVERALL-ANNUAL");
-            if (adaptedV1) {
-              seen.add(v1Version);
-              entries.push({
-                version: adaptedV1.version,
-                content_hash: adaptedV1.content_hash,
-                published_at: adaptedV1.published_at,
-              });
-            }
-          }
         } else if (targetStat.statistic_id === "STAT-TRD-MONTHLY-BRIEFING") {
           if (!MONTHLY_PERIOD_RE.test(r.latestMonth) || !normalizedSnap) continue;
-          const v3Version = formatTradeStatisticVersion(
-            r.latestMonth,
-            r.releaseId,
-            LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-          );
-          if (seen.has(v3Version)) continue;
-          seen.add(v3Version);
-          if (v3Version === targetStat.version) {
-            entries.push({
-              version: v3Version,
-              content_hash: targetStat.content_hash,
-              published_at: targetStat.published_at,
-            });
-          } else {
-            const adapted = adaptTradeMonthlyBriefing(normalizedSnap, {
-              publishedAt: releasePublishedAt,
-            });
-            entries.push({
-              version: adapted.version,
-              content_hash: adapted.content_hash,
-              published_at: adapted.published_at,
-            });
+          for (const rev of [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r3"] as const) {
+            const revVersion = formatTradeStatisticVersion(r.latestMonth, r.releaseId, rev);
+            if (seen.has(revVersion)) continue;
+            seen.add(revVersion);
+            if (revVersion === targetStat.version) {
+              entries.push({
+                version: revVersion,
+                content_hash: targetStat.content_hash,
+                published_at: targetStat.published_at,
+              });
+            } else {
+              const adapted = adaptTradeMonthlyBriefing(normalizedSnap, { publishedAt: releasePublishedAt }, rev);
+              entries.push({
+                version: adapted.version,
+                content_hash: adapted.content_hash,
+                published_at: adapted.published_at,
+              });
+            }
           }
         } else if (targetStat.statistic_id === "STAT-GROWTH-MEDTECH-YOY") {
           if (
@@ -1068,28 +1045,24 @@ async function listAdaptedTradeStatisticVersions(
           ) {
             continue;
           }
-          const v3Version = formatTradeStatisticVersion(
-            r.latestMonth,
-            r.releaseId,
-            LATEST_TRADE_STATISTIC_ADAPTER_REVISION,
-          );
-          if (seen.has(v3Version)) continue;
-          seen.add(v3Version);
-          if (v3Version === targetStat.version) {
-            entries.push({
-              version: v3Version,
-              content_hash: targetStat.content_hash,
-              published_at: targetStat.published_at,
-            });
-          } else {
-            const adapted = adaptTradeExportYoyStatistic(normalizedSnap, {
-              publishedAt: releasePublishedAt,
-            });
-            entries.push({
-              version: adapted.version,
-              content_hash: adapted.content_hash,
-              published_at: adapted.published_at,
-            });
+          for (const rev of [LATEST_TRADE_STATISTIC_ADAPTER_REVISION, "r3"] as const) {
+            const revVersion = formatTradeStatisticVersion(r.latestMonth, r.releaseId, rev);
+            if (seen.has(revVersion)) continue;
+            seen.add(revVersion);
+            if (revVersion === targetStat.version) {
+              entries.push({
+                version: revVersion,
+                content_hash: targetStat.content_hash,
+                published_at: targetStat.published_at,
+              });
+            } else {
+              const adapted = adaptTradeExportYoyStatistic(normalizedSnap, { publishedAt: releasePublishedAt }, rev);
+              entries.push({
+                version: adapted.version,
+                content_hash: adapted.content_hash,
+                published_at: adapted.published_at,
+              });
+            }
           }
         }
       }

@@ -152,6 +152,7 @@ export async function buildPptxBlob(
 
   // 4. 原生可编辑 OOXML 图表区
   const activeChartType = proj.chartType;
+  const rawSeriesUnit = (proj.plottedSeries[0]?.unit || proj.unit || "").replace(/^单位[：:]\s*/, "").trim();
   if (activeChartType === "pie") {
     const slices = buildShareCompositionSlices(proj);
     slide.addChart(
@@ -169,6 +170,15 @@ export async function buildPptxBlob(
         w: 9.1,
         h: chartH,
         chartColors: slices.map((_, idx) => seriesPalette[idx % seriesPalette.length]!),
+        ...(rawSeriesUnit && !hasSubtitle
+          ? {
+              showTitle: true,
+              title: `单位：${rawSeriesUnit}`,
+              titleColor: muted,
+              titleFontFace: PUBLICATION_PPTX_FONT_FACE,
+              titleFontSize: 9,
+            }
+          : {}),
         showLegend: true,
         legendPos: "r",
         legendFontFace: PUBLICATION_PPTX_FONT_FACE,
@@ -196,14 +206,17 @@ export async function buildPptxBlob(
           : pptx.ChartType.bar;
 
     const barDir = activeChartType === "horizontal_bar" ? "bar" : "col";
+    const isStacked100 = activeChartType === "stacked_bar_100";
     const barGrouping =
       activeChartType === "stacked_bar"
         ? "stacked"
-        : activeChartType === "stacked_bar_100"
+        : isStacked100
           ? "percentStacked"
           : "clustered";
 
     const isGrowth = stat.template_type === "growth_rate" || proj.metricMode === "yoy_growth";
+    const valAxisUnit = isStacked100 ? "%" : rawSeriesUnit;
+    const valAxisTitle = valAxisUnit ? `单位：${valAxisUnit}` : undefined;
 
     slide.addChart(pptChartType, chartData, {
       x: 0.45,
@@ -231,6 +244,16 @@ export async function buildPptxBlob(
       valAxisLabelFontFace: PUBLICATION_PPTX_FONT_FACE,
       valAxisLabelFontSize: 9,
       valAxisLabelColor: muted,
+      ...(isStacked100 ? { valAxisLabelFormatCode: "0%" } : {}),
+      ...(valAxisTitle
+        ? {
+            showValAxisTitle: true,
+            valAxisTitle,
+            valAxisTitleColor: muted,
+            valAxisTitleFontFace: PUBLICATION_PPTX_FONT_FACE,
+            valAxisTitleFontSize: 9,
+          }
+        : {}),
       valAxisLineShow: false,
       valGridLine: { color: border, style: "dash", size: 0.75 },
     });
