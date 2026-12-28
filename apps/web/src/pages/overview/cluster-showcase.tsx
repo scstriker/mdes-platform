@@ -51,7 +51,7 @@ const CLUSTER_TABS: readonly ClusterMeta[] = [
     statusLabel: "已上线",
     live: true,
     v3Range: "V3.0 指标 01–04",
-    plannedDesc: "覆盖常规第三类医疗器械注册、创新特别审查与优先审批全阶段进展及审评报告解析。",
+    plannedDesc: "覆盖常规第三类医疗装备注册、创新特别审查与优先审批全阶段进展及审评报告解析。",
     directoryHref: "/regulation/registrations",
     directoryLabel: "进入注册准入工作台",
   },
@@ -61,7 +61,7 @@ const CLUSTER_TABS: readonly ClusterMeta[] = [
     statusLabel: "正在建设",
     live: false,
     v3Range: "V3.0 指标 05–08",
-    plannedDesc: "规划覆盖医疗器械唯一标识（UDI）规格型号明细、产品技术档案、政府招采成交与大型设备配置装机监测。",
+    plannedDesc: "规划覆盖医疗装备唯一标识（UDI）规格型号明细、产品技术档案、政府招采成交与大型设备配置装机监测。",
     directoryHref: "/products",
     directoryLabel: "查看产品基础目录",
   },
@@ -91,7 +91,7 @@ const CLUSTER_TABS: readonly ClusterMeta[] = [
     statusLabel: "正在建设",
     live: false,
     v3Range: "V3.0 指标 35–37",
-    plannedDesc: "规划覆盖医疗器械发明专利、临床科研文献与国家标准、行业标准条款及替代关系监测。",
+    plannedDesc: "规划覆盖医疗装备发明专利、临床科研文献与国家标准、行业标准条款及替代关系监测。",
     directoryHref: "/standards",
     directoryLabel: "查看技术标准目录",
   },
@@ -101,7 +101,7 @@ const CLUSTER_TABS: readonly ClusterMeta[] = [
     statusLabel: "已上线",
     live: true,
     v3Range: "V3.0 指标 38",
-    plannedDesc: "覆盖中国海关 164 项 8 位医疗器械税号月度与年度进出口规模、品类结构、贸易伙伴及来源集中度。",
+    plannedDesc: "覆盖中国海关 164 项 8 位医疗装备税号月度与年度进出口规模、品类结构、贸易伙伴及来源集中度。",
     directoryHref: "/trade",
     directoryLabel: "进入进出口贸易工作台",
   },
@@ -305,7 +305,7 @@ export function ClusterShowcase({
 
     if (parsedMonths.length <= 1) {
       const singleLabel = formatTradePeriodLabel(parsedMonths[0]?.period ?? tradeSnap.period);
-      monthRangeTitle = `${singleLabel}医疗器械进出口规模`;
+      monthRangeTitle = `${singleLabel}医疗装备进出口规模`;
       ytdSummaryPrefix = singleLabel;
     } else {
       const yearStr = parsedMonths[0]!.year;
@@ -318,19 +318,19 @@ export function ClusterShowcase({
         const isContinuousFromJan = isContinuous && startMonth === 1;
 
         if (isContinuousFromJan) {
-          monthRangeTitle = `${yearStr} 年 1—${endMonth} 月医疗器械月度进出口走势`;
+          monthRangeTitle = `${yearStr} 年 1—${endMonth} 月医疗装备月度进出口走势`;
           ytdSummaryPrefix = `${yearStr} 年 1—${endMonth} 月累计`;
         } else if (isContinuous) {
-          monthRangeTitle = `${yearStr} 年 ${startMonth}—${endMonth} 月医疗器械月度进出口走势`;
+          monthRangeTitle = `${yearStr} 年 ${startMonth}—${endMonth} 月医疗装备月度进出口走势`;
           ytdSummaryPrefix = `${yearStr} 年 ${startMonth}—${endMonth} 月合计`;
         } else {
           const monthListText = months.join("、");
-          monthRangeTitle = `${yearStr} 年 ${monthListText} 月医疗器械进出口走势`;
+          monthRangeTitle = `${yearStr} 年 ${monthListText} 月医疗装备进出口走势`;
           ytdSummaryPrefix = `${yearStr} 年 ${monthListText} 月合计`;
         }
       } else {
         const periodListText = parsedMonths.map((p) => formatTradePeriodLabel(p.period)).join("、");
-        monthRangeTitle = `${periodListText}医疗器械进出口走势`;
+        monthRangeTitle = `${periodListText}医疗装备进出口走势`;
         ytdSummaryPrefix = `${periodListText}合计`;
       }
     }
@@ -522,7 +522,7 @@ export function ClusterShowcase({
                       height={224}
                     />
                     <p className="caption text-ink-muted">
-                      数据来源：中国海关医疗器械税号统计
+                      数据来源：中国海关医疗装备税号统计
                     </p>
                   </>
                 ) : (
@@ -540,7 +540,7 @@ export function ClusterShowcase({
               {/* 右 5 列：一段平实客观的政务统计公报话 + 直达入口 */}
               <div className="flex min-w-0 flex-col justify-between gap-5 py-1 lg:col-span-5">
                 <div className="grid gap-3">
-                  <h2 className="title-nav text-brand-navy">医疗器械进出口贸易监测</h2>
+                  <h2 className="title-nav text-brand-navy">医疗装备进出口贸易监测</h2>
                   {tradeLoading ? (
                     <div className="grid gap-2" aria-busy="true">
                       <Skeleton className="h-5 w-full" />
@@ -549,7 +549,7 @@ export function ClusterShowcase({
                     </div>
                   ) : tradeDerived && tradeSnap ? (
                     <p className="body leading-7 text-ink tabular-nums">
-                      依据中国海关医疗器械税号统计，{tradeDerived.ytdSummaryPrefix}进出口总额{" "}
+                      依据中国海关医疗装备税号统计，{tradeDerived.ytdSummaryPrefix}进出口总额{" "}
                       <strong className="font-semibold text-ink">
                         {formatYi2(tradeDerived.ytdTotalUsd)}
                       </strong>{" "}
@@ -584,7 +584,7 @@ export function ClusterShowcase({
                     </p>
                   ) : (
                     <p className="body leading-7 text-ink-muted">
-                      本栏目直连中国海关 164 项 8 位医疗器械税号月度实采发布库，支持按年度、季度与月度核查进出口规模、大类结构、贸易伙伴、国内省市及来源集中度。
+                      本栏目直连中国海关 164 项 8 位医疗装备税号月度实采发布库，支持按年度、季度与月度核查进出口规模、大类结构、贸易伙伴、国内省市及来源集中度。
                     </p>
                   )}
                 </div>
@@ -691,7 +691,7 @@ export function ClusterShowcase({
               {/* 右 5 列：一段平实客观的政务统计公报话 + 直达入口 */}
               <div className="flex min-w-0 flex-col justify-between gap-5 py-1 lg:col-span-5">
                 <div className="grid gap-3">
-                  <h2 className="title-nav text-brand-navy">医疗器械注册准入监测</h2>
+                  <h2 className="title-nav text-brand-navy">医疗装备注册准入监测</h2>
                   <p className="body leading-7 text-ink tabular-nums">
                     监测名录共统计国家药监局常规注册、创新特别审查与优先审批三通道核验样本{" "}
                     <strong className="font-semibold text-ink">{regDerived.regTotal}</strong> 项，其中已批准上市{" "}

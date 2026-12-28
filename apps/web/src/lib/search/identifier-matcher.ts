@@ -163,10 +163,10 @@ function resolveEntityScope(record: CatalogRecord): {
 /**
  * 严格标识符与精确实体识别纯函数：
  * 1. SWG26 工作组全称与简称；
- * 2. 8 位海关税号（必须命中 164 码医疗器械白名单或实时快照，严格拒绝 20261202 / 2026.12.02 / 12345678）；
+ * 2. 8 位海关税号（必须命中 164 码医疗装备白名单或实时快照，严格拒绝 20261202 / 2026.12.02 / 12345678）；
  * 3. 14 位 UDI-DI（全程字符串保留前导零，优先使用 regHits 真实 href）；
  * 4. 器审受理号（覆盖 CQZ / CSZ / JSZ / JQZ / CQTS，大小写无关）；
- * 5. 医疗器械注册证号（复用 @mdes/shared 的 normalizeRegNo）；
+ * 5. 医疗装备注册证号（复用 @mdes/shared 的 normalizeRegNo）；
  * 6. 标准编号及废止别名纠偏；
  * 7. 有明确资料支撑的型号技术路线精准匹配；
  * 8. 精确实体直达（仅当归一化输入精确等于权威实体的 title / slug / code / 上市简称，严格拒绝宽泛词）。
@@ -197,7 +197,7 @@ export function matchStrictIdentifier(
     };
   }
 
-  // 1. 8 位医疗器械海关税号（含 9022.3000 四位加点形式）
+  // 1. 8 位医疗装备海关税号（含 9022.3000 四位加点形式）
   if (HS8_RAW_RE.test(trimmed)) {
     const hs8 = trimmed.replace(/\./g, "");
     const livePublished = liveTrade?.status === "published" ? liveTrade : null;
@@ -215,12 +215,12 @@ export function matchStrictIdentifier(
       ? `${hs8} ${liveHsItem.itemName}`
       : staticHs
         ? `${hs8} ${staticHs.itemName}`
-        : `${hs8} 医疗器械海关税号`;
+        : `${hs8} 医疗装备海关税号`;
     const subtitle = liveHsItem
       ? `${liveHsItem.category} · ${formatTradePeriodLabel(livePublished!.period)} 中国海关税号明细`
       : staticHs
         ? `${staticHs.category} · 直达进出口贸易税号明细`
-        : "8 位医疗器械海关税号 · 直达进出口贸易查询";
+        : "8 位医疗装备海关税号 · 直达进出口贸易查询";
 
     return {
       kind: "hs8",
@@ -271,7 +271,7 @@ export function matchStrictIdentifier(
       canonicalCode: trimmed,
       badge: "UDI-DI",
       title: `UDI-DI ${trimmed}`,
-      subtitle: "国家药监局医疗器械唯一标识 · 前往产品型号与唯一标识查询",
+      subtitle: "国家药监局医疗装备唯一标识 · 前往产品型号与唯一标识查询",
       scope: "/products",
       scopeLabel: "产品与采购",
       href: `/products?channel=udi&q=${encodeURIComponent(trimmed)}`,
@@ -312,7 +312,7 @@ export function matchStrictIdentifier(
     };
   }
 
-  // 4. 医疗器械注册证号（复用 @mdes/shared 的 normalizeRegNo）
+  // 4. 医疗装备注册证号（复用 @mdes/shared 的 normalizeRegNo）
   const regNoRes = normalizeRegNo(trimmed);
   if (regNoRes.ok) {
     const canonical = regNoRes.normalized;
@@ -351,7 +351,7 @@ export function matchStrictIdentifier(
       return {
         kind: "reg_no",
         canonicalCode: canonical,
-        badge: "医疗器械注册证",
+        badge: "医疗装备注册证",
         title: certRecord.title,
         subtitle: certRecord.subtitle,
         scope: "/regulation/registrations",
@@ -363,7 +363,7 @@ export function matchStrictIdentifier(
     return {
       kind: "reg_no",
       canonicalCode: canonical,
-      badge: "医疗器械注册证",
+      badge: "医疗装备注册证",
       title: canonical,
       subtitle: "直达注册与审批查询",
       scope: "/regulation/registrations",

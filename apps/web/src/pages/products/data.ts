@@ -241,7 +241,7 @@ export const PRODUCT_EXPLORER_ROWS: readonly ProductExplorerRow[] = [
     channel: "innov",
     channelLabel: "创新获批",
     category: "心血管与神经植入",
-    registrant: "雅培医疗器械",
+    registrant: "雅培医疗装备",
     origin: "进口",
     originRegion: "美国",
     approvalDate: "2026-05-28",

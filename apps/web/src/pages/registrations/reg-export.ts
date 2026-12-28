@@ -55,7 +55,7 @@ export function exportRegItemsCsv(
     `# 通道=${channelLabel}`,
     `# 导出范围=${hasFilters ? "当前筛选命中结果" : "当前通道全部样本"}（共 ${items.length} 条）`,
     `# 口径说明=${scopeNotice}`,
-    `# 数据来源=国家药监局及医疗器械技术审评中心公开信息`,
+    `# 数据来源=国家药监局及医疗装备技术审评中心公开信息`,
   ];
   const header = [
     "审批通道",
@@ -138,7 +138,7 @@ export function exportCatalogItemsCsv(
   const metaLines = [
     `# 目录类型=${tabLabel}`,
     `# 导出范围=${hasFilters ? "当前筛选命中结果" : "当前目录全部记录"}（共 ${items.length} 条）`,
-    `# 数据来源=国家药监局及医疗器械技术审评中心公开信息`,
+    `# 数据来源=国家药监局及医疗装备技术审评中心公开信息`,
   ];
   const header = ["编号/文号", "标题", "摘要", "地区", "发布期间", "来源依据", "原文链接"];
   const rows = items.map((rec) => [
@@ -172,7 +172,7 @@ export function exportRegReportHtml(
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<title>${escapeHtml(briefing.title)} · 医疗器械产业数据平台</title>
+<title>${escapeHtml(briefing.title)} · 医疗装备产业数据平台</title>
 <style>
   body { font-family: ${PUBLICATION_FONT_SANS}; color: ${tokens.ink}; background: ${tokens.surface}; margin: 0; padding: 28px 36px; line-height: 1.65; font-size: 13px; }
   h1 { font-size: 22px; color: ${tokens["brand-navy"]}; border-bottom: 2px solid ${tokens["brand-navy"]}; padding-bottom: 8px; margin: 0 0 8px; }
@@ -257,7 +257,7 @@ export function exportRegReportHtml(
     </tbody>
   </table>
 
-  <div class="foot">数据来源：国家药监局及医疗器械技术审评中心公开信息 ｜ 医疗器械产业数据平台（ITEI MDES）</div>
+  <div class="foot">数据来源：国家药监局及医疗装备技术审评中心公开信息 ｜ 医疗装备产业数据平台（ITEI MDES）</div>
 </body>
 </html>`;
 

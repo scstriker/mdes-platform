@@ -1,7 +1,7 @@
 import type { Icon } from "@tabler/icons-react";
 import { resolveRegistrationTab } from "@/lib/registrations/tab-resolver";
 
-export const PRODUCT_NAME = "医疗器械产业数据平台";
+export const PRODUCT_NAME = "医疗装备产业数据平台";
 
 export type TopNavKey =
   | "overview"
@@ -90,12 +90,12 @@ export const MVP_CORE_LINKS: readonly MvpCoreLink[] = [
     href: "/statistics/STAT-ENT-BENCHMARK-POOL",
   },
   {
-    label: "2025医疗器械注册报告",
+    label: "2025医疗装备注册报告",
     shortDesc: "2021–2025 全国注册准入与创新审查",
     href: "/reports/mdes-2025-medical-device-registration-report",
   },
   {
-    label: "2025医疗器械进出口分析报告",
+    label: "2025医疗装备进出口分析报告",
     shortDesc: "164 项海关税号结构与全球化布局",
     href: "/reports/mdes-2025-medical-device-trade-report",
   },

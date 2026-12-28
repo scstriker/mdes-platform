@@ -782,7 +782,7 @@ export default function ProductsPage() {
       )}
 
       {/* 产品型号主目录表 */}
-      <section id="product-explorer-heading" aria-label="医疗器械产品型号名录" className="grid gap-3">
+      <section id="product-explorer-heading" aria-label="医疗装备产品型号名录" className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 caption text-ink-muted">
             <span className="tabular-nums">共 {filteredModels.length} 个型号</span>
@@ -815,7 +815,7 @@ export default function ProductsPage() {
         </div>
 
         <DataTable
-          caption="医疗器械产品型号名录"
+          caption="医疗装备产品型号名录"
           columns={columns}
           data={filteredModels}
           getRowId={(r) => r.id}
@@ -835,7 +835,7 @@ export default function ProductsPage() {
             <span id="mri-udi-heading">磁共振 UDI-DI 标识明细</span>
           </SectionTitle>
           <span className="caption tabular-nums text-ink-muted">
-            共 {filteredUdiItems.length} 条 · 国家药监局医疗器械唯一标识数据库（06-09-03）
+            共 {filteredUdiItems.length} 条 · 国家药监局医疗装备唯一标识数据库（06-09-03）
           </span>
         </div>
 

@@ -144,8 +144,8 @@ const SAMPLE_TRADE_SNAPSHOT: TradeOverviewPublished = {
     },
   ],
   narrativeSummary: {
-    headline: "2024 医疗器械进出口态势研判摘要",
-    scaleParagraph: "2024 我国医疗器械进出口总额 9.2168 亿美元。",
+    headline: "2024 医疗装备进出口态势研判摘要",
+    scaleParagraph: "2024 我国医疗装备进出口总额 9.2168 亿美元。",
     multiYearParagraph: "2023—2024 年完整年度进出口总额同比增长 3.60%。",
     structureParagraph: "第一大品类为「医用诊断装备」。",
     concentrationAlert: "进口伙伴 CR3 为 72.6%。",
@@ -637,7 +637,7 @@ describe("S1 共享数据契约与导出文案洁净度（copy-cleanliness）", 
       "312,475,459",
       "深圳市龙华区中心医院",
       "2024-08-10",
-      "湖北省医疗器械质量监督检验研究院",
+      "湖北省医疗装备质量监督检验研究院",
     ] as const;
 
     for (const fact of verifiedFacts) {

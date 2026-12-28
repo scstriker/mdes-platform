@@ -174,7 +174,7 @@ export default function TechnologiesPage() {
           </div>
         ) : (
           <div className="grid gap-3">
-            <h1 className="title-page text-ink">医疗器械技术路线</h1>
+            <h1 className="title-page text-ink">医疗装备技术路线</h1>
             <EmptyState
               title="未找到匹配当前检索词的技术路线"
               description="请清除关键词或切换品类，查看 5 T 全身超导磁共振技术专题。"
@@ -313,7 +313,7 @@ export default function TechnologiesPage() {
                       技术审评报告 CQZ2200057 第 4 页（5 T 超导磁体与 8 通道射频结构）
                     </span>
                     <span className="caption text-ink-muted">
-                      国家药品监督管理局医疗器械技术审评中心 · 关联证号 国械注准20223061141
+                      国家药品监督管理局医疗装备技术审评中心 · 关联证号 国械注准20223061141
                     </span>
                   </div>
                   <a

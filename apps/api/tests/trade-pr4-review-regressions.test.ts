@@ -455,7 +455,7 @@ describe("PR #4 独立审查后端缺陷回归验证（P1-1 / P1-2 / P1-5 / P2-7
 
     // 直接将未升级旧快照传入共享导出函数：不抛错、不含 NaN
     const rawHtml = buildTradeReportHtml(legacyPayload as unknown as TradeOverviewPublished);
-    expect(rawHtml).toContain("2024-01 医疗器械进出口态势研判摘要");
+    expect(rawHtml).toContain("2024-01 医疗装备进出口态势研判摘要");
     expect(rawHtml).toContain("1.0000 亿美元");
     expect(rawHtml).not.toContain("NaN");
 
@@ -476,7 +476,7 @@ describe("PR #4 独立审查后端缺陷回归验证（P1-1 / P1-2 / P1-5 / P2-7
     expect(ovRes.status).toBe(200);
     const ov = (await ovRes.json()) as TradeOverviewPublished;
     expect(ov.totals.totalUsd).toBe(100_000_000);
-    expect(ov.narrativeSummary.headline).toBe("2024-01 医疗器械进出口态势研判摘要");
+    expect(ov.narrativeSummary.headline).toBe("2024-01 医疗装备进出口态势研判摘要");
     expect(ov.annualTrend).toEqual([]);
   });
 

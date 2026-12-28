@@ -58,7 +58,7 @@ const CITATION_KIND_BADGE_CLASS: Record<ReportCitationKind, string> = {
 
 function resolveDataSourcesSummary(slug: string): string {
   if (slug === "mdes-2025-medical-device-registration-report") {
-    return "国家药品监督管理局历年《医疗器械注册工作报告》、医疗器械技术审评中心公开审评信息、各省级药监部门公开统计及证券研究机构行业深度报告";
+    return "国家药品监督管理局历年《医疗装备注册工作报告》、医疗装备技术审评中心公开审评信息、各省级药监部门公开统计及证券研究机构行业深度报告";
   }
   if (slug === "mdes-2025-medical-device-trade-report") {
     return "中国海关总署货物报关公开统计数据（平台 164 项 8 位核心税号口径）、中国医药保健品进出口商会行业分析文献、相关部委公开经贸政策及证券研究机构行业深度报告";
@@ -66,7 +66,7 @@ function resolveDataSourcesSummary(slug: string): string {
   if (slug === "mdes-topic-equipment-renewal-policy") {
     return "国务院、国家发展改革委、财政部、工业和信息化部、国家卫生健康委、国家药品监督管理局及中国海关总署公开发布的政策与统计资料";
   }
-  return "中国海关总署、国家药品监督管理局、医疗器械技术审评中心及上市公司公开发布的年度报告";
+  return "中国海关总署、国家药品监督管理局、医疗装备技术审评中心及上市公司公开发布的年度报告";
 }
 
 const ABSTRACT_METRIC_RE =
@@ -449,7 +449,7 @@ function ReportPinnedStatisticBlock({
                 {firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""}
               </span>
             ) : (
-              <span>MDES 医疗器械产业数据平台</span>
+              <span>MDES 医疗装备产业数据平台</span>
             )}
           </span>
           {pinnedVersionBadge}
@@ -696,7 +696,7 @@ export default function ReportDetailPage() {
   const reportCitationText = useMemo(() => {
     if (!record) return "";
     const origin = typeof window !== "undefined" ? window.location.origin : "https://mdes-web.pages.dev";
-    return `机械工业仪器仪表综合技术经济研究所（ITEI）. ${record.title} [R/OL]. 医疗器械产业数据平台（MDES）, ${publishedDate || "2026"}. ${origin}/reports/${record.slug}.`;
+    return `机械工业仪器仪表综合技术经济研究所（ITEI）. ${record.title} [R/OL]. 医疗装备产业数据平台（MDES）, ${publishedDate || "2026"}. ${origin}/reports/${record.slug}.`;
   }, [record, publishedDate]);
 
   const handleCopyReportCitation = useCallback(async () => {

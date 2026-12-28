@@ -131,7 +131,7 @@ export const PUBLIC_SCOPES: readonly ScopeMeta<PublicSearchScope>[] = [
     placeholder: PUBLIC_SEARCH_PLACEHOLDER,
     hotQueries: [
       { label: "国发〔2024〕7号", query: "国发〔2024〕7号" },
-      { label: "2025 注册工作报告", query: "2025 年度医疗器械注册工作报告" },
+      { label: "2025 注册工作报告", query: "2025 年度医疗装备注册工作报告" },
     ],
   },
   {

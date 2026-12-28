@@ -250,7 +250,7 @@ export function StatisticHoverPreviewCard({
                 <tr className="border-b border-border bg-surface-sunken text-ink-muted">
                   {groups.map((g) => (
                     <th key={g.key} className="px-2 py-1 text-left font-semibold">
-                      {g.key === "big100" ? "全球医疗器械百强" : g.key === "a_share" ? "A 股上市医疗器械" : "港股上市医疗器械"}
+                      {g.key === "big100" ? "全球医疗装备百强" : g.key === "a_share" ? "A 股上市医疗装备" : "港股上市医疗装备"}
                     </th>
                   ))}
                 </tr>

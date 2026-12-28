@@ -43,8 +43,8 @@ export type RegDirectoryMode = "cert" | "guideline";
 const ALL_VALUE = "__all__";
 
 const SUBKIND_LABEL: Record<string, string> = {
-  innov: "创新医疗器械注册证",
-  reg: "常规医疗器械注册证",
+  innov: "创新医疗装备注册证",
+  reg: "常规医疗装备注册证",
   priority: "优先审批",
   guideline: "注册审查指导原则",
 };
@@ -282,11 +282,11 @@ export function RegistrationDirectoryView({
     }
   }
 
-  const pageTitle = mode === "cert" ? "医疗器械注册证书" : "注册审查指导原则";
+  const pageTitle = mode === "cert" ? "医疗装备注册证书" : "注册审查指导原则";
   const pageLead =
     mode === "cert"
-      ? "国家药监局第三类医疗器械注册证号、器审受理号与关联型号核查"
-      : "国家药监局及医疗器械技术审评中心现行注册审查指导原则目录";
+      ? "国家药监局第三类医疗装备注册证号、器审受理号与关联型号核查"
+      : "国家药监局及医疗装备技术审评中心现行注册审查指导原则目录";
   const sectionTitle = mode === "cert" ? "示范注册证书目录" : "注册审查指导原则目录";
   const exportLabel = mode === "cert" ? "注册证书" : "审查指导原则";
 
@@ -367,7 +367,7 @@ export function RegistrationDirectoryView({
             <p className="body tabular-nums text-ink">
               {mode === "cert" ? (
                 <>
-                  当前收录已建档第三类医疗器械示范注册证书{" "}
+                  当前收录已建档第三类医疗装备示范注册证书{" "}
                   <strong className="font-semibold text-brand-navy">
                     {formatNumber(filteredCatalogItems.length)}
                   </strong>{" "}
@@ -375,7 +375,7 @@ export function RegistrationDirectoryView({
                 </>
               ) : (
                 <>
-                  当前收录国家药监局及医疗器械技术审评中心现行注册审查指导原则示范目录{" "}
+                  当前收录国家药监局及医疗装备技术审评中心现行注册审查指导原则示范目录{" "}
                   <strong className="font-semibold text-brand-navy">
                     {formatNumber(filteredCatalogItems.length)}
                   </strong>{" "}
@@ -503,7 +503,7 @@ export function RegistrationDirectoryView({
             ) : filteredCatalogItems.length === 0 ? (
               <div className="p-6">
                 <EmptyState
-                  title={mode === "cert" ? "未找到匹配的医疗器械注册证书" : "未找到匹配的注册审查指导原则"}
+                  title={mode === "cert" ? "未找到匹配的医疗装备注册证书" : "未找到匹配的注册审查指导原则"}
                   description="请核对注册证编号、通告文号或清空筛选条件后重试。"
                   action={
                     hasFilters ? (

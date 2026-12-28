@@ -441,7 +441,7 @@ const SAMPLE_COLUMNS: DataTableColumn<SampleRow>[] = [
 function makeSampleRows(count: number): SampleRow[] {
   return Array.from({ length: count }, (_, idx) => ({
     hs8: `9018${String(1000 + idx)}`,
-    name: `医疗器械样例-${String(idx + 1).padStart(2, "0")}`,
+    name: `医疗装备样例-${String(idx + 1).padStart(2, "0")}`,
     amount: (idx + 1) * 10,
     note: `详细说明-${idx + 1}`,
   }));
@@ -559,7 +559,7 @@ describe("Batch 3 公共原语（TDD）", () => {
       expect(getDesktopDataRows()).toHaveLength(12);
       expect(getMobileCards()).toHaveLength(12);
       expect(getDesktopDataRows()[0]!.getAllText()).toContain("90181012");
-      expect(getMobileCards()[0]!.getAllText()).toContain("医疗器械样例-13");
+      expect(getMobileCards()[0]!.getAllText()).toContain("医疗装备样例-13");
 
       // 排序：在全量 30 条上降序排序并自动归回第 0 页（样例-30 排第 1）
       const sortBtn = env.container.find((n) => n.tagName === "BUTTON" && n.getAllText().includes("金额"))!;
@@ -576,7 +576,7 @@ describe("Batch 3 公共原语（TDD）", () => {
       }
       expect(getPagerNav().getAllText()).toContain("第 1 / 3 页");
       expect(getDesktopDataRows()[0]!.getAllText()).toContain("90181029");
-      expect(getMobileCards()[0]!.getAllText()).toContain("医疗器械样例-30");
+      expect(getMobileCards()[0]!.getAllText()).toContain("医疗装备样例-30");
 
       // 翻到第 2 页后变更 resetDeps：必须自动归第 0 页（即便总行数仍为 30）
       await act(async () => {
@@ -878,7 +878,7 @@ describe("Batch 3 公共原语（TDD）", () => {
           createElement(StatistaFigure, {
             id: "fig-test-trade",
             eyebrow: "图 1 · 测试",
-            title: "年度医疗器械进出口规模",
+            title: "年度医疗装备进出口规模",
             subtitle: "2022–2025 年（单位：亿美元）",
             option: () => ({
               xAxis: { type: "category" as const, data: ["2024", "2025"] },
@@ -899,7 +899,7 @@ describe("Batch 3 公共原语（TDD）", () => {
               { period: "2025", exportYi: "64.6400" },
             ],
             csvMetaLines: [
-              "# 图表标题=年度医疗器械进出口规模",
+              "# 图表标题=年度医疗装备进出口规模",
               "# 统计期间=2025",
               "字典版本=202601",
               "发布版本=rel-2026-01",
@@ -980,7 +980,7 @@ describe("Batch 3 公共原语（TDD）", () => {
       expect(csvContent.match(/\uFEFF/g)).toHaveLength(1);
 
       const lines = csvContent.slice(1).split("\r\n").filter(Boolean);
-      expect(lines[0]).toBe("# 图表标题=年度医疗器械进出口规模");
+      expect(lines[0]).toBe("# 图表标题=年度医疗装备进出口规模");
       expect(lines[1]).toBe("# 统计期间=2025");
       expect(lines[2]).toBe("# 字典版本=202601");
       expect(lines[3]).toBe("# 发布版本=rel-2026-01");

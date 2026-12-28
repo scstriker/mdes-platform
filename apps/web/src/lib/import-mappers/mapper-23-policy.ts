@@ -2,7 +2,7 @@ import type { IndicatorMapper } from "./types";
 
 export const mapper23: IndicatorMapper = {
   seq: "23",
-  name: "国家及地方医疗器械政策条款",
+  name: "国家及地方医疗装备政策条款",
   channel: "file",
   indicatorId: "POL-116",
   status: "ready",

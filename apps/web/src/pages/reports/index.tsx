@@ -289,7 +289,7 @@ export default function ReportsPage() {
             <div className="grid gap-1">
               <h2 className="title-sub text-ink">官方年报</h2>
               <p className="body-sm text-ink-muted">
-                收录国家药监局《医疗器械注册工作报告》、工信部运行公报及上市公司年度报告原文。
+                收录国家药监局《医疗装备注册工作报告》、工信部运行公报及上市公司年度报告原文。
               </p>
             </div>
             <Button asChild variant="primary" className="w-fit">
@@ -382,7 +382,7 @@ export default function ReportsPage() {
             <span id="legacy-standards-heading">技术标准现行版次索引</span>
           </SectionTitle>
           <DataTable
-            caption="医疗器械技术标准目录"
+            caption="医疗装备技术标准目录"
             columns={standardColumns}
             data={legacyStandards}
             getRowId={(r) => r.id}
@@ -405,7 +405,7 @@ export default function ReportsPage() {
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
             <h1 className="title-page-compact text-ink">研究报告</h1>
             <p className="body text-ink-muted md:border-l md:border-border-strong md:pl-3.5">
-              依托平台核验数据与专题调研编制的医疗器械产业深度研究报告
+              依托平台核验数据与专题调研编制的医疗装备产业深度研究报告
             </p>
           </div>
         </div>

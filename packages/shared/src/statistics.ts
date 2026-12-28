@@ -788,7 +788,7 @@ export function formatStatisticCitation(
       : "MDES 权威数据源";
     return `数据来源：${srcPart}，由机械工业仪器仪表综合技术经济研究所（MDES 平台，版本 ${stat.version}）整理发布。永久核验链接：${canonicalUrl}`;
   }
-  return `机械工业仪器仪表综合技术经济研究所（ITEI）. ${stat.title} [DB/OL]. 医疗器械产业数据平台（MDES）, 版本 ${stat.version}, ${pubDate} [${accessDate}]. ${canonicalUrl}.`;
+  return `机械工业仪器仪表综合技术经济研究所（ITEI）. ${stat.title} [DB/OL]. 医疗装备产业数据平台（MDES）, 版本 ${stat.version}, ${pubDate} [${accessDate}]. ${canonicalUrl}.`;
 }
 
 /**
@@ -1154,7 +1154,7 @@ export function adaptTradeSnapshotToStatistics(
         indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
         entity_refs: { regions: ["CN"] },
         topic_tags: ["overview", "trade"],
-        title: "中国医疗器械海关进出口年度总额与顺逆差走势",
+        title: "中国医疗装备海关进出口年度总额与顺逆差走势",
         subtitle: isLegacyR1
           ? `中国海关 ${snap.dictVersion} 字典 164 项 HS8 汇总 · 单位：亿美元`
           : `中国海关 ${snap.dictVersion} 字典 164 项 8 位海关税号汇总 · 单位：亿美元`,
@@ -1200,21 +1200,21 @@ export function adaptTradeSnapshotToStatistics(
             {
               key: "absolute",
               label: "绝对规模",
-              title_override: "中国医疗器械海关进出口年度总额走势",
+              title_override: "中国医疗装备海关进出口年度总额走势",
               subtitle_override: `中国海关 ${snap.dictVersion} 字典 · 单位：亿美元`,
               unit: "亿美元",
             },
             {
               key: "yoy_growth",
               label: "年度同比",
-              title_override: "中国医疗器械海关进出口年度同比增速",
+              title_override: "中国医疗装备海关进出口年度同比增速",
               subtitle_override: "以相邻完整年度为比较基期 · 单位：%",
               unit: "%",
             },
           ],
         },
         methodology: {
-          definition: "按中国海关统计在线查询平台 8 位商品编码（164 项医疗器械相关税号）美元值汇总。",
+          definition: "按中国海关统计在线查询平台 8 位商品编码（164 项医疗装备相关税号）美元值汇总。",
           methodology_breaks: [
             {
               effective_period: "2023",
@@ -1292,7 +1292,7 @@ export function adaptTradeSnapshotToStatistics(
           latestPoint.totalYoyPct !== null
             ? `（${formatYoyBulletinClause(latestPoint.totalYoyPct)}）`
             : "";
-        return `${formatStatPeriodLabel(latestPoint.period)}，我国医疗器械进出口总额 ${(latestPoint.totalUsd / 1e8).toFixed(2)} 亿美元${yoyClause}，其中出口 ${(latestPoint.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestPoint.importUsd / 1e8).toFixed(2)} 亿美元，${bal.clause}。`;
+        return `${formatStatPeriodLabel(latestPoint.period)}，我国医疗装备进出口总额 ${(latestPoint.totalUsd / 1e8).toFixed(2)} 亿美元${yoyClause}，其中出口 ${(latestPoint.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestPoint.importUsd / 1e8).toFixed(2)} 亿美元，${bal.clause}。`;
       }
 
       const firstFull = fullYears[0]!;
@@ -1301,11 +1301,11 @@ export function adaptTradeSnapshotToStatistics(
       const fullBal = formatTradeBalanceSummary(latestFull.balanceUsd);
       if (firstFull.year !== latestFull.year) {
         parts.push(
-          `${latestFull.year} 年，我国医疗器械进出口总额 ${(latestFull.totalUsd / 1e8).toFixed(2)} 亿美元（${firstFull.year} 年为 ${(firstFull.totalUsd / 1e8).toFixed(2)} 亿美元），其中出口 ${(latestFull.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestFull.importUsd / 1e8).toFixed(2)} 亿美元，${fullBal.clause}`,
+          `${latestFull.year} 年，我国医疗装备进出口总额 ${(latestFull.totalUsd / 1e8).toFixed(2)} 亿美元（${firstFull.year} 年为 ${(firstFull.totalUsd / 1e8).toFixed(2)} 亿美元），其中出口 ${(latestFull.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestFull.importUsd / 1e8).toFixed(2)} 亿美元，${fullBal.clause}`,
         );
       } else {
         parts.push(
-          `${latestFull.year} 年，我国医疗器械进出口总额 ${(latestFull.totalUsd / 1e8).toFixed(2)} 亿美元，其中出口 ${(latestFull.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestFull.importUsd / 1e8).toFixed(2)} 亿美元，${fullBal.clause}`,
+          `${latestFull.year} 年，我国医疗装备进出口总额 ${(latestFull.totalUsd / 1e8).toFixed(2)} 亿美元，其中出口 ${(latestFull.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestFull.importUsd / 1e8).toFixed(2)} 亿美元，${fullBal.clause}`,
         );
       }
       if (latestPartial) {
@@ -1335,8 +1335,8 @@ export function adaptTradeSnapshotToStatistics(
       indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
       entity_refs: { regions: ["CN"] },
       topic_tags: ["overview", "trade"],
-      title: isLegacyR3 ? "中国医疗器械年度进出口总额与贸易差额走势" : "医疗器械年度进出口额与贸易差额",
-      subtitle: isLegacyR3 ? "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元" : "",
+      title: isLegacyR3 ? "中国医疗装备年度进出口总额与贸易差额走势" : "医疗装备年度进出口额与贸易差额",
+      subtitle: isLegacyR3 ? "164 项 8 位医疗装备海关税号汇总 · 单位：亿美元" : "",
       insight: r3Insight,
       summary_kpi: {
         headline_value: (latestPoint.totalUsd / 1e8).toFixed(2),
@@ -1405,21 +1405,21 @@ export function adaptTradeSnapshotToStatistics(
           {
             key: "absolute",
             label: "贸易金额",
-            title_override: isLegacyR3 ? "中国医疗器械年度进出口总额与贸易差额走势" : "医疗器械年度进出口额与贸易差额",
-            subtitle_override: isLegacyR3 ? "164 项 8 位医疗器械海关税号汇总 · 单位：亿美元" : "",
+            title_override: isLegacyR3 ? "中国医疗装备年度进出口总额与贸易差额走势" : "医疗装备年度进出口额与贸易差额",
+            subtitle_override: isLegacyR3 ? "164 项 8 位医疗装备海关税号汇总 · 单位：亿美元" : "",
             unit: "亿美元",
           },
           {
             key: "yoy_growth",
             label: "同比增速",
-            title_override: isLegacyR3 ? "中国医疗器械年度进出口同比增速" : "医疗器械年度进出口同比增速",
+            title_override: isLegacyR3 ? "中国医疗装备年度进出口同比增速" : "医疗装备年度进出口同比增速",
             subtitle_override: isLegacyR3 ? "以相邻完整年度为比较基期 · 单位：%" : "",
             unit: "%",
           },
         ],
       },
       methodology: {
-        definition: "按 164 项 8 位医疗器械海关税号汇总进出口美元总额。",
+        definition: "按 164 项 8 位医疗装备海关税号汇总进出口美元总额。",
         methodology_breaks: [
           {
             effective_period: "2023",
@@ -1436,7 +1436,7 @@ export function adaptTradeSnapshotToStatistics(
       sources: [
         {
           organization: "中华人民共和国海关总署",
-          document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号）",
+          document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗装备海关税号）",
           page_or_section: `数据截至 ${formatStatPeriodLabel(snap.period)}`,
           source_url: "http://stats.customs.gov.cn/",
         },
@@ -1444,7 +1444,7 @@ export function adaptTradeSnapshotToStatistics(
       coverage: {
         time_span: `${formatStatPeriodLabel(periods[0] ?? "")}至 ${formatStatPeriodLabel(periods[periods.length - 1] ?? "")}`,
         geographic_scope: "中国大陆关境",
-        sample_scope: `覆盖 ${snap.coverage.coveredHs8Count} 项 8 位医疗器械海关税号`,
+        sample_scope: `覆盖 ${snap.coverage.coveredHs8Count} 项 8 位医疗装备海关税号`,
       },
       related_statistic_ids: [
         "STAT-TRD-MONTHLY-BRIEFING",
@@ -1507,7 +1507,7 @@ export function adaptTradeMonthlyBriefing(
     ? `第一大品类为${topCat.category}，双边合计 ${((topCat.importUsd + topCat.exportUsd) / 1e8).toFixed(2)} 亿美元`
     : "品类结构分布平稳";
 
-  const insight = `${periodLabel}，我国医疗器械海关进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，${balanceSummary.clause}；${topCatPhrase}。`;
+  const insight = `${periodLabel}，我国医疗装备海关进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，${balanceSummary.clause}；${topCatPhrase}。`;
 
   const isLegacyR3 = revision === "r3";
   const draft: Omit<Statistic, "content_hash"> = {
@@ -1518,8 +1518,8 @@ export function adaptTradeMonthlyBriefing(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002", "TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
-    title: isLegacyR3 ? `${periodLabel}中国医疗器械海关进出口运行监测简报` : `${periodLabel}医疗器械进出口简报`,
-    subtitle: isLegacyR3 ? "164 项 8 位医疗器械海关税号月度统计汇总" : "",
+    title: isLegacyR3 ? `${periodLabel}中国医疗装备海关进出口运行监测简报` : `${periodLabel}医疗装备进出口简报`,
+    subtitle: isLegacyR3 ? "164 项 8 位医疗装备海关税号月度统计汇总" : "",
     insight,
     summary_kpi: {
       headline_value: totalYi,
@@ -1588,7 +1588,7 @@ export function adaptTradeMonthlyBriefing(
         {
           heading: "一、进出口总体情况",
           paragraphs: [
-            `${periodLabel}，我国医疗器械货物贸易进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，${balanceSummary.clause}。`,
+            `${periodLabel}，我国医疗装备货物贸易进出口总额 ${totalYi} 亿美元（${totalYoyText}），其中出口 ${exportYi} 亿美元、进口 ${importYi} 亿美元，${balanceSummary.clause}。`,
             ...(latestYtd
               ? [
                   `从年内累计看，${formatStatPeriodLabel(latestYtd.period)}累计进出口 ${(latestYtd.totalUsd / 1e8).toFixed(2)} 亿美元（出口 ${(latestYtd.exportUsd / 1e8).toFixed(2)} 亿美元、进口 ${(latestYtd.importUsd / 1e8).toFixed(2)} 亿美元），${ytdBalanceClause}。`,
@@ -1611,7 +1611,7 @@ export function adaptTradeMonthlyBriefing(
       linked_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-PARTNER-CR3", "STAT-TRD-MRI-HS8"],
     },
     methodology: {
-      definition: "依据海关总署月度公开统计数据汇总整理，覆盖 164 项 8 位医疗器械海关税号。",
+      definition: "依据海关总署月度公开统计数据汇总整理，覆盖 164 项 8 位医疗装备海关税号。",
       methodology_breaks: [],
       prohibited_inferences: [
         "单月报关数据易受节假日及大宗设备交付周期扰动，趋势判断应结合年内累计与完整年度序列综合评估。",
@@ -1629,7 +1629,7 @@ export function adaptTradeMonthlyBriefing(
     coverage: {
       time_span: periodLabel,
       geographic_scope: "中国大陆关境",
-      sample_scope: "覆盖 164 项 8 位医疗器械海关税号",
+      sample_scope: "覆盖 164 项 8 位医疗装备海关税号",
     },
     related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-PARTNER-CR3", "STAT-GROWTH-MEDTECH-YOY"],
   };
@@ -1688,8 +1688,8 @@ export function adaptTradeCategoryCr3Statistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["trade", "supply_chain"],
-    title: isLegacyR3 ? "中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名" : "十一大海关品类进口来源集中度排名",
-    subtitle: isLegacyR3 ? `${periodLabel} · 官方 11 大医疗器械海关品类 · 单位：%` : "",
+    title: isLegacyR3 ? "中国医疗装备 11 大海关品类进口伙伴集中度（CR3）排名" : "十一大海关品类进口来源集中度排名",
+    subtitle: isLegacyR3 ? `${periodLabel} · 官方 11 大医疗装备海关品类 · 单位：%` : "",
     insight: `${insightParts.join("；")}。`,
     summary_kpi: {
       headline_value: (topRegular?.importConcentration?.cr3 ?? 0).toFixed(2),
@@ -1735,7 +1735,7 @@ export function adaptTradeCategoryCr3Statistic(
       reference_lines: [{ value: 70, label: "70% 高集中度参考线", tone: "warning" }],
     },
     methodology: {
-      definition: "按 11 大官方医疗器械海关品类汇总进口额，计算前三大贸易伙伴合计占比。",
+      definition: "按 11 大官方医疗装备海关品类汇总进口额，计算前三大贸易伙伴合计占比。",
       formula: "CR3 = 前三大贸易伙伴进口额之和 ÷ 该品类进口总额 × 100%",
       methodology_breaks: [],
       prohibited_inferences: [
@@ -1754,7 +1754,7 @@ export function adaptTradeCategoryCr3Statistic(
     coverage: {
       time_span: periodLabel,
       geographic_scope: "中国大陆关境",
-      sample_scope: `官方 ${ranked.length} 大医疗器械海关品类（164 项 8 位税号）`,
+      sample_scope: `官方 ${ranked.length} 大医疗装备海关品类（164 项 8 位税号）`,
     },
     related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-MRI-HS8"],
   };
@@ -1919,7 +1919,7 @@ export function adaptTradeMriHs8Statistic(
 }
 
 /**
- * 由海关年度序列自动派生医疗器械出口额年度同比增速走势（STAT-GROWTH-MEDTECH-YOY）。
+ * 由海关年度序列自动派生医疗装备出口额年度同比增速走势（STAT-GROWTH-MEDTECH-YOY）。
  */
 export function adaptTradeExportYoyStatistic(
   snap: TradeOverviewPublished,
@@ -1938,10 +1938,10 @@ export function adaptTradeExportYoyStatistic(
 
   const insight =
     fullWithYoy.length > 0
-      ? `我国医疗器械海关出口额 ${fullWithYoy
+      ? `我国医疗装备海关出口额 ${fullWithYoy
           .map((p, idx) => formatExportYoyYearClause(p.year, values[idx]!, idx === 0))
           .join("，")}。`
-      : "暂无可计算完整年度同比增速的海关医疗器械出口序列。";
+      : "暂无可计算完整年度同比增速的海关医疗装备出口序列。";
 
   const prevDeltaLabel = (() => {
     if (!prev) return undefined;
@@ -1964,8 +1964,8 @@ export function adaptTradeExportYoyStatistic(
     indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["overview", "trade"],
-    title: isLegacyR3 ? "中国医疗器械海关出口额年度同比增速走势" : "医疗器械海关出口额年度同比增速",
-    subtitle: isLegacyR3 ? "完整年度同口径医疗器械海关出口额同比增速 · 单位：%" : "",
+    title: isLegacyR3 ? "中国医疗装备海关出口额年度同比增速走势" : "医疗装备海关出口额年度同比增速",
+    subtitle: isLegacyR3 ? "完整年度同口径医疗装备海关出口额同比增速 · 单位：%" : "",
     insight,
     summary_kpi: {
       headline_value: latestSigned,
@@ -1990,7 +1990,7 @@ export function adaptTradeExportYoyStatistic(
       series: [
         {
           key: "customs_export_yoy",
-          label: "海关医疗器械出口额同比增速",
+          label: "海关医疗装备出口额同比增速",
           unit: "%",
           drill_href: "/trade",
           values,
@@ -2005,7 +2005,7 @@ export function adaptTradeExportYoyStatistic(
       reference_lines: [{ value: 0, label: "零增长基准线", tone: "info" }],
     },
     methodology: {
-      definition: "按 164 项 8 位医疗器械海关税号汇总完整年度出口额，计算同比增速。",
+      definition: "按 164 项 8 位医疗装备海关税号汇总完整年度出口额，计算同比增速。",
       formula: "年度出口增速 =（当年出口额 − 上年出口额）÷ 上年出口额 × 100%",
       methodology_breaks: [],
       prohibited_inferences: ["分析出口增速波动时，建议区分高值设备与常规耗材结构观察。"],
@@ -2013,7 +2013,7 @@ export function adaptTradeExportYoyStatistic(
     sources: [
       {
         organization: "中华人民共和国海关总署",
-        document_title: "中国海关统计数据在线查询平台（医疗器械年度出口）",
+        document_title: "中国海关统计数据在线查询平台（医疗装备年度出口）",
         page_or_section: `${periods[0] ?? "2023"}—${periods[periods.length - 1] ?? "2025"} 年`,
         source_url: "http://stats.customs.gov.cn/",
       },
@@ -2021,7 +2021,7 @@ export function adaptTradeExportYoyStatistic(
     coverage: {
       time_span: `${periods[0] ?? "2023"}—${periods[periods.length - 1] ?? "2025"} 年`,
       geographic_scope: "中国大陆关境",
-      sample_scope: "164 项 8 位医疗器械海关税号",
+      sample_scope: "164 项 8 位医疗装备海关税号",
     },
     related_statistic_ids: ["STAT-TRD-OVERALL-ANNUAL", "STAT-TRD-MONTHLY-BRIEFING", "STAT-TRD-PARTNER-CR3"],
   };

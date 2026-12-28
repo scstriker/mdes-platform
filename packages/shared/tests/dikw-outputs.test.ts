@@ -130,9 +130,9 @@ const MOCK_TRADE_2026_10: TradeOverviewPublished = {
     },
   ],
   narrativeSummary: {
-    headline: "2026-10 医疗器械进出口态势研判摘要",
+    headline: "2026-10 医疗装备进出口态势研判摘要",
     scaleParagraph:
-      "2026-10 我国医疗器械进出口总额 104.8609 亿美元（同比增长 10.07%），其中出口 64.6380 亿美元。",
+      "2026-10 我国医疗装备进出口总额 104.8609 亿美元（同比增长 10.07%），其中出口 64.6380 亿美元。",
     multiYearParagraph:
       "跨年序列显示，2022—2025 年完整年度进出口总额由 1282.8100 亿美元演进至 1179.6824 亿美元。最新 2026-YTD-10 进出口总额达 1031.8422 亿美元。",
     structureParagraph: "结构分布上，第一大品类为「IVD」（双边合计 30.2247 亿美元）。",
@@ -234,7 +234,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(annual!.summary_kpi.headline_value).toBe("1179.68");
     expect(annual!.summary_kpi.period).toBe("2025 年全年");
     expect(annual!.summary_kpi.sparkline).toHaveLength(4);
-    expect(annual!.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(annual!.title).toBe("医疗装备年度进出口额与贸易差额");
     expect(annual!.subtitle).toBe("");
     expect(annual!.insight).not.toContain("变动至");
     expect(annual!.insight).not.toContain("实现");
@@ -248,12 +248,12 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     const briefing = adaptTradeMonthlyBriefing(MOCK_TRADE_2026_10);
     expect(briefing.statistic_id).toBe("STAT-TRD-MONTHLY-BRIEFING");
     expect(briefing.version).toBe("2026-10.e1091ec8.r4");
-    expect(briefing.title).toBe("2026 年 10 月医疗器械进出口简报");
+    expect(briefing.title).toBe("2026 年 10 月医疗装备进出口简报");
     expect(briefing.subtitle).toBe("");
     const briefingR3 = adaptTradeMonthlyBriefing(MOCK_TRADE_2026_10, undefined, "r3");
     expect(briefingR3.version).toBe("2026-10.e1091ec8.r3");
-    expect(briefingR3.title).toBe("2026 年 10 月中国医疗器械海关进出口运行监测简报");
-    expect(briefingR3.subtitle).toBe("164 项 8 位医疗器械海关税号月度统计汇总");
+    expect(briefingR3.title).toBe("2026 年 10 月中国医疗装备海关进出口运行监测简报");
+    expect(briefingR3.subtitle).toBe("164 项 8 位医疗装备海关税号月度统计汇总");
     expect(briefingR3.content_hash).not.toBe(briefing.content_hash);
     expect(briefing.output_form).toBe("briefing");
     expect(briefing.provenance_tier).toBe("live_derived");
@@ -289,8 +289,8 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(cr3.subtitle).toBe("");
     const cr3R3 = adaptTradeCategoryCr3Statistic({ ...MOCK_TRADE_2026_10, period: "2026-YTD-10" }, undefined, "r3");
     expect(cr3R3.version).toBe("2026-YTD-10.e1091ec8.r3");
-    expect(cr3R3.title).toBe("中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名");
-    expect(cr3R3.subtitle).toBe("2026 年 1–10 月 · 官方 11 大医疗器械海关品类 · 单位：%");
+    expect(cr3R3.title).toBe("中国医疗装备 11 大海关品类进口伙伴集中度（CR3）排名");
+    expect(cr3R3.subtitle).toBe("2026 年 1–10 月 · 官方 11 大医疗装备海关品类 · 单位：%");
     expect(cr3R3.content_hash).not.toBe(cr3.content_hash);
     expect(cr3.provenance_tier).toBe("live_derived");
     const ivdIdx = cr3.dataset.periods.indexOf("IVD");
@@ -337,12 +337,12 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     const yoy = adaptTradeExportYoyStatistic(MOCK_TRADE_2026_10);
     expect(yoy.statistic_id).toBe("STAT-GROWTH-MEDTECH-YOY");
     expect(yoy.version).toBe("2026-10.e1091ec8.r4");
-    expect(yoy.title).toBe("医疗器械海关出口额年度同比增速");
+    expect(yoy.title).toBe("医疗装备海关出口额年度同比增速");
     expect(yoy.subtitle).toBe("");
     const yoyR3 = adaptTradeExportYoyStatistic(MOCK_TRADE_2026_10, undefined, "r3");
     expect(yoyR3.version).toBe("2026-10.e1091ec8.r3");
-    expect(yoyR3.title).toBe("中国医疗器械海关出口额年度同比增速走势");
-    expect(yoyR3.subtitle).toBe("完整年度同口径医疗器械海关出口额同比增速 · 单位：%");
+    expect(yoyR3.title).toBe("中国医疗装备海关出口额年度同比增速走势");
+    expect(yoyR3.subtitle).toBe("完整年度同口径医疗装备海关出口额同比增速 · 单位：%");
     expect(yoyR3.content_hash).not.toBe(yoy.content_hash);
     expect(yoy.indicator_refs.v3_seqs).toEqual(["38"]);
     expect(yoy.dataset.series[0]!.values).toEqual([-19.79, 7.7, 2.3]);
@@ -353,7 +353,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     const regMatrix = buildRegChannelsMatrixOutput(undefined, REG_SEED_SPECIAL_REVIEWS);
     expect(regMatrix.statistic_id).toBe("STAT-REG-CHANNELS-MATRIX");
     expect(regMatrix.version).toBe("2026.12.3");
-    expect(regMatrix.title).toBe("医疗器械三通道注册审评情况对照");
+    expect(regMatrix.title).toBe("医疗装备三通道注册审评情况对照");
     expect(regMatrix.subtitle).toBe("");
     expect(regMatrix.output_form).toBe("matrix_table");
     expect(regMatrix.summary_kpi.headline_value).toBe("41");
@@ -362,7 +362,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     const gallery = buildRegProductGalleryOutput(REG_SEED_SPECIAL_REVIEWS);
     expect(gallery.statistic_id).toBe("STAT-REG-INNOV-GALLERY");
     expect(gallery.version).toBe("2026.12.3");
-    expect(gallery.title).toBe("重点医疗器械产品官方实拍图鉴");
+    expect(gallery.title).toBe("重点医疗装备产品官方实拍图鉴");
     expect(gallery.subtitle).toBe("");
     expect(gallery.output_form).toBe("product_gallery");
     expect(gallery.artifact_payload?.kind).toBe("product_gallery");

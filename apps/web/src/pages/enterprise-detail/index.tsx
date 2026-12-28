@@ -214,7 +214,7 @@ export default function EnterpriseDetailPage() {
         <h1 className="title-page text-ink">未找到指定的企业档案</h1>
         <EmptyState
           title={`未收录标识为「${slug ?? ""}」的企业主体`}
-          description="请返回企业库按证券代码、企业名称或地区检索医疗器械企业。"
+          description="请返回企业库按证券代码、企业名称或地区检索医疗装备企业。"
           action={
             <Button asChild variant="primary">
               <Link to="/enterprises">返回企业库</Link>
@@ -227,7 +227,7 @@ export default function EnterpriseDetailPage() {
 
   const d = record.detail ?? {};
   const uscc = typeof d.uscc === "string" ? d.uscc : "见工商及证券定期报告披露";
-  const board = typeof d.board === "string" ? d.board : (record.subkind ?? "上市医疗器械企业");
+  const board = typeof d.board === "string" ? d.board : (record.subkind ?? "上市医疗装备企业");
   const disclosureScope =
     typeof d.disclosure_scope === "string" ? d.disclosure_scope : `${record.title}合并财务报表（2025 年度经审计）`;
   const rev2025 = typeof d.revenue_2025_cny_100m === "number" ? d.revenue_2025_cny_100m : null;

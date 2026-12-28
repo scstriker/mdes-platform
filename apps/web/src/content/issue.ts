@@ -95,10 +95,10 @@ const TOPIC_POLICY_PUBLISHED_DATE = readDetailString(TOPIC_POLICY_REPORT, "publi
 const TOPIC_POLICY_COVERAGE_PERIOD = readDetailString(TOPIC_POLICY_REPORT, "coverage_period", "2022–2025 年（核心截面 2025 全年）");
 
 const Q3_OBJECTIVE_SUMMARY =
-  "核算 2025 年全国一、二、三类医疗器械首次准入 41268 项（国产占比 94.02%）、国家药监局本级批准 14187 项（同比增长 8.03%）、省级二类批准 41925 项、境内三类首次占比 81.13%，以及创新器械获批 76 个、优先审批 25 个与 2082 项现行标准支撑进展。";
+  "核算 2025 年全国一、二、三类医疗装备首次准入 41268 项（国产占比 94.02%）、国家药监局本级批准 14187 项（同比增长 8.03%）、省级二类批准 41925 项、境内三类首次占比 81.13%，以及创新器械获批 76 个、优先审批 25 个与 2082 项现行标准支撑进展。";
 
 const TOPIC_POLICY_SUMMARY =
-  "基于 164 项 8 位医疗器械海关税号核算 2025 年进出口总额 1179.68 亿美元（出口 673.74 亿美元、顺差 167.79 亿美元），梳理 11 大品类出口变化、出口市场集中度回落、关键核心零部件进口结构及外部贸易规制与上市企业境外业务表现。";
+  "基于 164 项 8 位医疗装备海关税号核算 2025 年进出口总额 1179.68 亿美元（出口 673.74 亿美元、顺差 167.79 亿美元），梳理 11 大品类出口变化、出口市场集中度回落、关键核心零部件进口结构及外部贸易规制与上市企业境外业务表现。";
 
 /**
  * 构建首页 4 帧焦点轮播内容（2 篇年度旗舰专题报告 + 2 个已上线核心数据工作台，零在建死链）。
@@ -108,47 +108,47 @@ export function buildHeroSlides(): readonly HeroCarouselSlide[] {
     {
       id: "slide-report-q3",
       kind: "report-q3",
-      thumbLabel: "2025医疗器械注册报告",
+      thumbLabel: "2025医疗装备注册报告",
       title: Q3_REPORT.title,
       synopsis: `发布于 ${Q3_PUBLISHED_DATE}，统计覆盖 ${Q3_COVERAGE_PERIOD}。${Q3_OBJECTIVE_SUMMARY}`,
       href: `/reports/${Q3_REPORT.slug}`,
       ctaLabel: "查看报告详情",
-      posterLines: ["2025医疗器械注册报告", "审评准入与标准支撑分析"],
+      posterLines: ["2025医疗装备注册报告", "审评准入与标准支撑分析"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {
       id: "slide-topic-policy",
       kind: "topic-policy",
-      thumbLabel: "2025医疗器械进出口报告",
+      thumbLabel: "2025医疗装备进出口报告",
       title: TOPIC_POLICY_REPORT.title,
       synopsis: `发布于 ${TOPIC_POLICY_PUBLISHED_DATE}，统计覆盖 ${TOPIC_POLICY_COVERAGE_PERIOD}。${TOPIC_POLICY_SUMMARY}`,
       href: `/reports/${TOPIC_POLICY_REPORT.slug}`,
       ctaLabel: "查看外贸报告",
-      posterLines: ["2025医疗器械进出口", "品类市场与核心部件分析"],
+      posterLines: ["2025医疗装备进出口", "品类市场与核心部件分析"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {
       id: "slide-trade-workbench",
       kind: "report-q2",
       thumbLabel: "进出口贸易监测工作台",
-      title: "中国医疗器械进出口贸易监测与 11 大品类集中度",
+      title: "中国医疗装备进出口贸易监测与 11 大品类集中度",
       synopsis:
-        "基于 164 项 8 位医疗器械海关税号月度统计，完整覆盖 2022–2026 年 10 月进出口金额、11 大品类伙伴集中度（CR3）与磁共振整机及零件分税号对照查询。",
+        "基于 164 项 8 位医疗装备海关税号月度统计，完整覆盖 2022–2026 年 10 月进出口金额、11 大品类伙伴集中度（CR3）与磁共振整机及零件分税号对照查询。",
       href: "/trade",
       ctaLabel: "进入贸易监测",
-      posterLines: ["中国医疗器械进出口贸易", "11 大品类集中度监测"],
+      posterLines: ["中国医疗装备进出口贸易", "11 大品类集中度监测"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
     {
       id: "slide-reg-workbench",
       kind: "topic-mri",
       thumbLabel: "三通道注册准入工作台",
-      title: "三通道医疗器械注册审批查询与指导原则库",
+      title: "三通道医疗装备注册审批查询与指导原则库",
       synopsis:
         "收录常规第三类注册、创新特别审查与优先审批三通道共 41 项记录（已批准上市 26 个、涉及 34 家企业），并联动 32 款重点产品图鉴与现行注册审查指导原则。",
       href: "/regulation/registrations",
       ctaLabel: "进入注册工作台",
-      posterLines: ["三通道医疗器械注册准入", "审评审批与指导原则查询"],
+      posterLines: ["三通道医疗装备注册准入", "审评审批与指导原则查询"],
       posterFoot: "机械工业仪器仪表综合技术经济研究所",
     },
   ] as const;
@@ -186,7 +186,7 @@ export function buildHomepageInsights(
     ? {
         id: "ins-trade-annual",
         domainTag: "统计图表",
-        title: `${latestFullYear.year} 年全年医疗器械进出口总额 ${formatYi2(latestFullYear.totalUsd)} 亿美元，出口 ${formatYi2(latestFullYear.exportUsd)} 亿美元、进口 ${formatYi2(latestFullYear.importUsd)} 亿美元`,
+        title: `${latestFullYear.year} 年全年医疗装备进出口总额 ${formatYi2(latestFullYear.totalUsd)} 亿美元，出口 ${formatYi2(latestFullYear.exportUsd)} 亿美元、进口 ${formatYi2(latestFullYear.importUsd)} 亿美元`,
         href: "/statistics/STAT-TRD-OVERALL-ANNUAL",
       }
     : {
@@ -201,13 +201,13 @@ export function buildHomepageInsights(
       ? {
           id: "ins-trade-latest",
           domainTag: "监测简报",
-          title: `${formatTradePeriodLabel(tradeSnap.period)}医疗器械进出口 ${formatYi2(tradeSnap.totals.totalUsd)} 亿美元，${topCat.category}${/[A-Za-z0-9]$/.test(topCat.category) ? " " : ""}合计 ${formatYi2(topCat.importUsd + topCat.exportUsd)} 亿美元居首位`,
+          title: `${formatTradePeriodLabel(tradeSnap.period)}医疗装备进出口 ${formatYi2(tradeSnap.totals.totalUsd)} 亿美元，${topCat.category}${/[A-Za-z0-9]$/.test(topCat.category) ? " " : ""}合计 ${formatYi2(topCat.importUsd + topCat.exportUsd)} 亿美元居首位`,
           href: "/statistics/STAT-TRD-MONTHLY-BRIEFING",
         }
       : {
           id: "ins-trade-yoy",
           domainTag: "统计图表",
-          title: "2022 至 2025 年中国海关医疗器械出口额年度变动情况及基数背景说明",
+          title: "2022 至 2025 年中国海关医疗装备出口额年度变动情况及基数背景说明",
           href: "/statistics/STAT-GROWTH-MEDTECH-YOY",
         };
 
@@ -229,7 +229,7 @@ export function buildHomepageInsights(
     {
       id: "ins-ent-pool",
       domainTag: "企业名录",
-      title: "全球百强及中国上市医疗器械企业名录（275 家）",
+      title: "全球百强及中国上市医疗装备企业名录（275 家）",
       href: "/statistics/STAT-ENT-BENCHMARK-POOL",
     },
   ] as const;

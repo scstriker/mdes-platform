@@ -135,7 +135,7 @@ export function renderStatisticSvg(
   const firstSource = stat.sources[0];
   const sourceLine = firstSource
     ? `${firstSource.organization}《${firstSource.document_title}》${firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""} · 版本 v${stat.version}`
-    : `MDES 医疗器械产业数据平台 · 版本 v${stat.version}`;
+    : `MDES 医疗装备产业数据平台 · 版本 v${stat.version}`;
 
   const badgeText = `${stat.summary_kpi.period} ${stat.summary_kpi.headline_value}${stat.summary_kpi.headline_value.endsWith("%") ? "" : ` ${stat.summary_kpi.unit}`}`;
   const hasExplicitEyebrow = Object.prototype.hasOwnProperty.call(opts, "eyebrow");

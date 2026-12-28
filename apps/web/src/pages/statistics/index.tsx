@@ -462,14 +462,14 @@ export default function StatisticsIndexPage() {
         <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-6 md:px-8">
           <div className="grid gap-2 border-b border-border pb-4 body-sm leading-6 text-ink-muted">
             <p>
-              统计成果库依托平台监测指标数据，结合产业监测、监管研判与政策研究等实际需要定期加工编制。各项成果坚持口径统一、来源可溯、定期更新，以图文并茂的形式持续反映我国医疗器械产业的贸易运行、注册准入、重点装备与企业主体动态，为决策研判提供直观的数据支撑。
+              统计成果库依托平台监测指标数据，结合产业监测、监管研判与政策研究等实际需要定期加工编制。各项成果坚持口径统一、来源可溯、定期更新，以图文并茂的形式持续反映我国医疗装备产业的贸易运行、注册准入、重点装备与企业主体动态，为决策研判提供直观的数据支撑。
             </p>
             <p>
               目前涵盖六类成果：
               <strong className="font-semibold text-ink">监测简报</strong>
               按月滚动汇总海关进出口规模与品类结构，图文简明呈现当期运行态势；
               <strong className="font-semibold text-ink">统计图表</strong>
-              以交互式趋势、对比与集中度图卡直观刻画医疗器械外贸与研发的长期演变；
+              以交互式趋势、对比与集中度图卡直观刻画医疗装备外贸与研发的长期演变；
               <strong className="font-semibold text-ink">统计报表</strong>
               围绕审批通道、技术领域与属地分布形成规范三线表，便于多维交叉核对；
               <strong className="font-semibold text-ink">产品图鉴</strong>
@@ -477,7 +477,7 @@ export default function StatisticsIndexPage() {
               <strong className="font-semibold text-ink">技术规格</strong>
               逐项对照高端代表型号的核心参数、唯一标识与强制标准，辅助装备能力评估；
               <strong className="font-semibold text-ink">企业名录</strong>
-              持续维护全球百强及中国上市医疗器械企业清单，完整呈现产业主体梯队与区域格局。
+              持续维护全球百强及中国上市医疗装备企业清单，完整呈现产业主体梯队与区域格局。
             </p>
           </div>
 
@@ -504,7 +504,7 @@ export default function StatisticsIndexPage() {
           ) : (
             <div className="overflow-x-auto md:overflow-visible">
               <table className="w-full border-collapse border-t-2 border-t-brand-navy border-b border-border-strong body-sm">
-                <caption className="sr-only">医疗器械统计成果目录（共 {total} 项）</caption>
+                <caption className="sr-only">医疗装备统计成果目录（共 {total} 项）</caption>
                 <thead>
                   <tr className="border-b border-border bg-surface-sunken caption font-bold text-brand-navy">
                     <th scope="col" className="px-3 py-2.5 text-left">

@@ -102,13 +102,13 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
 
     // 产品目录按证号筛选：国械注准20223061141 对应 uMR Jupiter，国械注准20213060700 对应 uMR 880（真实 UDI-DI 06971576830268）
     await page.goto("/products?cert=国械注准20223061141");
-    const productRows = page.getByRole("table", { name: "医疗器械产品型号名录" }).locator("tbody tr");
+    const productRows = page.getByRole("table", { name: "医疗装备产品型号名录" }).locator("tbody tr");
     await expect(productRows).toHaveCount(1);
-    await expect(page.getByRole("table", { name: "医疗器械产品型号名录" })).toContainText("uMR Jupiter");
+    await expect(page.getByRole("table", { name: "医疗装备产品型号名录" })).toContainText("uMR Jupiter");
 
     await page.goto("/products?cert=国械注准20213060700");
     await expect(productRows).toHaveCount(1);
-    await expect(page.getByRole("table", { name: "医疗器械产品型号名录" })).toContainText("uMR 880");
+    await expect(page.getByRole("table", { name: "医疗装备产品型号名录" })).toContainText("uMR 880");
     await expect(page.locator("#mri-udi-section")).toContainText("06971576830268");
   });
 
@@ -127,9 +127,9 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(instRows).toHaveCount(1);
     const hubeiRow = page.getByTestId("inst-row-inst-hubei-mdqi");
     await expect(hubeiRow).toBeVisible();
-    await expect(hubeiRow).toContainText("湖北省医疗器械质量监督检验研究院");
+    await expect(hubeiRow).toContainText("湖北省医疗装备质量监督检验研究院");
     await expect(hubeiRow).toContainText("武汉");
-    await expect(hubeiRow).toContainText("医用超声设备类医疗器械质量监督检验");
+    await expect(hubeiRow).toContainText("医用超声设备类医疗装备质量监督检验");
     await expect(
       hubeiRow.locator('a[href="https://mpa.hubei.gov.cn/zfxxgk/fdzdgknr/jgjj/zsdw/202008/t20200806_2745120.shtml"]').first(),
     ).toBeVisible();
@@ -327,7 +327,7 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
 
     // C. 旧链接抽查 2 + 2–5 家企业多维横向对标核验：/enterprises?group=ashare&province=上海 -> 精确筛选上海 A 股企业（联影医疗 & 奕瑞科技）
     await page.goto("/enterprises?group=ashare&province=上海");
-    const entTable = page.getByRole("table", { name: "医疗器械重点企业名录" });
+    const entTable = page.getByRole("table", { name: "医疗装备重点企业名录" });
     await expect(entTable).toContainText("上海联影医疗科技股份有限公司");
     await expect(entTable).toContainText("上海奕瑞光电子科技股份有限公司");
     await expect(entTable).not.toContainText("深圳迈瑞生物医疗电子股份有限公司");
@@ -369,14 +369,14 @@ test.describe.serial("MDES V2 全站改造五项端到端验收、旧书签迁�
     await expect(page.getByRole("link", { name: /进入官方年报库/ })).toHaveAttribute("href", "/sources");
     await expect(page.getByRole("link", { name: /进入技术标准库/ })).toHaveAttribute("href", "/standards");
 
-    // E. 旧链接抽查 4：/search?item=rep-ann-28 -> 首屏置顶并可直达 2025 年度医疗器械注册工作报告
+    // E. 旧链接抽查 4：/search?item=rep-ann-28 -> 首屏置顶并可直达 2025 年度医疗装备注册工作报告
     await page.goto("/search?item=rep-ann-28");
     const focusedHit = page.locator("#search-hit-rep-ann-28");
     await expect(focusedHit).toBeVisible();
-    await expect(focusedHit).toContainText("2025 年度医疗器械注册工作报告");
-    await focusedHit.getByRole("link", { name: /2025 年度医疗器械注册工作报告/ }).first().click();
+    await expect(focusedHit).toContainText("2025 年度医疗装备注册工作报告");
+    await focusedHit.getByRole("link", { name: /2025 年度医疗装备注册工作报告/ }).first().click();
     await expect(page).toHaveURL(/\/sources\?id=rep-ann-28/);
-    await expect(page.getByText(/已定位官方来源文献：2025 年度医疗器械注册工作报告/)).toBeVisible();
+    await expect(page.getByText(/已定位官方来源文献：2025 年度医疗装备注册工作报告/)).toBeVisible();
 
     // F. V2 单项统计工作台 URL 状态复现 & .xlsx / .pptx 出版级文件下载
     await page.goto("/statistics/STAT-MKT-MRI-PROCUREMENT");

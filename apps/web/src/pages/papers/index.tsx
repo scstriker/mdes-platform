@@ -15,7 +15,7 @@ const YEAR_OPTIONS = [
 ] as const;
 
 /**
- * 知识产权 · 论文目录页（/papers，对应指标 36「医疗器械研究论文」）：
+ * 知识产权 · 论文目录页（/papers，对应指标 36「医疗装备研究论文」）：
  * - 遵守零虚构纪律：当前未完成经逐篇核验 DOI 的论文库入库前，如实展示标准目录骨架与诚实空态；
  * - 严格沿用第一至四阶段 PageHead + L1（h-8）单行筛选条 + 三合一中文 IME 防闪空护栏。
  */
@@ -117,7 +117,7 @@ export default function PapersQueryPage() {
           </div>
 
           <p className="caption text-ink-muted">
-            统计口径（指标 36）：按 DOI 去重收录医疗器械医工交叉与临床评价科研论文，保存题名、作者机构、期刊、发表年份与公开原文链接；学术论文仅作科研参考，不替代法定临床评价审评结论。
+            统计口径（指标 36）：按 DOI 去重收录医疗装备医工交叉与临床评价科研论文，保存题名、作者机构、期刊、发表年份与公开原文链接；学术论文仅作科研参考，不替代法定临床评价审评结论。
           </p>
         </div>
       </div>
@@ -126,7 +126,7 @@ export default function PapersQueryPage() {
         <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-6 md:px-8 md:py-8">
           <div className="overflow-x-auto border border-border bg-surface">
             <Table>
-              <TableCaption className="sr-only">医疗器械研究论文目录表</TableCaption>
+              <TableCaption className="sr-only">医疗装备研究论文目录表</TableCaption>
               <TableHeader>
                 <TableRow>
                   <TableHead>题名</TableHead>
@@ -145,7 +145,7 @@ export default function PapersQueryPage() {
               description={
                 hasFilters
                   ? "当前检索条件下未匹配到已收录论文。论文目录将按逐篇核验 DOI 与公开文献来源后分批入库。"
-                  : "当前尚未导入经逐篇核验 DOI 的医疗器械科研论文记录，待公开文献源核验入库后展示。"
+                  : "当前尚未导入经逐篇核验 DOI 的医疗装备科研论文记录，待公开文献源核验入库后展示。"
               }
               action={
                 hasFilters ? (

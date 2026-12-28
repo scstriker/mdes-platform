@@ -1,9 +1,9 @@
 import type { IndicatorMapper } from "./types";
 
-/** 05 医疗器械 UDI 规格型号明细：按 V3.0 最小字段对齐 POST /api/registrations/import 契约 */
+/** 05 医疗装备 UDI 规格型号明细：按 V3.0 最小字段对齐 POST /api/registrations/import 契约 */
 export const mapper05: IndicatorMapper = {
   seq: "05",
-  name: "医疗器械UDI规格型号明细",
+  name: "医疗装备UDI规格型号明细",
   channel: "table",
   indicatorId: "REG-022",
   primaryKey: "udi_di",

@@ -120,7 +120,7 @@ export const REPORTS_SUMMARY_STRIP: readonly SummaryStripItem[] = [
   },
 ];
 
-/** 图 1：418 份国家级部委及重点省市医疗器械政策主题分布（112+96+78+58+44+30 = 418） */
+/** 图 1：418 份国家级部委及重点省市医疗装备政策主题分布（112+96+78+58+44+30 = 418） */
 export const POLICY_TOPIC_DISTRIBUTION: readonly PolicyTopicDistItem[] = [
   {
     topic: "设备更新与配置支持",
@@ -166,7 +166,7 @@ export const POLICY_TOPIC_DISTRIBUTION: readonly PolicyTopicDistItem[] = [
   },
 ];
 
-/** 图 2：506 份现行医疗器械注册审查指导原则技术领域构成（156+124+98+76+52 = 506） */
+/** 图 2：506 份现行医疗装备注册审查指导原则技术领域构成（156+124+98+76+52 = 506） */
 export const GUIDELINE_TRACK_DISTRIBUTION: readonly GuidelineTrackDistItem[] = [
   {
     track: "植介入与医用耗材",
@@ -210,9 +210,9 @@ export const BRIEFING_LEDGER: readonly BriefingItem[] = [
     id: "itei-2026q3",
     date: "2026-10-28",
     series: "季度运行报告",
-    title: "2026 年第三季度中国医疗器械产业运行监测报告",
+    title: "2026 年第三季度中国医疗装备产业运行监测报告",
     summary:
-      "前三季度境内第三类医疗器械首次注册批准 2,814 件（同比 +9.6%），创新特别审查通道获批 49 件；同期海关医疗器械出口 312.6 亿美元（+6.6%），诊疗装备对贸易顺差贡献持续提升。",
+      "前三季度境内第三类医疗装备首次注册批准 2,814 件（同比 +9.6%），创新特别审查通道获批 49 件；同期海关医疗装备出口 312.6 亿美元（+6.6%），诊疗装备对贸易顺差贡献持续提升。",
     keyFindings: [
       "有源手术设备、医学影像及植介入耗材合计占国产三类首次注册增量的 68.4%，京苏粤沪浙五省市集中度保持在 63% 左右。",
       "与国家药监局注册工作年度报告历史序列交叉核验显示，日常公开批件聚合值与官方年度统计公报偏差稳定控制在 0.8% 以内。",
@@ -220,12 +220,12 @@ export const BRIEFING_LEDGER: readonly BriefingItem[] = [
     ],
     citedIndicators: [
       { label: "注册与备案明细口径", href: "/system/01" },
-      { label: "创新医疗器械口径", href: "/system/02" },
+      { label: "创新医疗装备口径", href: "/system/02" },
       { label: "药监注册统计年报", href: "/system/28" },
       { label: "海关进出口贸易统计", href: "/system/38" },
     ],
     citation:
-      "机械工业仪器仪表综合技术经济研究所（ITEI）. 2026 年第三季度中国医疗器械产业运行监测报告 [R]. 北京: 医疗器械产业数据系统, 2026-10.",
+      "机械工业仪器仪表综合技术经济研究所（ITEI）. 2026 年第三季度中国医疗装备产业运行监测报告 [R]. 北京: 医疗装备产业数据系统, 2026-10.",
   },
   {
     id: "itei-trd-cr3",
@@ -261,7 +261,7 @@ export const BRIEFING_LEDGER: readonly BriefingItem[] = [
     ],
     citedIndicators: [
       { label: "创新特别审查与获批", href: "/system/02" },
-      { label: "医疗器械检验检测机构", href: "/system/21" },
+      { label: "医疗装备检验检测机构", href: "/system/21" },
       { label: "注册审查指导原则目录", href: "/system/24" },
       { label: "国家与行业标准目录", href: "/system/37" },
     ],
@@ -272,41 +272,41 @@ export const BRIEFING_LEDGER: readonly BriefingItem[] = [
     id: "itei-class3-5y",
     date: "2026-08-30",
     series: "准入结构专题",
-    title: "国产第三类医疗器械首次注册结构五年复盘（2021—2025）",
+    title: "国产第三类医疗装备首次注册结构五年复盘（2021—2025）",
     summary:
-      "基于公开注册与备案明细快照，严格剥离延续注册与著录事项变更后，系统复盘近五年国产三类首次注册在 22 个医疗器械分类子目录中的结构变化。",
+      "基于公开注册与备案明细快照，严格剥离延续注册与著录事项变更后，系统复盘近五年国产三类首次注册在 22 个医疗装备分类子目录中的结构变化。",
     keyFindings: [
       "无源植入物、有源手术器械与医用成像器械三类子目录五年复合增速位居前列，国产首次注册占比由 2021 年的 64.2% 升至 76.8%。",
       "单张注册证下挂载的 UDI-DI 规格型号中位数在骨科植入与血管介入领域达 84 个，注册证批件数与规格型号条码数须严格分列统计。",
     ],
     citedIndicators: [
       { label: "注册与备案批件明细", href: "/system/01" },
-      { label: "优先审批医疗器械", href: "/system/03" },
+      { label: "优先审批医疗装备", href: "/system/03" },
       { label: "UDI 唯一标识规格目录", href: "/system/05" },
       { label: "生产企业持证产品结构", href: "/system/10" },
     ],
     citation:
-      "机械工业仪器仪表综合技术经济研究所（ITEI）. 国产第三类医疗器械首次注册结构五年复盘（2021—2025）[R]. 北京: 产业准入研究, 2026-08.",
+      "机械工业仪器仪表综合技术经济研究所（ITEI）. 国产第三类医疗装备首次注册结构五年复盘（2021—2025）[R]. 北京: 产业准入研究, 2026-08.",
   },
   {
     id: "itei-listed-rd",
     date: "2026-07-22",
     series: "企业年报专题",
-    title: "医疗器械上市企业研发投入强度与境外营收统计口径辨析",
+    title: "医疗装备上市企业研发投入强度与境外营收统计口径辨析",
     summary:
-      "依托 172 家 A+H 股去重上市企业样本池，对比科创板与主板医疗器械分部研发强度差异，并界定企业年报“境外营业收入”与海关“出口额”的统计边界。",
+      "依托 172 家 A+H 股去重上市企业样本池，对比科创板与主板医疗装备分部研发强度差异，并界定企业年报“境外营业收入”与海关“出口额”的统计边界。",
     keyFindings: [
-      "科创板医疗器械样本研发投入占营业收入比重中位数达 16.4%，显著高于行业整体中位数（9.8%）；资本化研发支出占比须单独列示。",
+      "科创板医疗装备样本研发投入占营业收入比重中位数达 16.4%，显著高于行业整体中位数（9.8%）；资本化研发支出占比须单独列示。",
       "头部企业通过海外并购工厂实现的本地生产本地销售计入年报境外收入，但不在中国海关报关出口统计范围内，两项口径不可直接相除。",
     ],
     citedIndicators: [
-      { label: "医疗器械上市企业样本池", href: "/system/13" },
+      { label: "医疗装备上市企业样本池", href: "/system/13" },
       { label: "上市企业经营与盈利", href: "/system/14" },
       { label: "上市企业研发投入", href: "/system/15" },
       { label: "上市企业境外经营信息", href: "/system/16" },
     ],
     citation:
-      "机械工业仪器仪表综合技术经济研究所（ITEI）. 医疗器械上市企业研发投入强度与境外营收统计口径辨析 [R]. 北京: 企业与资本专题, 2026-07.",
+      "机械工业仪器仪表综合技术经济研究所（ITEI）. 医疗装备上市企业研发投入强度与境外营收统计口径辨析 [R]. 北京: 企业与资本专题, 2026-07.",
   },
   {
     id: "itei-pol-firstset",
@@ -345,7 +345,7 @@ export const POLICY_CLAUSE_ROWS: readonly PolicyClauseRow[] = [
     id: "pol-02",
     docNo: "国药监械注〔2025〕18号",
     publishDate: "2025-06-20",
-    title: "《关于进一步支持高端医疗器械创新发展的若干举措》",
+    title: "《关于进一步支持高端医疗装备创新发展的若干举措》",
     clauseSummary: "针对医用机器人、高端影像、人工智能器械及新型生物材料实施审评前置指导，优化变更与续证审评衔接。",
     agency: "国家药监局",
     topic: "创新审评前置与加速",
@@ -375,7 +375,7 @@ export const POLICY_CLAUSE_ROWS: readonly PolicyClauseRow[] = [
     id: "pol-05",
     docNo: "医保发〔2025〕11号",
     publishDate: "2025-03-28",
-    title: "《关于完善创新医疗器械价格立项与医保支付衔接的通知》",
+    title: "《关于完善创新医疗装备价格立项与医保支付衔接的通知》",
     clauseSummary: "对进入国家创新特别审查通道的器械开辟价格立项绿色通道，支持符合条件的新技术纳入 DRG 特例单议。",
     agency: "国家医保局",
     topic: "医保立项与支付衔接",
@@ -405,7 +405,7 @@ export const POLICY_CLAUSE_ROWS: readonly PolicyClauseRow[] = [
     id: "pol-08",
     docNo: "沪府办发〔2025〕9号",
     publishDate: "2025-05-12",
-    title: "《上海市促进高端医疗器械产业全链条发展行动方案》",
+    title: "《上海市促进高端医疗装备产业全链条发展行动方案》",
     clauseSummary: "围绕张江、嘉定、闵行集聚区支持核心元器件攻关，对首次取得三类创新证并产业化的产品给予分档资助。",
     agency: "上海市人民政府办公厅",
     topic: "产业集群与全链条扶持",
@@ -415,7 +415,7 @@ export const POLICY_CLAUSE_ROWS: readonly PolicyClauseRow[] = [
     id: "pol-09",
     docNo: "粤工信生物〔2025〕15号",
     publishDate: "2025-07-03",
-    title: "《广东省推动医疗器械产业高质量发展实施方案》",
+    title: "《广东省推动医疗装备产业高质量发展实施方案》",
     clauseSummary: "强化深圳、广州高性能器械创新平台及电磁兼容、生物相容性公共检测能力，完善海外法规认证辅导。",
     agency: "广东省工信厅等部门",
     topic: "出海合规与检测服务",
@@ -488,7 +488,7 @@ export const GUIDELINE_ROWS: readonly GuidelineRow[] = [
     id: "gd-05",
     noticeNo: "2022年第8号",
     year: "2022",
-    title: "人工智能医疗器械注册审查指导原则",
+    title: "人工智能医疗装备注册审查指导原则",
     reviewPoints: "确立算法需求分析、训练与测试集防数据泄露质控、跨院泛化测试及算法更新重大变更判定准则。",
     category: "人工智能软件",
     classCode: "21-04",
@@ -549,7 +549,7 @@ export const GUIDELINE_ROWS: readonly GuidelineRow[] = [
 export const ANNUAL_REPORTS_ROWS: readonly AnnualReportRow[] = [
   {
     seq: "28",
-    reportTitle: "《医疗器械注册工作年度报告》及《药品监督管理统计年度数据》",
+    reportTitle: "《医疗装备注册工作年度报告》及《药品监督管理统计年度数据》",
     publisher: "国家药监局（NMPA）",
     latestIssue: "2025 年度（连续 8 期）",
     coverageLabel: "全文对账索引",
@@ -557,7 +557,7 @@ export const ANNUAL_REPORTS_ROWS: readonly AnnualReportRow[] = [
   },
   {
     seq: "29",
-    reportTitle: "《国家医疗器械不良事件监测年度报告》",
+    reportTitle: "《国家医疗装备不良事件监测年度报告》",
     publisher: "国家药监局药品评价中心",
     latestIssue: "2025 年度公报",
     coverageLabel: "年度公报索引",
@@ -569,7 +569,7 @@ export const ANNUAL_REPORTS_ROWS: readonly AnnualReportRow[] = [
     publisher: "工业和信息化部",
     latestIssue: "2025 年度及季度简况",
     coverageLabel: "年度公报索引",
-    reconciliationScope: "提取规模以上医疗器械工业企业营业收入与利润总额序列，与上市企业器械分部走势交叉印证。",
+    reconciliationScope: "提取规模以上医疗装备工业企业营业收入与利润总额序列，与上市企业器械分部走势交叉印证。",
   },
   {
     seq: "32",
@@ -585,10 +585,10 @@ export const STANDARD_CATALOG_ROWS: readonly StandardRow[] = [
   {
     stdNo: "GB 9706.1-2020",
     stdName: "医用电气设备 第1部分：基本安全和基本性能的通用要求",
-    keyClause: "有源医疗器械电气安全通用底座，强化全生命周期风险管理与关键元器件单一故障安全。",
+    keyClause: "有源医疗装备电气安全通用底座，强化全生命周期风险管理与关键元器件单一故障安全。",
     nature: "强制性国标",
     status: "现行有效",
-    scope: "有源医疗器械通用安全",
+    scope: "有源医疗装备通用安全",
   },
   {
     stdNo: "YY 9706.102-2021",
@@ -624,7 +624,7 @@ export const STANDARD_CATALOG_ROWS: readonly StandardRow[] = [
   },
   {
     stdNo: "YY/T 0287-2017",
-    stdName: "医疗器械 质量管理体系 用于法规的要求（ISO 13485 等同采用）",
+    stdName: "医疗装备 质量管理体系 用于法规的要求（ISO 13485 等同采用）",
     keyClause: "覆盖设计开发转换、关键原材料供方受控、无菌屏障确认与上市后警戒体系规范。",
     nature: "推荐性行标",
     status: "现行有效",
@@ -632,7 +632,7 @@ export const STANDARD_CATALOG_ROWS: readonly StandardRow[] = [
   },
   {
     stdNo: "YY/T 0664-2020",
-    stdName: "医疗器械软件 软件生存周期过程",
+    stdName: "医疗装备软件 软件生存周期过程",
     keyClause: "按软件安全性级别（A/B/C级）规范需求追溯、架构设计、单元集成验证与已知剩余缺陷受控。",
     nature: "推荐性行标",
     status: "现行有效",
@@ -640,15 +640,15 @@ export const STANDARD_CATALOG_ROWS: readonly StandardRow[] = [
   },
   {
     stdNo: "YY/T 1833.2-2022",
-    stdName: "人工智能医疗器械 质量要求和评价 第2部分：数据集通用要求",
+    stdName: "人工智能医疗装备 质量要求和评价 第2部分：数据集通用要求",
     keyClause: "规定医学影像与生理信号数据集采集脱敏、多专家独立标注仲裁流程及元数据质控。",
     nature: "推荐性行标",
     status: "现行有效",
-    scope: "人工智能医疗器械软件",
+    scope: "人工智能医疗装备软件",
   },
   {
     stdNo: "GB/T 16886.1-2022",
-    stdName: "医疗器械生物学评价 第1部分：风险管理过程中的评价与试验",
+    stdName: "医疗装备生物学评价 第1部分：风险管理过程中的评价与试验",
     keyClause: "按人体接触性质与接触时长矩阵确立可沥滤物化学表征、细胞毒性、致敏及植入反应终点。",
     nature: "推荐性国标",
     status: "现行有效",
@@ -656,7 +656,7 @@ export const STANDARD_CATALOG_ROWS: readonly StandardRow[] = [
   },
   {
     stdNo: "YY/T 1474-2016",
-    stdName: "医疗器械 可用性工程对医疗器械的应用",
+    stdName: "医疗装备 可用性工程对医疗装备的应用",
     keyClause: "针对高风险有源装备与家用器械开展关键任务使用错误识别、人机界面形成性与总结性可用性测试。",
     nature: "推荐性行标",
     status: "现行有效",

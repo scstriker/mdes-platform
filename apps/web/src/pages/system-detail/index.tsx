@@ -81,7 +81,7 @@ const REG_01_VIEWS: readonly {
     key: "stock",
     label: "期末有效存量",
     barTitle: "期末有效国产第三类注册证存量集中于苏粤京沪浙五省市",
-    subtitle: "截至 2026 年 9 月末 · 前八省市国产有效第三类医疗器械注册证存量（单位：件）",
+    subtitle: "截至 2026 年 9 月末 · 前八省市国产有效第三类医疗装备注册证存量（单位：件）",
     provinces: [
       { name: "江苏", value: 4620, share: "18.7%" },
       { name: "广东", value: 4390, share: "17.8%" },
@@ -97,7 +97,7 @@ const REG_01_VIEWS: readonly {
     key: "initial",
     label: "年度首次注册",
     barTitle: "东部五省市合计约占国产第三类年度首次注册新增量的 63%",
-    subtitle: "2025 年度 · 前八省市国产第三类医疗器械首次注册批准数量（单位：件）",
+    subtitle: "2025 年度 · 前八省市国产第三类医疗装备首次注册批准数量（单位：件）",
     provinces: [
       { name: "广东", value: 412, share: "14.7%" },
       { name: "江苏", value: 386, share: "13.7%" },
@@ -112,8 +112,8 @@ const REG_01_VIEWS: readonly {
   {
     key: "filing",
     label: "第一类备案",
-    barTitle: "第一类医疗器械备案凭证集中于粤苏浙鲁制造集群",
-    subtitle: "截至 2026 年 9 月末 · 前八省市第一类医疗器械备案凭证累计有效数（单位：件）",
+    barTitle: "第一类医疗装备备案凭证集中于粤苏浙鲁制造集群",
+    subtitle: "截至 2026 年 9 月末 · 前八省市第一类医疗装备备案凭证累计有效数（单位：件）",
     provinces: [
       { name: "广东", value: 28450, share: "21.4%" },
       { name: "江苏", value: 24120, share: "18.1%" },
@@ -526,7 +526,7 @@ function Preview01() {
         tableColumns={tableColumns}
         tableRows={tableRows}
         exportName={`indicator-01-${tabKey}`}
-        source="国家药监局医疗器械注册与备案数据库"
+        source="国家药监局医疗装备注册与备案数据库"
         note="第一类备案与第二、三类注册证管理层级不同，分列统计不直接合并加总"
       />
 
@@ -537,7 +537,7 @@ function Preview01() {
         </div>
 
         <Table dense>
-          <TableCaption className="sr-only">医疗器械注册证明细结构化抽样记录</TableCaption>
+          <TableCaption className="sr-only">医疗装备注册证明细结构化抽样记录</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>注册证号</TableHead>
@@ -753,7 +753,7 @@ function RegUdiSummaryPreview({ meta }: { meta: SystemIndicator }) {
           count: e.count,
         }))}
         exportName={`indicator-${meta.seq}-udi`}
-        source="国家药监局医疗器械唯一标识数据库（udi.nmpa.gov.cn）"
+        source="国家药监局医疗装备唯一标识数据库（udi.nmpa.gov.cn）"
         note="UDI-DI 与注册证为多对一关系，不将 UDI 条数等同于注册证数量"
       />
 
@@ -903,7 +903,7 @@ function Trade38SnapshotPreview({ meta }: { meta: SystemIndicator }) {
       </div>
 
       <StatistaFigure
-        title={`${snap.period} 医疗器械进出口规模与差额（字典 ${snap.dictVersion}）`}
+        title={`${snap.period} 医疗装备进出口规模与差额（字典 ${snap.dictVersion}）`}
         subtitle={`覆盖 ${snap.coverage.coveredMonths} 个自然月 · 单位：亿美元`}
         ariaLabel={`指标38 ${snap.period}进出口规模趋势图`}
         height={252}
@@ -1000,7 +1000,7 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
       <StatistaFigure
         title="关键零部件进口来源国高度集中，整机贸易保持顺差"
         subtitle="2026 年前三季度 · 代表性医疗装备品类与关键税号进口 CR3 集中度（单位：%）"
-        ariaLabel="医疗器械品类与关键税号进口集中度横向条形图"
+        ariaLabel="医疗装备品类与关键税号进口集中度横向条形图"
         height={248}
         option={(t) =>
           statistaHorizontalBarOption(t, {
@@ -1027,9 +1027,9 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
   if (meta.level1.includes("知识产权与标准")) {
     return (
       <StatistaFigure
-        title="行业标准（YY / YY/T）构成我国医疗器械技术标准体系主体"
-        subtitle="截至 2026 年 9 月 · 现行有效医疗器械国家标准与行业标准层级构成（单位：项）"
-        ariaLabel="现行有效医疗器械国家标准与行业标准数量横向条形图"
+        title="行业标准（YY / YY/T）构成我国医疗装备技术标准体系主体"
+        subtitle="截至 2026 年 9 月 · 现行有效医疗装备国家标准与行业标准层级构成（单位：项）"
+        ariaLabel="现行有效医疗装备国家标准与行业标准数量横向条形图"
         height={232}
         option={(t) =>
           statistaHorizontalBarOption(t, {
@@ -1047,7 +1047,7 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
         ]}
         tableRows={IP_STANDARDS_PREVIEW.map((d) => ({ label: d.label, value: formatNumber(d.value), share: d.share }))}
         exportName={`indicator-${meta.seq}-standards`}
-        source="国家药监局医疗器械标准管理中心 · 国家标准委"
+        source="国家药监局医疗装备标准管理中心 · 国家标准委"
         note="强制性标准（GB / YY）合计占比 27.3%，覆盖医用电气安全与高风险植入物基本要求"
       />
     );
@@ -1057,8 +1057,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
     return (
       <StatistaFigure
         title="设备更新改造与创新审评准入占近期产业支持政策近五成"
-        subtitle="截至 2026 年 9 月 · 418 份国家级及重点省市医疗器械政策主题分布（单位：份）"
-        ariaLabel="医疗器械政策主题分布横向条形图"
+        subtitle="截至 2026 年 9 月 · 418 份国家级及重点省市医疗装备政策主题分布（单位：份）"
+        ariaLabel="医疗装备政策主题分布横向条形图"
         height={244}
         option={(t) =>
           statistaHorizontalBarOption(t, {
@@ -1086,9 +1086,9 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
     const top8 = PROVINCIAL_CONCENTRATION.slice(0, 8);
     return (
       <StatistaFigure
-        title="粤苏浙鲁川等制造大省集聚全国主要医疗器械生产法人主体"
-        subtitle="截至 2026 年 9 月末 · 重点省市二三类医疗器械生产企业与上市龙头分布（单位：家）"
-        ariaLabel="重点省市医疗器械生产企业数量横向条形图"
+        title="粤苏浙鲁川等制造大省集聚全国主要医疗装备生产法人主体"
+        subtitle="截至 2026 年 9 月末 · 重点省市二三类医疗装备生产企业与上市龙头分布（单位：家）"
+        ariaLabel="重点省市医疗装备生产企业数量横向条形图"
         height={252}
         option={(t) =>
           statistaHorizontalBarOption(t, {
@@ -1120,8 +1120,8 @@ function DomainStatistaPreview({ meta }: { meta: SystemIndicator }) {
 
   return (
     <StatistaFigure
-      title="无源植介入与体外诊断领跑境内有效第三类医疗器械注册规模"
-      subtitle="截至 2026 年 9 月末 · 六大重点领域有效三类医疗器械注册证存量（单位：件）"
+      title="无源植介入与体外诊断领跑境内有效第三类医疗装备注册规模"
+      subtitle="截至 2026 年 9 月末 · 六大重点领域有效三类医疗装备注册证存量（单位：件）"
       ariaLabel="六大重点领域有效三类注册证分布横向条形图"
       height={244}
       option={(t) =>

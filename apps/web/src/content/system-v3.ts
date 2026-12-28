@@ -1,5 +1,5 @@
 /**
- * 《医疗器械产业数据系统指标体系 V3.0》正式目录与语义契约（33 项三级指标，序号沿用 V2.0 的 01–38 不连续编号）。
+ * 《医疗装备产业数据系统指标体系 V3.0》正式目录与语义契约（33 项三级指标，序号沿用 V2.0 的 01–38 不连续编号）。
  * 同时融合 V2.0《02_三级指标释义》《06_实体规则》的记录粒度、主键关系、统计维度与口径边界（禁止推断）。
  */
 export type DataForm = "stat" | "detail" | "text";
@@ -88,7 +88,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     shortName: "产品与招采装机",
     subpageHref: "/products",
     subpageLabel: "进入产品与型号库",
-    summary: "覆盖医疗器械唯一标识（UDI）规格型号、产品技术档案、政府招采成交价与大型医用设备配置装机。",
+    summary: "覆盖医疗装备唯一标识（UDI）规格型号、产品技术档案、政府招采成交价与大型医用设备配置装机。",
     headlineMetric: "收录 5.0T uMR Jupiter 等代表型号、5 条磁共振 UDI 与公开招标采购核验记录",
   },
   {
@@ -118,7 +118,7 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     shortName: "知识产权与技术标准",
     subpageHref: "/standards",
     subpageLabel: "进入技术标准库",
-    summary: "覆盖医疗器械企业发明专利申请与授权、国内外临床科研论文及医疗器械国家标准/行业标准条款。",
+    summary: "覆盖医疗装备企业发明专利申请与授权、国内外临床科研论文及医疗装备国家标准/行业标准条款。",
     headlineMetric: "已收录 YY 9706.233-2021 等强制性标准；专利与论文目录持续补充",
   },
   {
@@ -128,8 +128,8 @@ export const LEVEL1_SECTIONS: readonly Level1Section[] = [
     shortName: "海关进出口贸易",
     subpageHref: "/trade",
     subpageLabel: "进入进出口贸易库",
-    summary: "按 8 位海关税号、贸易方向、伙伴国与月度汇总医疗器械进出口规模、品类结构及来源国集中度。",
-    headlineMetric: "2025 年医疗器械出口 673.74 亿美元（同比 +2.30%），覆盖 164 项 8 位海关税号",
+    summary: "按 8 位海关税号、贸易方向、伙伴国与月度汇总医疗装备进出口规模、品类结构及来源国集中度。",
+    headlineMetric: "2025 年医疗装备出口 673.74 亿美元（同比 +2.30%），覆盖 164 项 8 位海关税号",
   },
 ] as const;
 
@@ -137,7 +137,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   // 一、审评注册与上市准入（4 项）
   {
     seq: "01",
-    name: "医疗器械注册与备案明细",
+    name: "医疗装备注册与备案明细",
     unit: "件",
     frequency: "日",
     source: "国家药监局",
@@ -148,7 +148,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "逐条记录第二、三类医疗器械注册证和第一类备案凭证，保留产品名称、注册人、管理类别、批准日期、有效状态等信息；由明细汇总注册证数量。",
+      "逐条记录第二、三类医疗装备注册证和第一类备案凭证，保留产品名称、注册人、管理类别、批准日期、有效状态等信息；由明细汇总注册证数量。",
     canAnswer: [
       "近五年国产第三类注册证数量增长了多少？",
       "新增注册证主要集中在哪些省份和产品类别？",
@@ -166,7 +166,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "02",
-    name: "创新医疗器械审查、获批产品",
+    name: "创新医疗装备审查、获批产品",
     unit: "件",
     frequency: "月",
     source: "国家药监局",
@@ -180,7 +180,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     recordWhat:
       "解析国家药监局器审中心（CMDE）创新特别审查公示与国家药监局（NMPA）获批通稿及《产品技术审评报告》PDF，记录申报企业、产品类别、审评阶段、批准日期与核心创新点，并按阶段分别统计。",
     canAnswer: [
-      "今年有哪些创新医疗器械正式获批上市？",
+      "今年有哪些创新医疗装备正式获批上市？",
       "医学影像与手术机器人领域获批产品分别来自哪些企业与地区？",
     ],
     dimensions: ["产品类别", "申报企业", "省份地区", "申请与获批年度", "审评状态"],
@@ -194,7 +194,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "03",
-    name: "优先审批医疗器械",
+    name: "优先审批医疗装备",
     unit: "项",
     frequency: "月",
     source: "国家药监局",
@@ -208,7 +208,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     recordWhat:
       "解析国家药监局器审中心（CMDE）优先审批公示、审评报告与批准通稿，记录优先审批法定情形、审评阶段、申报企业与产品类别，并按申请年度与阶段分别统计。",
     canAnswer: [
-      "哪些临床急需或国家科技重大专项医疗器械进入了优先审批通道？",
+      "哪些临床急需或国家科技重大专项医疗装备进入了优先审批通道？",
       "目前各批次优先审批项目中哪些在审、哪些已获准注册？",
     ],
     dimensions: ["优先审批理由", "产品类别", "申报企业", "审批阶段", "年度"],
@@ -222,7 +222,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "04",
-    name: "医疗器械临床试验登记",
+    name: "医疗装备临床试验登记",
     unit: "项",
     frequency: "月",
     source: "中国临床试验注册中心",
@@ -233,7 +233,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "整理公开登记的医疗器械临床试验项目，记录研究器械、申办单位、主要研究者与临床试验机构、登记时间及公开进展。",
+      "整理公开登记的医疗装备临床试验项目，记录研究器械、申办单位、主要研究者与临床试验机构、登记时间及公开进展。",
     canAnswer: [
       "哪些国产高端医疗设备正在开展多中心临床试验？",
       "重点赛道临床试验主要由哪些企业牵头、集中在哪些三甲医院？",
@@ -251,7 +251,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   // 二、产品（4 项）
   {
     seq: "05",
-    name: "医疗器械UDI规格型号明细",
+    name: "医疗装备UDI规格型号明细",
     unit: "种/项",
     frequency: "日",
     source: "国家药监局",
@@ -262,7 +262,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "依据国家药监局医疗器械唯一标识（UDI）数据库建立规格型号明细，记录产品标识（UDI-DI）、关联注册证、最小销售单元与生产企业。",
+      "依据国家药监局医疗装备唯一标识（UDI）数据库建立规格型号明细，记录产品标识（UDI-DI）、关联注册证、最小销售单元与生产企业。",
     canAnswer: [
       "某企业单张注册证下实际涵盖多少个规格型号？",
       "重点高值医用耗材与有源设备的 UDI 赋码覆盖情况如何？",
@@ -278,7 +278,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "06",
-    name: "医疗器械产品技术档案",
+    name: "医疗装备产品技术档案",
     unit: "—",
     frequency: "季",
     source: "国家药监局、注册人",
@@ -305,7 +305,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "07",
-    name: "医疗器械招采成交明细",
+    name: "医疗装备招采成交明细",
     unit: "元",
     frequency: "月",
     source: "中国政府采购网",
@@ -361,21 +361,21 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   // 三、企业与机构（12 项：09–16, 19–22）
   {
     seq: "09",
-    name: "医疗器械企业目录及规模统计",
+    name: "医疗装备企业目录及规模统计",
     unit: "家",
     frequency: "年",
     source: "国家药监局、市场监管总局",
     level1: "三、企业与机构",
-    level2: "（五）医疗器械企业",
+    level2: "（五）医疗装备企业",
     phase1: false,
     phase: "later",
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "建立医疗器械生产企业、经营企业主体名录，记录统一社会信用代码、企业名称、注册地址、生产许可证范围及有效状态，并按地区与类型汇总。",
+      "建立医疗装备生产企业、经营企业主体名录，记录统一社会信用代码、企业名称、注册地址、生产许可证范围及有效状态，并按地区与类型汇总。",
     canAnswer: [
-      "各省拥有二、三类医疗器械生产许可证的企业分别有多少家？",
-      "长三角与珠三角医疗器械生产企业集聚度如何变化？",
+      "各省拥有二、三类医疗装备生产许可证的企业分别有多少家？",
+      "长三角与珠三角医疗装备生产企业集聚度如何变化？",
     ],
     dimensions: ["统一社会信用代码", "生产/经营许可类型", "省份城市", "统计年度"],
     grain: "一个统一社会信用代码法人主体一行（历史曾用名与许可证作为子属性关联）",
@@ -393,7 +393,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     frequency: "季",
     source: "国家药监局",
     level1: "三、企业与机构",
-    level2: "（五）医疗器械企业",
+    level2: "（五）医疗装备企业",
     phase1: false,
     phase: "later",
     channel: "table",
@@ -415,7 +415,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "11",
-    name: "专精特新与“小巨人”医疗器械企业名录及统计",
+    name: "专精特新与“小巨人”医疗装备企业名录及统计",
     unit: "家",
     frequency: "年",
     source: "工业和信息化部",
@@ -426,15 +426,15 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "收集工信部及省级主管部门公布的专精特新中小企业与国家级专精特新“小巨人”名单，关联识别医疗器械持证与制造主体并统计区域分布。",
+      "收集工信部及省级主管部门公布的专精特新中小企业与国家级专精特新“小巨人”名单，关联识别医疗装备持证与制造主体并统计区域分布。",
     canAnswer: [
-      "医疗器械领域共有多少家国家级专精特新“小巨人”企业？",
+      "医疗装备领域共有多少家国家级专精特新“小巨人”企业？",
       "这些企业主要分布在哪些省市与核心零部件/整机赛道？",
     ],
     dimensions: ["企业主体", "认定层级（国家级/省级）", "认定批次", "复核有效期", "省份"],
     grain: "一企业信用代码 × 认定层级 × 批次及有效期",
     entityKeys: "企业统一社会信用代码 → 专精特新认定批次 → 持证产品类别",
-    boundary: "官方公示名单不含医疗器械细分标签，本库行业归属基于药监持证及主营业务交叉核验。",
+    boundary: "官方公示名单不含医疗装备细分标签，本库行业归属基于药监持证及主营业务交叉核验。",
     relatedSeqs: ["09", "10", "12"],
     v12Codes: ["ENT-073", "ENT-074"],
     subpageHref: "/enterprises",
@@ -442,7 +442,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "12",
-    name: "医疗器械制造业单项冠军企业与统计",
+    name: "医疗装备制造业单项冠军企业与统计",
     unit: "家/项",
     frequency: "年",
     source: "工业和信息化部",
@@ -453,7 +453,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "整理医疗器械及核心部件领域获认定的国家级制造业单项冠军示范企业与单项冠军产品、认定批次、复核状态及所在地区。",
+      "整理医疗装备及核心部件领域获认定的国家级制造业单项冠军示范企业与单项冠军产品、认定批次、复核状态及所在地区。",
     canAnswer: [
       "国产高端医疗装备领域有哪些企业和产品获得了国家制造业单项冠军认定？",
       "单项冠军产品主要覆盖哪些影像、体外诊断或植介入细分市场？",
@@ -469,7 +469,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "13",
-    name: "医疗器械上市企业",
+    name: "医疗装备上市企业",
     unit: "—",
     frequency: "季",
     source: "Wind数据库",
@@ -480,9 +480,9 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["detail"],
     recordWhat:
-      "建立用于行业运行统计分析的医疗器械上市企业标准样本池，保存法人主体、统一社会信用代码、A股/港股证券代码、上市板块及并表集团归属。",
+      "建立用于行业运行统计分析的医疗装备上市企业标准样本池，保存法人主体、统一社会信用代码、A股/港股证券代码、上市板块及并表集团归属。",
     canAnswer: [
-      "A股（主板、科创板、创业板）与港股医疗器械上市企业样本池分别包含哪些公司？",
+      "A股（主板、科创板、创业板）与港股医疗装备上市企业样本池分别包含哪些公司？",
       "A+H 两地上市主体在行业统计时如何去重映射？",
     ],
     dimensions: ["法人主体", "证券代码", "上市交易所/板块", "省份地区", "样本池版本"],
@@ -496,7 +496,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "14",
-    name: "医疗器械上市企业经营与盈利",
+    name: "医疗装备上市企业经营与盈利",
     unit: "亿元/%",
     frequency: "年",
     source: "上市公司年报",
@@ -507,15 +507,15 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["stat", "text"],
     recordWhat:
-      "从上市企业年度报告的合并利润表与主营业务分部附注提取总营收、医疗器械业务分部收入、毛利率与归母净利润，并保留原文页码定位。",
+      "从上市企业年度报告的合并利润表与主营业务分部附注提取总营收、医疗装备业务分部收入、毛利率与归母净利润，并保留原文页码定位。",
     canAnswer: [
-      "近五年医疗器械上市龙头企业营收增速与毛利率中位数如何变化？",
-      "剔除药品或医疗服务非器械分部后，企业真实医疗器械业务规模是多少？",
+      "近五年医疗装备上市龙头企业营收增速与毛利率中位数如何变化？",
+      "剔除药品或医疗服务非器械分部后，企业真实医疗装备业务规模是多少？",
     ],
     dimensions: ["上市企业", "会计年度", "业务分部口径", "营收与利润指标"],
     grain: "一上市企业 × 会计年度 × 报表/业务分部（保留年报页码与表格锚点）",
-    entityKeys: "证券代码 + 会计年度 → 法人主体 → 医疗器械业务分部",
-    boundary: "多元化药械企业须拆分医疗器械分部收入；港股与外币报表须注明折算汇率口径，且上市样本总额不等于工信部规上工业总产值。",
+    entityKeys: "证券代码 + 会计年度 → 法人主体 → 医疗装备业务分部",
+    boundary: "多元化药械企业须拆分医疗装备分部收入；港股与外币报表须注明折算汇率口径，且上市样本总额不等于工信部规上工业总产值。",
     relatedSeqs: ["13", "15", "16", "30"],
     v12Codes: ["ENT-086", "ENT-087"],
     subpageHref: "/enterprises",
@@ -523,7 +523,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "15",
-    name: "医疗器械上市企业研发投入",
+    name: "医疗装备上市企业研发投入",
     unit: "亿元/%",
     frequency: "年",
     source: "上市公司年报",
@@ -536,7 +536,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     recordWhat:
       "解析上市企业年报中的研发投入总额、费用化与资本化研发支出、研发投入占营收比例、研发人员数量及占比。",
     canAnswer: [
-      "科创板与主板医疗器械上市企业的平均研发投入占比相差多少？",
+      "科创板与主板医疗装备上市企业的平均研发投入占比相差多少？",
       "头部企业研发费用增长是否同步伴随研发人员规模扩张？",
     ],
     dimensions: ["上市企业", "会计年度", "研发支出构成（费用化/资本化）", "研发人员占比"],
@@ -563,13 +563,13 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     recordWhat:
       "从年报境内外收入附注和主要控股参股子公司名单中提取境外营业收入及占比、海外区域分布，以及境外子公司、海外研发中心与生产基地清单。",
     canAnswer: [
-      "国产医疗器械龙头企业海外营收占比近五年如何提升？",
+      "国产医疗装备龙头企业海外营收占比近五年如何提升？",
       "主要上市企业在欧洲、北美和东南亚设立了哪些本地化研发或生产实体？",
     ],
     dimensions: ["上市企业", "会计年度", "海外地区分部", "境外实体职能类型"],
     grain: "企业×年度×境外区域（收入）；企业×境外法人/基地（机构明细）",
     entityKeys: "证券代码 + 年度 → 境外分部收入；信用代码 → 境外控股实体",
-    boundary: "上市企业年报“境外营业收入”（含海外并购工厂本地产销）在统计口径上绝不等于中国海关“医疗器械出口贸易额（38号）”。",
+    boundary: "上市企业年报“境外营业收入”（含海外并购工厂本地产销）在统计口径上绝不等于中国海关“医疗装备出口贸易额（38号）”。",
     relatedSeqs: ["13", "14", "38"],
     v12Codes: [],
     subpageHref: "/enterprises",
@@ -577,7 +577,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "19",
-    name: "医疗器械研发创新平台及其分布",
+    name: "医疗装备研发创新平台及其分布",
     unit: "个",
     frequency: "年",
     source: "工业和信息化部、科技部",
@@ -588,9 +588,9 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "汇集国家级和省级制造业创新中心（高性能医疗器械）、国家重点实验室、工程研究中心名称、主管部门、牵头依托单位与专业方向。",
+      "汇集国家级和省级制造业创新中心（高性能医疗装备）、国家重点实验室、工程研究中心名称、主管部门、牵头依托单位与专业方向。",
     canAnswer: [
-      "全国布局了哪些国家级高性能医疗器械创新中心与重点实验室？",
+      "全国布局了哪些国家级高性能医疗装备创新中心与重点实验室？",
       "各省市创新平台分别聚焦医学影像、生物材料还是医用机器人方向？",
     ],
     dimensions: ["平台类型", "国家级/省级层级", "依托单位", "技术方向", "省份"],
@@ -623,7 +623,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     dimensions: ["平台名称", "临床专科领域", "依托医院", "层级与省份"],
     grain: "一个医学中心/临床研究中心 × 依托医院一行",
     entityKeys: "医疗机构标识 → 中心批准序列 → 临床专科代码",
-    boundary: "国家医学中心/临床研究中心认定不等同于国家药监局医疗器械临床试验机构备案（22号）。",
+    boundary: "国家医学中心/临床研究中心认定不等同于国家药监局医疗装备临床试验机构备案（22号）。",
     relatedSeqs: ["04", "19", "22"],
     v12Codes: [],
     subpageHref: "/institutions",
@@ -631,7 +631,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "21",
-    name: "医疗器械检验检测机构",
+    name: "医疗装备检验检测机构",
     unit: "家",
     frequency: "年",
     source: "国家药监局、国家认监委",
@@ -642,14 +642,14 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "记录具备医疗器械资质认定（CMA/国家级器检院所及第三方检测机构）的名称、所在地区、资质有效期及可承检的产品类别与标准范围。",
+      "记录具备医疗装备资质认定（CMA/国家级器检院所及第三方检测机构）的名称、所在地区、资质有效期及可承检的产品类别与标准范围。",
     canAnswer: [
       "有源手术设备、电磁兼容（YY 9706）或无源植入物可委托哪些合规机构开展注册检验？",
-      "京津冀、长三角、粤港澳大湾区分别有多少家持证医疗器械检验机构？",
+      "京津冀、长三角、粤港澳大湾区分别有多少家持证医疗装备检验机构？",
     ],
     dimensions: ["检验机构名称", "CMA资质期限", "承检器械类别与标准", "省份"],
     grain: "一检验检测机构唯一标识 × 资质范围明细",
-    entityKeys: "检测机构资质号 → 承检医疗器械分类码 / 标准号（37号）",
+    entityKeys: "检测机构资质号 → 承检医疗装备分类码 / 标准号（37号）",
     boundary: "机构在册不代表具备全品类承检能力，具体产品送检须核对其 CMA 附表授权的具体标准版次。",
     relatedSeqs: ["01", "22", "37"],
     v12Codes: ["CHN-110"],
@@ -658,7 +658,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "22",
-    name: "医疗器械临床试验机构",
+    name: "医疗装备临床试验机构",
     unit: "家",
     frequency: "年",
     source: "国家药监局",
@@ -669,10 +669,10 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "从国家药监局医疗器械临床试验机构备案管理信息系统整理备案医院名单、备案临床专业、所在省市及有效备案状态。",
+      "从国家药监局医疗装备临床试验机构备案管理信息系统整理备案医院名单、备案临床专业、所在省市及有效备案状态。",
     canAnswer: [
       "全国备案了神经介入、心血管内科或医学影像科器械试验资质的医院有哪些？",
-      "各省具备医疗器械临床试验备案资格的医疗机构数量如何分布？",
+      "各省具备医疗装备临床试验备案资格的医疗机构数量如何分布？",
     ],
     dimensions: ["备案医疗机构", "备案临床专业", "省份城市", "备案状态"],
     grain: "一医疗机构备案号 × 备案专业科室一条记录",
@@ -687,7 +687,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   // 四、政策与监管（9 项：23–30, 32）
   {
     seq: "23",
-    name: "国家及地方医疗器械政策条款",
+    name: "国家及地方医疗装备政策条款",
     unit: "—",
     frequency: "月",
     source: "国务院及有关部门；省级人民政府及有关部门",
@@ -698,7 +698,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["detail", "text"],
     recordWhat:
-      "从国务院、国家药监局、工信部、卫健委、医保局及重点省市发布的医疗器械相关政策原文中按条款拆解，提取发文字号、适用对象、支持举措与有效期限（首批纳入国家级政策）。",
+      "从国务院、国家药监局、工信部、卫健委、医保局及重点省市发布的医疗装备相关政策原文中按条款拆解，提取发文字号、适用对象、支持举措与有效期限（首批纳入国家级政策）。",
     canAnswer: [
       "近期国家部委与重点省市针对高端医疗装备创新审批、首台套推广出台了哪些具体扶持条款？",
       "各项政策明确了哪些资助条件、责任部门与有效期？",
@@ -714,7 +714,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "24",
-    name: "医疗器械注册审查指导原则",
+    name: "医疗装备注册审查指导原则",
     unit: "—",
     frequency: "月",
     source: "国家药监局",
@@ -725,14 +725,14 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["detail", "text"],
     recordWhat:
-      "将国家药监局器审中心（CMDE）发布的医疗器械注册审查指导原则解析为按章节、条款可检索的结构化文本，标注适用 6 位分类编码、性能验证与临床评价要求及修订版本。",
+      "将国家药监局器审中心（CMDE）发布的医疗装备注册审查指导原则解析为按章节、条款可检索的结构化文本，标注适用 6 位分类编码、性能验证与临床评价要求及修订版本。",
     canAnswer: [
       "腹腔内窥镜手术系统或人工智能辅助诊断软件申报注册须遵循哪些现行指导原则？",
       "相关指导原则在哪一章节对动物试验或临床评价路径作出了具体规定？",
     ],
     dimensions: ["通告文号与版本", "适用器械分类目录", "章节条款", "技术/临床审评要求"],
     grain: "一份指导原则文件 × 修订版次 × 章节条款（原文与结构化条款成对保存）",
-    entityKeys: "指导原则编号 → 6位医疗器械分类编码 → 关联注册产品（01/02号）",
+    entityKeys: "指导原则编号 → 6位医疗装备分类编码 → 关联注册产品（01/02号）",
     boundary: "注册审查指导原则属于技术审评指导性文件，法律约束层级不同于强制性国家/行业标准（37号）。",
     relatedSeqs: ["01", "02", "06", "37"],
     v12Codes: ["REG-024"],
@@ -741,7 +741,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "25",
-    name: "国家科技计划医疗器械立项项目",
+    name: "国家科技计划医疗装备立项项目",
     unit: "项/万元",
     frequency: "年",
     source: "科技部",
@@ -755,7 +755,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
       "收集国家重点研发计划（“诊疗装备与生物医用材料”等专项）公开立项公示信息，记录项目编号、攻关方向、牵头承担单位、立项年度及公开国拨经费。",
     canAnswer: [
       "近三年国家重点研发计划重点支持了哪些核心医疗部件与高端诊疗装备攻关方向？",
-      "主要由哪些高校、科研院所与医疗器械龙头企业牵头承担？",
+      "主要由哪些高校、科研院所与医疗装备龙头企业牵头承担？",
     ],
     dimensions: ["项目编号", "专项名称", "立项年度", "研究方向", "牵头单位及地区"],
     grain: "一个公开立项项目编号一行",
@@ -806,7 +806,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "记录人工智能医疗器械创新任务、生物医用材料创新任务等部委“揭榜挂帅”攻关榜单、入围揭榜单位、联合医疗机构及公开验收进展。",
+      "记录人工智能医疗装备创新任务、生物医用材料创新任务等部委“揭榜挂帅”攻关榜单、入围揭榜单位、联合医疗机构及公开验收进展。",
     canAnswer: [
       "高端医学影像核心元器件与智能辅助诊疗有哪些揭榜挂帅攻关任务？",
       "各赛道入围单位及最终优胜验收结果如何？",
@@ -814,7 +814,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     dimensions: ["任务榜单批次", "攻关赛道", "揭榜牵头单位", "阶段状态（入围/验收优胜）", "省份"],
     grain: "一揭榜任务编号 × 揭榜主体 × 阶段事件",
     entityKeys: "任务编号 → 牵头企业/医院信用代码 → 关联产品注册证",
-    boundary: "入围揭榜攻关名单不等于已通过最终测评验收或已取得医疗器械注册证。",
+    boundary: "入围揭榜攻关名单不等于已通过最终测评验收或已取得医疗装备注册证。",
     relatedSeqs: ["02", "19", "25", "26"],
     v12Codes: ["INN-046"],
     subpageHref: "/policies",
@@ -833,7 +833,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["stat", "text"],
     recordWhat:
-      "解析国家药监局发布的《药品监督管理统计年度数据》及《医疗器械注册工作年度报告》，提取官方公布的备案、首次注册、延续注册、生产经营企业等权威年度基准数，用于与本库明细汇总交叉对账。",
+      "解析国家药监局发布的《药品监督管理统计年度数据》及《医疗装备注册工作年度报告》，提取官方公布的备案、首次注册、延续注册、生产经营企业等权威年度基准数，用于与本库明细汇总交叉对账。",
     canAnswer: [
       "国家药监局官方公布的年度二、三类首次注册总量与各省分布是多少？",
       "本系统明细库汇总值与药监年报官方统计值的口径差异率是否在 ±1% 以内？",
@@ -849,7 +849,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "29",
-    name: "医疗器械不良事件年度报告",
+    name: "医疗装备不良事件年度报告",
     unit: "件",
     frequency: "年",
     source: "国家药监局",
@@ -860,14 +860,14 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["stat", "text"],
     recordWhat:
-      "从《国家医疗器械不良事件监测年度报告》抽取年度报告总数、每百万人口报告数、涉及医疗器械管理类别与使用场所构成及典型风险提示。",
+      "从《国家医疗装备不良事件监测年度报告》抽取年度报告总数、每百万人口报告数、涉及医疗装备管理类别与使用场所构成及典型风险提示。",
     canAnswer: [
-      "近五年全国医疗器械不良事件报告总量及有源/无源产品占比如何变化？",
+      "近五年全国医疗装备不良事件报告总量及有源/无源产品占比如何变化？",
       "监管年报重点提示了哪些品类器械的临床使用风险？",
     ],
     dimensions: ["报告年度", "管理类别", "器械品类构成", "报告来源主体"],
     grain: "一年度公报 × 统计分组（原文与结构化数据成对保存）",
-    entityKeys: "公报统计分类 → 医疗器械分类目录大类",
+    entityKeys: "公报统计分类 → 医疗装备分类目录大类",
     boundary: "不良事件报告数量受临床监测上报覆盖率提升影响，缺少临床实际使用人次分母时不得直接解释为产品故障率上升。",
     relatedSeqs: ["01", "28"],
     v12Codes: [],
@@ -889,8 +889,8 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     recordWhat:
       "解析工信部门发布的医药工业经济运行分析报告，提取规模以上医疗仪器设备及器械制造业营业收入、利润总额及同比增速序列。",
     canAnswer: [
-      "全国规模以上医疗器械制造业整体营收与利润增速处于什么水平？",
-      "行业宏观规上运行走势与 A/H 股上市医疗器械企业样本（14号）是否一致？",
+      "全国规模以上医疗装备制造业整体营收与利润增速处于什么水平？",
+      "行业宏观规上运行走势与 A/H 股上市医疗装备企业样本（14号）是否一致？",
     ],
     dimensions: ["统计年度/季度", "国民经济行业分类子类（C2770/C358）", "收入与利润指标"],
     grain: "一报告期次 × 行业分类子类",
@@ -932,7 +932,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   // 五、知识产权与标准（3 项：35, 36, 37 —— 严格对齐 V3.0 原件编号）
   {
     seq: "35",
-    name: "医疗器械企业专利清单",
+    name: "医疗装备企业专利清单",
     unit: "件",
     frequency: "年",
     source: "国家知识产权局",
@@ -943,9 +943,9 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "围绕医疗器械持证与上市企业整理专利申请与发明授权清单，保存申请号、IPC/CPC 分类、专利类型、权利人及当前法律状态。",
+      "围绕医疗装备持证与上市企业整理专利申请与发明授权清单，保存申请号、IPC/CPC 分类、专利类型、权利人及当前法律状态。",
     canAnswer: [
-      "重点医疗器械企业近五年发明专利授权量及有效发明占比如何变化？",
+      "重点医疗装备企业近五年发明专利授权量及有效发明占比如何变化？",
       "手术机器人与高端影像核心部件专利主要布局在哪些技术分支？",
     ],
     dimensions: ["专利申请号", "专利类型（发明/实用新型）", "申请人主体", "IPC技术分类", "申请/授权年度"],
@@ -959,7 +959,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "36",
-    name: "医疗器械研究论文",
+    name: "医疗装备研究论文",
     unit: "篇",
     frequency: "年",
     source: "PubMed、中文文献库",
@@ -970,7 +970,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["detail", "text"],
     recordWhat:
-      "整理医疗器械相关的医工交叉与临床评价科研论文题名、DOI、作者机构、研究器械与摘要；在合法开放获取范围内结构化提取研究设计及关键结论。",
+      "整理医疗装备相关的医工交叉与临床评价科研论文题名、DOI、作者机构、研究器械与摘要；在合法开放获取范围内结构化提取研究设计及关键结论。",
     canAnswer: [
       "国产高端超声、内窥镜或植入器械发表了哪些多中心随机对照临床研究证据？",
       "哪些临床医院与工程院校在特定器械方向合作发表成果最密集？",
@@ -986,7 +986,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   },
   {
     seq: "37",
-    name: "医疗器械国家与行业标准",
+    name: "医疗装备国家与行业标准",
     unit: "项",
     frequency: "年",
     source: "国家标准委、国家药监局",
@@ -997,14 +997,14 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "file",
     dataForms: ["stat", "detail", "text"],
     recordWhat:
-      "建立医疗器械国家标准（GB / GB/T）与医药行业标准（YY / YY/T）目录，记录标准号、强制/推荐属性、现行/废止状态、归口标委会、起草单位及公开适用范围与关键条款。",
+      "建立医疗装备国家标准（GB / GB/T）与医药行业标准（YY / YY/T）目录，记录标准号、强制/推荐属性、现行/废止状态、归口标委会、起草单位及公开适用范围与关键条款。",
     canAnswer: [
       "医用电气设备（GB 9706 / YY 9706 系列）现行有效标准及实施过渡期如何规定？",
       "哪些龙头企业与检验院所主导参与了核心医疗装备国家/行业标准起草？",
     ],
     dimensions: ["标准编号与年代号", "强制性/推荐性", "现行/即将实施/废止状态", "归口技术委员会", "关联器械类别"],
     grain: "一项标准版次（及授权范围内的结构化条款）一条记录",
-    entityKeys: "标准号 → 6位医疗器械分类编码 → 起草单位信用代码 / 承检机构（21号）",
+    entityKeys: "标准号 → 6位医疗装备分类编码 → 起草单位信用代码 / 承检机构（21号）",
     boundary: "严格维护新旧标准替代与实施日期状态，废止标准仅供历史注册证回溯参考；受版权保护全文仅内部合规调用。",
     relatedSeqs: ["06", "21", "24", "35"],
     v12Codes: ["INN-039"],
@@ -1015,7 +1015,7 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
   // 六、进出口贸易（1 项：38）
   {
     seq: "38",
-    name: "医疗器械进出口贸易明细、结构与集中度",
+    name: "医疗装备进出口贸易明细、结构与集中度",
     unit: "亿美元/%",
     frequency: "月",
     source: "海关总署、联合国",
@@ -1026,15 +1026,15 @@ export const SYSTEM_INDICATORS: SystemIndicator[] = [
     channel: "table",
     dataForms: ["stat", "detail"],
     recordWhat:
-      "汇总按 8 位与 6 位海关税号、贸易方向（进口/出口）、贸易伙伴国家或地区及月度组织的医疗器械海关统计表，计算进出口金额、品类结构及来源国或目的国集中度（CR3/CR5）。",
+      "汇总按 8 位与 6 位海关税号、贸易方向（进口/出口）、贸易伙伴国家或地区及月度组织的医疗装备海关统计表，计算进出口金额、品类结构及来源国或目的国集中度（CR3/CR5）。",
     canAnswer: [
-      "近五年我国医疗器械进出口总额、贸易顺差及五大品类结构如何演变？",
+      "近五年我国医疗装备进出口总额、贸易顺差及五大品类结构如何演变？",
       "高端医学影像整机与核心零部件进口是否高度集中于少数来源国（CR3）？",
     ],
     dimensions: ["海关 HS 编码", "进口/出口方向", "伙伴国家与地区", "器械统计大类", "月度与年度"],
     grain: "HS 编码 × 贸易方向 × 伙伴国家/地区 × 月度/年度一行",
-    entityKeys: "海关 HS 编码（含年度转版映射） ↔ 医疗器械统计品类；伙伴国 ISO 代码",
-    boundary: "海关 HS 税则号与药监局医疗器械分类目录为多对多映射关系，须固定标准对照表版本；海关出口额不等于上市企业年报境外营收（16号）。",
+    entityKeys: "海关 HS 编码（含年度转版映射） ↔ 医疗装备统计品类；伙伴国 ISO 代码",
+    boundary: "海关 HS 税则号与药监局医疗装备分类目录为多对多映射关系，须固定标准对照表版本；海关出口额不等于上市企业年报境外营收（16号）。",
     relatedSeqs: ["01", "16", "26", "30"],
     v12Codes: ["TRD-001", "TRD-002", "TRD-005", "TRD-006", "TRD-007"],
     subpageHref: "/trade",

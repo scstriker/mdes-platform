@@ -377,11 +377,11 @@ export function RegDossierDrawer({
                 </div>
               )}
 
-              {/* 关联医疗器械唯一标识 */}
+              {/* 关联医疗装备唯一标识 */}
               {detail.linked_udi.length > 0 && (
                 <div className="grid gap-2 border-t border-border pt-4">
                   <p className="caption font-semibold text-brand-navy">
-                    关联医疗器械唯一标识（共 {detail.linked_udi.length} 条）
+                    关联医疗装备唯一标识（共 {detail.linked_udi.length} 条）
                   </p>
                   <ul className="divide-y divide-border border border-border bg-surface">
                     {detail.linked_udi.map((u) => (

@@ -168,7 +168,7 @@ export function EnterpriseTop10Map({
     >
       <img
         src="/images/enterprises/world-map-base.jpg"
-        alt="全球医疗器械十强企业总部地理分布地图"
+        alt="全球医疗装备十强企业总部地理分布地图"
         className="absolute inset-0 h-full w-full object-cover select-none"
       />
       <svg

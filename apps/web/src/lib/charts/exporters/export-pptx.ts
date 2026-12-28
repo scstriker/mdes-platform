@@ -26,7 +26,7 @@ export async function buildPptxBlob(
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_16x9";
   pptx.author = "机械工业仪器仪表综合技术经济研究所 (ITEI)";
-  pptx.company = "MDES 医疗器械产业数据平台";
+  pptx.company = "MDES 医疗装备产业数据平台";
   pptx.subject = `${stat.statistic_id} v${stat.version}`;
   pptx.title = proj.title;
   pptx.theme = {
@@ -272,7 +272,7 @@ export async function buildPptxBlob(
   const firstSource = stat.sources[0];
   const sourceLine = firstSource
     ? `数据来源：${firstSource.organization}《${firstSource.document_title}》${firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""} · MDES 版本 v${stat.version}`
-    : `数据来源：MDES 医疗器械产业数据平台 · 版本 v${stat.version}`;
+    : `数据来源：MDES 医疗装备产业数据平台 · 版本 v${stat.version}`;
 
   slide.addText(sourceLine, {
     x: 0.42,

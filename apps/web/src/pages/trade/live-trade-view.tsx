@@ -141,11 +141,11 @@ function resolveMonthlyFigureTitle(snap: TradeOverviewPublished): string {
     const year = mMatch[1]!;
     const monthNum = Number(mMatch[2]!);
     if (monthNum === 1 || completePts.length <= 1) {
-      return `${year} 年 ${monthNum} 月医疗器械进出口规模与增速`;
+      return `${year} 年 ${monthNum} 月医疗装备进出口规模与增速`;
     }
-    return `${year} 年 1—${monthNum} 月医疗器械月度进出口与增速走势`;
+    return `${year} 年 1—${monthNum} 月医疗装备月度进出口与增速走势`;
   }
-  return `${formatTradePeriodLabel(snap.period)}医疗器械月度进出口与增速走势`;
+  return `${formatTradePeriodLabel(snap.period)}医疗装备月度进出口与增速走势`;
 }
 
 export function LiveTradeView({
@@ -523,8 +523,8 @@ export function LiveTradeView({
       const firstY = filteredFullAnnualPoints[0]!.year;
       const lastY = filteredFullAnnualPoints[filteredFullAnnualPoints.length - 1]!.year;
       return firstY === lastY
-        ? `${firstY} 年医疗器械进出口与增速走势`
-        : `${firstY}—${lastY} 年医疗器械进出口与增速走势`;
+        ? `${firstY} 年医疗装备进出口与增速走势`
+        : `${firstY}—${lastY} 年医疗装备进出口与增速走势`;
     }
     return monthlyFigureTitle;
   }, [effectiveTrendMode, filteredFullAnnualPoints, monthlyFigureTitle]);
@@ -648,7 +648,7 @@ export function LiveTradeView({
   );
 
   const cr3Columns: readonly StatistaTableColumn[] = [
-    { key: "name", title: "医疗器械大类", align: "left" },
+    { key: "name", title: "医疗装备大类", align: "left" },
     { key: "cr3Text", title: `前三位${flowLabel}占比`, align: "right" },
     { key: "topPartners", title: `前三位${flowLabel}`, align: "left" },
     { key: "amountYi", title: `本期${flowShort}额(亿美元)`, align: "right" },
@@ -721,7 +721,7 @@ export function LiveTradeView({
     ],
   );
 
-  const categoryFigureTitle = `医疗器械大类${flowShort}构成（亿美元）`;
+  const categoryFigureTitle = `医疗装备大类${flowShort}构成（亿美元）`;
   const rankingTitleMap: Record<StructureRankingDimension, string> = {
     partners: `前十大${flowShort === "进口" ? "进口来源地" : "出口目的地"}（亿美元）`,
     regions: `国内主要${flowShort}省市前十（亿美元）`,
@@ -938,7 +938,7 @@ export function LiveTradeView({
         <div className="mx-auto grid w-full max-w-content gap-4 px-4 py-6 md:px-8 md:py-7">
           <PageHead
             testId="trade-release-meta"
-            title="医疗器械进出口贸易"
+            title="医疗装备进出口贸易"
             className="border-b-0 pb-0"
             lead={
               <span>
@@ -1078,7 +1078,7 @@ export function LiveTradeView({
             className="grid gap-3 border-t-2 border-brand-navy pt-4 pb-1"
           >
             <p data-testid="trade-core-insight" className="body text-ink tabular-nums">
-              {periodDisplayLabel}，我国医疗器械进出口总额{" "}
+              {periodDisplayLabel}，我国医疗装备进出口总额{" "}
               <strong className="font-semibold text-brand-navy">{formatTableYi(totalUsdValue)}</strong> 亿美元，其中出口{" "}
               <strong className="font-semibold text-brand-navy">{formatTableYi(snap.totals.exportUsd)}</strong> 亿美元、进口{" "}
               <strong className="font-semibold text-brand-navy">{formatTableYi(snap.totals.importUsd)}</strong> 亿美元，
@@ -1098,7 +1098,7 @@ export function LiveTradeView({
             <LazyChart
               option={bilateralBalanceOption}
               height={96}
-              ariaLabel={`${periodDisplayLabel}医疗器械出口额、进口额与${balanceName}对比条形图`}
+              ariaLabel={`${periodDisplayLabel}医疗装备出口额、进口额与${balanceName}对比条形图`}
             />
           </div>
         </div>
@@ -1125,7 +1125,7 @@ export function LiveTradeView({
             </div>
           </div>
 
-          {/* 旗舰上下联动走势图（规模 + 同比/环比增速，防呆过滤缺月，来源仅留中国海关医疗器械统计） */}
+          {/* 旗舰上下联动走势图（规模 + 同比/环比增速，防呆过滤缺月，来源仅留中国海关医疗装备统计） */}
           <StatistaFigure
             id="fig-trade-trend"
             title={trendFigureTitle}
@@ -1239,13 +1239,13 @@ export function LiveTradeView({
               </div>
             }
             option={trendOption}
-            ariaLabel={`${snap.period}海关医疗器械进出口规模与增速联动走势图`}
+            ariaLabel={`${snap.period}海关医疗装备进出口规模与增速联动走势图`}
             height={460}
             tableColumns={trendColumns}
             tableRows={activeTrendRows}
             exportName={`mdes-trade-trend-${snap.period}`}
             source={trendSourceFull}
-            displaySource="中国海关 医疗器械 统计"
+            displaySource="中国海关 医疗装备 统计"
             csvMetaLines={trendCsvMetaLines}
           />
         </div>
@@ -1298,13 +1298,13 @@ export function LiveTradeView({
               id="fig-trade-category-share"
               title={categoryFigureTitle}
               option={categoryShareBarOption}
-              ariaLabel={`${periodDisplayLabel}医疗器械大类${flowShort}构成横向条形图`}
+              ariaLabel={`${periodDisplayLabel}医疗装备大类${flowShort}构成横向条形图`}
               height={380}
               tableColumns={categoryShareColumns}
               tableRows={categoryShareRows}
               exportName={`mdes-trade-categories-${selectedFlow}-${snap.period}`}
               source={`中国海关 8 位海关税号统计 · 统计期间 ${snap.period} · 字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId}`}
-              displaySource="中国海关 医疗器械 统计"
+              displaySource="中国海关 医疗装备 统计"
               csvMetaLines={[
                 `# 图表标题=${periodDisplayLabel}${categoryFigureTitle}`,
                 `# 统计期间=${snap.period}`,
@@ -1350,7 +1350,7 @@ export function LiveTradeView({
               tableRows={rankingRows}
               exportName={`mdes-trade-${rankingDim}-${selectedFlow}-${snap.period}`}
               source={`中国海关分组明细对账快照 · 统计期间 ${snap.period} · 字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId}`}
-              displaySource="中国海关 医疗器械 统计"
+              displaySource="中国海关 医疗装备 统计"
               csvMetaLines={[
                 `# 图表标题=${periodDisplayLabel}${rankingFigureTitle}`,
                 `# 统计期间=${snap.period}`,
@@ -1371,7 +1371,7 @@ export function LiveTradeView({
               tableRows={cr3RankingItems}
               exportName={`mdes-trade-cr3-${snap.period}`}
               source={`中国海关 8 位海关税号统计 · 统计期间 ${snap.period} · 字典 ${snap.dictVersion} · 发布版本 ${snap.releaseId}`}
-              displaySource="中国海关 医疗器械 统计"
+              displaySource="中国海关 医疗装备 统计"
               csvMetaLines={[
                 `# 图表标题=${periodDisplayLabel}${cr3FigureTitle}`,
                 `# 统计期间=${snap.period}`,
@@ -1528,7 +1528,7 @@ export function LiveTradeView({
               {activeTab === "hs" && (
                 <div id="trade-dir-panel-hs" role="tabpanel" aria-labelledby="trade-dir-tab-hs" className="min-w-0">
                   <DataTable
-                    caption="医疗器械 8 位商品税号进出口明细表"
+                    caption="医疗装备 8 位商品税号进出口明细表"
                     columns={hsColumns}
                     data={filteredHs}
                     getRowId={(r) => r.hs8}
@@ -1543,7 +1543,7 @@ export function LiveTradeView({
               {activeTab === "partners" && (
                 <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners" className="min-w-0">
                   <DataTable
-                    caption="医疗器械贸易伙伴进出口明细表"
+                    caption="医疗装备贸易伙伴进出口明细表"
                     columns={partnerColumns}
                     data={filteredPartners}
                     getRowId={(r) => r.partnerCode}
@@ -1558,7 +1558,7 @@ export function LiveTradeView({
               {activeTab === "regions" && (
                 <div id="trade-dir-panel-regions" role="tabpanel" aria-labelledby="trade-dir-tab-regions" className="grid min-w-0 gap-2">
                   <DataTable
-                    caption="医疗器械国内省市进出口明细表"
+                    caption="医疗装备国内省市进出口明细表"
                     columns={regionColumns}
                     data={filteredRegions}
                     getRowId={(r) => r.regionCode}
@@ -1568,7 +1568,7 @@ export function LiveTradeView({
                     dense
                   />
                   <p className="caption text-ink-muted">
-                    注：按海关报关企业注册地统计，不等同于医疗器械实际生产地。
+                    注：按海关报关企业注册地统计，不等同于医疗装备实际生产地。
                   </p>
                 </div>
               )}
@@ -1715,7 +1715,7 @@ export function LiveTradeView({
 
             <p className="border-t border-border pt-3 caption text-ink-muted">
               <span className="font-semibold text-ink">数据来源：</span>
-              中国海关 医疗器械 统计
+              中国海关 医疗装备 统计
             </p>
           </article>
         </div>

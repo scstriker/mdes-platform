@@ -233,7 +233,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(html).toContain('aria-label="焦点缩略图切换"');
     expect(html).toContain('aria-label="轮播分页指示"');
     expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
-    expect(text).toContain("2025医疗器械注册报告");
+    expect(text).toContain("2025医疗装备注册报告");
     expect(text).toContain("2026-12-11");
     expect(text).toContain("查看报告详情");
     expect(html).toContain('href="/reports/mdes-2025-medical-device-registration-report"');
@@ -298,19 +298,19 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     });
 
     const getHeading = () => container.findAll((n) => n.tagName === "H1")[0]?.getAllText() ?? "";
-    expect(getHeading()).toContain("2025医疗器械注册报告");
+    expect(getHeading()).toContain("2025医疗装备注册报告");
 
     // 1. 点击第 2 枚缩略图切换至医疗设备更新专题报告
     const thumb2 = container.findAll(
       (n) =>
         n.tagName === "BUTTON" &&
-        (n.getAttribute("aria-label") ?? "").includes("第 2 帧：2025医疗器械进出口报告"),
+        (n.getAttribute("aria-label") ?? "").includes("第 2 帧：2025医疗装备进出口报告"),
     )[0];
     expect(thumb2).toBeDefined();
     await act(async () => {
       thumb2!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("2025医疗器械进出口分析报告");
+    expect(getHeading()).toContain("2025医疗装备进出口分析报告");
     expect(thumb2!.getAttribute("aria-pressed")).toBe("true");
     // 封面已移除顶部期号行 kicker
     expect(container.getAllText()).not.toContain("ITEI · 2026 年第 3 期");
@@ -323,7 +323,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       nextBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("中国医疗器械进出口贸易监测与 11 大品类集中度");
+    expect(getHeading()).toContain("中国医疗装备进出口贸易监测与 11 大品类集中度");
 
     // 3. 点击「上一帧」回到第 2 帧
     const prevBtn = container.findAll(
@@ -333,7 +333,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       prevBtn!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("2025医疗器械进出口分析报告");
+    expect(getHeading()).toContain("2025医疗装备进出口分析报告");
 
     // 4. 点击第 4 枚分页指示按钮切换至三通道注册准入工作台
     const dot4 = container.findAll(
@@ -343,7 +343,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     await act(async () => {
       dot4!.dispatchEvent({ type: "click", bubbles: true });
     });
-    expect(getHeading()).toContain("三通道医疗器械注册审批查询与指导原则库");
+    expect(getHeading()).toContain("三通道医疗装备注册审批查询与指导原则库");
     expect(dot4!.getAttribute("aria-pressed")).toBe("true");
 
     // 5. 切换暂停/恢复自动轮播按钮

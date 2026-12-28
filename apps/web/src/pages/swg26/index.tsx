@@ -172,13 +172,13 @@ export default function Swg26Page() {
               <span id="swg26-published-heading">已发布标准</span>
             </SectionTitle>
             <TextLink to="/standards" className="body-sm font-semibold">
-              查询全行业现行医疗器械标准 →
+              查询全行业现行医疗装备标准 →
             </TextLink>
           </div>
 
           <EmptyState
             title="暂无经逐项核验归口的已发布标准"
-            description="工作组归口已发布国家标准须对照全国标准信息公共服务平台归口目录逐项核验后收录；如需查询医疗器械现行国家标准与医药行业标准，可前往「知识产权 → 标准」目录，或访问全国标准信息公共服务平台核查最新发布清单。"
+            description="工作组归口已发布国家标准须对照全国标准信息公共服务平台归口目录逐项核验后收录；如需查询医疗装备现行国家标准与医药行业标准，可前往「知识产权 → 标准」目录，或访问全国标准信息公共服务平台核查最新发布清单。"
             action={
               <div className="flex flex-wrap items-center gap-3">
                 <a

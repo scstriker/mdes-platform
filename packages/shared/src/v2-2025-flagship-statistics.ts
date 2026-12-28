@@ -40,10 +40,10 @@ const STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   indicator_refs: { v3_seqs: ["01", "28"], v12_codes: ["REG-012", "REG-013"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["registration", "regulation", "overview"],
-  title: "国家药监局医疗器械注册批准总量及事项结构演进",
+  title: "国家药监局医疗装备注册批准总量及事项结构演进",
   subtitle: "2021–2025 年度 · 国家药监局本级决算口径 · 单位：项",
   insight:
-    "2025 年国家药监局本级共受理医疗器械首次注册、延续注册和变更注册申请 14647 项，批准注册总数达 14187 项（同比增长 8.03%），较 2021 年（11314 项）累计增长 25.39%；其中首次注册批准 3402 项、延续注册批准 5056 项、变更注册批准 5729 项，变更注册连续三年成为本级体量最大的注册审批事项。",
+    "2025 年国家药监局本级共受理医疗装备首次注册、延续注册和变更注册申请 14647 项，批准注册总数达 14187 项（同比增长 8.03%），较 2021 年（11314 项）累计增长 25.39%；其中首次注册批准 3402 项、延续注册批准 5056 项、变更注册批准 5729 项，变更注册连续三年成为本级体量最大的注册审批事项。",
   summary_kpi: {
     headline_value: "14187",
     unit: "项",
@@ -120,14 +120,14 @@ const STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT: Omit<Statistic, "content_hash"> = {
       {
         key: "absolute",
         label: "批准项数",
-        title_override: "国家药监局医疗器械注册批准总量及事项结构演进",
+        title_override: "国家药监局医疗装备注册批准总量及事项结构演进",
         subtitle_override: "2021–2025 年度 · 国家药监局本级决算口径 · 单位：项",
         unit: "项",
       },
       {
         key: "yoy_growth",
         label: "同比增速",
-        title_override: "国家药监局医疗器械注册批准总量及分事项同比增速",
+        title_override: "国家药监局医疗装备注册批准总量及分事项同比增速",
         subtitle_override: "2022–2025 年度 · 相邻完整年度可比增速 · 单位：%",
         unit: "%",
       },
@@ -135,18 +135,18 @@ const STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   },
   methodology: {
     definition:
-      "按国家药品监督管理局本级年度决算口径，统计境内第三类、进口第二类及进口第三类医疗器械（含按医疗器械管理的体外诊断试剂）首次注册、延续注册与变更注册（原许可事项变更）年度批准项数；2025 年国家药监局本级共受理上述三类注册申请 14647 项，批准 14187 项。",
+      "按国家药品监督管理局本级年度决算口径，统计境内第三类、进口第二类及进口第三类医疗装备（含按医疗装备管理的体外诊断试剂）首次注册、延续注册与变更注册（原许可事项变更）年度批准项数；2025 年国家药监局本级共受理上述三类注册申请 14647 项，批准 14187 项。",
     formula: "批准注册总数 = 首次注册批准项数 + 延续注册批准项数 + 变更注册批准项数",
     methodology_breaks: [],
     prohibited_inferences: [
-      "国家药监局本级批准数不含各省级药监部门审批的境内第二类医疗器械及市级药监部门办理的第一类备案，不宜单独作为全国医疗器械准入总量。",
+      "国家药监局本级批准数不含各省级药监部门审批的境内第二类医疗装备及市级药监部门办理的第一类备案，不宜单独作为全国医疗装备准入总量。",
       "年度批准注册项数为期间审批流量指标，不宜将历年批准总数直接累加推算期末有效注册证存量。",
     ],
   },
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "2021—2025 年度《医疗器械注册工作报告》",
+      document_title: "2021—2025 年度《医疗装备注册工作报告》",
       page_or_section: "2025 年度报告第二部分·注册审批总体情况",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
@@ -156,7 +156,7 @@ const STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   coverage: {
     time_span: "2021—2025 年",
     geographic_scope: "全国（含境外注册人在华获批）",
-    sample_scope: "国家药监局本级审批的境内第三类、进口第二类及进口第三类医疗器械注册事项",
+    sample_scope: "国家药监局本级审批的境内第三类、进口第二类及进口第三类医疗装备注册事项",
   },
   related_statistic_ids: [
     "STAT-REG-2025-DOMESTIC-IMPORT",
@@ -174,10 +174,10 @@ const STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   indicator_refs: { v3_seqs: ["01", "28"], v12_codes: ["REG-012", "REG-013"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["registration", "regulation", "overview"],
-  title: "中国境内第三类与进口医疗器械首次注册批准数量对比",
+  title: "中国境内第三类与进口医疗装备首次注册批准数量对比",
   subtitle: "2021–2025 年度 · 境内三类 vs 进口（二类+三类）首次注册 · 单位：项",
   insight:
-    "2021 至 2025 年，境内第三类医疗器械首次注册批准数量由 1131 项增至 2760 项（四年复合增长率达 24.99%），占国家药监局本级首次注册批准总数的比重由 66.14% 持续攀升至 81.13%；同期进口医疗器械首次注册批准 642 项（含进口第三类 372 项、进口第二类 270 项），本土高风险医疗器械源头供给主导地位进一步巩固。",
+    "2021 至 2025 年，境内第三类医疗装备首次注册批准数量由 1131 项增至 2760 项（四年复合增长率达 24.99%），占国家药监局本级首次注册批准总数的比重由 66.14% 持续攀升至 81.13%；同期进口医疗装备首次注册批准 642 项（含进口第三类 372 项、进口第二类 270 项），本土高风险医疗装备源头供给主导地位进一步巩固。",
   summary_kpi: {
     headline_value: "81.13",
     unit: "%",
@@ -190,7 +190,7 @@ const STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   provenance_tier: "verified_filing",
   workbench_drill: [
     {
-      label: "查看第三类医疗器械注册记录",
+      label: "查看第三类医疗装备注册记录",
       href: "/regulation/registrations?tab=regular",
       cluster_label: "一、审评注册与上市准入",
     },
@@ -236,7 +236,7 @@ const STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT: Omit<Statistic, "content_hash"> = 
       {
         key: "absolute",
         label: "批准项数",
-        title_override: "中国境内第三类与进口医疗器械首次注册批准数量对比",
+        title_override: "中国境内第三类与进口医疗装备首次注册批准数量对比",
         subtitle_override: "2021–2025 年度 · 境内三类 vs 进口（二类+三类）首次注册 · 单位：项",
         unit: "项",
       },
@@ -264,7 +264,7 @@ const STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "2021—2025 年度《医疗器械注册工作报告》",
+      document_title: "2021—2025 年度《医疗装备注册工作报告》",
       page_or_section: "2025 年度报告第二部分·分注册类别首次注册情况",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
@@ -274,7 +274,7 @@ const STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   coverage: {
     time_span: "2021—2025 年",
     geographic_scope: "中国境内及境外在华注册申请人",
-    sample_scope: "国家药监局本级批准的全部首次注册医疗器械（含体外诊断试剂）",
+    sample_scope: "国家药监局本级批准的全部首次注册医疗装备（含体外诊断试剂）",
   },
   related_statistic_ids: [
     "STAT-REG-2025-NMPA-OVERVIEW",
@@ -291,10 +291,10 @@ const STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   indicator_refs: { v3_seqs: ["01", "28"], v12_codes: ["REG-012", "REG-013", "REG-018"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["registration", "regulation", "overview"],
-  title: "2025 年医疗器械与体外诊断试剂分管理类别注册受理及批准结构核算表",
+  title: "2025 年医疗装备与体外诊断试剂分管理类别注册受理及批准结构核算表",
   subtitle: "2025 年度 · 国家药监局本级与省级药监部门决算口径 · 区分管理类别与器械/IVD 构成",
   insight:
-    "2025 年全国第二、三类医疗器械注册批准总计 56112 项（同比增长 14.62%），其中首次注册 17868 项、延续注册 19116 项、变更注册 19128 项；国家药监局本级批准的 14187 项中，医疗器械（不含 IVD）10621 项（同比增长 9.55%），体外诊断试剂（IVD）3566 项（占本级批准总数的 25.14%，其中境内第三类 IVD 同比增长 20.38%）。",
+    "2025 年全国第二、三类医疗装备注册批准总计 56112 项（同比增长 14.62%），其中首次注册 17868 项、延续注册 19116 项、变更注册 19128 项；国家药监局本级批准的 14187 项中，医疗装备（不含 IVD）10621 项（同比增长 9.55%），体外诊断试剂（IVD）3566 项（占本级批准总数的 25.14%，其中境内第三类 IVD 同比增长 20.38%）。",
   summary_kpi: {
     headline_value: "56112",
     unit: "项",
@@ -433,9 +433,9 @@ const STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT: Omit<Statistic, "content_hash"> = 
       },
       {
         id: "reg-2025-ivd-split",
-        title: "表 2：国家药监局本级医疗器械（不含 IVD）与体外诊断试剂（IVD）品种构成（2025 年）",
+        title: "表 2：国家药监局本级医疗装备（不含 IVD）与体外诊断试剂（IVD）品种构成（2025 年）",
         caption:
-          "按国家药监局本级批准注册总量（首次+延续+变更）拆分医疗器械（不含 IVD）与按医疗器械管理的体外诊断试剂（IVD）。",
+          "按国家药监局本级批准注册总量（首次+延续+变更）拆分医疗装备（不含 IVD）与按医疗装备管理的体外诊断试剂（IVD）。",
         columns: [
           { key: "tier", label: "管理类别", align: "left" },
           { key: "device_approved", label: "器械批准数（项）", align: "right" },
@@ -488,18 +488,18 @@ const STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   },
   methodology: {
     definition:
-      "依据国家药品监督管理局《2025 年度医疗器械注册工作报告》逐项对齐国家药监局本级（境内第三类、进口第二类、进口第三类）及各省（区、市）药监局（境内第二类）注册受理、批准与事项构成，并对本级批准注册项数按医疗器械（不含 IVD）与体外诊断试剂（IVD）作双向交叉平衡核验。",
+      "依据国家药品监督管理局《2025 年度医疗装备注册工作报告》逐项对齐国家药监局本级（境内第三类、进口第二类、进口第三类）及各省（区、市）药监局（境内第二类）注册受理、批准与事项构成，并对本级批准注册项数按医疗装备（不含 IVD）与体外诊断试剂（IVD）作双向交叉平衡核验。",
     formula: "全国二三类注册批准总计 = 国家药监局本级批准小计（14187 项）+ 各省局境内第二类批准数（41925 项）= 56112 项",
     methodology_breaks: [],
     prohibited_inferences: [
       "当年受理项数与当年批准项数属于跨期审评流程的不同节点（部分当年获批项目受理于上一年度），严禁用当年批准数直接除以当年受理数推算注册审评通过率。",
-      "第一类医疗器械（含第一类体外诊断试剂）实行设区的市级药监部门备案管理（2025 年全国办理境内一类备案 23495 项、进口一类备案 1919 项），不计入上表第二、三类注册审批统计。",
+      "第一类医疗装备（含第一类体外诊断试剂）实行设区的市级药监部门备案管理（2025 年全国办理境内一类备案 23495 项、进口一类备案 1919 项），不计入上表第二、三类注册审批统计。",
     ],
   },
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "2025 年度医疗器械注册工作报告",
+      document_title: "2025 年度医疗装备注册工作报告",
       page_or_section: "第一至第四部分·注册受理、审批及分省境内第二类注册情况",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
@@ -509,7 +509,7 @@ const STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   coverage: {
     time_span: "2025 年",
     geographic_scope: "全国（国家药监局本级及 31 个省、自治区、直辖市药监部门）",
-    sample_scope: "全国第二类、第三类医疗器械及体外诊断试剂全部注册审批事项",
+    sample_scope: "全国第二类、第三类医疗装备及体外诊断试剂全部注册审批事项",
   },
   related_statistic_ids: [
     "STAT-REG-2025-NMPA-OVERVIEW",
@@ -527,10 +527,10 @@ const STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT: Omit<Statistic, "content_hash"> =
   indicator_refs: { v3_seqs: ["02", "03", "28"], v12_codes: ["INN-029", "REG-025"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["registration", "innovation", "regulation"],
-  title: "国家药监局创新医疗器械与优先审批医疗器械年度获批走势",
+  title: "国家药监局创新医疗装备与优先审批医疗装备年度获批走势",
   subtitle: "2021–2025 年度 · 特别审查绿色通道上市批准口径 · 单位：个",
   insight:
-    "2025 年国家药监局批准创新医疗器械 76 个（同比增长 16.92%，创年度获批历史新高，2021 至 2025 年五年累计获批 292 个），同期批准优先审批医疗器械 25 个（较 2024 年的 8 个同比增长 212.50%），临床急需、罕见病及高端原创医疗装备审评上市明显提速。",
+    "2025 年国家药监局批准创新医疗装备 76 个（同比增长 16.92%，创年度获批历史新高，2021 至 2025 年五年累计获批 292 个），同期批准优先审批医疗装备 25 个（较 2024 年的 8 个同比增长 212.50%），临床急需、罕见病及高端原创医疗装备审评上市明显提速。",
   summary_kpi: {
     headline_value: "76",
     unit: "个",
@@ -557,7 +557,7 @@ const STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT: Omit<Statistic, "content_hash"> =
     {
       key: "special_channel",
       label: "绿色通道",
-      values: ["创新医疗器械获批数", "优先审批医疗器械获批数"],
+      values: ["创新医疗装备获批数", "优先审批医疗装备获批数"],
       filterable: true,
     },
   ],
@@ -567,18 +567,18 @@ const STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT: Omit<Statistic, "content_hash"> =
     series: [
       {
         key: "innovation_approved",
-        label: "创新医疗器械获批数",
+        label: "创新医疗装备获批数",
         unit: "个",
-        dims: { special_channel: "创新医疗器械获批数" },
+        dims: { special_channel: "创新医疗装备获批数" },
         drill_href: "/regulation/registrations?tab=innovation",
         values: [35, 55, 61, 65, 76],
         status: ["A", "A", "A", "A", "A"],
       },
       {
         key: "priority_approved",
-        label: "优先审批医疗器械获批数",
+        label: "优先审批医疗装备获批数",
         unit: "个",
-        dims: { special_channel: "优先审批医疗器械获批数" },
+        dims: { special_channel: "优先审批医疗装备获批数" },
         drill_href: "/regulation/registrations?tab=priority",
         values: [19, 77, 12, 8, 25],
         status: ["A", "A", "A", "A", "A"],
@@ -593,18 +593,18 @@ const STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT: Omit<Statistic, "content_hash"> =
   },
   methodology: {
     definition:
-      "分别统计依据《创新医疗器械特别审查程序》与《医疗器械优先审批程序》经国家药品监督管理局正式批准注册上市的产品数量（法定官方量词为“个”）；2022 年优先审批获批数较高主要受当年应急/临床急需诊断试剂集中获批影响。",
+      "分别统计依据《创新医疗装备特别审查程序》与《医疗装备优先审批程序》经国家药品监督管理局正式批准注册上市的产品数量（法定官方量词为“个”）；2022 年优先审批获批数较高主要受当年应急/临床急需诊断试剂集中获批影响。",
     methodology_breaks: [],
     prohibited_inferences: [
-      "本指标仅统计已正式取得医疗器械注册证的获批上市产品（个），不含当期仅通过器审中心审查进入创新或优先公示名单但尚在临床试验或技术审评中的在审项目。",
+      "本指标仅统计已正式取得医疗装备注册证的获批上市产品（个），不含当期仅通过器审中心审查进入创新或优先公示名单但尚在临床试验或技术审评中的在审项目。",
       "创新与优先绿色通道获批产品同时已包含在国家药监局本级首次注册批准总数内，核算总量时严禁在首次注册总数外重复叠加。",
     ],
   },
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "2021—2025 年度《医疗器械注册工作报告》",
-      page_or_section: "2025 年度报告第三部分·创新及优先审批医疗器械情况",
+      document_title: "2021—2025 年度《医疗装备注册工作报告》",
+      page_or_section: "2025 年度报告第三部分·创新及优先审批医疗装备情况",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
       source_url: NMPA_2025_REPORT_URL,
@@ -631,10 +631,10 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT: Omit<Statistic, "content_hash"> 
   indicator_refs: { v3_seqs: ["01", "22", "28"], v12_codes: ["REG-012", "REG-018"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["registration", "regulation", "overview"],
-  title: "全国省级药监部门境内第二类医疗器械批准总量与首次注册走势",
+  title: "全国省级药监部门境内第二类医疗装备批准总量与首次注册走势",
   subtitle: "2021–2025 年度 · 各省（区、市）药监局审批汇总决算口径 · 单位：项",
   insight:
-    "2025 年全国各省（区、市）药监部门共批准境内第二类医疗器械注册 41925 项（同比增长 17.04%），首次突破 4 万项关口；其中境内第二类首次注册 14466 项（同比增长 2.61%）、延续注册 14060 项、变更注册 13399 项，存量产品技术迭代与延续换证需求同步释放。",
+    "2025 年全国各省（区、市）药监部门共批准境内第二类医疗装备注册 41925 项（同比增长 17.04%），首次突破 4 万项关口；其中境内第二类首次注册 14466 项（同比增长 2.61%）、延续注册 14060 项、变更注册 13399 项，存量产品技术迭代与延续换证需求同步释放。",
   summary_kpi: {
     headline_value: "41925",
     unit: "项",
@@ -693,14 +693,14 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT: Omit<Statistic, "content_hash"> 
       {
         key: "absolute",
         label: "批准项数",
-        title_override: "全国省级药监部门境内第二类医疗器械批准总量与首次注册走势",
+        title_override: "全国省级药监部门境内第二类医疗装备批准总量与首次注册走势",
         subtitle_override: "2021–2025 年度 · 各省（区、市）药监局审批汇总决算口径 · 单位：项",
         unit: "项",
       },
       {
         key: "yoy_growth",
         label: "同比增速",
-        title_override: "全国省级境内第二类医疗器械批准总量与首次注册同比增速",
+        title_override: "全国省级境内第二类医疗装备批准总量与首次注册同比增速",
         subtitle_override: "2022–2025 年度 · 相邻完整年度可比增速 · 单位：%",
         unit: "%",
       },
@@ -708,7 +708,7 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT: Omit<Statistic, "content_hash"> 
   },
   methodology: {
     definition:
-      "汇总全国 31 个省（自治区、直辖市）药品监督管理部门年度批准的境内第二类医疗器械注册总项数（含首次注册、延续注册与变更注册）及其中首次注册批准项数；2025 年批准总数 41925 项由首次注册 14466 项、延续注册 14060 项与变更注册 13399 项构成。",
+      "汇总全国 31 个省（自治区、直辖市）药品监督管理部门年度批准的境内第二类医疗装备注册总项数（含首次注册、延续注册与变更注册）及其中首次注册批准项数；2025 年批准总数 41925 项由首次注册 14466 项、延续注册 14060 项与变更注册 13399 项构成。",
     formula: "省级批准境内第二类总数 = 境内第二类首次注册 + 境内第二类延续注册 + 境内第二类变更注册",
     methodology_breaks: [],
     prohibited_inferences: [
@@ -719,7 +719,7 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT: Omit<Statistic, "content_hash"> 
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "2021—2025 年度《医疗器械注册工作报告》",
+      document_title: "2021—2025 年度《医疗装备注册工作报告》",
       page_or_section: "2025 年度报告第四部分·各省级药监部门境内第二类注册审批情况",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
@@ -729,7 +729,7 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT: Omit<Statistic, "content_hash"> 
   coverage: {
     time_span: "2021—2025 年",
     geographic_scope: "中国大陆 31 个省（自治区、直辖市）",
-    sample_scope: "各省级药品监督管理部门审批的全部境内第二类医疗器械（含第二类体外诊断试剂）",
+    sample_scope: "各省级药品监督管理部门审批的全部境内第二类医疗装备（含第二类体外诊断试剂）",
   },
   related_statistic_ids: [
     "STAT-REG-2025-CATEGORY-MATRIX",
@@ -746,10 +746,10 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["trade", "overview"],
-  title: "中国医疗器械进出口总额、出口额、进口额与贸易顺差演进",
-  subtitle: "2022–2025 完整年度 · 164 项 8 位医疗器械海关税号同口径 · 单位：亿美元",
+  title: "中国医疗装备进出口总额、出口额、进口额与贸易顺差演进",
+  subtitle: "2022–2025 完整年度 · 164 项 8 位医疗装备海关税号同口径 · 单位：亿美元",
   insight:
-    "2025 年中国医疗器械进出口总额达 1179.68 亿美元（同比增长 0.48%），连续两年稳步回升；其中出口额 673.74 亿美元（同比增长 2.30%），进口额 505.95 亿美元（同比下降 1.84%），全年贸易顺差扩大至 167.79 亿美元（同比增长 17.24%）。",
+    "2025 年中国医疗装备进出口总额达 1179.68 亿美元（同比增长 0.48%），连续两年稳步回升；其中出口额 673.74 亿美元（同比增长 2.30%），进口额 505.95 亿美元（同比下降 1.84%），全年贸易顺差扩大至 167.79 亿美元（同比增长 17.24%）。",
   summary_kpi: {
     headline_value: "1179.68",
     unit: "亿美元",
@@ -826,14 +826,14 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT: Omit<Statistic, "content_hash"> = {
       {
         key: "absolute",
         label: "贸易金额",
-        title_override: "中国医疗器械进出口总额、出口额、进口额与贸易顺差演进",
-        subtitle_override: "2022–2025 完整年度 · 164 项 8 位医疗器械海关税号同口径 · 单位：亿美元",
+        title_override: "中国医疗装备进出口总额、出口额、进口额与贸易顺差演进",
+        subtitle_override: "2022–2025 完整年度 · 164 项 8 位医疗装备海关税号同口径 · 单位：亿美元",
         unit: "亿美元",
       },
       {
         key: "yoy_growth",
         label: "同比增速",
-        title_override: "中国医疗器械进出口总额、出口、进口及顺差年度同比增速",
+        title_override: "中国医疗装备进出口总额、出口、进口及顺差年度同比增速",
         subtitle_override: "2023–2025 年度 · 相邻完整年度可比增速 · 单位：%",
         unit: "%",
       },
@@ -841,7 +841,7 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   },
   methodology: {
     definition:
-      "基于中华人民共和国海关总署月度公开报关统计，按 164 项 8 位医疗器械海关税号汇总完整日历年度出口额（FOB 美元口径）、进口额（CIF 美元口径）、双边进出口总额及贸易顺差（美元原值折算为亿美元，四舍五入保留 2 位小数）。",
+      "基于中华人民共和国海关总署月度公开报关统计，按 164 项 8 位医疗装备海关税号汇总完整日历年度出口额（FOB 美元口径）、进口额（CIF 美元口径）、双边进出口总额及贸易顺差（美元原值折算为亿美元，四舍五入保留 2 位小数）。",
     formula: "进出口总额 = 出口额 + 进口额；贸易顺差 = 出口额 − 进口额",
     methodology_breaks: [
       {
@@ -860,7 +860,7 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   sources: [
     {
       organization: "中华人民共和国海关总署",
-      document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号年度汇总）",
+      document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗装备海关税号年度汇总）",
       page_or_section: "2022—2025 完整年度",
       source_published_at: "2026-01-20",
       source_url: CUSTOMS_STATS_URL,
@@ -869,7 +869,7 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   coverage: {
     time_span: "2022—2025 年",
     geographic_scope: "中国大陆关境",
-    sample_scope: "164 项 8 位医疗器械海关税号（2022 年适用 163 项，2023—2025 年适用 164 项）",
+    sample_scope: "164 项 8 位医疗装备海关税号（2022 年适用 163 项，2023—2025 年适用 164 项）",
   },
   related_statistic_ids: [
     "STAT-TRD-2025-PROVINCE-REGIME",
@@ -889,7 +889,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT: Omit<Statistic, "content_hash"> = 
     regions: ["上海", "广东", "江苏", "北京", "浙江", "福建", "山东", "安徽", "湖北", "天津"],
   },
   topic_tags: ["trade", "overview"],
-  title: "2025 年中国医疗器械前十大外贸省市及主要海关贸易方式结构核算表",
+  title: "2025 年中国医疗装备前十大外贸省市及主要海关贸易方式结构核算表",
   subtitle: "2025 全年 · 国内收发货人注册地前 10 省市与前 6 大海关监管贸易方式 · 单位：亿美元",
   insight:
     "2025 年前十大外贸省市合计进出口 1094.91 亿美元（占全国总额的 92.81%），呈现鲜明功能分工：上海（进口 252.11 亿美元，占全国 49.83%）与北京（进口 115.13 亿美元，占全国 22.76%）构成跨国药械保税分拨与总部进口枢纽，广东（出口 164.81 亿美元）、浙江（出口 123.63 亿美元）与江苏（出口 110.78 亿美元）合计贡献全国 59.25% 的出口额；贸易方式上，一般贸易占全国出口的 72.57%，海关特殊监管区域物流货物占全国进口的 49.81%。",
@@ -949,7 +949,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT: Omit<Statistic, "content_hash"> = 
     tables: [
       {
         id: "trd-2025-top10-provinces",
-        title: "表 1：2025 年国内前 10 大收发货人注册省市医疗器械进出口核算",
+        title: "表 1：2025 年国内前 10 大收发货人注册省市医疗装备进出口核算",
         caption:
           "按海关境内收发货人注册地统计；贸易差额带“+”表示顺差、带“-”表示逆差（上海与北京承担全国保税分拨及跨国企业总部集中进口职能，账面呈口岸集中型逆差）。",
         columns: [
@@ -1069,7 +1069,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT: Omit<Statistic, "content_hash"> = 
         id: "trd-2025-top6-regimes",
         title: "表 2：2025 年前 6 大海关贸易方式进出口结构核算",
         caption:
-          "占全国出口/进口比重分别以 2025 年全国医疗器械出口总额（673.74 亿美元）与进口总额（505.95 亿美元）为分母计算。",
+          "占全国出口/进口比重分别以 2025 年全国医疗装备出口总额（673.74 亿美元）与进口总额（505.95 亿美元）为分母计算。",
         columns: [
           { key: "regime", label: "海关贸易方式", align: "left" },
           { key: "total_usd", label: "双边总额（亿美元）", align: "right" },
@@ -1139,7 +1139,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   },
   methodology: {
     definition:
-      "按海关报关单“境内收发货人注册地”（31 个省、自治区、直辖市）与“海关监管方式”两个正交维度，对 2025 全年 164 项 8 位医疗器械海关税号进出口美元金额汇总核算，分别提取双边贸易额前 10 大省市与前 6 大贸易方式。",
+      "按海关报关单“境内收发货人注册地”（31 个省、自治区、直辖市）与“海关监管方式”两个正交维度，对 2025 全年 164 项 8 位医疗装备海关税号进出口美元金额汇总核算，分别提取双边贸易额前 10 大省市与前 6 大贸易方式。",
     formula: "占全国出口（进口）比重 = 该省市或贸易方式出口（进口）额 ÷ 全国同口径出口（进口）总额 × 100%",
     methodology_breaks: [],
     prohibited_inferences: [
@@ -1150,7 +1150,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   sources: [
     {
       organization: "中华人民共和国海关总署",
-      document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号分省市及贸易方式汇总）",
+      document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗装备海关税号分省市及贸易方式汇总）",
       page_or_section: "2025 全年收发货人注册地与贸易方式分组表",
       source_published_at: "2026-01-20",
       source_url: CUSTOMS_STATS_URL,
@@ -1159,7 +1159,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT: Omit<Statistic, "content_hash"> = 
   coverage: {
     time_span: "2025 年",
     geographic_scope: "中国大陆关境（覆盖 31 个省、自治区、直辖市收发货人）",
-    sample_scope: "164 项 8 位医疗器械海关税号全部监管贸易方式记录",
+    sample_scope: "164 项 8 位医疗装备海关税号全部监管贸易方式记录",
   },
   related_statistic_ids: [
     "STAT-TRD-2025-ANNUAL-BALANCE",
@@ -1176,10 +1176,10 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT: Omit<Statistic, "content_hash"> 
   indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-002"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["trade", "products", "overview"],
-  title: "2025 年中国医疗器械 11 大海关品类出口规模排名与上年对照",
+  title: "2025 年中国医疗装备 11 大海关品类出口规模排名与上年对照",
   subtitle: "2025 全年 · 按出口金额降序排列（附 2024 年同口径出口基数） · 单位：亿美元",
   insight:
-    "2025 年中国医疗器械出口结构加速向高技术壁垒诊疗装备与高值耗材升级：传统大类感染防护与医院配套（175.07 亿美元）及康复医疗装备（147.04 亿美元）小幅回调，而治疗装备（31.86 亿美元，同比 +17.31%）、植介入器械（16.34 亿美元，同比 +11.72%）、专科医疗器械（17.88 亿美元，同比 +11.06%）、医用耗材及无源器械（78.18 亿美元，同比 +9.72%）、IVD（85.23 亿美元，同比 +8.21%）及医用诊断装备（81.02 亿美元，同比 +7.62%）实现全面高增。",
+    "2025 年中国医疗装备出口结构加速向高技术壁垒诊疗装备与高值耗材升级：传统大类感染防护与医院配套（175.07 亿美元）及康复医疗装备（147.04 亿美元）小幅回调，而治疗装备（31.86 亿美元，同比 +17.31%）、植介入器械（16.34 亿美元，同比 +11.72%）、专科医疗装备（17.88 亿美元，同比 +11.06%）、医用耗材及无源器械（78.18 亿美元，同比 +9.72%）、IVD（85.23 亿美元，同比 +8.21%）及医用诊断装备（81.02 亿美元，同比 +7.62%）实现全面高增。",
   summary_kpi: {
     headline_value: "673.74",
     unit: "亿美元",
@@ -1207,7 +1207,7 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT: Omit<Statistic, "content_hash"> 
       "医用耗材及无源器械",
       "治疗装备",
       "生命支持装备",
-      "专科医疗器械",
+      "专科医疗装备",
       "其他",
       "植介入器械",
       "急救与应急专用装备",
@@ -1238,7 +1238,7 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT: Omit<Statistic, "content_hash"> 
   },
   methodology: {
     definition:
-      "将 164 项 8 位医疗器械海关税号按平台官方 11 大医疗器械海关品类互斥归并，汇总 2025 全年各品类 FOB 出口金额，并在数据表补充列同步提供 2024 年同口径出口金额基数（各品类同比增速均按底层精确美元原值核算）。",
+      "将 164 项 8 位医疗装备海关税号按平台官方 11 大医疗装备海关品类互斥归并，汇总 2025 全年各品类 FOB 出口金额，并在数据表补充列同步提供 2024 年同口径出口金额基数（各品类同比增速均按底层精确美元原值核算）。",
     denominator_note: "补充参照列为 2024 全年同口径各海关品类出口金额（合计 658.57 亿美元）。",
     methodology_breaks: [],
     prohibited_inferences: [
@@ -1248,7 +1248,7 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT: Omit<Statistic, "content_hash"> 
   sources: [
     {
       organization: "中华人民共和国海关总署",
-      document_title: "中国海关统计数据在线查询平台（11 大医疗器械海关品类年度出口汇总）",
+      document_title: "中国海关统计数据在线查询平台（11 大医疗装备海关品类年度出口汇总）",
       page_or_section: "2024—2025 全年分品类出口对照",
       source_published_at: "2026-01-20",
       source_url: CUSTOMS_STATS_URL,
@@ -1257,7 +1257,7 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT: Omit<Statistic, "content_hash"> 
   coverage: {
     time_span: "2025 年（附 2024 年对照基数）",
     geographic_scope: "中国大陆关境",
-    sample_scope: "官方 11 大医疗器械海关品类（覆盖全部 164 项 8 位医疗器械海关税号）",
+    sample_scope: "官方 11 大医疗装备海关品类（覆盖全部 164 项 8 位医疗装备海关税号）",
   },
   related_statistic_ids: [
     "STAT-TRD-2025-ANNUAL-BALANCE",
@@ -1274,10 +1274,10 @@ const STAT_TRD_2025_TOP_PARTNERS_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["trade", "markets", "overview"],
-  title: "2025 年中国医疗器械前 12 大贸易伙伴出口额与进口额双向对照",
+  title: "2025 年中国医疗装备前 12 大贸易伙伴出口额与进口额双向对照",
   subtitle: "2025 全年 · 按双边贸易总额排序前 12 位国家（地区） · 单位：亿美元",
   insight:
-    "2025 年美国（双边 249.37 亿美元）、德国（115.39 亿美元）与日本（76.55 亿美元）位列中国医疗器械前三大贸易伙伴；出口端市场多元化成效显现，对美出口占比由 2022 年的 24.71% 降至 21.39%，全行业出口 CR3 回落至 31.92%；进口端爱尔兰（41.59 亿美元）、瑞士（41.39 亿美元）与墨西哥（26.45 亿美元）呈显著顺差输入，折射出跨国药械龙头全球化生产基地布局。",
+    "2025 年美国（双边 249.37 亿美元）、德国（115.39 亿美元）与日本（76.55 亿美元）位列中国医疗装备前三大贸易伙伴；出口端市场多元化成效显现，对美出口占比由 2022 年的 24.71% 降至 21.39%，全行业出口 CR3 回落至 31.92%；进口端爱尔兰（41.59 亿美元）、瑞士（41.39 亿美元）与墨西哥（26.45 亿美元）呈显著顺差输入，折射出跨国药械龙头全球化生产基地布局。",
   summary_kpi: {
     headline_value: "31.92",
     unit: "%",
@@ -1348,18 +1348,18 @@ const STAT_TRD_2025_TOP_PARTNERS_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   },
   methodology: {
     definition:
-      "按海关出口最终目的国（地区）与进口原产国（地区）汇总 2025 全年 164 项 8 位医疗器械海关税号双边贸易额（剔除“中华人民共和国”原产国复进口技术统计项），选取双边贸易总额排名前 12 位的贸易伙伴列示出口与进口双向规模；sparkline 为 2022—2025 年全行业出口前三大伙伴集中度（CR3）演进序列。",
-    formula: "双边贸易总额 = 对该伙伴出口额 + 自该伙伴进口额；全行业出口 CR3 = 前三大出口目的国出口额之和 ÷ 全国医疗器械出口总额 × 100%",
+      "按海关出口最终目的国（地区）与进口原产国（地区）汇总 2025 全年 164 项 8 位医疗装备海关税号双边贸易额（剔除“中华人民共和国”原产国复进口技术统计项），选取双边贸易总额排名前 12 位的贸易伙伴列示出口与进口双向规模；sparkline 为 2022—2025 年全行业出口前三大伙伴集中度（CR3）演进序列。",
+    formula: "双边贸易总额 = 对该伙伴出口额 + 自该伙伴进口额；全行业出口 CR3 = 前三大出口目的国出口额之和 ÷ 全国医疗装备出口总额 × 100%",
     methodology_breaks: [],
     prohibited_inferences: [
       "海关进口按货物原产国统计：自爱尔兰、墨西哥、新加坡等国进口的大额高值耗材与仪器多为美欧跨国药械企业在当地设立的全球制造工厂产出，评估技术品牌归属时不可简单等同于原产国本土品牌。",
-      "荷兰、比利时等欧洲港口国出口数据包含部分经鹿特丹、安特卫普港转口分拨至欧盟腹地的医疗器械货值。",
+      "荷兰、比利时等欧洲港口国出口数据包含部分经鹿特丹、安特卫普港转口分拨至欧盟腹地的医疗装备货值。",
     ],
   },
   sources: [
     {
       organization: "中华人民共和国海关总署",
-      document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号分伙伴国汇总）",
+      document_title: "中国海关统计数据在线查询平台（164 项 8 位医疗装备海关税号分伙伴国汇总）",
       page_or_section: "2025 全年贸易伙伴双边统计表",
       source_published_at: "2026-01-20",
       source_url: CUSTOMS_STATS_URL,
@@ -1368,7 +1368,7 @@ const STAT_TRD_2025_TOP_PARTNERS_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   coverage: {
     time_span: "2025 年（出口 CR3 趋势序列覆盖 2022—2025 年）",
     geographic_scope: "中国大陆与全球主要贸易伙伴国家（地区）",
-    sample_scope: "双边贸易总额前 12 位贸易伙伴（覆盖 164 项 8 位医疗器械海关税号）",
+    sample_scope: "双边贸易总额前 12 位贸易伙伴（覆盖 164 项 8 位医疗装备海关税号）",
   },
   related_statistic_ids: [
     "STAT-TRD-2025-ANNUAL-BALANCE",
@@ -1385,10 +1385,10 @@ const STAT_TRD_2025_IMPORT_CR3_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   indicator_refs: { v3_seqs: ["38"], v12_codes: ["TRD-001", "TRD-005"] },
   entity_refs: { regions: ["CN"] },
   topic_tags: ["trade", "supply_chain"],
-  title: "2025 年中国医疗器械主要海关品类进口伙伴集中度（CR3）排名",
+  title: "2025 年中国医疗装备主要海关品类进口伙伴集中度（CR3）排名",
   subtitle: "2025 全年 · 前三大进口来源地合计份额（剔除进口低于 0.1 亿美元小基数项） · 单位：%",
   insight:
-    "2025 年中国医疗器械全行业进口前三大来源地集中度（CR3）为 45.14%，较 2023 年（51.01%）回落 5.87 个百分点；分品类看，专科医疗器械进口 CR3 达 70.26%（进口额 11.81 亿美元），高于 70% 高集中度参考线，医用诊断装备（61.12%，进口额 52.76 亿美元）与治疗装备（57.84%，进口额 47.58 亿美元）位居第二、三位，第一大进口品类 IVD（进口额 264.46 亿美元）进口 CR3 为 50.86%。",
+    "2025 年中国医疗装备全行业进口前三大来源地集中度（CR3）为 45.14%，较 2023 年（51.01%）回落 5.87 个百分点；分品类看，专科医疗装备进口 CR3 达 70.26%（进口额 11.81 亿美元），高于 70% 高集中度参考线，医用诊断装备（61.12%，进口额 52.76 亿美元）与治疗装备（57.84%，进口额 47.58 亿美元）位居第二、三位，第一大进口品类 IVD（进口额 264.46 亿美元）进口 CR3 为 50.86%。",
   summary_kpi: {
     headline_value: "45.14",
     unit: "%",
@@ -1409,7 +1409,7 @@ const STAT_TRD_2025_IMPORT_CR3_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   dimensions: [],
   dataset: {
     periods: [
-      "专科医疗器械",
+      "专科医疗装备",
       "医用诊断装备",
       "治疗装备",
       "其他",
@@ -1447,12 +1447,12 @@ const STAT_TRD_2025_IMPORT_CR3_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   },
   methodology: {
     definition:
-      "按官方医疗器械海关品类分组汇总 2025 全年各原产国（地区）进口金额，计算各品类前三大进口来源地合计占该品类进口总额的百分比（CR3）；为消除极小贸易基数受单笔订单扰动造成的统计失真，主排名剔除全年进口额低于 0.1 亿美元的急救与应急专用装备（2025 年进口额约 0.03 亿美元）。sparkline 为 2022—2025 年全行业进口 CR3 年度序列。",
+      "按官方医疗装备海关品类分组汇总 2025 全年各原产国（地区）进口金额，计算各品类前三大进口来源地合计占该品类进口总额的百分比（CR3）；为消除极小贸易基数受单笔订单扰动造成的统计失真，主排名剔除全年进口额低于 0.1 亿美元的急救与应急专用装备（2025 年进口额约 0.03 亿美元）。sparkline 为 2022—2025 年全行业进口 CR3 年度序列。",
     formula: "品类进口 CR3 = 该品类前三大进口来源地进口额之和 ÷ 该品类全年进口总额 × 100%",
     denominator_note: "补充列为 2025 全年对应海关品类进口总额（10 大常规体量品类合计 505.93 亿美元，全行业 11 品类合计 505.95 亿美元）。",
     methodology_breaks: [],
     prohibited_inferences: [
-      "海关原产国集中度反映跨境货物生产地分布，不等同于外资跨国医疗器械品牌在华本土化工厂生产并内销的市场份额。",
+      "海关原产国集中度反映跨境货物生产地分布，不等同于外资跨国医疗装备品牌在华本土化工厂生产并内销的市场份额。",
       "品类层级 CR3 适中不代表细分核心零部件无单一来源依赖，评估具体设备供应链安全需进一步下钻至 8 位海关税号核查。",
     ],
   },
@@ -1468,7 +1468,7 @@ const STAT_TRD_2025_IMPORT_CR3_V1_DRAFT: Omit<Statistic, "content_hash"> = {
   coverage: {
     time_span: "2025 年（全行业进口 CR3 序列覆盖 2022—2025 年）",
     geographic_scope: "中国大陆关境",
-    sample_scope: "进口规模不低于 0.1 亿美元的 10 大官方医疗器械海关品类",
+    sample_scope: "进口规模不低于 0.1 亿美元的 10 大官方医疗装备海关品类",
   },
   related_statistic_ids: [
     "STAT-TRD-2025-TOP-PARTNERS",
@@ -1614,13 +1614,13 @@ export const V2_2025_FLAGSHIP_HISTORICAL_V1_STATISTICS: readonly Statistic[] = [
 // -------------------- A 组：注册准入与技术标准系列（7 项） --------------------
 
 /**
- * 1. 国家药监局医疗器械注册批准总量及事项构成变化（2021–2025）
+ * 1. 国家药监局医疗装备注册批准总量及事项构成变化（2021–2025）
  */
 const STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "国家药监局医疗器械注册批准总量及事项构成变化",
+  title: "国家药监局医疗装备注册批准总量及事项构成变化",
   summary_kpi: {
     ...STAT_REG_2025_NMPA_OVERVIEW_V1_DRAFT.summary_kpi,
     delta_label: "同比增长 8.03%（受理 14647 项）",
@@ -1631,14 +1631,14 @@ const STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT: Omit<Statistic, "content_hash"> = {
       {
         key: "absolute",
         label: "批准项数",
-        title_override: "国家药监局医疗器械注册批准总量及事项构成变化",
+        title_override: "国家药监局医疗装备注册批准总量及事项构成变化",
         subtitle_override: "2021–2025 年度 · 国家药监局本级决算口径 · 单位：项",
         unit: "项",
       },
       {
         key: "yoy_growth",
         label: "同比增速",
-        title_override: "国家药监局医疗器械注册批准总量及分事项同比增速",
+        title_override: "国家药监局医疗装备注册批准总量及分事项同比增速",
         subtitle_override: "2022–2025 年度 · 相邻完整年度可比增速 · 单位：%",
         unit: "%",
       },
@@ -1655,23 +1655,23 @@ const STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT: Omit<Statistic, "content_hash"> = {
 
 
 /**
- * 2. 中国境内第三类与进口医疗器械首次注册批准数量对比（2021–2025）
+ * 2. 中国境内第三类与进口医疗装备首次注册批准数量对比（2021–2025）
  */
 const STAT_REG_2025_DOMESTIC_IMPORT_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "中国境内第三类与进口医疗器械首次注册批准数量对比",
+  title: "中国境内第三类与进口医疗装备首次注册批准数量对比",
   subtitle: "2021–2025 年度 · 境内三类与进口（二类及三类）首次注册 · 单位：项",
   insight:
-    "2021 至 2025 年，境内第三类医疗器械首次注册批准数量由 1131 项增至 2760 项（四年复合增长率达 24.99%），占国家药监局本级首次注册批准总数的比重由 66.14% 升至 81.13%；同期进口医疗器械首次注册批准 642 项（含进口第三类 372 项、进口第二类 270 项），本土高风险医疗器械源头供给占比持续提高。",
+    "2021 至 2025 年，境内第三类医疗装备首次注册批准数量由 1131 项增至 2760 项（四年复合增长率达 24.99%），占国家药监局本级首次注册批准总数的比重由 66.14% 升至 81.13%；同期进口医疗装备首次注册批准 642 项（含进口第三类 372 项、进口第二类 270 项），本土高风险医疗装备源头供给占比持续提高。",
   visualization: {
     ...STAT_REG_2025_DOMESTIC_IMPORT_V1_DRAFT.visualization,
     metric_modes: [
       {
         key: "absolute",
         label: "批准项数",
-        title_override: "中国境内第三类与进口医疗器械首次注册批准数量对比",
+        title_override: "中国境内第三类与进口医疗装备首次注册批准数量对比",
         subtitle_override: "2021–2025 年度 · 境内三类与进口（二类及三类）首次注册 · 单位：项",
         unit: "项",
       },
@@ -1688,13 +1688,13 @@ const STAT_REG_2025_DOMESTIC_IMPORT_V2_DRAFT: Omit<Statistic, "content_hash"> = 
 
 
 /**
- * 3. 2025 年医疗器械与体外诊断试剂分管理类别注册受理及批准结构核算表（matrix_table）
+ * 3. 2025 年医疗装备与体外诊断试剂分管理类别注册受理及批准结构核算表（matrix_table）
  */
 const STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "2025 年医疗器械与体外诊断试剂分管理类别注册受理及批准结构核算表",
+  title: "2025 年医疗装备与体外诊断试剂分管理类别注册受理及批准结构核算表",
   summary_kpi: {
     ...STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT.summary_kpi,
     delta_label: "同比增长 14.62%（本级 14187 项 · 省级二类 41925 项）",
@@ -1786,7 +1786,7 @@ const STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT: Omit<Statistic, "content_hash"> = 
         id: "reg-2025-ivd-split",
         title: "表 2：本级器械与体外诊断构成",
         caption:
-          "按国家药监局本级批准注册总量（首次、延续与变更合计）拆分医疗器械（不含 IVD）与按医疗器械管理的体外诊断试剂（IVD）。",
+          "按国家药监局本级批准注册总量（首次、延续与变更合计）拆分医疗装备（不含 IVD）与按医疗装备管理的体外诊断试剂（IVD）。",
         columns: [
           { key: "tier", label: "管理类别", align: "left" },
           { key: "device_approved", label: "器械批准数（项）", align: "right" },
@@ -1841,20 +1841,20 @@ const STAT_REG_2025_CATEGORY_MATRIX_V2_DRAFT: Omit<Statistic, "content_hash"> = 
     ...STAT_REG_2025_CATEGORY_MATRIX_V1_DRAFT.methodology,
     prohibited_inferences: [
       "当年受理项数与当年批准项数属于跨期审评流程的不同节点（部分当年获批项目受理于上一年度），严禁用当年批准数直接除以当年受理数推算注册审评通过率。",
-      "第一类医疗器械（含第一类体外诊断试剂）实行备案管理（2025 年全国新增第一类备案 23400 项，其中设区的市级药监部门办理境内一类新增备案 21574 项、国家药监局办理进口一类新增备案 1826 项），不计入上表第二、三类注册审批统计；合并全国二、三类首次注册（17868 项）与新增一类备案（23400 项）后，2025 年全国一、二、三类医疗器械首次准入总计 41268 项（国产占 94.02%）。",
+      "第一类医疗装备（含第一类体外诊断试剂）实行备案管理（2025 年全国新增第一类备案 23400 项，其中设区的市级药监部门办理境内一类新增备案 21574 项、国家药监局办理进口一类新增备案 1826 项），不计入上表第二、三类注册审批统计；合并全国二、三类首次注册（17868 项）与新增一类备案（23400 项）后，2025 年全国一、二、三类医疗装备首次准入总计 41268 项（国产占 94.02%）。",
     ],
   },
 };
 
 
 /**
- * 4. 国家药监局创新医疗器械与优先审批医疗器械年度获批走势（2021–2025）
+ * 4. 国家药监局创新医疗装备与优先审批医疗装备年度获批走势（2021–2025）
  */
 const STAT_REG_2025_SPECIAL_CHANNELS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "国家药监局创新医疗器械与优先审批医疗器械年度获批走势",
+  title: "国家药监局创新医疗装备与优先审批医疗装备年度获批走势",
   summary_kpi: {
     ...STAT_REG_2025_SPECIAL_CHANNELS_V1_DRAFT.summary_kpi,
     delta_label: "同比增长 16.92%（优先审批 25 个，同比增长 212.50%）",
@@ -1869,13 +1869,13 @@ const STAT_REG_2025_SPECIAL_CHANNELS_V2_DRAFT: Omit<Statistic, "content_hash"> =
 
 
 /**
- * 5. 全国省级药监部门境内第二类医疗器械批准总量与首次注册走势（2021–2025）
+ * 5. 全国省级药监部门境内第二类医疗装备批准总量与首次注册走势（2021–2025）
  */
 const STAT_REG_2025_PROVINCIAL_CLASS2_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "全国省级药监部门境内第二类医疗器械批准总量与首次注册走势",
+  title: "全国省级药监部门境内第二类医疗装备批准总量与首次注册走势",
   summary_kpi: {
     ...STAT_REG_2025_PROVINCIAL_CLASS2_V1_DRAFT.summary_kpi,
     delta_label: "同比增长 17.04%（首次注册 14466 项）",
@@ -1884,7 +1884,7 @@ const STAT_REG_2025_PROVINCIAL_CLASS2_V2_DRAFT: Omit<Statistic, "content_hash"> 
 
 
 /**
- * 6. [新增 1] 2025 年国家药监局获批创新医疗器械目录分布与累计省域构成核算表（matrix_table）
+ * 6. [新增 1] 2025 年国家药监局获批创新医疗装备目录分布与累计省域构成核算表（matrix_table）
  */
 const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-REG-2025-INNOV-SPECTRUM",
@@ -1894,10 +1894,10 @@ const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   indicator_refs: { v3_seqs: ["02", "28"], v12_codes: ["INN-029", "INN-030", "REG-021"] },
   entity_refs: { regions: ["CN", "北京", "上海", "江苏", "广东", "浙江"] },
   topic_tags: ["registration", "innovation", "regulation"],
-  title: "2025 年国家药监局获批创新医疗器械目录分布与累计省域构成核算表",
+  title: "2025 年国家药监局获批创新医疗装备目录分布与累计省域构成核算表",
   subtitle: "2025 年获批创新器械（境内 64 个、有源 45 个；累计 391 个中京沪苏粤浙占 73.91%）",
   insight:
-    "2025 年国家药监局收到创新医疗器械特别审查申请 457 项、同意进入通道 104 项、正式批准上市 76 个（同比增长 16.92%），其中境内创新 64 个（占 84.21%）、进口创新 12 个（占 15.79%），有源医疗器械 45 个（59.21%）、无源医疗器械 29 个（38.16%）、体外诊断试剂 2 个（2.63%）；按分类目录排名前五依次为有源手术器械（26 个）、无源植入器械（19 个）、有源植入器械（8 个）、眼科器械（6 个）和神经和心血管手术器械（4 个）。2014 至 2025 年累计批准 391 个创新医疗器械，北京、上海、江苏、广东、浙江五省市合计获批 289 个，占全国累计总数的 73.91%。",
+    "2025 年国家药监局收到创新医疗装备特别审查申请 457 项、同意进入通道 104 项、正式批准上市 76 个（同比增长 16.92%），其中境内创新 64 个（占 84.21%）、进口创新 12 个（占 15.79%），有源医疗装备 45 个（59.21%）、无源医疗装备 29 个（38.16%）、体外诊断试剂 2 个（2.63%）；按分类目录排名前五依次为有源手术器械（26 个）、无源植入器械（19 个）、有源植入器械（8 个）、眼科器械（6 个）和神经和心血管手术器械（4 个）。2014 至 2025 年累计批准 391 个创新医疗装备，北京、上海、江苏、广东、浙江五省市合计获批 289 个，占全国累计总数的 73.91%。",
   summary_kpi: {
     headline_value: "76",
     unit: "个",
@@ -1971,11 +1971,11 @@ const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
         id: "innov-2025-catalog-matrix",
         title: "表 1：获批产品分类目录分布",
         caption:
-          "依据国家药监局《2025 年度医疗器械注册工作报告》与官网《国家药监局已批准的创新医疗器械》逐项台账（序号 316 至 391）交叉核验；前五大子目录合计 63 个，占 2025 年获批总数的 82.89%。",
+          "依据国家药监局《2025 年度医疗装备注册工作报告》与官网《国家药监局已批准的创新医疗装备》逐项台账（序号 316 至 391）交叉核验；前五大子目录合计 63 个，占 2025 年获批总数的 82.89%。",
         columns: [
           { key: "rank", label: "排名", align: "right" },
           { key: "code", label: "目录代码", align: "left" },
-          { key: "category", label: "《医疗器械分类目录》子目录", align: "left" },
+          { key: "category", label: "《医疗装备分类目录》子目录", align: "left" },
           { key: "count_2025", label: "2025 获批数（个）", align: "right" },
           { key: "share_2025", label: "占当年比重", align: "right" },
           { key: "highlight", label: "代表获批技术与品种方向", align: "left" },
@@ -2112,7 +2112,7 @@ const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
         id: "innov-2014-2025-province-matrix",
         title: "表 2：累计获批省域与进口构成",
         caption:
-          "按 2014—2025 年全部 391 个已批准创新医疗器械注册人所在地逐条统计：境内 336 个（覆盖 17 个省市 223 家企业），进口 55 个（覆盖美 39、德 8、以 4、加 2、韩 1、日 1 共 6 国 30 家企业）；其余 12 省市依次为天津 10、湖南 6、陕西 5、山东 5、湖北 4、四川 4、福建 3、辽宁 3、重庆 2、安徽 2、甘肃 2、山西 1。",
+          "按 2014—2025 年全部 391 个已批准创新医疗装备注册人所在地逐条统计：境内 336 个（覆盖 17 个省市 223 家企业），进口 55 个（覆盖美 39、德 8、以 4、加 2、韩 1、日 1 共 6 国 30 家企业）；其余 12 省市依次为天津 10、湖南 6、陕西 5、山东 5、湖北 4、四川 4、福建 3、辽宁 3、重庆 2、安徽 2、甘肃 2、山西 1。",
         columns: [
           { key: "rank", label: "排名", align: "right" },
           { key: "region", label: "省市 / 来源构成", align: "left" },
@@ -2205,29 +2205,29 @@ const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   },
   methodology: {
     definition:
-      "依据国家药品监督管理局《2025 年度医疗器械注册工作报告》及国家药监局官网发布的《国家药监局已批准的创新医疗器械》官方完整台账（序号 1 至 391，其中 2025 年获批序号 316 至 391 共 76 个），按注册证号对应的《医疗器械分类目录》子目录编码（及 6840 体外诊断试剂）与注册人所在省市/国别进行双向闭合核算。",
+      "依据国家药品监督管理局《2025 年度医疗装备注册工作报告》及国家药监局官网发布的《国家药监局已批准的创新医疗装备》官方完整台账（序号 1 至 391，其中 2025 年获批序号 316 至 391 共 76 个），按注册证号对应的《医疗装备分类目录》子目录编码（及 6840 体外诊断试剂）与注册人所在省市/国别进行双向闭合核算。",
     formula:
       "子目录占比 = 当年该子目录获批数 ÷ 2025 年创新获批总数（76 个）× 100%；省域累计占全国比重 = 该省市累计获批数 ÷ 全国累计获批总数（391 个）× 100%",
     denominator_note:
-      "表 1 分母为 2025 年全年正式批准上市的 76 个创新医疗器械；表 2 全国累计比重分母为 2014—2025 年累计获批 391 个，境内累计比重分母为境内累计获批 336 个。",
+      "表 1 分母为 2025 年全年正式批准上市的 76 个创新医疗装备；表 2 全国累计比重分母为 2014—2025 年累计获批 391 个，境内累计比重分母为境内累计获批 336 个。",
     methodology_breaks: [],
     prohibited_inferences: [
-      "本表仅统计已正式取得医疗器械注册证的获批上市产品（法定单位为“个”），不含 2025 年仅获准进入创新特别审查程序（104 项）但尚未完成临床试验与注册审评的在研项目。",
-      "2025 年获批的 76 个创新医疗器械已包含在国家药监局本级首次注册批准总数（3402 项）中，核算全国注册总量时严禁重复累加。",
+      "本表仅统计已正式取得医疗装备注册证的获批上市产品（法定单位为“个”），不含 2025 年仅获准进入创新特别审查程序（104 项）但尚未完成临床试验与注册审评的在研项目。",
+      "2025 年获批的 76 个创新医疗装备已包含在国家药监局本级首次注册批准总数（3402 项）中，核算全国注册总量时严禁重复累加。",
     ],
   },
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "2025 年度医疗器械注册工作报告",
-      page_or_section: "第三部分·创新医疗器械注册审批情况（图 18 及省域累计分布）",
+      document_title: "2025 年度医疗装备注册工作报告",
+      page_or_section: "第三部分·创新医疗装备注册审批情况（图 18 及省域累计分布）",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
       source_url: NMPA_2025_REPORT_URL,
     },
     {
       organization: "国家药品监督管理局",
-      document_title: "《国家药监局已批准的创新医疗器械》官方逐项台账名录",
+      document_title: "《国家药监局已批准的创新医疗装备》官方逐项台账名录",
       page_or_section: "序号 1（2014-12-10）至序号 391（2025-12-23）全量记录",
       source_published_at: "2026-02-24",
       source_url: NMPA_INNOV_LEDGER_DOCX_URL,
@@ -2236,7 +2236,7 @@ const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   coverage: {
     time_span: "2025 年度及 2014—2025 年累计",
     geographic_scope: "全国 17 个获批省（直辖市）及 6 个进口来源国",
-    sample_scope: "国家药监局经创新医疗器械特别审查程序正式批准上市的全部 391 个产品（含 2025 年新增 76 个）",
+    sample_scope: "国家药监局经创新医疗装备特别审查程序正式批准上市的全部 391 个产品（含 2025 年新增 76 个）",
   },
   related_statistic_ids: [
     "STAT-REG-2025-SPECIAL-CHANNELS",
@@ -2248,7 +2248,7 @@ const STAT_REG_2025_INNOV_SPECTRUM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
 
 
 /**
- * 7. [新增 2] 中国现行医疗器械标准体系构成与五年制修订进展核算表（matrix_table）
+ * 7. [新增 2] 中国现行医疗装备标准体系构成与五年制修订进展核算表（matrix_table）
  */
 const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-REG-2025-STANDARDS-SYSTEM",
@@ -2261,10 +2261,10 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
     standards: ["YY 9706.233-2021", "YY/T 1987-2025", "YY/T 1996-2025"],
   },
   topic_tags: ["regulation", "standards", "registration"],
-  title: "中国现行医疗器械标准体系构成与五年制修订进展核算表",
+  title: "中国现行医疗装备标准体系构成与五年制修订进展核算表",
   subtitle: "国家标准 325 项、行业标准 1757 项；2021—2025 年累计新发布 779 项",
   insight:
-    "截至 2025 年 12 月 31 日，中国现行有效医疗器械标准共 2082 项（较 2020 年末 1758 项增长 18.43%，与国际标准一致性程度达 93%），其中国家标准 325 项（占 15.61%）、行业标准 1757 项（占 84.39%）；按功能属性分为产品标准 1171 项（56.24%）、方法标准 507 项（24.35%）、基础标准 351 项（16.86%）与管理标准 53 项（2.55%）。2021 至 2025 年累计批准发布标准 779 项，超额完成“十四五”规划 500 项制定任务，并于 2025 年 9 月全球首发 2 项脑机接口医疗器械行业标准（YY/T 1987—2025、YY/T 1996—2025）。",
+    "截至 2025 年 12 月 31 日，中国现行有效医疗装备标准共 2082 项（较 2020 年末 1758 项增长 18.43%，与国际标准一致性程度达 93%），其中国家标准 325 项（占 15.61%）、行业标准 1757 项（占 84.39%）；按功能属性分为产品标准 1171 项（56.24%）、方法标准 507 项（24.35%）、基础标准 351 项（16.86%）与管理标准 53 项（2.55%）。2021 至 2025 年累计批准发布标准 779 项，超额完成“十四五”规划 500 项制定任务，并于 2025 年 9 月全球首发 2 项脑机接口医疗装备行业标准（YY/T 1987—2025、YY/T 1996—2025）。",
   summary_kpi: {
     headline_value: "2082",
     unit: "项",
@@ -2340,7 +2340,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
         id: "std-2020-2025-series",
         title: "表 1：现行标准存量与年度新发",
         caption:
-          "数据逐年提取自国家药监局 2021—2025 年度《中国医疗器械标准管理年报》；2021—2025 年累计批准发布 181 + 154 + 159 + 139 + 146 = 779 项（同期废止整合旧标后净增 324 项）；2020 年基期未在公开正文单列新发国标与行标拆分，以“—”列示。",
+          "数据逐年提取自国家药监局 2021—2025 年度《中国医疗装备标准管理年报》；2021—2025 年累计批准发布 181 + 154 + 159 + 139 + 146 = 779 项（同期废止整合旧标后净增 324 项）；2020 年基期未在公开正文单列新发国标与行标拆分，以“—”列示。",
         columns: [
           { key: "year", label: "年份", align: "left" },
           { key: "active_total", label: "年末现行总数（项）", align: "right" },
@@ -2411,7 +2411,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
         id: "std-2025-function-split",
         title: "表 2：现行标准功能属性分布",
         caption:
-          "截至 2025 年末现行有效标准与国际标准一致性程度达 93%；2025 年 9 月国家药监局以第 91 号、第 94 号公告全球首发脑机接口医疗器械行标 YY/T 1987—2025 与 YY/T 1996—2025，全年同步制修订注册审查指导原则 99 项，全国备案医疗器械临床试验机构达 1645 家。",
+          "截至 2025 年末现行有效标准与国际标准一致性程度达 93%；2025 年 9 月国家药监局以第 91 号、第 94 号公告全球首发脑机接口医疗装备行标 YY/T 1987—2025 与 YY/T 1996—2025，全年同步制修订注册审查指导原则 99 项，全国备案医疗装备临床试验机构达 1645 家。",
         columns: [
           { key: "func_type", label: "标准功能属性", align: "left" },
           { key: "stock_2025", label: "2025 年末存量（项）", align: "right" },
@@ -2443,7 +2443,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
             stock_share: "16.86%",
             new_2025: "20",
             new_share: "13.70%",
-            support_note: "界定通用术语、符号与分类规范（含全球首发《采用脑机接口技术的医疗器械 术语》YY/T 1987—2025）",
+            support_note: "界定通用术语、符号与分类规范（含全球首发《采用脑机接口技术的医疗装备 术语》YY/T 1987—2025）",
           },
           {
             func_type: "管理标准",
@@ -2451,7 +2451,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
             stock_share: "2.55%",
             new_2025: "4",
             new_share: "2.74%",
-            support_note: "规范质量管理体系、风险管理与医疗器械唯一标识（UDI）编码实施要求",
+            support_note: "规范质量管理体系、风险管理与医疗装备唯一标识（UDI）编码实施要求",
           },
           {
             func_type: "合计",
@@ -2467,7 +2467,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
   },
   methodology: {
     definition:
-      "依据国家药品监督管理局《中国医疗器械标准管理年报（2025 年度）》及 2021—2024 年度标准管理年报，统计截至各年末现行有效的医疗器械国家标准（GB、GB/T、GB/Z）与医疗器械行业标准（YY、YY/T）存量、当年批准发布数量，以及按功能属性（产品标准、方法标准、基础标准、管理标准）的四维构成。",
+      "依据国家药品监督管理局《中国医疗装备标准管理年报（2025 年度）》及 2021—2024 年度标准管理年报，统计截至各年末现行有效的医疗装备国家标准（GB、GB/T、GB/Z）与医疗装备行业标准（YY、YY/T）存量、当年批准发布数量，以及按功能属性（产品标准、方法标准、基础标准、管理标准）的四维构成。",
     formula:
       "年末现行有效标准总数 = 现行国家标准数（325 项）+ 现行行业标准数（1757 项）= 产品标准（1171 项）+ 方法标准（507 项）+ 基础标准（351 项）+ 管理标准（53 项）= 2082 项",
     methodology_breaks: [
@@ -2481,28 +2481,28 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
     ],
     prohibited_inferences: [
       "因标准制修订过程中同步伴随旧标准废止与整合替代（如 2025 年新发布 146 项，同年废止国标 3 项、行标 14 项及部分替代旧标），严禁将上年现行存量直接加上当年新发布数量推算年末存量。",
-      "《中国医疗器械标准管理年报（2025 年度）》公开正文直接披露存量国标 325 项、行标 1757 项及当年新发 146 项的强推明细，未在公开正文中转写年末存量强推交叉数，引用存量强推分项时应以 2024 年末官方原图基准（强制 265 项、推荐 1752 项、指导 6 项）作披露边界说明，严禁自行估算。",
+      "《中国医疗装备标准管理年报（2025 年度）》公开正文直接披露存量国标 325 项、行标 1757 项及当年新发 146 项的强推明细，未在公开正文中转写年末存量强推交叉数，引用存量强推分项时应以 2024 年末官方原图基准（强制 265 项、推荐 1752 项、指导 6 项）作披露边界说明，严禁自行估算。",
     ],
   },
   sources: [
     {
       organization: "国家药品监督管理局",
-      document_title: "中国医疗器械标准管理年报（2025 年度）",
-      page_or_section: "全文·医疗器械标准制修订与现行标准构成",
+      document_title: "中国医疗装备标准管理年报（2025 年度）",
+      page_or_section: "全文·医疗装备标准制修订与现行标准构成",
       source_published_at: "2026-02-24",
       source_url: NMPA_STANDARDS_2025_REPORT_URL,
     },
     {
       organization: "国家药品监督管理局",
-      document_title: "2025 年度医疗器械注册工作报告",
-      page_or_section: "第一部分第七节·持续健全医疗器械标准体系",
+      document_title: "2025 年度医疗装备注册工作报告",
+      page_or_section: "第一部分第七节·持续健全医疗装备标准体系",
       source_published_at: "2026-02-24",
       document_id: "rep-ann-28",
       source_url: NMPA_2025_REPORT_URL,
     },
     {
       organization: "国家药品监督管理局",
-      document_title: "中国医疗器械标准管理年报（2024 年度，含 2020—2024 年国标与行标序列统计）",
+      document_title: "中国医疗装备标准管理年报（2024 年度，含 2020—2024 年国标与行标序列统计）",
       page_or_section: "现行标准层级及年度发布序列",
       source_published_at: "2025-02-10",
       source_url: NMPA_STANDARDS_2024_REPORT_URL,
@@ -2511,7 +2511,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
   coverage: {
     time_span: "2020—2025 年（存量截面截至 2025-12-31）",
     geographic_scope: "全国",
-    sample_scope: "国家药监局归口管理的全部现行有效医疗器械国家标准与行业标准（共 2082 项）",
+    sample_scope: "国家药监局归口管理的全部现行有效医疗装备国家标准与行业标准（共 2082 项）",
   },
   related_statistic_ids: [
     "STAT-REG-2025-NMPA-OVERVIEW",
@@ -2524,13 +2524,13 @@ const STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT: Omit<Statistic, "content_hash"> =
 // -------------------- B 组：海关进出口、外部规制与企业出海系列（8 项） --------------------
 
 /**
- * 8. 中国医疗器械进出口总额、出口额、进口额与贸易顺差变化（2022–2025）
+ * 8. 中国医疗装备进出口总额、出口额、进口额与贸易顺差变化（2022–2025）
  */
 const STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "中国医疗器械进出口总额、出口额、进口额与贸易顺差变化",
+  title: "中国医疗装备进出口总额、出口额、进口额与贸易顺差变化",
   summary_kpi: {
     ...STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT.summary_kpi,
     delta_label: "同比增长 0.48%（贸易顺差 167.79 亿美元）",
@@ -2541,14 +2541,14 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT: Omit<Statistic, "content_hash"> = {
       {
         key: "absolute",
         label: "贸易金额",
-        title_override: "中国医疗器械进出口总额、出口额、进口额与贸易顺差变化",
-        subtitle_override: "2022–2025 完整年度 · 164 项 8 位医疗器械海关税号同口径 · 单位：亿美元",
+        title_override: "中国医疗装备进出口总额、出口额、进口额与贸易顺差变化",
+        subtitle_override: "2022–2025 完整年度 · 164 项 8 位医疗装备海关税号同口径 · 单位：亿美元",
         unit: "亿美元",
       },
       {
         key: "yoy_growth",
         label: "同比增速",
-        title_override: "中国医疗器械进出口总额、出口、进口及顺差年度同比增速",
+        title_override: "中国医疗装备进出口总额、出口、进口及顺差年度同比增速",
         subtitle_override: "2023–2025 年度 · 相邻完整年度可比增速 · 单位：%",
         unit: "%",
       },
@@ -2558,7 +2558,7 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT: Omit<Statistic, "content_hash"> = {
     ...STAT_TRD_2025_ANNUAL_BALANCE_V1_DRAFT.methodology,
     prohibited_inferences: [
       "海关货物贸易统计仅反映跨越中国大陆关境的实体货物报关金额，不宜直接等同于国内医疗机构终端销售额或上市企业合并报表境外营业收入。",
-      "本统计按平台 164 项 8 位医疗器械海关税号全口径汇总（2025 年进出口总额 1179.68 亿美元），与中国医药保健品进出口商会窄口径统计（2025 年进出口 853.04 亿美元，其中出口 504.69 亿美元、进口 348.35 亿美元）在 3822 章诊断试剂及部分康复防护制品归并范围上存在固定口径差异，跨文献对比时须核明税号范围。",
+      "本统计按平台 164 项 8 位医疗装备海关税号全口径汇总（2025 年进出口总额 1179.68 亿美元），与中国医药保健品进出口商会窄口径统计（2025 年进出口 853.04 亿美元，其中出口 504.69 亿美元、进口 348.35 亿美元）在 3822 章诊断试剂及部分康复防护制品归并范围上存在固定口径差异，跨文献对比时须核明税号范围。",
       "美元原值先加总后折算亿美元保留 2 位小数，分项尾数存在 0.01 亿美元四舍五入正常尾差。",
     ],
   },
@@ -2572,13 +2572,13 @@ const STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT: Omit<Statistic, "content_hash"> = {
 
 
 /**
- * 9. 2025 年中国医疗器械前十大外贸省市及主要海关贸易方式结构核算表（matrix_table）
+ * 9. 2025 年中国医疗装备前十大外贸省市及主要海关贸易方式结构核算表（matrix_table）
  */
 const STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "2025 年中国医疗器械前十大外贸省市及主要海关贸易方式结构核算表",
+  title: "2025 年中国医疗装备前十大外贸省市及主要海关贸易方式结构核算表",
   artifact_payload: {
     kind: "matrix_table",
     summary_metrics: [
@@ -2710,7 +2710,7 @@ const STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT: Omit<Statistic, "content_hash"> = 
         id: "trd-2025-top6-regimes",
         title: "表 2：主要海关贸易方式构成",
         caption:
-          "占全国出口/进口比重分别以 2025 年全国医疗器械出口总额（673.74 亿美元）与进口总额（505.95 亿美元）为分母计算。",
+          "占全国出口/进口比重分别以 2025 年全国医疗装备出口总额（673.74 亿美元）与进口总额（505.95 亿美元）为分母计算。",
         columns:
           STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT.artifact_payload?.kind === "matrix_table"
             ? STAT_TRD_2025_PROVINCE_REGIME_V1_DRAFT.artifact_payload.tables[1]!.columns
@@ -2726,15 +2726,15 @@ const STAT_TRD_2025_PROVINCE_REGIME_V2_DRAFT: Omit<Statistic, "content_hash"> = 
 
 
 /**
- * 10. 2025 年中国医疗器械 11 大海关品类出口规模排名与上年对照
+ * 10. 2025 年中国医疗装备 11 大海关品类出口规模排名与上年对照
  */
 const STAT_TRD_2025_EXPORT_CATEGORIES_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "2025 年中国医疗器械 11 大海关品类出口规模排名与上年对照",
+  title: "2025 年中国医疗装备 11 大海关品类出口规模排名与上年对照",
   insight:
-    "2025 年中国医疗器械出口结构加快向高技术诊疗装备与高值耗材升级：传统大类感染防护与医院配套（175.07 亿美元）及康复医疗装备（147.04 亿美元）小幅回调，而治疗装备（31.86 亿美元，同比增长 17.31%）、植介入器械（16.34 亿美元，同比增长 11.72%）、专科医疗器械（17.88 亿美元，同比增长 11.06%）、医用耗材及无源器械（78.18 亿美元，同比增长 9.72%）、IVD（85.23 亿美元，同比增长 8.21%）及医用诊断装备（81.02 亿美元，同比增长 7.62%）保持较快增长。",
+    "2025 年中国医疗装备出口结构加快向高技术诊疗装备与高值耗材升级：传统大类感染防护与医院配套（175.07 亿美元）及康复医疗装备（147.04 亿美元）小幅回调，而治疗装备（31.86 亿美元，同比增长 17.31%）、植介入器械（16.34 亿美元，同比增长 11.72%）、专科医疗装备（17.88 亿美元，同比增长 11.06%）、医用耗材及无源器械（78.18 亿美元，同比增长 9.72%）、IVD（85.23 亿美元，同比增长 8.21%）及医用诊断装备（81.02 亿美元，同比增长 7.62%）保持较快增长。",
   summary_kpi: {
     ...STAT_TRD_2025_EXPORT_CATEGORIES_V1_DRAFT.summary_kpi,
     delta_label: "治疗装备同比增长 17.31% · 植介入器械同比增长 11.72%",
@@ -2743,31 +2743,31 @@ const STAT_TRD_2025_EXPORT_CATEGORIES_V2_DRAFT: Omit<Statistic, "content_hash"> 
 
 
 /**
- * 11. 2025 年中国医疗器械前 12 大贸易伙伴出口额与进口额双向对照
+ * 11. 2025 年中国医疗装备前 12 大贸易伙伴出口额与进口额双向对照
  */
 const STAT_TRD_2025_TOP_PARTNERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_TOP_PARTNERS_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "2025 年中国医疗器械前 12 大贸易伙伴出口额与进口额双向对照",
+  title: "2025 年中国医疗装备前 12 大贸易伙伴出口额与进口额双向对照",
   insight:
-    "2025 年美国（双边 249.37 亿美元）、德国（115.39 亿美元）与日本（76.55 亿美元）位列中国医疗器械前三大贸易伙伴；出口端新兴市场拓展成效明显，对美出口占比由 2022 年的 24.71% 降至 21.39%，全行业出口 CR3 回落至 31.92%；进口端爱尔兰（41.59 亿美元）、瑞士（41.39 亿美元）与墨西哥（26.45 亿美元）呈净输入特征，反映跨国药械企业全球生产基地分布。",
+    "2025 年美国（双边 249.37 亿美元）、德国（115.39 亿美元）与日本（76.55 亿美元）位列中国医疗装备前三大贸易伙伴；出口端新兴市场拓展成效明显，对美出口占比由 2022 年的 24.71% 降至 21.39%，全行业出口 CR3 回落至 31.92%；进口端爱尔兰（41.59 亿美元）、瑞士（41.39 亿美元）与墨西哥（26.45 亿美元）呈净输入特征，反映跨国药械企业全球生产基地分布。",
   methodology: {
     ...STAT_TRD_2025_TOP_PARTNERS_V1_DRAFT.methodology,
     definition:
-      "按海关出口最终目的国（地区）与进口原产国（地区）汇总 2025 全年 164 项 8 位医疗器械海关税号双边贸易额（剔除“中华人民共和国”原产国复进口技术统计项），选取双边贸易总额排名前 12 位的贸易伙伴列示出口与进口双向规模；迷你趋势序列为 2022—2025 年全行业出口前三大伙伴集中度（CR3）年度变化序列。",
+      "按海关出口最终目的国（地区）与进口原产国（地区）汇总 2025 全年 164 项 8 位医疗装备海关税号双边贸易额（剔除“中华人民共和国”原产国复进口技术统计项），选取双边贸易总额排名前 12 位的贸易伙伴列示出口与进口双向规模；迷你趋势序列为 2022—2025 年全行业出口前三大伙伴集中度（CR3）年度变化序列。",
   },
 };
 
 
 /**
- * 12. 2025 年中国医疗器械主要海关品类进口伙伴集中度（CR3）排名
+ * 12. 2025 年中国医疗装备主要海关品类进口伙伴集中度（CR3）排名
  */
 const STAT_TRD_2025_IMPORT_CR3_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_IMPORT_CR3_V1_DRAFT,
   version: "2026.12.2",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V2,
-  title: "2025 年中国医疗器械主要海关品类进口伙伴集中度（CR3）排名",
+  title: "2025 年中国医疗装备主要海关品类进口伙伴集中度（CR3）排名",
 };
 
 
@@ -2783,7 +2783,7 @@ const STAT_TRD_2025_MRI_PARTS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
 
 
 /**
- * 14. [新增 3] 2025 年中外医疗器械主要关税调整、政府采购与法规准入措施对照表（matrix_table）
+ * 14. [新增 3] 2025 年中外医疗装备主要关税调整、政府采购与法规准入措施对照表（matrix_table）
  */
 const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-TRD-2025-TRADE-BARRIERS",
@@ -2793,15 +2793,15 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   indicator_refs: { v3_seqs: ["38", "23"], v12_codes: ["TRD-010", "POL-116", "POL-121"] },
   entity_refs: { regions: ["CN", "US", "EU"] },
   topic_tags: ["trade", "policies", "regulation"],
-  title: "2025 年中外医疗器械主要关税调整、政府采购与法规准入措施对照表",
+  title: "2025 年中外医疗装备主要关税调整、政府采购与法规准入措施对照表",
   subtitle:
     "覆盖中美关税调整、欧盟 500 万欧元公采限制、我国 4500 万元对等采购措施、欧盟 IVDR 过渡期与出口销售证明双轨新规",
   insight:
-    "2025 年全球医疗器械跨境关税、政府采购与市场准入法规密集调整：中美双边经 5 月日内瓦会谈及税委会 2025 年第 7 号、第 8 号、第 10 号公告保留 10% 基准加征并继续暂停 24% 对等税率一年（美方对医用注射器 100%、医用手套 50% 等 301 条款专项关税仍维持执行）；欧盟自 2025 年 6 月 30 日起施行 (EU) 2025/1197 执行条例，在不含增值税预算 500 万欧元及以上的医疗器械公共采购中排除中国企业投标并设 50% 中国原产上限；我国财政部自 7 月 6 日起施行财库〔2025〕19 号对预算 4500 万元人民币以上的政府采购项目实施对等限制并豁免在华欧资境内生产产品；同期欧盟 (EU) 2024/1860 分档延长体外诊断遗留器械过渡期，国家药监局发布 2025 年第 126 号公告确立已注册与未注册出口产品双轨销售证明制度。",
+    "2025 年全球医疗装备跨境关税、政府采购与市场准入法规密集调整：中美双边经 5 月日内瓦会谈及税委会 2025 年第 7 号、第 8 号、第 10 号公告保留 10% 基准加征并继续暂停 24% 对等税率一年（美方对医用注射器 100%、医用手套 50% 等 301 条款专项关税仍维持执行）；欧盟自 2025 年 6 月 30 日起施行 (EU) 2025/1197 执行条例，在不含增值税预算 500 万欧元及以上的医疗装备公共采购中排除中国企业投标并设 50% 中国原产上限；我国财政部自 7 月 6 日起施行财库〔2025〕19 号对预算 4500 万元人民币以上的政府采购项目实施对等限制并豁免在华欧资境内生产产品；同期欧盟 (EU) 2024/1860 分档延长体外诊断遗留器械过渡期，国家药监局发布 2025 年第 126 号公告确立已注册与未注册出口产品双轨销售证明制度。",
   summary_kpi: {
     headline_value: "5",
     unit: "项核心规制",
-    period: "2025 年中外医疗器械贸易与准入政策",
+    period: "2025 年中外医疗装备贸易与准入政策",
     delta_label: "欧盟公采门槛 500 万欧元 · 我国对等政采门槛 4500 万元",
   },
   template_type: "grouped_comparison",
@@ -2818,10 +2818,10 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   dataset: {
     periods: [
       "中美双边关税调整序列",
-      "欧盟 IPI 医疗器械公采执行条例",
+      "欧盟 IPI 医疗装备公采执行条例",
       "中国政府采购对等限制措施",
       "欧盟 IVDR 过渡期与断供通报条例",
-      "中国医疗器械出口销售证明双轨新规",
+      "中国医疗装备出口销售证明双轨新规",
     ],
     period_label: "规制措施",
     series: [
@@ -2852,7 +2852,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
     tables: [
       {
         id: "trd-2025-barriers-matrix",
-        title: "表 1：2025 年中外医疗器械主要关税调整、政府采购与法规准入措施对照",
+        title: "表 1：2025 年中外医疗装备主要关税调整、政府采购与法规准入措施对照",
         caption:
           "全部文号、生效日期、预算阈值及豁免条款均逐条核对自美国联邦公报、中国国务院关税税则委员会、欧盟官方公报（EUR-Lex）、中国财政部法规库及国家药品监督管理局正式公告原文。",
         columns: [
@@ -2876,27 +2876,27 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
             _drill_href: "/trade?period=2025",
           },
           {
-            measure: "欧盟《国际采购工具（IPI）》首案执行条例（限制中企参与欧盟大型医疗器械公采）",
+            measure: "欧盟《国际采购工具（IPI）》首案执行条例（限制中企参与欧盟大型医疗装备公采）",
             authority_doc:
               "欧盟委员会（Commission Implementing Regulation (EU) 2025/1197）",
             timeline:
               "2025-06-19 通过，2025-06-20 刊登《欧盟官方公报》，2025-06-30 正式生效（有效期 5 年）",
             threshold_scope:
-              "适用于欧盟成员国不含增值税估算合同价值 500 万欧元及以上、CPV 编码 33100000-1 至 33199000-1 项下全部医疗器械公共采购：排除中国经济运营商投标，且中标合同中中国原产医疗器械价值占比不得超过 50%",
+              "适用于欧盟成员国不含增值税估算合同价值 500 万欧元及以上、CPV 编码 33100000-1 至 33199000-1 项下全部医疗装备公共采购：排除中国经济运营商投标，且中标合同中中国原产医疗装备价值占比不得超过 50%",
             exemption_support:
               "不含增值税预算低于 500 万欧元的采购标的不受限制；非中国投标人仍可配置不超过合同总额 50% 的中国原产器械；无替代供应来源或紧急公共卫生需求情形可依 (EU) 2022/1031 第 7 条申请豁免",
             _drill_href: "/trade?period=2025",
           },
           {
-            measure: "中国政府采购对等措施（限制欧盟企业及自欧盟进口医疗器械参与大额政采）",
+            measure: "中国政府采购对等措施（限制欧盟企业及自欧盟进口医疗装备参与大额政采）",
             authority_doc:
               "中华人民共和国财政部（财库〔2025〕19 号）",
             timeline:
               "2025-07-03 颁布，2025-07-06 正式施行",
             threshold_scope:
-              "采购预算金额 4500 万元人民币以上的医疗器械政府采购项目确需采购进口产品的：排除欧盟企业（不包括在华欧资企业）参与；非欧盟企业（及在华欧资企业）提供的自欧盟进口医疗器械金额占比不得超过项目合同总金额的 50%",
+              "采购预算金额 4500 万元人民币以上的医疗装备政府采购项目确需采购进口产品的：排除欧盟企业（不包括在华欧资企业）参与；非欧盟企业（及在华欧资企业）提供的自欧盟进口医疗装备金额占比不得超过项目合同总金额的 50%",
             exemption_support:
-              "明确豁免在华欧资企业参与投标资格，且其在华境内生产获证产品不受 50% 比例限制；仅自欧盟进口医疗器械能够满足采购需求的项目不适用；2025-07-06 前已发中标或成交结果公告的项目不追溯",
+              "明确豁免在华欧资企业参与投标资格，且其在华境内生产获证产品不受 50% 比例限制；仅自欧盟进口医疗装备能够满足采购需求的项目不适用；2025-07-06 前已发中标或成交结果公告的项目不追溯",
             _drill_href: "/trade?period=2025",
           },
           {
@@ -2911,15 +2911,15 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
               "为国产体外诊断出海企业提供 2.5 至 4.5 年合规缓冲期；适用条件为无重大设计变更、最迟于 2025-05-26 建立符合 IVDR 的质量管理体系，并分别于 2025、2026、2027 年 5 月 26 日前提交对应等级正式审评申请",
           },
           {
-            measure: "中国《医疗器械出口销售证明管理规定》新规（创设已注册与未注册双轨出口证明）",
+            measure: "中国《医疗装备出口销售证明管理规定》新规（创设已注册与未注册双轨出口证明）",
             authority_doc:
               "国家药品监督管理局（国家药监局公告 2025 年第 126 号）",
             timeline:
               "2025-12-24 成文，2025-12-25 发布，2026-05-01 起施行（同时废止 2015 年第 18 号通告）",
             threshold_scope:
-              "覆盖中国境内医疗器械注册人、备案人及生产企业，设立两类证明：《证明（I）》面向境内已取得注册证或备案产品；《证明（II）》面向境内按医疗器械管理但未在中国境内注册或备案的拟出口产品（含未注册规格型号）",
+              "覆盖中国境内医疗装备注册人、备案人及生产企业，设立两类证明：《证明（I）》面向境内已取得注册证或备案产品；《证明（II）》面向境内按医疗装备管理但未在中国境内注册或备案的拟出口产品（含未注册规格型号）",
             exemption_support:
-              "解除“须先境内注册方可开具出口证明”限制：未境内注册的定制出口产品只要生产企业具备对应子目录或一级类别生产范围且符合医疗器械生产质量管理规范，即可申办《证明（II）》（省级办结时限证明 I 为 10 个工作日、证明 II 为 20 个工作日）",
+              "解除“须先境内注册方可开具出口证明”限制：未境内注册的定制出口产品只要生产企业具备对应子目录或一级类别生产范围且符合医疗装备生产质量管理规范，即可申办《证明（II）》（省级办结时限证明 I 为 10 个工作日、证明 II 为 20 个工作日）",
             _drill_href: "/regulation/registrations",
           },
         ],
@@ -2928,7 +2928,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   },
   methodology: {
     definition:
-      "系统梳理 2025 年直接影响中国医疗器械跨境货物进出口、海外公共采购投标及产品法规注册准入的 5 项中外核心官方政策法规，统一提取法定发布机关、正式文号、生效时间节点、量化金额或税率阈值以及豁免与支持条款。",
+      "系统梳理 2025 年直接影响中国医疗装备跨境货物进出口、海外公共采购投标及产品法规注册准入的 5 项中外核心官方政策法规，统一提取法定发布机关、正式文号、生效时间节点、量化金额或税率阈值以及豁免与支持条款。",
     methodology_breaks: [],
     prohibited_inferences: [
       "政府采购准入限制（如欧盟 500 万欧元 IPI 门槛与我国 4500 万元财库〔2025〕19 号门槛）仅适用于达到法定预算阈值的公立或政府采购招标项目，不等同于禁止相关产品通过私立医疗机构、商业分销或预算阈值以下标段开展正常进出口贸易。",
@@ -2952,7 +2952,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
     },
     {
       organization: "中华人民共和国财政部",
-      document_title: "《财政部关于在政府采购活动中对自欧盟进口的医疗器械采取相关措施的通知》（财库〔2025〕19 号）",
+      document_title: "《财政部关于在政府采购活动中对自欧盟进口的医疗装备采取相关措施的通知》（财库〔2025〕19 号）",
       page_or_section: "正文第 1—4 条（4500 万元阈值与在华欧资豁免条款）",
       source_published_at: "2025-07-03",
       source_url: "http://fgk.mof.gov.cn/ui/src/views/law_html/1942489141434429441.html",
@@ -2966,7 +2966,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
     },
     {
       organization: "国家药品监督管理局",
-      document_title: "《国家药监局关于发布医疗器械出口销售证明管理规定的公告》（2025 年第 126 号）",
+      document_title: "《国家药监局关于发布医疗装备出口销售证明管理规定的公告》（2025 年第 126 号）",
       page_or_section: "全文·出口销售证明（I）与（II）双轨管理制度",
       source_published_at: "2025-12-25",
       source_url: "https://www.nmpa.gov.cn/xxgk/fgwj/xzhgfxwj/20251225100838171.html",
@@ -2975,7 +2975,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   coverage: {
     time_span: "2024 年 9 月—2026 年 5 月（核心生效与实施窗口为 2025 全年）",
     geographic_scope: "中国、美国、欧盟",
-    sample_scope: "2025 年度影响医疗器械进出口关税、大型公共采购及产品注册出口证明的 5 项标志性官方规制",
+    sample_scope: "2025 年度影响医疗装备进出口关税、大型公共采购及产品注册出口证明的 5 项标志性官方规制",
   },
   related_statistic_ids: [
     "STAT-TRD-2025-TOP-PARTNERS",
@@ -2986,7 +2986,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
 
 
 /**
- * 15. [新增 4] 2025 年中国代表性上市医疗器械企业境外业务收入与海外研产布局核算表（matrix_table）
+ * 15. [新增 4] 2025 年中国代表性上市医疗装备企业境外业务收入与海外研产布局核算表（matrix_table）
  */
 const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT: Omit<Statistic, "content_hash"> = {
   statistic_id: "STAT-TRD-2025-LEADING-FIRMS-OVERSEAS",
@@ -2999,10 +2999,10 @@ const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT: Omit<Statistic, "content_ha
     regions: ["CN"],
   },
   topic_tags: ["trade", "enterprises", "markets"],
-  title: "2025 年中国代表性上市医疗器械企业境外业务收入与海外研产布局核算表",
+  title: "2025 年中国代表性上市医疗装备企业境外业务收入与海外研产布局核算表",
   subtitle: "代表性龙头迈瑞医疗 2025 年境外收入占比（176.50 亿元）；联影医疗海外收入同比增长 51.39%",
   insight:
-    "依据 7 家代表性中国上市医疗器械企业经审计的 2025 年年度报告核算，头部企业境外业务收入增速普遍快于国内业务，国际化经营由单一产品出口转向海外本地研发、本地生产与直属维保服务：迈瑞医疗 2025 年境外收入达 176.50 亿元（同比增长 7.40%），占总营收比重达 53.03%，已在 11 个国家启动本地化生产；微创医疗非中国外部客户收入折合人民币 41.22 亿元（5.86 亿美元，同比增长 15.22%），占总营收 53.05%；联影医疗海外业务总收入 34.31 亿元（占比 24.86%），同比增长 51.39%；新产业、鱼跃医疗、开立医疗境外收入分别同比增长 19.13%、29.86% 与 17.46%，华大智造海外主营收入 8.61 亿元（占比 30.99%）并达成 1.20 亿美元海外技术授权合作。",
+    "依据 7 家代表性中国上市医疗装备企业经审计的 2025 年年度报告核算，头部企业境外业务收入增速普遍快于国内业务，国际化经营由单一产品出口转向海外本地研发、本地生产与直属维保服务：迈瑞医疗 2025 年境外收入达 176.50 亿元（同比增长 7.40%），占总营收比重达 53.03%，已在 11 个国家启动本地化生产；微创医疗非中国外部客户收入折合人民币 41.22 亿元（5.86 亿美元，同比增长 15.22%），占总营收 53.05%；联影医疗海外业务总收入 34.31 亿元（占比 24.86%），同比增长 51.39%；新产业、鱼跃医疗、开立医疗境外收入分别同比增长 19.13%、29.86% 与 17.46%，华大智造海外主营收入 8.61 亿元（占比 30.99%）并达成 1.20 亿美元海外技术授权合作。",
   summary_kpi: {
     headline_value: "53.03",
     unit: "%",
@@ -3226,7 +3226,7 @@ const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT: Omit<Statistic, "content_ha
   },
   methodology: {
     definition:
-      "选取覆盖综合医疗设备、高端医学影像、心血管与手术机器人高值耗材、体外诊断化学发光、家用康复急救、超声内镜及基因测序仪 7 大细分领域的中国代表性上市医疗器械企业，逐一依据上海证券交易所、深圳证券交易所及香港联合交易所披露的 2025 年经审计年度报告提取营业总收入、分地区境外（国际/国外/外销）营业收入、海外研发中心及海外生产基地实证。",
+      "选取覆盖综合医疗设备、高端医学影像、心血管与手术机器人高值耗材、体外诊断化学发光、家用康复急救、超声内镜及基因测序仪 7 大细分领域的中国代表性上市医疗装备企业，逐一依据上海证券交易所、深圳证券交易所及香港联合交易所披露的 2025 年经审计年度报告提取营业总收入、分地区境外（国际/国外/外销）营业收入、海外研发中心及海外生产基地实证。",
     formula: "境外收入占总营收比重 = 2025 年度分地区境外（国际/国外/外销）营业收入 ÷ 2025 年度营业总收入 × 100%",
     denominator_note:
       "联影医疗（688271.SH）与新产业（300832.SZ）主表采用全部营业收入分地区口径（与营业总收入分母严格一致），并在表注中同步列示财务附注主营业务分地区口径。",
@@ -3280,7 +3280,7 @@ const STAT_TRD_2025_LEADING_FIRMS_OVERSEAS_V2_DRAFT: Omit<Statistic, "content_ha
   coverage: {
     time_span: "2025 会计年度（经审计完整年报）",
     geographic_scope: "各样本上市公司全球合并报表范围",
-    sample_scope: "7 家中国代表性 A 股及港股上市医疗器械企业（附微创控股子公司心脉医疗及微创机器人披露参照）",
+    sample_scope: "7 家中国代表性 A 股及港股上市医疗装备企业（附微创控股子公司心脉医疗及微创机器人披露参照）",
   },
   related_statistic_ids: [
     "STAT-ENT-BENCHMARK-POOL",
@@ -3327,7 +3327,7 @@ function clearMatrixTableCaptions(
   };
 }
 
-// -------------------- A 组：《2025医疗器械注册报告》7 项（@2026.12.3） --------------------
+// -------------------- A 组：《2025医疗装备注册报告》7 项（@2026.12.3） --------------------
 
 const STAT_REG_2025_NMPA_OVERVIEW_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_NMPA_OVERVIEW_V2_DRAFT,
@@ -3464,7 +3464,7 @@ const STAT_REG_2025_STANDARDS_SYSTEM_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT,
   version: "2026.12.3",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
-  title: "现行医疗器械标准构成与年度新发",
+  title: "现行医疗装备标准构成与年度新发",
   subtitle: "",
   artifact_payload: clearMatrixTableCaptions(STAT_REG_2025_STANDARDS_SYSTEM_V2_DRAFT.artifact_payload),
 };
@@ -3473,13 +3473,13 @@ export const STAT_REG_2025_STANDARDS_SYSTEM: Statistic = buildStatisticRecord(
   STAT_REG_2025_STANDARDS_SYSTEM_DRAFT,
 );
 
-// -------------------- B 组：《2025医疗器械进出口分析报告》8 项（@2026.12.3） --------------------
+// -------------------- B 组：《2025医疗装备进出口分析报告》8 项（@2026.12.3） --------------------
 
 const STAT_TRD_2025_ANNUAL_BALANCE_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT,
   version: "2026.12.3",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
-  title: "医疗器械年度进出口额与贸易顺差",
+  title: "医疗装备年度进出口额与贸易顺差",
   subtitle: "",
   visualization: {
     ...STAT_TRD_2025_ANNUAL_BALANCE_V2_DRAFT.visualization,
@@ -3487,14 +3487,14 @@ const STAT_TRD_2025_ANNUAL_BALANCE_DRAFT: Omit<Statistic, "content_hash"> = {
       {
         key: "absolute",
         label: "贸易金额",
-        title_override: "医疗器械年度进出口额与贸易顺差",
+        title_override: "医疗装备年度进出口额与贸易顺差",
         subtitle_override: "",
         unit: "亿美元",
       },
       {
         key: "yoy_growth",
         label: "同比增速",
-        title_override: "医疗器械年度进出口同比增速",
+        title_override: "医疗装备年度进出口同比增速",
         subtitle_override: "",
         unit: "%",
       },
@@ -3590,7 +3590,7 @@ const STAT_TRD_2025_TRADE_BARRIERS_DRAFT: Omit<Statistic, "content_hash"> = {
   ...STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT,
   version: "2026.12.3",
   published_at: PUBLISHED_AT_2025_FLAGSHIP_V3,
-  title: "中外医疗器械主要贸易与采购政策",
+  title: "中外医疗装备主要贸易与采购政策",
   subtitle: "",
   artifact_payload: clearMatrixTableCaptions(STAT_TRD_2025_TRADE_BARRIERS_V2_DRAFT.artifact_payload, {
     0: "中外主要贸易与采购政策对照",

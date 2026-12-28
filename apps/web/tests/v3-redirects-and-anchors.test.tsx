@@ -661,7 +661,7 @@ describe("Batch 1 路由规范化、注册页衔接、HashRouter 锚点安全与
     const indicator: Indicator = {
       id: "TRD-001",
       cluster_code: "TRD",
-      name: "医疗器械进出口总额",
+      name: "医疗装备进出口总额",
       phase: "phase1",
       update_freq: "月度",
       source_kind: "公开数据",

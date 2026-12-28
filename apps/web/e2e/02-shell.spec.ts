@@ -63,11 +63,11 @@ test.describe("外框 · 桌面", () => {
     // 报告与统计下拉展示 6 项一期直达入口
     const reportsStatsTrigger = headerNav.getByRole("button", { name: "报告与统计" });
     await reportsStatsTrigger.click();
-    await expect(headerNav.getByRole("link", { name: "2025医疗器械注册报告" })).toHaveAttribute(
+    await expect(headerNav.getByRole("link", { name: "2025医疗装备注册报告" })).toHaveAttribute(
       "href",
       "/reports/mdes-2025-medical-device-registration-report",
     );
-    await expect(headerNav.getByRole("link", { name: "2025医疗器械进出口分析报告" })).toHaveAttribute(
+    await expect(headerNav.getByRole("link", { name: "2025医疗装备进出口分析报告" })).toHaveAttribute(
       "href",
       "/reports/mdes-2025-medical-device-trade-report",
     );

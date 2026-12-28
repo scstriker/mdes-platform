@@ -77,21 +77,21 @@ const CHANNEL_SPECS: readonly {
   {
     key: "regular",
     label: "常规注册",
-    statutoryScope: "适用于依常规技术审评与行政审批程序申请注册的境内外第三类医疗器械。",
+    statutoryScope: "适用于依常规技术审评与行政审批程序申请注册的境内外第三类医疗装备。",
     hasSpecialStages: false,
   },
   {
     key: "innovation",
     label: "创新审批",
     statutoryScope:
-      "适用于拥有核心技术中国发明专利、主要工作原理或者作用机理为国内首创、技术水平国际领先且具有显著临床应用价值的医疗器械。",
+      "适用于拥有核心技术中国发明专利、主要工作原理或者作用机理为国内首创、技术水平国际领先且具有显著临床应用价值的医疗装备。",
     hasSpecialStages: true,
   },
   {
     key: "priority",
     label: "优先审批",
     statutoryScope:
-      "适用于诊断或者治疗罕见病、恶性肿瘤且具明显临床优势，诊断或者治疗老年人特有和多发疾病、专用于儿童，临床急需且国内尚无同品种获准注册，以及列入国家科技重大专项或国家重点研发计划的医疗器械。",
+      "适用于诊断或者治疗罕见病、恶性肿瘤且具明显临床优势，诊断或者治疗老年人特有和多发疾病、专用于儿童，临床急需且国内尚无同品种获准注册，以及列入国家科技重大专项或国家重点研发计划的医疗装备。",
     hasSpecialStages: true,
   },
 ];
@@ -351,7 +351,7 @@ export default function RegistrationsQueryPage() {
       <UnderConstructionGate
         sectionName="注册准入"
         pageTitle="注册审查指导原则"
-        description="该栏目将整合国家药监局医疗器械技术审评中心（CMDE）现行与修订注册审查指导原则目录及临床评价适用说明。"
+        description="该栏目将整合国家药监局医疗装备技术审评中心（CMDE）现行与修订注册审查指导原则目录及临床评价适用说明。"
       >
         <RegistrationDirectoryView mode="guideline" legacyRoute />
       </UnderConstructionGate>
@@ -903,10 +903,10 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
   return (
     <div className="w-full">
       {/* 顶部白底区：单行紧凑刊头 + 三通道注册审批制度与进展对照三线表 */}
-      <section aria-label="医疗器械注册准入三通道概览" className="bg-surface">
+      <section aria-label="医疗装备注册准入三通道概览" className="bg-surface">
         <div className="mx-auto grid w-full max-w-content gap-4 px-4 py-6 md:px-8">
           <PageHead
-            title="医疗器械注册准入"
+            title="医疗装备注册准入"
             lead="国家药监局注册审批进展与技术审评监测"
             className="border-b-0 pb-0"
             action={
@@ -1031,7 +1031,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
           {/* 风格 2：单句政务总起 + 三通道制度与进展对照三线表（常规 / 创新 / 优先，点行切通道、点数字直筛名录） */}
           <div className="grid gap-3.5 border-t-2 border-t-brand-navy pt-4">
             <p className="body text-ink" data-testid="reg-core-bulletin">
-              国家药监局医疗器械注册实行常规审批与创新、优先两类特殊通道并行管理，本页监测各通道获批与在审进展。
+              国家药监局医疗装备注册实行常规审批与创新、优先两类特殊通道并行管理，本页监测各通道获批与在审进展。
             </p>
 
             <div className="overflow-x-auto">

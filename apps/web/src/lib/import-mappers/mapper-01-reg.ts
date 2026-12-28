@@ -3,7 +3,7 @@ import type { IndicatorMapper } from "./types";
 /** 01 注册与备案：字段按示意 xlsx 明细推演，正式清单可再替换 */
 export const mapper01: IndicatorMapper = {
   seq: "01",
-  name: "医疗器械注册与备案明细",
+  name: "医疗装备注册与备案明细",
   channel: "table",
   indicatorId: "REG-012",
   primaryKey: "reg_no",

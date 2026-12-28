@@ -41,7 +41,7 @@ function findSeedStat(id: string) {
 }
 
 /**
- * 医疗器械企业档案页（/enterprises）：
+ * 医疗装备企业档案页（/enterprises）：
  * - 完整保留 ?group=ashare|champion|hk、?province=、?q= 筛选与旧锚点迁移；
  * - 支持真实勾选 2–5 家企业或通过 ?compare= 启动多企业横向对标。
  */
@@ -440,7 +440,7 @@ export default function EnterprisesPage() {
       )}
 
       {/* 企业主体名录表 */}
-      <section id="enterprise-directory-heading" aria-label="医疗器械重点企业名录" className="grid gap-3">
+      <section id="enterprise-directory-heading" aria-label="医疗装备重点企业名录" className="grid gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2 caption text-ink-muted">
           <span className="tabular-nums">
             共 {filteredEnterprises.length} 家企业
@@ -453,7 +453,7 @@ export default function EnterprisesPage() {
         </div>
 
         <DataTable
-          caption="医疗器械重点企业名录"
+          caption="医疗装备重点企业名录"
           columns={columns}
           data={filteredEnterprises}
           getRowId={(r) => r.id}

@@ -97,11 +97,11 @@ export function TradeLoadingSkeleton() {
       <div
         data-testid="trade-loading-skeleton"
         aria-busy="true"
-        aria-label="正在加载医疗器械进出口贸易快照"
+        aria-label="正在加载医疗装备进出口贸易快照"
         className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10"
       >
         <PageHead
-          title="医疗器械进出口贸易"
+          title="医疗装备进出口贸易"
           link={{ label: "统计口径与说明", to: "/system/38" }}
         />
         <Skeleton className="h-11 w-full" />
@@ -183,7 +183,7 @@ export default function TradePage({
         <section className="bg-surface">
           <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
             <PageHead
-              title="医疗器械进出口贸易"
+              title="医疗装备进出口贸易"
               link={{ label: "统计口径与说明", to: "/system/38" }}
             />
             <div data-testid="trade-unpublished-period" className="grid gap-4">
@@ -261,7 +261,7 @@ export default function TradePage({
       <section className="bg-surface">
         <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
           <PageHead
-            title="医疗器械进出口贸易"
+            title="医疗装备进出口贸易"
             link={{ label: "统计口径与说明", to: "/system/38" }}
           />
           <QueryError error={err} onRetry={() => void tradeOverview.refetch()} />
@@ -331,7 +331,7 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
 
   const tableTabs: { key: TradeTableTab; label: string; count: number }[] = [
     { key: "hs", label: "高集中度整机与核心部件税号", count: filteredHsRows.length },
-    { key: "categories", label: "五大医疗器械品类结构", count: filteredCategories.length },
+    { key: "categories", label: "五大医疗装备品类结构", count: filteredCategories.length },
     { key: "partners", label: "主要贸易伙伴国流向", count: filteredPartners.length },
   ];
 
@@ -351,7 +351,7 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
     () => [
       {
         key: "category",
-        title: "医疗器械五大品类",
+        title: "医疗装备五大品类",
         primary: true,
         cell: (r) => <span className="font-semibold text-ink">{r.category}</span>,
       },
@@ -449,7 +449,7 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
       <section className="bg-surface">
         <div className="mx-auto grid w-full max-w-content gap-6 px-4 py-8 md:px-8 md:py-10">
           <PageHead
-            title="医疗器械进出口贸易"
+            title="医疗装备进出口贸易"
             link={{ label: "统计口径与说明", to: "/system/38" }}
           />
 
@@ -510,7 +510,7 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="grid gap-1">
               <h2 id="trade-directory-heading" className="title-sub text-brand-navy">
-                医疗器械贸易品类与税号明细
+                医疗装备贸易品类与税号明细
               </h2>
               <p className="caption text-ink-muted">
                 2026 年前三季度静态基准参考（不可正式引用）；海关报关口径不同于上市企业年报境外营业收入。
@@ -607,11 +607,11 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
           {activeTab === "categories" && (
             <div id="trade-dir-panel-categories" role="tabpanel" aria-labelledby="trade-dir-tab-categories" className="min-w-0">
               <DataTable
-                caption="五大医疗器械品类进出口结构及来源集中度明细表"
+                caption="五大医疗装备品类进出口结构及来源集中度明细表"
                 columns={categoryColumns}
                 data={filteredCategories}
                 getRowId={(r) => r.id}
-                empty="没有匹配当前检索词的医疗器械贸易品类"
+                empty="没有匹配当前检索词的医疗装备贸易品类"
                 dense
               />
             </div>
@@ -620,7 +620,7 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
           {activeTab === "partners" && (
             <div id="trade-dir-panel-partners" role="tabpanel" aria-labelledby="trade-dir-tab-partners" className="min-w-0">
               <DataTable
-                caption="中国医疗器械主要贸易伙伴国进出口流向表"
+                caption="中国医疗装备主要贸易伙伴国进出口流向表"
                 columns={partnerColumns}
                 data={filteredPartners}
                 getRowId={(r) => r.iso}
@@ -648,13 +648,13 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
               id="fig-trade-trend"
               title={
                 leftView === "trend"
-                  ? "医疗器械贸易顺差持续走阔，2026 前三季出口同比增长 6.6%"
+                  ? "医疗装备贸易顺差持续走阔，2026 前三季出口同比增长 6.6%"
                   : "美德日稳居前三大贸易伙伴，对美双边进出口份额均超两成"
               }
               subtitle={
                 leftView === "trend"
-                  ? "2021—2026年前三季度 · 中国海关医疗器械进出口额与顺差（单位：亿美元）"
-                  : "2026年前三季度 · 前五大贸易伙伴占中国医疗器械进口与出口比重（单位：%）"
+                  ? "2021—2026年前三季度 · 中国海关医疗装备进出口额与顺差（单位：亿美元）"
+                  : "2026年前三季度 · 前五大贸易伙伴占中国医疗装备进口与出口比重（单位：%）"
               }
               controls={
                 <div
@@ -693,8 +693,8 @@ function BenchmarkTradeFallback({ isDemoMode }: { isDemoMode: boolean }) {
               option={leftView === "trend" ? tradeTrendPartialOption : partnerShareBarOption}
               ariaLabel={
                 leftView === "trend"
-                  ? "2021至2026年前三季度中国海关医疗器械出口额、进口额与贸易顺差演变折线图，末尾前三季度以虚线与浅底色带区分非完整年度"
-                  : "2026年前三季度前五大贸易伙伴占我国医疗器械进口与出口比重分组柱状图"
+                  ? "2021至2026年前三季度中国海关医疗装备出口额、进口额与贸易顺差演变折线图，末尾前三季度以虚线与浅底色带区分非完整年度"
+                  : "2026年前三季度前五大贸易伙伴占我国医疗装备进口与出口比重分组柱状图"
               }
               height={292}
               tableColumns={leftView === "trend" ? TREND_TABLE_COLUMNS : PARTNER_FIG_COLUMNS}

@@ -893,7 +893,7 @@ export function buildCr3RankingItems(categories: readonly TradeCategoryStat[], f
       const amountUsd = flow === "export" ? c.exportUsd : c.importUsd;
       return {
         name: c.category,
-        tier: "医疗器械大类",
+        tier: "医疗装备大类",
         cr3Raw: conc.cr3,
         cr3: conc.cr3 ?? 0,
         cr1: conc.cr1,

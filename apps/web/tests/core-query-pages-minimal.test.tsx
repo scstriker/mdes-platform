@@ -573,7 +573,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
     expect(html).toContain('href="/system/09"');
   });
 
-  it("RegistrationsQueryPage 升级为三通道医疗器械注册准入工作台、支持全部/常规/创新/优先切换、真源产品图与列表页诚实降级", () => {
+  it("RegistrationsQueryPage 升级为三通道医疗装备注册准入工作台、支持全部/常规/创新/优先切换、真源产品图与列表页诚实降级", () => {
     const qc = createTestQueryClient();
     const innovHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -585,7 +585,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
       </QueryClientProvider>,
     );
     const innovText = stripTags(innovHtml);
-    expect(innovHtml).toMatch(/<h1[^>]*>医疗器械注册准入<\/h1>/);
+    expect(innovHtml).toMatch(/<h1[^>]*>医疗装备注册准入<\/h1>/);
     expect(innovHtml).toContain('data-testid="reg-channel-compare-table"');
     expect(innovHtml).not.toContain('data-testid="reg-scope-notice"');
     expect(innovHtml).not.toContain('id="reg-tab-cert"');
@@ -671,7 +671,7 @@ describe("Batch 4：核心查询列表页极简重构契约", () => {
         </NuqsTestingAdapter>
       </QueryClientProvider>,
     );
-    expect(certPageHtml).toMatch(/<h1[^>]*>医疗器械注册证书<\/h1>/);
+    expect(certPageHtml).toMatch(/<h1[^>]*>医疗装备注册证书<\/h1>/);
     expect(certPageHtml).toContain('data-testid="reg-row-reg-cert-20223061141"');
 
     const guidePageHtml = renderToStaticMarkup(

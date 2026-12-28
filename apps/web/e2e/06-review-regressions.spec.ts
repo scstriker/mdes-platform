@@ -113,12 +113,12 @@ test.describe.serial("PR #2 代码审查缺陷全量回归测试（P1 / P2）", 
 
     // 指标目录 canAnswer 字段（「近五年国产第三类」仅出现在 01 指标的 canAnswer 中，可直达指标详情页）
     await page.goto("/search?q=近五年国产第三类");
-    const sysHitLink = page.getByRole("link", { name: /医疗器械注册与备案明细/ }).first();
+    const sysHitLink = page.getByRole("link", { name: /医疗装备注册与备案明细/ }).first();
     await expect(sysHitLink).toBeVisible();
     await sysHitLink.click();
 
     await expect(page).toHaveURL(/\/system\/01$/);
-    await expect(page.locator("main")).toContainText("医疗器械注册与备案明细");
+    await expect(page.locator("main")).toContainText("医疗装备注册与备案明细");
   });
 
   test("4. [P2] 后台搜索建议严格按所选范围过滤，且导入记录使用真实批次数据生成建议", async ({

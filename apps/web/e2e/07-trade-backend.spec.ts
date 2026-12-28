@@ -231,7 +231,7 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
       page.getByTestId("btn-export-trade-report").click(),
     ]);
     const reportHtml = fs.readFileSync((await reportDownload.path())!, "utf8");
-    expect(reportHtml).toContain("中国医疗器械海关进出口与供应链集中度态势研判报告");
+    expect(reportHtml).toContain("中国医疗装备海关进出口与供应链集中度态势研判报告");
     expect(reportHtml).toContain(publishedReleaseId);
     expect((reportHtml.match(/<svg\b/g) ?? []).length).toBe(4);
 
@@ -262,7 +262,7 @@ test.describe.serial("G4 / AC-016：38号海关原件向导 → 贸易专题 / �
     const categoryFig = page.locator("#fig-trade-category-share");
     await categoryFig.scrollIntoViewIfNeeded();
     await expect(page.locator("#fig-trade-category-donut")).toHaveCount(0);
-    await expect(categoryFig).toContainText("医疗器械大类");
+    await expect(categoryFig).toContainText("医疗装备大类");
     await expect(categoryFig.locator('[data-slot="figure-canvas"] svg')).toBeVisible();
     await page.locator("#fig-trade-trend").scrollIntoViewIfNeeded();
     await expect(page.locator("#fig-trade-trend").locator('[data-slot="figure-canvas"] svg')).toBeVisible();

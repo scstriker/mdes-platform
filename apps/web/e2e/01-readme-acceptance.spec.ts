@@ -16,7 +16,7 @@ test.describe.serial("README 验收样例", () => {
 
   test("2. 数据后台「新建导入」上传 data/samples/trd_sample.csv", async ({ page }) => {
     await page.goto("/admin/import");
-    await page.getByRole("button", { name: /38\s+医疗器械进出口贸易/ }).click();
+    await page.getByRole("button", { name: /38\s+医疗装备进出口贸易/ }).click();
     await page.locator("input[type=file]").setInputFiles(SAMPLE_CSV);
     await expect(page.getByText(/可写入/)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: /写入 10 行/ }).click();
@@ -43,7 +43,7 @@ test.describe.serial("README 验收样例", () => {
   test("导入后目录同步更新", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）",
+      "中国医疗装备产业链运行监测与高端医学影像专题报告（2026年版）",
     );
     await page.goto("/indicators?data=with");
     await expect(page.getByText(/共 5 项/)).toBeVisible();

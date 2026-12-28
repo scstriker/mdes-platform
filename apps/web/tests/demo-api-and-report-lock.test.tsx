@@ -53,9 +53,9 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(latestDetail.statistic.version).toBe("2026-10.20bd2985.r4");
     expect(latestDetail.latest_version).toBe("2026-10.20bd2985.r4");
     expect(latestDetail.is_historical_version).toBe(false);
-    expect(latestDetail.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(latestDetail.statistic.title).toBe("医疗装备年度进出口额与贸易差额");
     expect(latestDetail.statistic.subtitle).toBe("");
-    expect(latestDetail.statistic.coverage.sample_scope).toMatch(/8 位(?:医疗器械)?海关税号/);
+    expect(latestDetail.statistic.coverage.sample_scope).toMatch(/8 位(?:医疗装备)?海关税号/);
     expect(latestDetail.statistic.dataset.series).toHaveLength(4);
     // demo parity: r4 使用真实发布时间戳（2026-11-26T12:00:00Z），不伪造 11-29
     expect(latestDetail.statistic.published_at).toBe("2026-11-26T12:00:00Z");
@@ -79,8 +79,8 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(r3SameRel.statistic.version).toBe("2026-10.20bd2985.r3");
     expect(r3SameRel.latest_version).toBe("2026-10.20bd2985.r4");
     expect(r3SameRel.is_historical_version).toBe(true);
-    expect(r3SameRel.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
-    expect(r3SameRel.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(r3SameRel.statistic.title).toBe("中国医疗装备年度进出口总额与贸易差额走势");
+    expect(r3SameRel.statistic.subtitle).toBe("164 项 8 位医疗装备海关税号汇总 · 单位：亿美元");
     expect(r3SameRel.statistic.content_hash).not.toBe(latestDetail.statistic.content_hash);
 
     const r2SameRelRes = await demoFetch("/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=2026-10.20bd2985.r2");
@@ -146,8 +146,8 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(histR3Res.status).toBe(200);
     const histR3Detail = (await histR3Res.json()) as StatisticDetailResponse;
     expect(histR3Detail.statistic.published_at).toBe("2026-02-15T08:00:00Z");
-    expect(histR3Detail.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
-    expect(histR3Detail.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(histR3Detail.statistic.title).toBe("中国医疗装备年度进出口总额与贸易差额走势");
+    expect(histR3Detail.statistic.subtitle).toBe("164 项 8 位医疗装备海关税号汇总 · 单位：亿美元");
     expect(histR3Detail.statistic.content_hash).toBe(
       verBody.items.find((v) => v.version === "2025-12.11111111.r3")?.content_hash,
     );
@@ -155,7 +155,7 @@ describe("PR #5 / PR #6 审查修复核验：离线 demo-api 不可变版本快�
     expect(histR4Res.status).toBe(200);
     const histR4Detail = (await histR4Res.json()) as StatisticDetailResponse;
     expect(histR4Detail.statistic.published_at).toBe("2026-02-15T08:00:00Z");
-    expect(histR4Detail.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(histR4Detail.statistic.title).toBe("医疗装备年度进出口额与贸易差额");
     expect(histR4Detail.statistic.subtitle).toBe("");
     expect(histR4Detail.statistic.content_hash).toBe(
       verBody.items.find((v) => v.version === "2025-12.11111111.r4")?.content_hash,

@@ -565,7 +565,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
       citedByReports: [
         {
           slug: "mdes-2025-medical-device-trade-report",
-          title: "2025医疗器械进出口分析报告",
+          title: "2025医疗装备进出口分析报告",
           issue_label: "2025 年度进出口报告",
           pinned_version: "2026.12.2",
         },
@@ -715,7 +715,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
       );
     });
 
-    expect(doc.title).toBe(`${specStat.title} · ITEI 医疗器械产业数据平台`);
+    expect(doc.title).toBe(`${specStat.title} · ITEI 医疗装备产业数据平台`);
 
     const exportBtn = container.findAll((n) => n.getAttribute("data-testid") === "btn-stat-export-menu")[0]!;
     expect(exportBtn).toBeDefined();

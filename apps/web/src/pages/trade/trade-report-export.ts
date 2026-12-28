@@ -41,7 +41,7 @@ export type LiveTradeExportTab = "hs" | "categories" | "partners" | "regimes" | 
 
 const TAB_LABEL_MAP: Record<LiveTradeExportTab, string> = {
   hs: "8 位海关税号明细",
-  categories: "医疗器械品类结构",
+  categories: "医疗装备品类结构",
   partners: "贸易伙伴流向",
   regimes: "贸易方式结构",
   regions: "收发货人注册地",
@@ -172,7 +172,7 @@ export function buildFilteredTradeCsv(
   const flowText = opts.flow === "export" ? "出口侧" : "进口侧";
 
   const metaLines = [
-    `# 中国海关医疗器械进出口筛选明细导出（分页前全量命中 ${payload.rows.length} 条）`,
+    `# 中国海关医疗装备进出口筛选明细导出（分页前全量命中 ${payload.rows.length} 条）`,
     `# 统计期间=${snap.period}`,
     `# 页签=${TAB_LABEL_MAP[payload.tab]}`,
     `# 筛选词=${cleanQuery || "无（全量）"}`,

@@ -522,8 +522,8 @@ describe("PR #9 Round 2 任务 1：注册工作台全量服务端聚合分面 + 
       const narrative = container.findAll((n) => n.getAttribute("data-testid") === "reg-narrative-summary")[0]!;
       expect(narrative.getAllText()).toContain("235 项");
       expect(narrative.getAllText()).toContain("235 家");
-      expect(narrative.getAllText()).toContain("境内医疗器械 225 项");
-      expect(narrative.getAllText()).toContain("进口医疗器械 10 项");
+      expect(narrative.getAllText()).toContain("境内医疗装备 225 项");
+      expect(narrative.getAllText()).toContain("进口医疗装备 10 项");
       expect(narrative.getAllText()).toContain("安徽省");
 
       // 切换分面维度到「按省市来源」，显示第 201–225 条的「安徽 25」与「进口（德国） 10」
@@ -744,7 +744,7 @@ describe("PR #9 Round 2 任务 2：首页全量注册聚合 + 缺月数据不标
 
     expect(text).not.toContain("1—3 月");
     expect(text).not.toContain("1—3 月累计");
-    expect(text).toContain("2026 年 1、3 月医疗器械进出口走势");
+    expect(text).toContain("2026 年 1、3 月医疗装备进出口走势");
     expect(text).toContain("2026 年 1、3 月合计进出口总额");
   });
 
@@ -827,7 +827,7 @@ describe("PR #9 Round 2 任务 2：首页全量注册聚合 + 缺月数据不标
         </MemoryRouter>,
       ),
     );
-    expect(contText).toContain("2026 年 1—3 月医疗器械月度进出口走势");
+    expect(contText).toContain("2026 年 1—3 月医疗装备月度进出口走势");
     expect(contText).toContain("2026 年 1—3 月累计进出口总额");
   });
 
@@ -906,7 +906,7 @@ describe("PR #9 Round 2 任务 3：离线 demo-api 同构升级（r1/r2/r3/r4、
     const briefHistR4Body = (await briefHistR4.json()) as StatisticDetailResponse;
     expect(briefHistR4Body.is_historical_version).toBe(true);
     expect(briefHistR4Body.statistic.version).toBe("2025-12.11111111.r4");
-    expect(briefHistR4Body.statistic.title).toBe("2025 年 12 月医疗器械进出口简报");
+    expect(briefHistR4Body.statistic.title).toBe("2025 年 12 月医疗装备进出口简报");
     expect(briefHistR4Body.statistic.subtitle).toBe("");
 
     const briefHistR3 = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=2025-12.11111111.r3");
@@ -914,8 +914,8 @@ describe("PR #9 Round 2 任务 3：离线 demo-api 同构升级（r1/r2/r3/r4、
     const briefHistBody = (await briefHistR3.json()) as StatisticDetailResponse;
     expect(briefHistBody.is_historical_version).toBe(true);
     expect(briefHistBody.statistic.version).toBe("2025-12.11111111.r3");
-    expect(briefHistBody.statistic.title).toBe("2025 年 12 月中国医疗器械海关进出口运行监测简报");
-    expect(briefHistBody.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号月度统计汇总");
+    expect(briefHistBody.statistic.title).toBe("2025 年 12 月中国医疗装备海关进出口运行监测简报");
+    expect(briefHistBody.statistic.subtitle).toBe("164 项 8 位医疗装备海关税号月度统计汇总");
 
     const briefR2 = await demoFetch("/api/statistics/STAT-TRD-MONTHLY-BRIEFING?v=2026-10.20bd2985.r2");
     expect(briefR2.status).toBe(404);
@@ -928,8 +928,8 @@ describe("PR #9 Round 2 任务 3：离线 demo-api 同构升级（r1/r2/r3/r4、
     const yoyR3 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985.r3");
     expect(yoyR3.status).toBe(200);
     const yoyR3Body = (await yoyR3.json()) as StatisticDetailResponse;
-    expect(yoyR3Body.statistic.title).toBe("中国医疗器械海关出口额年度同比增速走势");
-    expect(yoyR3Body.statistic.subtitle).toBe("完整年度同口径医疗器械海关出口额同比增速 · 单位：%");
+    expect(yoyR3Body.statistic.title).toBe("中国医疗装备海关出口额年度同比增速走势");
+    expect(yoyR3Body.statistic.subtitle).toBe("完整年度同口径医疗装备海关出口额同比增速 · 单位：%");
     const yoyR2 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985.r2");
     expect(yoyR2.status).toBe(404);
     const yoyR1 = await demoFetch("/api/statistics/STAT-GROWTH-MEDTECH-YOY?v=2026-10.20bd2985");

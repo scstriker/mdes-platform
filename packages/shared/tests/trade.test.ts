@@ -218,8 +218,8 @@ function makeBaseSnapshot(overrides: Partial<TradeOverviewPublished> = {}): Trad
       },
     ],
     narrativeSummary: {
-      headline: "2025 医疗器械进出口态势研判摘要",
-      scaleParagraph: "2025 我国医疗器械进出口总额 3.6000 亿美元。",
+      headline: "2025 医疗装备进出口态势研判摘要",
+      scaleParagraph: "2025 我国医疗装备进出口总额 3.6000 亿美元。",
       multiYearParagraph: "2024—2025 年完整年度进出口总额同比增长 16.47%。",
       structureParagraph: "第一大品类为「医用诊断装备」。",
       concentrationAlert: "全行业进口伙伴 CR3 为 100.0%。",

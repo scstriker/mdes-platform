@@ -220,7 +220,7 @@ test.describe("AC-022–AC-026 注册与准入解析与磁共振真实 UDI 端�
     // 勾选「展开 UDI-DI 包装标识」在型号行内联展示真实 UDI 与直链
     await page.getByLabel("展开 UDI-DI 包装标识").click();
     await expect(page).toHaveURL(/channel=udi/);
-    const modelTable = page.getByRole("table", { name: "医疗器械产品型号名录" });
+    const modelTable = page.getByRole("table", { name: "医疗装备产品型号名录" });
     await expect(modelTable).toContainText("06971576830336");
     await expect(modelTable).toContainText("06971576830268");
   });

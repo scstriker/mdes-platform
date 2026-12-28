@@ -20,7 +20,7 @@ const TYPE_OPTIONS = [
 ] as const;
 
 /**
- * 知识产权 · 专利目录页（/patents，对应指标 35「医疗器械专利」）：
+ * 知识产权 · 专利目录页（/patents，对应指标 35「医疗装备专利」）：
  * - 严格区分专利申请与专利授权，遵守零虚构纪律，在完成官方专利库核验入库前如实展示目录骨架与空态；
  * - 严格沿用第一至四阶段 PageHead + L1（h-8）单行筛选条 + 三合一中文 IME 防闪空护栏。
  */
@@ -145,7 +145,7 @@ export default function PatentsQueryPage() {
           </div>
 
           <p className="caption text-ink-muted">
-            统计口径（指标 35）：围绕医疗器械注册人与生产企业收录专利申请与授权记录，按申请号去重统计，严格区分专利申请与发明授权，PCT 国际申请不视同海外授权。
+            统计口径（指标 35）：围绕医疗装备注册人与生产企业收录专利申请与授权记录，按申请号去重统计，严格区分专利申请与发明授权，PCT 国际申请不视同海外授权。
           </p>
         </div>
       </div>
@@ -154,7 +154,7 @@ export default function PatentsQueryPage() {
         <div className="mx-auto grid w-full max-w-content gap-5 px-4 py-6 md:px-8 md:py-8">
           <div className="overflow-x-auto border border-border bg-surface">
             <Table>
-              <TableCaption className="sr-only">医疗器械专利目录表</TableCaption>
+              <TableCaption className="sr-only">医疗装备专利目录表</TableCaption>
               <TableHeader>
                 <TableRow>
                   <TableHead>名称</TableHead>
@@ -174,7 +174,7 @@ export default function PatentsQueryPage() {
               description={
                 hasFilters
                   ? "当前检索条件下未匹配到已收录专利。专利目录将在核验国家知识产权局公开著录项后分批入库。"
-                  : "当前尚未导入经核验的医疗器械专利申请与授权记录，待官方专利数据核验入库后展示。"
+                  : "当前尚未导入经核验的医疗装备专利申请与授权记录，待官方专利数据核验入库后展示。"
               }
               action={
                 hasFilters ? (

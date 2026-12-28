@@ -270,10 +270,10 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
       "STAT-TRD-MRI-HS8",
       "STAT-GROWTH-MEDTECH-YOY",
     ]);
-    expect(latestStat.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(latestStat.title).toBe("医疗装备年度进出口额与贸易差额");
     expect(latestStat.subtitle).toBe("");
-    expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（164 项 8 位医疗器械海关税号）");
-    expect(latestStat.coverage.sample_scope).toBe("覆盖 164 项 8 位医疗器械海关税号");
+    expect(latestStat.sources[0]?.document_title).toBe("中国海关统计数据在线查询平台（164 项 8 位医疗装备海关税号）");
+    expect(latestStat.coverage.sample_scope).toBe("覆盖 164 项 8 位医疗装备海关税号");
     expect(latestStat.content_hash).toMatch(/^sha256-[0-9a-f]{24}$/);
     expect(latestStat.content_hash).not.toBe(`trd-annual-${sampleSnap.releaseId}`);
 
@@ -298,12 +298,12 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     const legacyR1 = adaptTradeSnapshotToStatistics(sampleSnap, "r1")[0]!;
     expect(legacyR1.version).toBe("2026-10.20bd2985");
     expect(legacyR1.content_hash).toBe(`trd-annual-${sampleSnap.releaseId}`);
-    expect(legacyR1.title).toBe("中国医疗器械海关进出口年度总额与顺逆差走势");
+    expect(legacyR1.title).toBe("中国医疗装备海关进出口年度总额与顺逆差走势");
     expect(legacyR1.subtitle).toBe("中国海关 202601 字典 164 项 HS8 汇总 · 单位：亿美元");
     expect(legacyR1.insight).toBe("测试多年度走势");
     expect(legacyR1.dataset.series.map((s) => s.key)).toEqual(["export_usd_100m", "import_usd_100m"]);
     expect(legacyR1.related_statistic_ids).toEqual(["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"]);
-    expect(legacyR1.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械海关进出口年度总额走势");
+    expect(legacyR1.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗装备海关进出口年度总额走势");
     expect(legacyR1.sources[0]?.document_title).toBe("海关统计数据在线查询平台（MDES 发布批次 20bd2985）");
     expect(legacyR1.coverage.sample_scope).toBe("164/164 项适用 8 位 HS 税号");
     expect("output_form" in legacyR1).toBe(false);
@@ -313,14 +313,14 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     // 历史修订 r2 逐字节还原 4010198a（2 序列、原标题/副标题/来源/样本范围、无 output_form/provenance_tier/workbench_drill、独立 SHA-256）
     const legacyR2 = adaptTradeSnapshotToStatistics(sampleSnap, "r2")[0]!;
     expect(legacyR2.version).toBe("2026-10.20bd2985.r2");
-    expect(legacyR2.title).toBe("中国医疗器械海关进出口年度总额与顺逆差走势");
+    expect(legacyR2.title).toBe("中国医疗装备海关进出口年度总额与顺逆差走势");
     expect(legacyR2.subtitle).toBe("中国海关 202601 字典 164 项 8 位海关税号汇总 · 单位：亿美元");
     expect(legacyR2.insight).toBe("测试多年度走势");
     expect(legacyR2.summary_kpi.period).toBe("2026-10");
     expect(legacyR2.summary_kpi.headline_value).toBe("892.59");
     expect(legacyR2.dataset.series.map((s) => s.key)).toEqual(["export_usd_100m", "import_usd_100m"]);
     expect(legacyR2.related_statistic_ids).toEqual(["STAT-TRD-MRI-HS8", "STAT-TRD-PARTNER-CR3"]);
-    expect(legacyR2.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械海关进出口年度总额走势");
+    expect(legacyR2.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗装备海关进出口年度总额走势");
     expect(legacyR2.sources[0]?.document_title).toBe("海关统计数据在线查询平台（发布版本 20bd2985）");
     expect(legacyR2.sources[0]?.page_or_section).toBe("覆盖期间 2026-10");
     expect(legacyR2.coverage.sample_scope).toBe("164/164 项适用 8 位海关税号");
@@ -334,12 +334,12 @@ describe("formatStatisticCitation & buildCopyForAiMarkdown & 旧别名纠偏", (
     // 历史修订 r3 逐字节还原 main@62cb3a1（四序列长标题+副标题、独立 SHA-256）
     const legacyR3 = adaptTradeSnapshotToStatistics(sampleSnap, "r3")[0]!;
     expect(legacyR3.version).toBe("2026-10.20bd2985.r3");
-    expect(legacyR3.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
-    expect(legacyR3.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(legacyR3.title).toBe("中国医疗装备年度进出口总额与贸易差额走势");
+    expect(legacyR3.subtitle).toBe("164 项 8 位医疗装备海关税号汇总 · 单位：亿美元");
     expect(legacyR3.dataset.series).toHaveLength(4);
-    expect(legacyR3.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗器械年度进出口总额与贸易差额走势");
-    expect(legacyR3.visualization.metric_modes?.[0]?.subtitle_override).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
-    expect(legacyR3.visualization.metric_modes?.[1]?.title_override).toBe("中国医疗器械年度进出口同比增速");
+    expect(legacyR3.visualization.metric_modes?.[0]?.title_override).toBe("中国医疗装备年度进出口总额与贸易差额走势");
+    expect(legacyR3.visualization.metric_modes?.[0]?.subtitle_override).toBe("164 项 8 位医疗装备海关税号汇总 · 单位：亿美元");
+    expect(legacyR3.visualization.metric_modes?.[1]?.title_override).toBe("中国医疗装备年度进出口同比增速");
     expect(legacyR3.visualization.metric_modes?.[1]?.subtitle_override).toBe("以相邻完整年度为比较基期 · 单位：%");
     expect(legacyR3.content_hash).toBe(computeStatisticContentHash(legacyR3));
     expect(legacyR3.content_hash).not.toBe(latestStat.content_hash);

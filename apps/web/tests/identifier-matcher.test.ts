@@ -217,7 +217,7 @@ describe("matchStrictIdentifier 严格标识符与精确实体直达", () => {
     expect(liveHit?.href).toBe("/trade?period=2026-10&tab=hs&q=90181310#trade-query");
     expect(liveHit?.title).toContain("成套的核磁共振成像装置");
 
-    // 严格拒绝非医疗器械 8 位数字与日期格式
+    // 严格拒绝非医疗装备 8 位数字与日期格式
     for (const bad of ["20261202", "2026.12.02", "12345678", "9018131", "901813100"]) {
       expect(matchStrictIdentifier(bad), bad).toBeNull();
     }
@@ -325,7 +325,7 @@ describe("matchStrictIdentifier 严格标识符与精确实体直达", () => {
     }
   });
 
-  it("医疗器械注册证号：复用 normalizeRegNo，支持国械注准/进/许、省级二类与全角空格括号变体，拒绝非法证号", () => {
+  it("医疗装备注册证号：复用 normalizeRegNo，支持国械注准/进/许、省级二类与全角空格括号变体，拒绝非法证号", () => {
     // 命中本地种子记录
     const jupiterCert = matchStrictIdentifier("国械注准（２０２２） ３０６１１４１");
     expect(jupiterCert).toMatchObject({

@@ -211,7 +211,7 @@ export function buildRegChannelsMatrixOutput(
     indicator_refs: { v3_seqs: ["01", "02", "03"], v12_codes: ["REG-012", "INN-029", "REG-025"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["registration", "overview"],
-    title: "医疗器械三通道注册审评情况对照",
+    title: "医疗装备三通道注册审评情况对照",
     subtitle: "",
     insight,
     summary_kpi: {
@@ -293,7 +293,7 @@ export function buildRegChannelsMatrixOutput(
           rows: [
             {
               channel: "常规第三类注册",
-              scope: "高风险第三类医疗器械一般注册程序（含境内与进口）",
+              scope: "高风险第三类医疗装备一般注册程序（含境内与进口）",
               approved: regRegular.approved,
               publicized: "—",
               under_review: "—",
@@ -357,7 +357,7 @@ export function buildRegChannelsMatrixOutput(
       ],
     },
     methodology: {
-      definition: "依据国家药监局及医疗器械技术审评中心公开公示与批准公告，按法定审批通道及审评阶段汇总整理。",
+      definition: "依据国家药监局及医疗装备技术审评中心公开公示与批准公告，按法定审批通道及审评阶段汇总整理。",
       methodology_breaks: [],
       prohibited_inferences: [
         "本表基于已核验公开公告汇总，不宜据此直接推算全国历年审批通过率。",
@@ -366,8 +366,8 @@ export function buildRegChannelsMatrixOutput(
     },
     sources: [
       {
-        organization: "国家药品监督管理局、医疗器械技术审评中心",
-        document_title: "医疗器械注册审批公示公告与批准注册信息",
+        organization: "国家药品监督管理局、医疗装备技术审评中心",
+        document_title: "医疗装备注册审批公示公告与批准注册信息",
         page_or_section: `当前收录 ${totalItems} 项`,
         source_url: "https://www.cmde.org.cn/",
       },
@@ -425,7 +425,7 @@ export function buildRegProductGalleryOutput(
   const prioCount = galleryItems.filter((i) => i.channel_type === "priority").length;
   const regCount = galleryItems.filter((i) => i.channel_type === "regular").length;
 
-  const insight = `汇总三通道重点医疗器械产品官方实拍图共 ${galleryItems.length} 款，涵盖常规第三类注册 ${regCount} 款、创新特别审查 ${innovCount} 款与优先审批 ${prioCount} 款。`;
+  const insight = `汇总三通道重点医疗装备产品官方实拍图共 ${galleryItems.length} 款，涵盖常规第三类注册 ${regCount} 款、创新特别审查 ${innovCount} 款与优先审批 ${prioCount} 款。`;
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-REG-INNOV-GALLERY",
@@ -435,7 +435,7 @@ export function buildRegProductGalleryOutput(
     indicator_refs: { v3_seqs: ["01", "02", "03", "05"] },
     entity_refs: { regions: ["CN"] },
     topic_tags: ["registration", "imaging", "product"],
-    title: "重点医疗器械产品官方实拍图鉴",
+    title: "重点医疗装备产品官方实拍图鉴",
     subtitle: "",
     insight,
     summary_kpi: {
@@ -493,15 +493,15 @@ export function buildRegProductGalleryOutput(
     },
     sources: [
       {
-        organization: "国家药品监督管理局、医疗器械技术审评中心及各注册人官网",
-        document_title: "三通道重点医疗器械产品官方公开信息与实拍图资料",
+        organization: "国家药品监督管理局、医疗装备技术审评中心及各注册人官网",
+        document_title: "三通道重点医疗装备产品官方公开信息与实拍图资料",
         page_or_section: `共 ${galleryItems.length} 款产品`,
       },
     ],
     coverage: {
       time_span: "2019—2026 年",
       geographic_scope: "境内及进口代表型号",
-      sample_scope: `${galleryItems.length} 款具官方实拍图的三通道医疗器械`,
+      sample_scope: `${galleryItems.length} 款具官方实拍图的三通道医疗装备`,
     },
     related_statistic_ids: ["STAT-REG-CHANNELS-MATRIX", "STAT-PRD-5T-MRI-SPEC"],
   };
@@ -537,7 +537,7 @@ export function buildMriSpecificationOutput(
   const compareApprovalDate = resolveRegApprovalDate(items, MRI_COMPARE_REG_NO, "2021-09-05");
 
   const insight =
-    "依据国家药监局 UDI 数据库、医疗器械技术审评中心公开技术审评报告及现行强制性行业标准 YY 9706.233-2021，对 5.0T 超导磁共振 uMR Jupiter（国械注准20223061141）与 3.0T 机型 uMR 880（国械注准20213060700）的核心注册信息、技术参数及临床应用情况作逐项对照。";
+    "依据国家药监局 UDI 数据库、医疗装备技术审评中心公开技术审评报告及现行强制性行业标准 YY 9706.233-2021，对 5.0T 超导磁共振 uMR Jupiter（国械注准20223061141）与 3.0T 机型 uMR 880（国械注准20213060700）的核心注册信息、技术参数及临床应用情况作逐项对照。";
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-PRD-5T-MRI-SPEC",
@@ -603,7 +603,7 @@ export function buildMriSpecificationOutput(
         code: "uMR Jupiter",
         enterprise_name: "上海联影医疗科技股份有限公司",
         reg_no: MRI_PRIMARY_REG_NO,
-        channel_label: "创新医疗器械特别审查程序（CQZ2200057）",
+        channel_label: "创新医疗装备特别审查程序（CQZ2200057）",
         approval_date: primaryApprovalDate,
         image_url: "/images/products/umr-jupiter-5t.png",
         drill_href: "/products/umr-jupiter",
@@ -613,7 +613,7 @@ export function buildMriSpecificationOutput(
         code: "uMR 880",
         enterprise_name: "上海联影医疗科技股份有限公司",
         reg_no: MRI_COMPARE_REG_NO,
-        channel_label: "常规第三类医疗器械注册",
+        channel_label: "常规第三类医疗装备注册",
         approval_date: compareApprovalDate,
         image_url: "/images/products/umr-880-3t.png",
         drill_href: "/products/umr-880",
@@ -642,9 +642,9 @@ export function buildMriSpecificationOutput(
             },
             {
               param: "分类编码与管理类别",
-              primary_value: "06-09-03 · 第三类医疗器械",
-              compare_value: "06-09-03 · 第三类医疗器械",
-              standard_ref: "《医疗器械分类目录》",
+              primary_value: "06-09-03 · 第三类医疗装备",
+              compare_value: "06-09-03 · 第三类医疗装备",
+              standard_ref: "《医疗装备分类目录》",
             },
           ],
         },
@@ -703,7 +703,7 @@ export function buildMriSpecificationOutput(
       ],
     },
     methodology: {
-      definition: "综合国家药品监督管理局 UDI 数据库、医疗器械技术审评中心公开审评报告、现行强制性国家与行业标准及公立医院公开招标公告汇编整理。",
+      definition: "综合国家药品监督管理局 UDI 数据库、医疗装备技术审评中心公开审评报告、现行强制性国家与行业标准及公立医院公开招标公告汇编整理。",
       methodology_breaks: [],
       prohibited_inferences: [
         "单笔公立医院公开中标价包含场地配套、维保及线圈选配差异，不宜直接作为全国平均成交单价推算市场总额。",
@@ -711,7 +711,7 @@ export function buildMriSpecificationOutput(
     },
     sources: [
       {
-        organization: "国家药品监督管理局、医疗器械技术审评中心",
+        organization: "国家药品监督管理局、医疗装备技术审评中心",
         document_title: "uMR Jupiter（CQZ2200057）与 uMR 880 注册证、UDI 及公开审评信息",
         page_or_section: "国械注准20223061141 / 国械注准20213060700",
         source_url: "https://udi.nmpa.gov.cn/",
@@ -732,7 +732,7 @@ export function buildMriSpecificationOutput(
 }
 
 /**
- * 4. 企业与机构指标簇（09/13/16）→ 全球百强及中国上市医疗器械企业名录（STAT-ENT-BENCHMARK-POOL）
+ * 4. 企业与机构指标簇（09/13/16）→ 全球百强及中国上市医疗装备企业名录（STAT-ENT-BENCHMARK-POOL）
  */
 export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"): Statistic {
   const big100Count = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "big100").length;
@@ -740,7 +740,7 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"):
   const hkShareCount = ENTERPRISE_POOL_ITEMS.filter((i) => i.group === "hk_share").length;
   const totalCount = ENTERPRISE_POOL_ITEMS.length;
 
-  const insight = `收录 2025 年全球医疗器械百强企业（${big100Count} 家）及中国 A 股（${aShareCount} 家）、港股（${hkShareCount} 家）上市医疗器械企业共 ${totalCount} 家，按市场板块与所属国家（地区）分类编排，关联企业官网及重点企业档案。`;
+  const insight = `收录 2025 年全球医疗装备百强企业（${big100Count} 家）及中国 A 股（${aShareCount} 家）、港股（${hkShareCount} 家）上市医疗装备企业共 ${totalCount} 家，按市场板块与所属国家（地区）分类编排，关联企业官网及重点企业档案。`;
 
   const draft: Omit<Statistic, "content_hash"> = {
     statistic_id: "STAT-ENT-BENCHMARK-POOL",
@@ -774,7 +774,7 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"):
     ],
     dimensions: [],
     dataset: {
-      periods: ["全球医疗器械百强企业", "A 股上市医疗器械企业", "港股上市医疗器械企业"],
+      periods: ["全球医疗装备百强企业", "A 股上市医疗装备企业", "港股上市医疗装备企业"],
       period_label: "企业板块",
       series: [
         {
@@ -798,20 +798,20 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"):
       groups: [
         {
           key: "big100",
-          title: "全球医疗器械百强企业",
-          subtitle: "按 2025 年全球医疗器械年度营收排名整理",
+          title: "全球医疗装备百强企业",
+          subtitle: "按 2025 年全球医疗装备年度营收排名整理",
           count: big100Count,
         },
         {
           key: "a_share",
-          title: "A 股上市医疗器械企业",
-          subtitle: "沪深北交易所公开披露医疗器械上市主体",
+          title: "A 股上市医疗装备企业",
+          subtitle: "沪深北交易所公开披露医疗装备上市主体",
           count: aShareCount,
         },
         {
           key: "hk_share",
-          title: "港股上市医疗器械企业",
-          subtitle: "香港联交所主板及 18A 医疗器械上市主体",
+          title: "港股上市医疗装备企业",
+          subtitle: "香港联交所主板及 18A 医疗装备上市主体",
           count: hkShareCount,
         },
       ],
@@ -832,7 +832,7 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"):
       })),
     },
     methodology: {
-      definition: "全球百强依据 2025 年全球医疗器械百强公开榜单整理；中国上市医疗器械企业按沪深北及香港交易所公开证券名录整理（按独立上市主体计，A+H 两地上市分别列示）。",
+      definition: "全球百强依据 2025 年全球医疗装备百强公开榜单整理；中国上市医疗装备企业按沪深北及香港交易所公开证券名录整理（按独立上市主体计，A+H 两地上市分别列示）。",
       methodology_breaks: [],
       prohibited_inferences: [
         "跨市场交叉上市企业（如 A+H 或同时入选全球百强的迈瑞医疗、微创医疗）在不同市场板块中各自保留对应条目，汇总去重分析时应按统一社会信用代码或集团口径合并。",
@@ -841,7 +841,7 @@ export function buildEnterprisePoolOutput(publishedAt = "2026-12-12T20:00:00Z"):
     sources: [
       {
         organization: "公开榜单及交易所上市企业名录",
-        document_title: "2025 年全球医疗器械百强及 A 股、港股上市医疗器械企业名录",
+        document_title: "2025 年全球医疗装备百强及 A 股、港股上市医疗装备企业名录",
         page_or_section: "2025—2026 年",
       },
     ],

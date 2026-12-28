@@ -259,7 +259,7 @@ export default function StatisticDetailPage() {
 
   useEffect(() => {
     if (!stat?.title || typeof document === "undefined") return;
-    const nextTitle = `${stat.title} · ITEI 医疗器械产业数据平台`;
+    const nextTitle = `${stat.title} · ITEI 医疗装备产业数据平台`;
     document.title = nextTitle;
     const rafId =
       typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"

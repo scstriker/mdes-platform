@@ -1,9 +1,9 @@
 import type { IndicatorMapper } from "./types";
 
-/** 13 医疗器械上市企业标准样本池：法人主体 × 证券代码 × 样本池版本 */
+/** 13 医疗装备上市企业标准样本池：法人主体 × 证券代码 × 样本池版本 */
 export const mapper13: IndicatorMapper = {
   seq: "13",
-  name: "医疗器械上市企业",
+  name: "医疗装备上市企业",
   channel: "table",
   indicatorId: "ENT-072",
   primaryKey: "uscc_stock_code",

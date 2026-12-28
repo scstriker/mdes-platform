@@ -1,9 +1,9 @@
 import type { IndicatorMapper } from "./types";
 
-/** 02 创新医疗器械审查、获批产品（▲ 解析类）：严格对齐 V3.0 最小字段与 POST /api/registrations/import 契约 */
+/** 02 创新医疗装备审查、获批产品（▲ 解析类）：严格对齐 V3.0 最小字段与 POST /api/registrations/import 契约 */
 export const mapper02: IndicatorMapper = {
   seq: "02",
-  name: "创新医疗器械审查、获批产品",
+  name: "创新医疗装备审查、获批产品",
   channel: "mixed",
   parsingMark: "▲",
   indicatorId: "INN-029",

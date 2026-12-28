@@ -945,7 +945,7 @@ export function StatisticFigure({
                 {firstSource.page_or_section ? `（${firstSource.page_or_section}）` : ""}
               </span>
             ) : (
-              <span>MDES 医疗器械产业数据平台</span>
+              <span>MDES 医疗装备产业数据平台</span>
             )}
           </span>
           {footnote && (

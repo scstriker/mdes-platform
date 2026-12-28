@@ -166,8 +166,8 @@ const SAMPLE_G9_SNAP: TradeOverviewPublished = {
   ],
   sameWindowTrend: SAMPLE_SAME_WINDOW,
   narrativeSummary: {
-    headline: "2024 医疗器械进出口态势研判摘要",
-    scaleParagraph: "2024 我国医疗器械进出口总额 1.1010 亿美元（同比增长 1.63%）。",
+    headline: "2024 医疗装备进出口态势研判摘要",
+    scaleParagraph: "2024 我国医疗装备进出口总额 1.1010 亿美元（同比增长 1.63%）。",
     multiYearParagraph: "跨年序列显示，2022—2025 年完整年度进出口总额累计区间增长 18.88%。",
     structureParagraph: "结构分布上，第一大品类为「医用诊断装备」；国内首位收发货人注册地为「上海市」。",
     concentrationAlert: "全行业进口伙伴 CR3 为 100.0%，处于高集中度区间。",
@@ -643,7 +643,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
         <LiveTradeView snap={ytdMaySnap} />
       </MemoryRouter>,
     );
-    expect(mayHtml).toContain("2024 年 1—5 月医疗器械月度进出口与增速走势");
+    expect(mayHtml).toContain("2024 年 1—5 月医疗装备月度进出口与增速走势");
 
     const janSnap: TradeOverviewPublished = {
       ...SAMPLE_G9_SNAP,
@@ -659,7 +659,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
         <LiveTradeView snap={janSnap} />
       </MemoryRouter>,
     );
-    expect(janHtml).toContain("2024 年 1 月医疗器械进出口规模与增速");
+    expect(janHtml).toContain("2024 年 1 月医疗装备进出口规模与增速");
   });
 
   it("分页前全量筛选明细 CSV（buildFilteredTradeCsv）导出超过每页 12 条的全部命中，仅第 0 字节含唯一 UTF-8 BOM 并附 # 溯源首部", () => {
@@ -928,7 +928,7 @@ describe("Batch 3 / ADR-008：/trade 贸易研究工作台、单快照不变量�
     const svgMatches = html.match(/<svg\b/g) ?? [];
     expect(svgMatches).toHaveLength(4);
     expect(html).toContain("图 1 · 跨年/月度进出口规模走势");
-    expect(html).toContain("图 2 · 11大类医疗器械进口构成结构");
+    expect(html).toContain("图 2 · 11大类医疗装备进口构成结构");
     expect(html).toContain("图 3 · 前十大贸易伙伴（进口侧）");
     expect(html).toContain("图 4 · 一级类别进口来源 CR3 集中度");
     // 双版本中文溯源

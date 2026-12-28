@@ -57,7 +57,7 @@ export function buildTradeBriefing(snap: TradeOverviewPublished): TradeBriefingD
   const bal = snap.totals.balanceUsd;
 
   const scaleSpans: BriefingSpan[] = [
-    { text: `${periodLabel}，我国医疗器械进出口总额 ` },
+    { text: `${periodLabel}，我国医疗装备进出口总额 ` },
     { text: fmtYi(snap.totals.totalUsd), strong: true },
     ...(totalYoy ? [{ text: `（${totalYoy}）` }] : []),
     { text: "。其中，出口 " },
@@ -102,7 +102,7 @@ export function buildTradeBriefing(snap: TradeOverviewPublished): TradeBriefingD
     const trendSpans: BriefingSpan[] = [
       { text: "从 " },
       { text: `${first.year}—${last.year} 年`, strong: true },
-      { text: "完整年度看，我国医疗器械进出口总额由 " },
+      { text: "完整年度看，我国医疗装备进出口总额由 " },
       { text: fmtYi(first.totalUsd), strong: true },
       { text: " 变为 " },
       { text: fmtYi(last.totalUsd), strong: true },
@@ -227,7 +227,7 @@ export function buildTradeBriefing(snap: TradeOverviewPublished): TradeBriefingD
   }
 
   return {
-    title: `${periodLabel}我国医疗器械进出口态势研判`,
+    title: `${periodLabel}我国医疗装备进出口态势研判`,
     periodLabel,
     items,
   };
@@ -249,6 +249,6 @@ export function exportTradeBriefingText(snap: TradeOverviewPublished): void {
     lines.push(body);
     lines.push("");
   });
-  lines.push("数据来源：中国海关 医疗器械 统计");
+  lines.push("数据来源：中国海关 医疗装备 统计");
   downloadText(`mdes-trade-briefing-${snap.period}.txt`, lines.join("\r\n"), "text/plain;charset=utf-8");
 }

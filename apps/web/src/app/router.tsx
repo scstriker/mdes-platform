@@ -65,17 +65,17 @@ const GATE_META = {
   products: {
     sectionName: "产品",
     pageTitle: "产品型号与唯一标识",
-    description: "该栏目将整合医疗器械唯一标识（UDI-DI）、核心型号技术参数与代表性产品路线档案。",
+    description: "该栏目将整合医疗装备唯一标识（UDI-DI）、核心型号技术参数与代表性产品路线档案。",
   },
   productDetail: {
     sectionName: "产品",
     pageTitle: "产品型号档案",
-    description: "该栏目将整合医疗器械唯一标识（UDI-DI）、核心型号技术参数与代表性产品路线档案。",
+    description: "该栏目将整合医疗装备唯一标识（UDI-DI）、核心型号技术参数与代表性产品路线档案。",
   },
   enterprises: {
     sectionName: "企业与机构",
     pageTitle: "企业档案",
-    description: "该栏目将提供医疗器械重点企业画像、区域分布与产品谱系监测；一期可先查阅统计成果库中的 275 家企业名录。",
+    description: "该栏目将提供医疗装备重点企业画像、区域分布与产品谱系监测；一期可先查阅统计成果库中的 275 家企业名录。",
   },
   institutions: {
     sectionName: "企业与机构",
@@ -90,7 +90,7 @@ const GATE_META = {
   guidelines: {
     sectionName: "注册准入",
     pageTitle: "注册审查指导原则",
-    description: "该栏目将整合国家药监局医疗器械技术审评中心（CMDE）现行与修订注册审查指导原则目录及临床评价适用说明。",
+    description: "该栏目将整合国家药监局医疗装备技术审评中心（CMDE）现行与修订注册审查指导原则目录及临床评价适用说明。",
   },
   sources: {
     sectionName: "政策监管",
@@ -105,12 +105,12 @@ const GATE_META = {
   patents: {
     sectionName: "知识产权",
     pageTitle: "专利",
-    description: "该栏目将提供医疗器械发明专利布局、关键技术分支与创新主体监测。",
+    description: "该栏目将提供医疗装备发明专利布局、关键技术分支与创新主体监测。",
   },
   standards: {
     sectionName: "知识产权",
     pageTitle: "标准",
-    description: "该栏目将汇聚医疗器械国家标准、行业标准与团体标准现行有效目录。",
+    description: "该栏目将汇聚医疗装备国家标准、行业标准与团体标准现行有效目录。",
   },
   swg26: {
     sectionName: "SWG26 工作组",
@@ -327,7 +327,7 @@ export const appRoutes: RouteObject[] = [
           { path: "statistics", lazy: page(() => import("@/pages/statistics")), handle: { title: "统计成果库" } satisfies RouteHandle },
           { path: "statistics/:id", lazy: page(() => import("@/pages/statistic-detail")), handle: { title: "统计详情" } satisfies RouteHandle },
           { path: "regulation/registrations", lazy: page(() => import("@/pages/registrations")), handle: { title: "注册与审批查询" } satisfies RouteHandle },
-          { path: "regulation/certificates", lazy: page(() => import("@/pages/registrations/certificates")), handle: { title: "医疗器械注册证书" } satisfies RouteHandle },
+          { path: "regulation/certificates", lazy: page(() => import("@/pages/registrations/certificates")), handle: { title: "医疗装备注册证书" } satisfies RouteHandle },
           { path: "institutions", lazy: gatedPage(GATE_META.institutions, () => import("@/pages/institutions")), handle: { title: "研发与服务机构" } satisfies RouteHandle },
           { path: "policies", lazy: gatedPage(GATE_META.policies, () => import("@/pages/policies")), handle: { title: "产业政策" } satisfies RouteHandle },
           { path: "policies/guidelines", lazy: gatedPage(GATE_META.guidelines, () => import("@/pages/registrations/guidelines")), handle: { title: "注册审查指导原则" } satisfies RouteHandle },

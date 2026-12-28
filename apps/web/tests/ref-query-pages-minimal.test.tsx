@@ -148,7 +148,7 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(instText).not.toContain("V3 指标");
     expect(instText).not.toContain("常用专业快速筛选");
     expect(instText).toContain("检验检测");
-    expect(instText).toContain("湖北省医疗器械质量监督检验研究院");
+    expect(instText).toContain("湖北省医疗装备质量监督检验研究院");
     expect(instText).toContain("医用超声设备");
 
     // Policies
@@ -195,7 +195,7 @@ describe("Batch 4：资料查询页、全站检索、指标体系与组件验收
     expect(srcHtml).toContain("<h1");
     expect(srcText).not.toContain("V3 指标");
     expect(srcText).not.toContain("高频核验年报");
-    expect(srcText).toContain("已定位官方来源文献：2025 年度医疗器械注册工作报告");
+    expect(srcText).toContain("已定位官方来源文献：2025 年度医疗装备注册工作报告");
     expect(srcHtml).toContain('id="source-entry-rep-ann-28"');
     expect(srcText).not.toContain("STAT-");
     expect(srcText).toContain("18.99%");

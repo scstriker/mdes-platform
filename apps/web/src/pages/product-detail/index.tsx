@@ -521,7 +521,7 @@ export default function ProductDetailPage() {
           columns={2}
           items={[
             {
-              term: "关联医疗器械注册证",
+              term: "关联医疗装备注册证",
               value: certNo ? (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <TextLink
@@ -692,7 +692,7 @@ export default function ProductDetailPage() {
             <div key={hs} className="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-sunken px-4 py-3.5">
               <div className="grid min-w-0 gap-0.5">
                 <span className="code font-semibold text-brand-navy">8 位海关税号 {hs}</span>
-                <span className="body-sm text-ink">{HS_LABELS[hs] ?? "医疗器械相关海关税号"}</span>
+                <span className="body-sm text-ink">{HS_LABELS[hs] ?? "医疗装备相关海关税号"}</span>
               </div>
               <TextLink to={`/trade?tab=hs&q=${encodeURIComponent(hs)}#trade-query`} className="shrink-0 body-sm font-semibold">
                 进出口贸易查询

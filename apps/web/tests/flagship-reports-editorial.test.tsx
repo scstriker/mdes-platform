@@ -71,8 +71,8 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(legacy1).toBeDefined();
     expect(legacy2).toBeDefined();
 
-    expect(newReg.title).toBe("2025医疗器械注册报告");
-    expect(newTrd.title).toBe("2025医疗器械进出口分析报告");
+    expect(newReg.title).toBe("2025医疗装备注册报告");
+    expect(newTrd.title).toBe("2025医疗装备进出口分析报告");
     expect(newReg.detail.featured_in_catalog).toBe(true);
     expect(newTrd.detail.featured_in_catalog).toBe(true);
     expect(flagship1.detail.featured_in_catalog).toBe(false);
@@ -280,8 +280,8 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(html).not.toContain("report-hover-preview");
     expect(text).toContain("全部报告");
     expect(text).toContain("共 2 期");
-    expect(text).toContain("2025医疗器械注册报告");
-    expect(text).toContain("2025医疗器械进出口分析报告");
+    expect(text).toContain("2025医疗装备注册报告");
+    expect(text).toContain("2025医疗装备进出口分析报告");
     expect(text).toContain("41268 项");
     expect(text).toContain("94.02%");
     expect(text).toContain("76 个");
@@ -295,7 +295,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(text).not.toContain("2025 年度注册报告 · 2026-12-11");
     expect(text).not.toContain("覆盖 2021–2025 年（核心截面 2025 全年）");
     expect(text).not.toContain("国家药监局本级受理注册申请 14647 项");
-    expect(text).not.toContain("中国医疗器械产业链运行监测与高端医学影像专题报告（2026年版）");
+    expect(text).not.toContain("中国医疗装备产业链运行监测与高端医学影像专题报告（2026年版）");
     expect(text).not.toContain("医疗卫生装备大规模设备更新与重点攻关任务专题报告（2026年版）");
     expect(text).not.toContain("中国医疗装备关键零部件进口集中度与供应链韧性评估");
     expect(text).not.toContain("5.0T 超导磁共振技术原理与全流程临床监测专题");
@@ -328,8 +328,8 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     const editorialArchiveHtml = editorialViewHtml.slice(editorialViewHtml.indexOf('id="fig-reports-briefings"'));
     expect(editorialArchiveHtml).not.toContain("<table");
     expect(editorialViewHtml.match(/<img\b/g) ?? []).toHaveLength(3);
-    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗器械注册报告");
-    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗器械进出口分析报告");
+    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗装备注册报告");
+    expect(stripTags(editorialArchiveHtml)).toContain("2025医疗装备进出口分析报告");
 
     // 3. 封面视图（?view=cover）：MDPI 4 列竖版期刊墙（封面下方仅极简领域框 + 日期 + 共 5 章，零重复摘要）
     const coverViewHtml = renderToStaticMarkup(
@@ -358,8 +358,8 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     );
     expect(stripTags(tradeFilteredHtml)).toContain("共 1 期");
     const tradeArchiveText = stripTags(tradeFilteredHtml.slice(tradeFilteredHtml.indexOf('id="fig-reports-briefings"')));
-    expect(tradeArchiveText).toContain("2025医疗器械进出口分析报告");
-    expect(tradeArchiveText).not.toContain("2025医疗器械注册报告");
+    expect(tradeArchiveText).toContain("2025医疗装备进出口分析报告");
+    expect(tradeArchiveText).not.toContain("2025医疗装备注册报告");
 
     // 5. 关键词检索：同时支持标签关键词（脑机接口）与目录展示的新审定精简章节名（技术标准审评支撑）
     const kwFilteredHtml = renderToStaticMarkup(
@@ -371,8 +371,8 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     );
     expect(stripTags(kwFilteredHtml)).toContain("共 1 期");
     const kwArchiveText = stripTags(kwFilteredHtml.slice(kwFilteredHtml.indexOf('id="fig-reports-briefings"')));
-    expect(kwArchiveText).toContain("2025医疗器械注册报告");
-    expect(kwArchiveText).not.toContain("2025医疗器械进出口分析报告");
+    expect(kwArchiveText).toContain("2025医疗装备注册报告");
+    expect(kwArchiveText).not.toContain("2025医疗装备进出口分析报告");
 
     const shortChapterFilteredHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
@@ -385,7 +385,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     const shortChapterArchiveText = stripTags(
       shortChapterFilteredHtml.slice(shortChapterFilteredHtml.indexOf('id="fig-reports-briefings"')),
     );
-    expect(shortChapterArchiveText).toContain("2025医疗器械注册报告");
+    expect(shortChapterArchiveText).toContain("2025医疗装备注册报告");
 
     // 6. 指定无匹配年度（?year=2024）：保留 2024 年度筛选并渲染空态，而非静默回落展示 2025 报告
     const unmatchedYearHtml = renderToStaticMarkup(
@@ -426,7 +426,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       extraCoverHtml.slice(extraCoverHtml.indexOf('id="fig-reports-briefings"')),
     );
     expect(extraCoverArchiveText).toContain("2026医学影像产业链专题报告");
-    expect(extraCoverArchiveText).not.toContain("2025医疗器械注册报告");
+    expect(extraCoverArchiveText).not.toContain("2025医疗装备注册报告");
 
     // 8. 空态校验（无匹配关键词）
     const emptyFilteredHtml = renderToStaticMarkup(
@@ -457,7 +457,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
         statistic_id: "STAT-TRD-OVERALL-ANNUAL",
         slug: "china-medtech-annual-trade-balance",
         version: "2026-10.20bd2985.r3",
-        title: "中国医疗器械年度进出口总额与贸易差额走势",
+        title: "中国医疗装备年度进出口总额与贸易差额走势",
         coverage: { ...annualFallback.coverage, time_span: "2022–2026 年 10 月" },
       },
       latest_version: "2026-10.20bd2985.r3",
@@ -663,7 +663,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       }
     };
 
-    // 1. 《2025医疗器械注册报告》第四章《技术标准与审评支撑》定位渲染校验
+    // 1. 《2025医疗装备注册报告》第四章《技术标准与审评支撑》定位渲染校验
     const qcReg = createTestQueryClient();
     qcReg.setQueryData(queryKeys.catalogDetail("report", newReg.slug), {
       record: newReg,
@@ -733,7 +733,7 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
     expect(regRefHtml).not.toContain("rounded-");
     expect(regText).toContain("SAC/SWG26");
 
-    // 2. 《2025医疗器械进出口分析报告》第五章《贸易限制与企业出海》双三线表就近穿插校验
+    // 2. 《2025医疗装备进出口分析报告》第五章《贸易限制与企业出海》双三线表就近穿插校验
     const qcTrd = createTestQueryClient();
     qcTrd.setQueryData(queryKeys.catalogDetail("report", newTrd.slug), {
       record: newTrd,
@@ -951,17 +951,17 @@ describe("旗舰研究报告内容重写、多形态图卡分流、目录去冗�
       ["图 4", "fig-report-4-stat-reg-2025-category-matrix", "分管理类别与体外诊断注册结构"],
       ["图 5", "fig-report-5-stat-reg-2025-special-channels", "创新与优先审批器械年度获批数"],
       ["图 6", "fig-report-6-stat-reg-2025-innov-spectrum", "创新器械目录分布与累计省域构成"],
-      ["图 7", "fig-report-7-stat-reg-2025-standards-system", "现行医疗器械标准构成与年度新发"],
+      ["图 7", "fig-report-7-stat-reg-2025-standards-system", "现行医疗装备标准构成与年度新发"],
     ] as const;
 
     const expectedTrdFigures = [
-      ["图 1", "fig-report-1-stat-trd-2025-annual-balance", "医疗器械年度进出口额与贸易顺差"],
+      ["图 1", "fig-report-1-stat-trd-2025-annual-balance", "医疗装备年度进出口额与贸易顺差"],
       ["图 2", "fig-report-2-stat-trd-2025-province-regime", "前十大外贸省市与海关贸易方式"],
       ["图 3", "fig-report-3-stat-trd-2025-export-categories", "十一大海关品类出口额与上年对比"],
       ["图 4", "fig-report-4-stat-trd-2025-top-partners", "前十二大贸易伙伴进出口双向对比"],
       ["图 5", "fig-report-5-stat-trd-2025-import-cr3", "主要海关品类进口来源集中度排名"],
       ["图 6", "fig-report-6-stat-trd-2025-mri-parts", "磁共振整机与专用零件进口额对比"],
-      ["图 7", "fig-report-7-stat-trd-2025-trade-barriers", "中外医疗器械主要贸易与采购政策"],
+      ["图 7", "fig-report-7-stat-trd-2025-trade-barriers", "中外医疗装备主要贸易与采购政策"],
       ["图 8", "fig-report-8-stat-trd-2025-leading-firms-overseas", "代表性上市械企境外收入与研产布局"],
     ] as const;
 

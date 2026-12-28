@@ -449,7 +449,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
       <Demo title="Field / Input" note="标签在上方；错误以「✕ 错误：」开头；禁用写明原因">
         <div className="grid max-w-3xl gap-x-6 gap-y-4 md:grid-cols-2">
           <Field label="项目名称" required help="与立项文件一致">
-            <Input defaultValue="医疗器械产业数据系统" />
+            <Input defaultValue="医疗装备产业数据系统" />
           </Field>
           <Field label="项目负责人">
             <Select defaultValue="mei">
@@ -525,7 +525,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
             <StateLabel>应用页脚（右段留出装饰宽度）</StateLabel>
             <AppFooter
               className="flex"
-              left="医疗器械产业数据系统（MDES）"
+              left="医疗装备产业数据系统（MDES）"
               center="机械工业仪器仪表综合技术经济研究所（ITEI）"
               right="一期演示"
             />
@@ -542,7 +542,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
           <div>
             <StateLabel>正常（可点击表头排序）· 分页</StateLabel>
             <DataTable
-              caption="医疗器械进口额示例"
+              caption="医疗装备进口额示例"
               columns={HS_COLUMNS}
               data={HS_ROWS}
               getRowId={(r) => r.hs}
@@ -635,7 +635,7 @@ export function Gallery({ theme }: { theme: "light" | "dark" }) {
               term: "业务定义",
               long: true,
               value:
-                "本指标属于「进出口贸易（TRD）」簇下的事实型指标，记录粒度为「医疗器械 HS 编码 × 贸易伙伴国 / 关区 × 月度 / 年度」。\n计量单位为美元 / 人民币。",
+                "本指标属于「进出口贸易（TRD）」簇下的事实型指标，记录粒度为「医疗装备 HS 编码 × 贸易伙伴国 / 关区 × 月度 / 年度」。\n计量单位为美元 / 人民币。",
             },
           ]}
         />

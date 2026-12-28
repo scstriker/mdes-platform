@@ -271,7 +271,7 @@ describe("V3.0 全站六域搜索契约、旧参数兼容与后台范围索引",
     expect(policyGdLeak.some((i) => i.id === "reg-gd-mri-2024" || i.id.startsWith("rep-gd-"))).toBe(false);
 
     // 5. 检验机构 -> enterprises
-    const instRes = queryAllPublicGrouped("湖北省医疗器械质量监督检验研究院");
+    const instRes = queryAllPublicGrouped("湖北省医疗装备质量监督检验研究院");
     const instItems = instRes.groups.find((g) => g.param === "enterprises")?.items ?? [];
     expect(instItems.some((i) => i.subpageHref?.startsWith("/institutions?q="))).toBe(true);
 

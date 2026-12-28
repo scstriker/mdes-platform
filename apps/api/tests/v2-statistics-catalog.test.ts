@@ -382,10 +382,10 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdLatest.latest_version).toBe(expectedLatestTradeVer);
     expect(trdLatest.is_historical_version).toBe(false);
     expect(trdLatest.statistic.dataset.series).toHaveLength(4);
-    expect(trdLatest.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(trdLatest.statistic.title).toBe("医疗装备年度进出口额与贸易差额");
     expect(trdLatest.statistic.subtitle).toBe("");
-    expect(trdLatest.statistic.sources[0]?.document_title).toContain("8 位医疗器械海关税号");
-    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位医疗器械海关税号");
+    expect(trdLatest.statistic.sources[0]?.document_title).toContain("8 位医疗装备海关税号");
+    expect(trdLatest.statistic.coverage.sample_scope).toContain("8 位医疗装备海关税号");
     const fullYears = snap2.annualTrend.filter((p) => !p.isPartial);
     const latestFullYear = fullYears[fullYears.length - 1] ?? snap2.annualTrend[snap2.annualTrend.length - 1]!;
     expect(trdLatest.statistic.summary_kpi.headline_value).toBe((latestFullYear.totalUsd / 1e8).toFixed(2));
@@ -405,8 +405,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdLatestR3.latest_version).toBe(expectedLatestTradeVer);
     expect(trdLatestR3.is_historical_version).toBe(true);
     expect(trdLatestR3.statistic.dataset.series).toHaveLength(4);
-    expect(trdLatestR3.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
-    expect(trdLatestR3.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(trdLatestR3.statistic.title).toBe("中国医疗装备年度进出口总额与贸易差额走势");
+    expect(trdLatestR3.statistic.subtitle).toBe("164 项 8 位医疗装备海关税号汇总 · 单位：亿美元");
 
     // 同一 release2 的 r2 历史版仍可精确回放（双序列中文修订版，独立 ETag）
     const trdLatestR2Res = await h.request(
@@ -494,8 +494,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdHistR3.statistic.version).toBe(expectedHistR3TradeVer);
     expect(trdHistR3.is_historical_version).toBe(true);
     expect(trdHistR3.statistic.dataset.series).toHaveLength(4);
-    expect(trdHistR3.statistic.title).toBe("中国医疗器械年度进出口总额与贸易差额走势");
-    expect(trdHistR3.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号汇总 · 单位：亿美元");
+    expect(trdHistR3.statistic.title).toBe("中国医疗装备年度进出口总额与贸易差额走势");
+    expect(trdHistR3.statistic.subtitle).toBe("164 项 8 位医疗装备海关税号汇总 · 单位：亿美元");
 
     const trdHistR4Res = await h.request(
       `/api/statistics/STAT-TRD-OVERALL-ANNUAL?v=${encodeURIComponent(expectedHistR4TradeVer)}`,
@@ -505,7 +505,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(trdHistR4.statistic.version).toBe(expectedHistR4TradeVer);
     expect(trdHistR4.is_historical_version).toBe(true);
     expect(trdHistR4.statistic.dataset.series).toHaveLength(4);
-    expect(trdHistR4.statistic.title).toBe("医疗器械年度进出口额与贸易差额");
+    expect(trdHistR4.statistic.title).toBe("医疗装备年度进出口额与贸易差额");
     expect(trdHistR4.statistic.subtitle).toBe("");
     expect(trdHistR4.statistic.content_hash).not.toBe(trdHistR3.statistic.content_hash);
 
@@ -677,7 +677,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     }
   }, 45_000);
 
-  it("GET /api/search 经 search_fts 精确召回 uMR Jupiter、湖北省医疗器械质量监督检验研究院与旧标准别名 v2_hits", async () => {
+  it("GET /api/search 经 search_fts 精确召回 uMR Jupiter、湖北省医疗装备质量监督检验研究院与旧标准别名 v2_hits", async () => {
     const resModel = await h.request(`/api/search?q=${encodeURIComponent("uMR Jupiter")}`);
     expect(resModel.status).toBe(200);
     const bodyModel = (await resModel.json()) as GlobalSearchResult;
@@ -691,7 +691,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     });
 
     const resInst = await h.request(
-      `/api/search?q=${encodeURIComponent("湖北省医疗器械质量监督检验研究院")}`,
+      `/api/search?q=${encodeURIComponent("湖北省医疗装备质量监督检验研究院")}`,
     );
     expect(resInst.status).toBe(200);
     const bodyInst = (await resInst.json()) as GlobalSearchResult;
@@ -1236,7 +1236,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(stdRes.status).toBe(200);
     const stdDetail = (await stdRes.json()) as StatisticDetailResponse;
     expect(stdDetail.statistic.version).toBe("2026.12.3");
-    expect(stdDetail.statistic.title).toBe("现行医疗器械标准构成与年度新发");
+    expect(stdDetail.statistic.title).toBe("现行医疗装备标准构成与年度新发");
     expect(stdDetail.statistic.subtitle).toBe("");
     expect(stdDetail.cited_by_reports).toEqual([
       expect.objectContaining({
@@ -1491,7 +1491,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(briefHistR4Res.status).toBe(200);
     const briefHistR4 = (await briefHistR4Res.json()) as StatisticDetailResponse;
     expect(briefHistR4.is_historical_version).toBe(true);
-    expect(briefHistR4.statistic.title).toBe("2025 年 1 月医疗器械进出口简报");
+    expect(briefHistR4.statistic.title).toBe("2025 年 1 月医疗装备进出口简报");
     expect(briefHistR4.statistic.subtitle).toBe("");
     expect(briefVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r4`)?.content_hash).toBe(
       briefHistR4.statistic.content_hash,
@@ -1504,8 +1504,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     expect(briefHistR3Res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     const briefHistR3 = (await briefHistR3Res.json()) as StatisticDetailResponse;
     expect(briefHistR3.is_historical_version).toBe(true);
-    expect(briefHistR3.statistic.title).toBe("2025 年 1 月中国医疗器械海关进出口运行监测简报");
-    expect(briefHistR3.statistic.subtitle).toBe("164 项 8 位医疗器械海关税号月度统计汇总");
+    expect(briefHistR3.statistic.title).toBe("2025 年 1 月中国医疗装备海关进出口运行监测简报");
+    expect(briefHistR3.statistic.subtitle).toBe("164 项 8 位医疗装备海关税号月度统计汇总");
     expect(briefHistR3.statistic.content_hash).not.toBe(briefHistR4.statistic.content_hash);
     expect(briefVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
       briefHistR3.statistic.content_hash,
@@ -1549,8 +1549,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     );
     expect(cr3HistR3Res.status).toBe(200);
     const cr3HistR3 = (await cr3HistR3Res.json()) as StatisticDetailResponse;
-    expect(cr3HistR3.statistic.title).toBe("中国医疗器械 11 大海关品类进口伙伴集中度（CR3）排名");
-    expect(cr3HistR3.statistic.subtitle).toContain("官方 11 大医疗器械海关品类");
+    expect(cr3HistR3.statistic.title).toBe("中国医疗装备 11 大海关品类进口伙伴集中度（CR3）排名");
+    expect(cr3HistR3.statistic.subtitle).toContain("官方 11 大医疗装备海关品类");
     expect(cr3Vers.items.find((v) => v.version === `2025-YTD-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
       cr3HistR3.statistic.content_hash,
     );
@@ -1570,7 +1570,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     );
     expect(yoyHistRes.status).toBe(200);
     const yoyHist = (await yoyHistRes.json()) as StatisticDetailResponse;
-    expect(yoyHist.statistic.title).toBe("医疗器械海关出口额年度同比增速");
+    expect(yoyHist.statistic.title).toBe("医疗装备海关出口额年度同比增速");
     expect(yoyHist.statistic.subtitle).toBe("");
     expect(yoyHist.statistic.summary_kpi.headline_value).toBe("+7.94");
     expect(yoyVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r4`)?.content_hash).toBe(
@@ -1582,8 +1582,8 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
     );
     expect(yoyHistR3Res.status).toBe(200);
     const yoyHistR3 = (await yoyHistR3Res.json()) as StatisticDetailResponse;
-    expect(yoyHistR3.statistic.title).toBe("中国医疗器械海关出口额年度同比增速走势");
-    expect(yoyHistR3.statistic.subtitle).toBe("完整年度同口径医疗器械海关出口额同比增速 · 单位：%");
+    expect(yoyHistR3.statistic.title).toBe("中国医疗装备海关出口额年度同比增速走势");
+    expect(yoyHistR3.statistic.subtitle).toBe("完整年度同口径医疗装备海关出口额同比增速 · 单位：%");
     expect(yoyVers.items.find((v) => v.version === `2025-01.${rel1.slice(0, 8)}.r3`)?.content_hash).toBe(
       yoyHistR3.statistic.content_hash,
     );
@@ -1667,7 +1667,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
         published_date: "2026-12-10",
         page_count: 1,
         excerpt_page: "第 1 页",
-        excerpt_text: "光子计数能谱CT系统通过创新医疗器械特别审查获批上市。",
+        excerpt_text: "光子计数能谱CT系统通过创新医疗装备特别审查获批上市。",
         parsed_json: {
           channel: "innovation",
           product_image: {
@@ -1825,7 +1825,7 @@ describe("V2 单项统计双平面快照、一等公民目录、历史贸易版�
         version: "2027.01.1",
         content_hash: "",
         published_at: "2027-01-15T08:00:00Z",
-        title: "中国医疗器械三通道注册审评审批情况对照表（2027 审定版）",
+        title: "中国医疗装备三通道注册审评审批情况对照表（2027 审定版）",
       };
       const pubMatrixRes = await regHarness.post("/api/statistics/publish", adminMatrix);
       expect(pubMatrixRes.status).toBe(200);

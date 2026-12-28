@@ -2,7 +2,7 @@ import type { IndicatorMapper } from "./types";
 
 export const mapper38: IndicatorMapper = {
   seq: "38",
-  name: "医疗器械进出口贸易明细、结构与集中度",
+  name: "医疗装备进出口贸易明细、结构与集中度",
   channel: "table",
   indicatorId: "TRD-001",
   primaryKey: "period_geo_hs",

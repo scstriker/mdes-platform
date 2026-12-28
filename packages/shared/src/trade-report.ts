@@ -244,8 +244,8 @@ export function buildTradeNarrativeSummary(input: {
   }
 
   const scaleParagraph = input.hasFullPrior
-    ? `${input.period} 我国医疗器械进出口总额 ${fmtYi(totalUsd)} 亿美元（${fmtYoyWord(input.totals.totalYoyPct)}），其中出口 ${fmtYi(input.totals.exportUsd)} 亿美元（${fmtYoyWord(input.totals.exportYoyPct)}），进口 ${fmtYi(input.totals.importUsd)} 亿美元（${fmtYoyWord(input.totals.importYoyPct)}），实现${balWord} ${fmtYi(Math.abs(input.totals.balanceUsd))} 亿美元${balanceShiftClause}。`
-    : `${input.period} 我国医疗器械进出口总额 ${fmtYi(totalUsd)} 亿美元，其中出口 ${fmtYi(input.totals.exportUsd)} 亿美元、进口 ${fmtYi(input.totals.importUsd)} 亿美元，呈${balWord} ${fmtYi(Math.abs(input.totals.balanceUsd))} 亿美元；当前期间暂无完整上年同口径同期基期，同比留空。`;
+    ? `${input.period} 我国医疗装备进出口总额 ${fmtYi(totalUsd)} 亿美元（${fmtYoyWord(input.totals.totalYoyPct)}），其中出口 ${fmtYi(input.totals.exportUsd)} 亿美元（${fmtYoyWord(input.totals.exportYoyPct)}），进口 ${fmtYi(input.totals.importUsd)} 亿美元（${fmtYoyWord(input.totals.importYoyPct)}），实现${balWord} ${fmtYi(Math.abs(input.totals.balanceUsd))} 亿美元${balanceShiftClause}。`
+    : `${input.period} 我国医疗装备进出口总额 ${fmtYi(totalUsd)} 亿美元，其中出口 ${fmtYi(input.totals.exportUsd)} 亿美元、进口 ${fmtYi(input.totals.importUsd)} 亿美元，呈${balWord} ${fmtYi(Math.abs(input.totals.balanceUsd))} 亿美元；当前期间暂无完整上年同口径同期基期，同比留空。`;
 
   const multiYearParagraph = buildMultiYearNarrativeParagraph(input.annualTrend);
 
@@ -286,7 +286,7 @@ export function buildTradeNarrativeSummary(input: {
       : `全行业进口伙伴 CR3 为 ${impCr3Str}、出口伙伴 CR3 为 ${expCr3Str}，各一级类别进口 CR3 均低于 70% 高集中度警戒线。`;
 
   return {
-    headline: `${input.period} 医疗器械进出口态势研判摘要`,
+    headline: `${input.period} 医疗装备进出口态势研判摘要`,
     scaleParagraph,
     multiYearParagraph,
     structureParagraph,
@@ -434,7 +434,7 @@ export function buildTradeSummaryDualTableCsv(rawSnap: TradeOverviewPublished): 
   const lines: string[] = [];
 
   const metaHeaderCells = [
-    `# 中国海关医疗器械进出口年度/期间统计汇总表`,
+    `# 中国海关医疗装备进出口年度/期间统计汇总表`,
     `统计期间=${snap.period}`,
     `字典版本=${snap.dictVersion}`,
     `发布版本=${snap.releaseId}`,
@@ -447,7 +447,7 @@ export function buildTradeSummaryDualTableCsv(rawSnap: TradeOverviewPublished): 
   lines.push("");
 
   // 表一：对齐样表《汇总表》（同时提供亿美元、万美元与精确美元整数）
-  lines.push("# 表一：医疗器械一级类别进出口汇总表（对齐样表《汇总表》）");
+  lines.push("# 表一：医疗装备一级类别进出口汇总表（对齐样表《汇总表》）");
   lines.push(
     [
       "统计期间",
@@ -794,7 +794,7 @@ export function buildTradeReportHtml(
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>中国医疗器械海关进出口态势研判报告 (${escapeHtml(snap.period)})</title>
+  <title>中国医疗装备海关进出口态势研判报告 (${escapeHtml(snap.period)})</title>
   <style>
     @page { size: A4 portrait; margin: 14mm 12mm; }
     * { box-sizing: border-box; }
@@ -836,7 +836,7 @@ export function buildTradeReportHtml(
       <button onclick="window.print()" style="background:#0b3a6e;color:#fff;border:none;padding:6px 14px;font-weight:700;cursor:pointer;">打印 / 另存为 A4 PDF</button>
     </div>
     <header>
-      <h1>中国医疗器械海关进出口与供应链集中度态势研判报告（${escapeHtml(snap.period)}）</h1>
+      <h1>中国医疗装备海关进出口与供应链集中度态势研判报告（${escapeHtml(snap.period)}）</h1>
       <div class="meta">
         数据来源：中华人民共和国海关总署统计平台（美元） · 字典版本：${escapeHtml(snap.dictVersion)} · 发布版本：${escapeHtml(snap.releaseId)}${trendMetaClause} · 覆盖月份：${escapeHtml(startMonthLabel)} 至 ${escapeHtml(endMonthLabel)}
       </div>
@@ -880,12 +880,12 @@ export function buildTradeReportHtml(
 
     <section class="charts-grid">
       ${chartBlock("图 1 · 跨年/月度进出口规模走势", charts.trendSvg)}
-      ${chartBlock(`图 2 · 11大类医疗器械${flowShort}构成结构`, charts.categorySvg)}
+      ${chartBlock(`图 2 · 11大类医疗装备${flowShort}构成结构`, charts.categorySvg)}
       ${chartBlock(rankingChartTitle, charts.rankingSvg)}
       ${chartBlock(`图 4 · 一级类别${flowLabel} CR3 集中度`, charts.cr3Svg)}
     </section>
 
-    <h2 class="sec-title">一、医疗器械一级类别进出口汇总表（亿美元）</h2>
+    <h2 class="sec-title">一、医疗装备一级类别进出口汇总表（亿美元）</h2>
     <table>
       <thead>
         <tr>

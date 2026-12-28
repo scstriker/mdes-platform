@@ -133,7 +133,7 @@ export function formatShortEnterpriseName(fullName: string): string {
     .replace(/（[^）]*）/g, "")
     .replace(/\([^)]*\)/g, "")
     .replace(
-      /(?:生物医疗电子|医疗科技|医疗系统|医疗器械|医疗设备|医学科技|生物科技|生物医疗科技|医学技术|健康科技|医学检验所)(?:股份|集团)?(?:有限(?:责任)?公司)?$/g,
+      /(?:生物医疗电子|医疗科技|医疗系统|医疗装备|医疗设备|医学科技|生物科技|生物医疗科技|医学技术|健康科技|医学检验所)(?:股份|集团)?(?:有限(?:责任)?公司)?$/g,
       "",
     )
     .replace(/(?:股份)?有限(?:责任)?公司$/g, "")
@@ -396,7 +396,7 @@ function formatSharePct(part: number, total: number): string {
 }
 
 /**
- * 依据当前通道（或全量三通道）真实样本生成严格政务统计公报体四条统计综述（参照国家药监局年度医疗器械注册工作报告笔法）：
+ * 依据当前通道（或全量三通道）真实样本生成严格政务统计公报体四条统计综述（参照国家药监局年度医疗装备注册工作报告笔法）：
  * - 客观平实分述三通道数量结构、境内外与省市规范分布、产品技术领域与法定审评依据，不做主观定性拔高；
  * - 严格遵守 NMPA 官方量词红线：批准上市用「个」，进入审评/公示用「项」，绝不计算跨期伪转化率。
  */
@@ -408,12 +408,12 @@ export function buildRegBriefing(
   const isRegular = channel === "regular";
   const isInnovation = channel === "innovation";
   const channelLabel = isAll
-    ? "三通道医疗器械注册审批"
+    ? "三通道医疗装备注册审批"
     : isRegular
-      ? "第三类常规医疗器械注册"
+      ? "第三类常规医疗装备注册"
       : isInnovation
-        ? "创新医疗器械特别审查"
-        : "医疗器械优先审批";
+        ? "创新医疗装备特别审查"
+        : "医疗装备优先审批";
   const title = isAll
     ? "注册审批统计综述"
     : isRegular
@@ -441,13 +441,13 @@ export function buildRegBriefing(
   // 一、审批通道与审评阶段统计
   const progressSpans: RegBriefingSpan[] = isAll
     ? [
-        { text: "截至目前，监测名录共统计国家药监局医疗器械注册审批样本 " },
+        { text: "截至目前，监测名录共统计国家药监局医疗装备注册审批样本 " },
         { text: `${totals.total} 项`, strong: true },
         { text: "，其中" },
         { text: `已批准上市 ${totals.approved} 个`, strong: true },
         { text: "，特殊通道在途 " },
         { text: `${inTransit} 项`, strong: true },
-        { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${countStage(regularItems, "approved")} 个；创新医疗器械特别审查已批准上市 ${countStage(innovItems, "approved")} 个、审评中 ${countStage(innovItems, "under_review")} 项、公示中 ${countStage(innovItems, "publicized")} 项；医疗器械优先审批已批准上市 ${countStage(priorityItems, "approved")} 个、审评中 ${countStage(priorityItems, "under_review")} 项、公示中 ${countStage(priorityItems, "publicized")} 项。` },
+        { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${countStage(regularItems, "approved")} 个；创新医疗装备特别审查已批准上市 ${countStage(innovItems, "approved")} 个、审评中 ${countStage(innovItems, "under_review")} 项、公示中 ${countStage(innovItems, "publicized")} 项；医疗装备优先审批已批准上市 ${countStage(priorityItems, "approved")} 个、审评中 ${countStage(priorityItems, "under_review")} 项、公示中 ${countStage(priorityItems, "publicized")} 项。` },
         ...(latestYear > 0 && latestYearCount > 0
           ? [
               { text: `按申请或批准时间统计，${latestYear} 年新增记录 ` },
@@ -458,7 +458,7 @@ export function buildRegBriefing(
       ]
     : isRegular
       ? [
-          { text: "截至目前，常规注册名录共统计国家药监局第三类常规医疗器械已批准上市样本 " },
+          { text: "截至目前，常规注册名录共统计国家药监局第三类常规医疗装备已批准上市样本 " },
           { text: `${totals.approved} 个`, strong: true },
           { text: `，涵盖 ${catRows.length} 个产品技术领域，全部依常规技术审评与行政审批程序核发正式注册证。` },
           ...(latestYear > 0 && latestYearCount > 0
@@ -499,7 +499,7 @@ export function buildRegBriefing(
   const trackSpans: RegBriefingSpan[] = [
     ...(catText
       ? [
-          { text: "按医疗器械产品技术领域分类，" },
+          { text: "按医疗装备产品技术领域分类，" },
           { text: catText, strong: true },
           { text: "数量居前。" },
         ]
@@ -510,13 +510,13 @@ export function buildRegBriefing(
           { text: featuredNames, strong: true },
           {
             text: isAll
-              ? "，覆盖第三类常规医疗器械及特殊审批通道获批品种。"
+              ? "，覆盖第三类常规医疗装备及特殊审批通道获批品种。"
               : isRegular
-                ? "，均已取得第三类医疗器械注册证。"
+                ? "，均已取得第三类医疗装备注册证。"
                 : "。",
           },
         ]
-      : [{ text: "涵盖多个第三类医疗器械重点技术领域。" }]),
+      : [{ text: "涵盖多个第三类医疗装备重点技术领域。" }]),
   ];
 
   // 三、注册主体与地区来源分布
@@ -528,11 +528,11 @@ export function buildRegBriefing(
     { text: `上述 ${totals.total} 项样本共涉及境内外申报及注册企业 ` },
     { text: `${totals.firmCount} 家`, strong: true },
     { text: "。按产品来源统计，" },
-    { text: `境内医疗器械 ${domesticCount} 项（占 ${formatSharePct(domesticCount, totals.total)}）`, strong: true },
+    { text: `境内医疗装备 ${domesticCount} 项（占 ${formatSharePct(domesticCount, totals.total)}）`, strong: true },
     ...(importItems.length > 0
       ? [
           { text: "，" },
-          { text: `进口医疗器械 ${importItems.length} 项（占 ${formatSharePct(importItems.length, totals.total)}）`, strong: true },
+          { text: `进口医疗装备 ${importItems.length} 项（占 ${formatSharePct(importItems.length, totals.total)}）`, strong: true },
           { text: "。" },
         ]
       : [{ text: "，均为境内自主注册品种。" }]),
@@ -554,7 +554,7 @@ export function buildRegBriefing(
   const priorityGroundCounts: Array<{ label: string; count: number }> = [
     { label: "列入国家重点研发计划", count: priorityItems.filter((it) => it.reason_or_highlight.includes("国家重点研发计划")).length },
     { label: "临床急需且国内尚无同品种", count: priorityItems.filter((it) => it.reason_or_highlight.includes("临床急需")).length },
-    { label: "列入《优先审批高端医疗器械目录（2025版）》", count: priorityItems.filter((it) => it.reason_or_highlight.includes("优先审批高端医疗器械目录")).length },
+    { label: "列入《优先审批高端医疗装备目录（2025版）》", count: priorityItems.filter((it) => it.reason_or_highlight.includes("优先审批高端医疗装备目录")).length },
     { label: "列入国家科技重大专项", count: priorityItems.filter((it) => it.reason_or_highlight.includes("国家科技重大专项")).length },
     { label: "诊断或治疗恶性肿瘤具明显临床优势", count: priorityItems.filter((it) => it.reason_or_highlight.includes("恶性肿瘤")).length },
   ].filter((g) => g.count > 0);
@@ -562,27 +562,27 @@ export function buildRegBriefing(
 
   const sourceSpans: RegBriefingSpan[] = isRegular
     ? [
-        { text: `上述 ${totals.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗器械注册证编号及官方送达或唯一标识公开信息，` },
-        { text: "其中 4 项磁共振成像系统已关联国家药监局医疗器械唯一标识（UDID）档案。" },
+        { text: `上述 ${totals.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗装备注册证编号及官方送达或唯一标识公开信息，` },
+        { text: "其中 4 项磁共振成像系统已关联国家药监局医疗装备唯一标识（UDID）档案。" },
       ]
     : isAll
       ? [
-          { text: `在已批准上市的 ${specialApprovedTotal} 个特殊通道品种中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 ` },
+          { text: `在已批准上市的 ${specialApprovedTotal} 个特殊通道品种中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 ` },
           { text: `${totals.reportCount} 个`, strong: true },
           { text: `（创新特别审查 ${innovReports} 个、优先审批 ${priorityReports} 个）。` },
           ...(priorityGroundText
             ? [{ text: `在 ${priorityItems.length} 项优先审批样本中，按法定纳入情形分列为${priorityGroundText}。` }]
             : []),
-          { text: "全部已批准上市品种均已核验标准注册证编号，部分磁共振成像系统已关联医疗器械唯一标识（UDID）档案。" },
+          { text: "全部已批准上市品种均已核验标准注册证编号，部分磁共振成像系统已关联医疗装备唯一标识（UDID）档案。" },
         ]
       : isInnovation
         ? [
-            { text: `在已批准上市的 ${totals.approved} 个创新医疗器械中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 ` },
+            { text: `在已批准上市的 ${totals.approved} 个创新医疗装备中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 ` },
             { text: `${totals.reportCount} 个`, strong: true },
-            { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间；部分高端磁共振成像系统已同步关联国家药监局医疗器械唯一标识（UDID）档案。" },
+            { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间；部分高端磁共振成像系统已同步关联国家药监局医疗装备唯一标识（UDID）档案。" },
           ]
         : [
-            { text: `在已批准上市的 ${totals.approved} 个优先审批品种中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 ` },
+            { text: `在已批准上市的 ${totals.approved} 个优先审批品种中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 ` },
             { text: `${totals.reportCount} 个`, strong: true },
             { text: "。" },
             ...(priorityGroundText
@@ -618,12 +618,12 @@ export function buildRegBriefingFromSummary(
   const isRegular = channel === "regular";
   const isInnovation = channel === "innovation";
   const channelLabel = isAll
-    ? "三通道医疗器械注册审批"
+    ? "三通道医疗装备注册审批"
     : isRegular
-      ? "第三类常规医疗器械注册"
+      ? "第三类常规医疗装备注册"
       : isInnovation
-        ? "创新医疗器械特别审查"
-        : "医疗器械优先审批";
+        ? "创新医疗装备特别审查"
+        : "医疗装备优先审批";
   const title = isAll
     ? "注册审批统计综述"
     : isRegular
@@ -641,14 +641,14 @@ export function buildRegBriefingFromSummary(
   // 一、审批通道与审评阶段统计
   const progressSpans: RegBriefingSpan[] = isAll
     ? [
-        { text: "截至目前，监测名录共统计国家药监局医疗器械注册审批样本 " },
+        { text: "截至目前，监测名录共统计国家药监局医疗装备注册审批样本 " },
         { text: `${ch.total} 项`, strong: true },
         { text: "，其中" },
         { text: `已批准上市 ${ch.by_stage.approved} 个`, strong: true },
         { text: "，特殊通道在途 " },
         { text: `${inTransit} 项`, strong: true },
         {
-          text: `（审评中 ${ch.by_stage.under_review} 项、公示中 ${ch.by_stage.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${summary.regular.by_stage.approved} 个；创新医疗器械特别审查已批准上市 ${summary.innovation.by_stage.approved} 个、审评中 ${summary.innovation.by_stage.under_review} 项、公示中 ${summary.innovation.by_stage.publicized} 项；医疗器械优先审批已批准上市 ${summary.priority.by_stage.approved} 个、审评中 ${summary.priority.by_stage.under_review} 项、公示中 ${summary.priority.by_stage.publicized} 项。`,
+          text: `（审评中 ${ch.by_stage.under_review} 项、公示中 ${ch.by_stage.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${summary.regular.by_stage.approved} 个；创新医疗装备特别审查已批准上市 ${summary.innovation.by_stage.approved} 个、审评中 ${summary.innovation.by_stage.under_review} 项、公示中 ${summary.innovation.by_stage.publicized} 项；医疗装备优先审批已批准上市 ${summary.priority.by_stage.approved} 个、审评中 ${summary.priority.by_stage.under_review} 项、公示中 ${summary.priority.by_stage.publicized} 项。`,
         },
         ...(latestYear > 0 && latestYearCount > 0
           ? [
@@ -660,7 +660,7 @@ export function buildRegBriefingFromSummary(
       ]
     : isRegular
       ? [
-          { text: "截至目前，常规注册名录共统计国家药监局第三类常规医疗器械已批准上市样本 " },
+          { text: "截至目前，常规注册名录共统计国家药监局第三类常规医疗装备已批准上市样本 " },
           { text: `${ch.by_stage.approved} 个`, strong: true },
           { text: `，涵盖 ${ch.by_category.length} 个产品技术领域，全部依常规技术审评与行政审批程序核发正式注册证。` },
           ...(latestYear > 0 && latestYearCount > 0
@@ -707,20 +707,20 @@ export function buildRegBriefingFromSummary(
   const trackSpans: RegBriefingSpan[] = [
     ...(catText
       ? [
-          { text: "按医疗器械产品技术领域分类，" },
+          { text: "按医疗装备产品技术领域分类，" },
           { text: catText, strong: true },
           { text: `数量居前，共覆盖 ${ch.by_category.length} 个技术领域。` },
         ]
-      : [{ text: "涵盖多个第三类医疗器械重点技术领域。" }]),
+      : [{ text: "涵盖多个第三类医疗装备重点技术领域。" }]),
     ...(featuredNames
       ? [
           { text: "已批准上市的代表性品种包括" },
           { text: featuredNames, strong: true },
           {
             text: isAll
-              ? "，覆盖第三类常规医疗器械及特殊审批通道获批品种。"
+              ? "，覆盖第三类常规医疗装备及特殊审批通道获批品种。"
               : isRegular
-                ? "，均已取得第三类医疗器械注册证。"
+                ? "，均已取得第三类医疗装备注册证。"
                 : "。",
           },
         ]
@@ -739,11 +739,11 @@ export function buildRegBriefingFromSummary(
     { text: `上述 ${ch.total} 项样本共涉及境内外申报及注册企业 ` },
     { text: `${ch.unique_applicants} 家`, strong: true },
     { text: "。按产品来源统计，" },
-    { text: `境内医疗器械 ${ch.domestic_count} 项（占 ${formatSharePct(ch.domestic_count, ch.total)}）`, strong: true },
+    { text: `境内医疗装备 ${ch.domestic_count} 项（占 ${formatSharePct(ch.domestic_count, ch.total)}）`, strong: true },
     ...(ch.import_count > 0
       ? [
           { text: "，" },
-          { text: `进口医疗器械 ${ch.import_count} 项（占 ${formatSharePct(ch.import_count, ch.total)}）`, strong: true },
+          { text: `进口医疗装备 ${ch.import_count} 项（占 ${formatSharePct(ch.import_count, ch.total)}）`, strong: true },
           { text: "。" },
         ]
       : [{ text: "，均为境内自主注册品种。" }]),
@@ -760,22 +760,22 @@ export function buildRegBriefingFromSummary(
   const specialApprovedTotal = summary.innovation.by_stage.approved + summary.priority.by_stage.approved;
   const sourceSpans: RegBriefingSpan[] = isRegular
     ? [
-        { text: `上述 ${ch.by_stage.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗器械注册证编号及官方送达或唯一标识公开信息，` },
-        { text: `其中 ${summary.udi.distinct_reg_nos} 个磁共振成像系统注册证已关联国家药监局医疗器械唯一标识（UDID）档案。` },
+        { text: `上述 ${ch.by_stage.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗装备注册证编号及官方送达或唯一标识公开信息，` },
+        { text: `其中 ${summary.udi.distinct_reg_nos} 个磁共振成像系统注册证已关联国家药监局医疗装备唯一标识（UDID）档案。` },
       ]
     : isAll
       ? [
           {
-            text: `在已批准上市的 ${specialApprovedTotal} 个特殊通道品种中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 `,
+            text: `在已批准上市的 ${specialApprovedTotal} 个特殊通道品种中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 `,
           },
           { text: `${ch.with_review_report} 个`, strong: true },
           {
-            text: `（创新特别审查 ${summary.innovation.with_review_report} 个、优先审批 ${summary.priority.with_review_report} 个）。全部已批准上市品种均已核验标准注册证编号，部分磁共振成像系统已关联医疗器械唯一标识（UDID）档案。`,
+            text: `（创新特别审查 ${summary.innovation.with_review_report} 个、优先审批 ${summary.priority.with_review_report} 个）。全部已批准上市品种均已核验标准注册证编号，部分磁共振成像系统已关联医疗装备唯一标识（UDID）档案。`,
           },
         ]
       : [
           {
-            text: `在已批准上市的 ${ch.by_stage.approved} 个${isInnovation ? "创新医疗器械" : "优先审批品种"}中，国家药监局医疗器械技术审评中心已公开《产品技术审评报告》的品种共 `,
+            text: `在已批准上市的 ${ch.by_stage.approved} 个${isInnovation ? "创新医疗装备" : "优先审批品种"}中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 `,
           },
           { text: `${ch.with_review_report} 个`, strong: true },
           { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间。" },
@@ -811,7 +811,7 @@ export function formatRegBriefingPlainText(doc: RegBriefingDocument, scopeNotice
     const body = item.spans.map((s) => s.text).join("");
     lines.push(`${num}、${item.heading}：${body}`);
   });
-  lines.push("", "数据来源：国家药监局及医疗器械技术审评中心公开信息");
+  lines.push("", "数据来源：国家药监局及医疗装备技术审评中心公开信息");
   return `${lines.join("\n")}\n`;
 }
 

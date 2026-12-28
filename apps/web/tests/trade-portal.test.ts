@@ -65,8 +65,8 @@ const SAMPLE_PUBLISHED: TradeOverviewPublished = {
     },
   ],
   narrativeSummary: {
-    headline: "2024 医疗器械进出口态势研判摘要",
-    scaleParagraph: "2024 年医疗器械进出口总额 1.1010 亿美元。",
+    headline: "2024 医疗装备进出口态势研判摘要",
+    scaleParagraph: "2024 年医疗装备进出口总额 1.1010 亿美元。",
     multiYearParagraph: "当前发布 2024 单一年度序列。",
     structureParagraph: "第一大品类为医用诊断装备。",
     concentrationAlert: "进口 CR3 为 100.0%。",

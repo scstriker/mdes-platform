@@ -53,7 +53,7 @@ function loadUserscriptHeadless(scriptPath: string, fetchImpl?: typeof fetch) {
   return sandbox;
 }
 
-describe("G6 / AC-018：china_customs_suite.user.js v4.0 医疗器械 164 码字典与低频单飞串行桥接", () => {
+describe("G6 / AC-018：china_customs_suite.user.js v4.0 医疗装备 164 码字典与低频单飞串行桥接", () => {
   it("顶层 docs/china_customs_suite.user.js 与 scripts/china_customs_collector.user.js 均暴露 __CUSTOMS_SUITE_BRIDGE__ 且通过 202601 字典 SHA-256 校验", async () => {
     const topSandbox = loadUserscriptHeadless(TOP_SUITE_PATH);
     const bridge = topSandbox.__CUSTOMS_SUITE_BRIDGE__ as {

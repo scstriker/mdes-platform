@@ -946,7 +946,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
     });
   });
 
-  it("AppShell 与 AdminShell 的 useDocumentTitle 统一使用「ITEI 医疗器械产业数据平台」后缀不重复拼接，AdminShell 对齐 max-w-content，#main 跳链兼容 HashRouter", async () => {
+  it("AppShell 与 AdminShell 的 useDocumentTitle 统一使用「ITEI 医疗装备产业数据平台」后缀不重复拼接，AdminShell 对齐 max-w-content，#main 跳链兼容 HashRouter", async () => {
     const { win, doc, container } = installDomStub();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -972,7 +972,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       );
     });
 
-    expect(doc.title).toBe("进出口贸易 · ITEI 医疗器械产业数据平台");
+    expect(doc.title).toBe("进出口贸易 · ITEI 医疗装备产业数据平台");
 
     // 1b. 验证原生 Disclosure ThemeMenu：无 role="menu"，展开 -> Escape 关闭焦点回触发器，选定主题后焦点回触发器
     const themeBtn = container.findAll((n) => (n.getAttribute("aria-label") ?? "").startsWith("主题："))[0]!;
@@ -1025,7 +1025,7 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       );
     });
 
-    expect(doc.title).toBe("导入记录 · 数据后台 · ITEI 医疗器械产业数据平台");
+    expect(doc.title).toBe("导入记录 · 数据后台 · ITEI 医疗装备产业数据平台");
     const adminShellContainers = container.findAll((n) => n.className.includes("max-w-content"));
     expect(adminShellContainers.length).toBeGreaterThanOrEqual(2); // AppHeader + AdminShell body
     expect(container.findAll((n) => n.className.includes("max-w-7xl"))).toHaveLength(0);
@@ -1048,14 +1048,14 @@ describe("AppHeader / AppFooter / AppShell / AdminShell / useDocumentTitle", () 
       return null;
     }
     await act(async () => {
-      root.render(<TitleProbe value="产业总览 · 医疗器械产业数据平台" />);
+      root.render(<TitleProbe value="产业总览 · 医疗装备产业数据平台" />);
     });
-    expect(doc.title).toBe("产业总览 · ITEI 医疗器械产业数据平台");
+    expect(doc.title).toBe("产业总览 · ITEI 医疗装备产业数据平台");
 
     await act(async () => {
-      root.render(<TitleProbe value="ITEI 医疗器械产业数据系统" />);
+      root.render(<TitleProbe value="ITEI 医疗装备产业数据系统" />);
     });
-    expect(doc.title).toBe("ITEI 医疗器械产业数据平台");
+    expect(doc.title).toBe("ITEI 医疗装备产业数据平台");
 
     await act(async () => {
       root.unmount();

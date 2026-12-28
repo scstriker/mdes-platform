@@ -1,9 +1,9 @@
 import type { IndicatorMapper } from "./types";
 
-/** 12 医疗器械制造业单项冠军企业与统计：企业 × 冠军产品 × 认定批次 */
+/** 12 医疗装备制造业单项冠军企业与统计：企业 × 冠军产品 × 认定批次 */
 export const mapper12: IndicatorMapper = {
   seq: "12",
-  name: "医疗器械制造业单项冠军企业与统计",
+  name: "医疗装备制造业单项冠军企业与统计",
   channel: "table",
   indicatorId: "ENT-075",
   primaryKey: "uscc_product_batch",

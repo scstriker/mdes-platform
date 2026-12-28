@@ -32,18 +32,18 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
     coverSrc: reportCover2025Registration,
     journalCoverSrc: reportJournal2025Registration,
     hasEmbeddedCoverTitle: true,
-    coverAlt: "2025医疗器械注册报告封面",
+    coverAlt: "2025医疗装备注册报告封面",
     topic: "注册准入",
     briefSummary:
-      "系统核算 2025 年全国医疗器械三级注册备案总量、境内外准入对比、创新与优先审批进展及 2082 项现行技术标准支撑情况。",
+      "系统核算 2025 年全国医疗装备三级注册备案总量、境内外准入对比、创新与优先审批进展及 2082 项现行技术标准支撑情况。",
     bulletinLead: [
       {
-        text: "系统核算 2025 年全国医疗器械三级注册备案总量、境内外准入对比、创新与优先审批进展及现行技术标准支撑情况。全年全国一、二、三类器械首次准入 ",
+        text: "系统核算 2025 年全国医疗装备三级注册备案总量、境内外准入对比、创新与优先审批进展及现行技术标准支撑情况。全年全国一、二、三类器械首次准入 ",
       },
       { text: "41268 项", emphasis: true },
       { text: "，国产首次占比达 " },
       { text: "94.02%", emphasis: true },
-      { text: "；国家药监局批准创新医疗器械 " },
+      { text: "；国家药监局批准创新医疗装备 " },
       { text: "76 个", emphasis: true },
       { text: "、优先审批 " },
       { text: "25 个", emphasis: true },
@@ -64,13 +64,13 @@ const REPORT_PRESENTATION_BY_SLUG: Readonly<Record<string, ReportEditorialPresen
     coverSrc: reportCover2025Trade,
     journalCoverSrc: reportJournal2025Trade,
     hasEmbeddedCoverTitle: true,
-    coverAlt: "2025医疗器械进出口分析报告封面",
+    coverAlt: "2025医疗装备进出口分析报告封面",
     topic: "进出口贸易",
     briefSummary:
-      "基于 164 项 8 位医疗器械海关税号同口径核算，梳理 2025 年我国医疗器械进出口规模、主要出口品类与市场分布、关键零部件进口结构及外部贸易规制与企业出海表现。",
+      "基于 164 项 8 位医疗装备海关税号同口径核算，梳理 2025 年我国医疗装备进出口规模、主要出口品类与市场分布、关键零部件进口结构及外部贸易规制与企业出海表现。",
     bulletinLead: [
       {
-        text: "基于 164 项 8 位医疗器械海关税号同口径核算，梳理 2025 年我国医疗器械进出口规模、主要品类与市场分布、关键零部件进口结构及上市企业境外业务实证。全年进出口总额达 ",
+        text: "基于 164 项 8 位医疗装备海关税号同口径核算，梳理 2025 年我国医疗装备进出口规模、主要品类与市场分布、关键零部件进口结构及上市企业境外业务实证。全年进出口总额达 ",
       },
       { text: "1179.68 亿美元", emphasis: true },
       { text: "，出口 " },
