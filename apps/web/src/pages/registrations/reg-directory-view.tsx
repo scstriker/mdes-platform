@@ -285,9 +285,9 @@ export function RegistrationDirectoryView({
   const pageTitle = mode === "cert" ? "医疗装备注册证书" : "注册审查指导原则";
   const pageLead =
     mode === "cert"
-      ? "国家药监局第三类医疗装备注册证号、器审受理号与关联型号核查"
+      ? "国家药监局第三类医疗装备注册证编号、受理号与关联型号查询"
       : "国家药监局及医疗装备技术审评中心现行注册审查指导原则目录";
-  const sectionTitle = mode === "cert" ? "示范注册证书目录" : "注册审查指导原则目录";
+  const sectionTitle = mode === "cert" ? "第三类医疗装备注册证目录" : "注册审查指导原则目录";
   const exportLabel = mode === "cert" ? "注册证书" : "审查指导原则";
 
   return (
@@ -367,15 +367,15 @@ export function RegistrationDirectoryView({
             <p className="body tabular-nums text-ink">
               {mode === "cert" ? (
                 <>
-                  当前收录已建档第三类医疗装备示范注册证书{" "}
+                  当前收录国家药监局第三类医疗装备注册证{" "}
                   <strong className="font-semibold text-brand-navy">
                     {formatNumber(filteredCatalogItems.length)}
                   </strong>{" "}
-                  条，支持按注册证号、器审受理号、产品名称与注册人检索并下钻关联型号与官方依据。
+                  条，支持按注册证编号、受理号、产品名称与注册人名称检索并查阅关联型号与官方依据。
                 </>
               ) : (
                 <>
-                  当前收录国家药监局及医疗装备技术审评中心现行注册审查指导原则示范目录{" "}
+                  当前收录国家药监局及医疗装备技术审评中心现行注册审查指导原则{" "}
                   <strong className="font-semibold text-brand-navy">
                     {formatNumber(filteredCatalogItems.length)}
                   </strong>{" "}
@@ -441,7 +441,7 @@ export function RegistrationDirectoryView({
                     }}
                     placeholder={
                       mode === "cert"
-                        ? "输入注册证号（如 国械注准20223061141）、器审受理号、产品名或注册人…"
+                        ? "输入注册证编号（如 国械注准20223061141）、受理号、产品名称或注册人名称…"
                         : "输入通告文号、指导原则名称或适用技术领域…"
                     }
                     className="h-8 pl-8 body-sm md:h-8"
@@ -556,7 +556,7 @@ function RegistrationRecordRow({
   const acceptanceNo = typeof detail.acceptance_no === "string" ? detail.acceptance_no : null;
   const reviewReportPage = typeof detail.review_report_page === "string" ? detail.review_report_page : "第 4 页";
   const reviewReportUrl = typeof detail.review_report_url === "string" ? detail.review_report_url : null;
-  const statusText = typeof detail.status === "string" ? detail.status : "现行有效";
+  const statusText = typeof detail.status === "string" ? detail.status : "有效";
   const coveredModels = Array.isArray(detail.covered_models) ? (detail.covered_models as CoveredModelItem[]) : [];
   const basisLinks = Array.isArray(detail.basis_links) ? (detail.basis_links as BasisLinkItem[]) : [];
 
@@ -571,7 +571,7 @@ function RegistrationRecordRow({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid min-w-0 flex-1 gap-1">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 caption text-ink-muted">
-              {record.code && <span className="code font-semibold text-brand-navy">{record.code}</span>}
+              {record.code && <span className="tabular-nums font-medium text-brand-navy">{record.code}</span>}
               {record.code && metaParts.length > 0 && <span aria-hidden="true">·</span>}
               <span>{metaParts.join(" · ")}</span>
             </p>
@@ -598,7 +598,7 @@ function RegistrationRecordRow({
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-l-2 border-brand-navy bg-surface-sunken px-3.5 py-2 body-sm">
             {registrant && (
               <span>
-                <span className="text-ink-muted">注册人：</span>
+                <span className="text-ink-muted">注册人名称：</span>
                 {registrantSlug ? (
                   <TextLink to={`/enterprises/${encodeURIComponent(registrantSlug)}`} className="font-semibold">
                     {registrant}
@@ -612,8 +612,8 @@ function RegistrationRecordRow({
             {acceptanceNo && (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <span>
-                  <span className="text-ink-muted">器审受理号：</span>
-                  <strong className="code font-semibold text-brand-navy">{acceptanceNo}</strong>
+                  <span className="text-ink-muted">受理号：</span>
+                  <strong className="tabular-nums font-semibold text-brand-navy">{acceptanceNo}</strong>
                 </span>
                 {reviewReportUrl && (
                   <a

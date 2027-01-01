@@ -258,8 +258,8 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(text).toContain("进入统计成果库");
     expect(html).toContain('href="/statistics"');
     expect(text).toContain("权威发布");
-    expect(text).toContain("41 项");
-    expect(text).toContain("34 家企业");
+    expect(text).toContain("52 项");
+    expect(text).toContain("36 家企业");
     expect(html).toContain('href="/statistics/STAT-TRD-MRI-HS8"');
     expect(html).toContain('href="/statistics/STAT-GROWTH-MEDTECH-YOY"');
     expect(html).toContain('href="/statistics/STAT-REG-CHANNELS-MATRIX"');
@@ -377,7 +377,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(regPanelText).toContain("常规注册");
     expect(regPanelText).toContain("创新审批");
     expect(regPanelText).toContain("优先审批");
-    expect(regPanelText).toContain("已批准上市 26 个");
+    expect(regPanelText).toContain("已批准上市 37 个");
     // 去掉「创新已获批 · 企业名」第二行副字，默认展示创新审批 3 款代表装备
     expect(regPanelText).not.toContain("创新已获批");
     expect(regPanelText).toContain("5.0T 全身临床超导磁共振成像系统");
@@ -401,9 +401,9 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(priImgs).toHaveLength(3);
     expect(container.getAllText()).toContain("经导管人工主动脉瓣膜系统");
 
-    // 6c. 点击顶部分段按钮「常规注册 14 个」，联动切换为常规注册 3 款大幅实拍图 + 名称
+    // 6c. 点击顶部分段按钮「常规注册 25 个」，联动切换为常规注册 3 款大幅实拍图 + 名称
     const regularRowBtn = container.findAll(
-      (n) => n.tagName === "BUTTON" && n.getAllText().includes("常规注册") && n.getAllText().includes("14"),
+      (n) => n.tagName === "BUTTON" && n.getAllText().includes("常规注册") && n.getAllText().includes("25"),
     )[0];
     expect(regularRowBtn).toBeDefined();
     await act(async () => {
@@ -536,7 +536,7 @@ describe("Batch 3：研究与实体详情页极简重构契约", () => {
     expect(insights[0]!.title).toContain("1179.68 亿美元");
     expect(insights[1]!.title).toContain("104.86 亿美元");
     expect(insights[1]!.title).toContain("体外诊断");
-    expect(insights[2]!.title).toContain("41 项");
+    expect(insights[2]!.title).toContain("52 项");
 
     // 3. 全对象零模拟数、零禁用量词与零百分号前空格
     const serialized = JSON.stringify({ slides, insights, briefings: ISSUE.homepageBriefings });

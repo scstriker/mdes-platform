@@ -144,8 +144,7 @@ export function buildHeroSlides(): readonly HeroCarouselSlide[] {
       kind: "topic-mri",
       thumbLabel: "三通道注册准入工作台",
       title: "三通道医疗装备注册审批查询与指导原则库",
-      synopsis:
-        "收录常规第三类注册、创新特别审查与优先审批三通道共 41 项记录（已批准上市 26 个、涉及 34 家企业），并联动 32 款重点产品图鉴与现行注册审查指导原则。",
+      synopsis: `收录常规第三类注册、创新特别审查与优先审批三通道共 ${SEED_REG_SUMMARY.all.total} 项记录（已批准上市 ${SEED_REG_SUMMARY.all.by_stage.approved} 个、涉及 ${SEED_REG_SUMMARY.all.unique_applicants} 家企业），并联动重点产品图鉴与现行注册审查指导原则。`,
       href: "/regulation/registrations",
       ctaLabel: "进入注册工作台",
       posterLines: ["三通道医疗装备注册准入", "审评审批与指导原则查询"],

@@ -356,7 +356,7 @@ describe("DIKW 信息层格式化与多形态成果派生（TDD 契约）", () =
     expect(regMatrix.title).toBe("医疗装备三通道注册审评情况对照");
     expect(regMatrix.subtitle).toBe("");
     expect(regMatrix.output_form).toBe("matrix_table");
-    expect(regMatrix.summary_kpi.headline_value).toBe("41");
+    expect(regMatrix.summary_kpi.headline_value).toBe("52");
     expect(regMatrix.artifact_payload?.kind).toBe("matrix_table");
 
     const gallery = buildRegProductGalleryOutput(REG_SEED_SPECIAL_REVIEWS);

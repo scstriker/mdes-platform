@@ -1004,7 +1004,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           <span className="min-w-0 flex-1">
                             <span className="block body-sm font-semibold text-ink">下载分层汇总统计表</span>
                             <span className="mt-0.5 block caption text-ink-muted">
-                              按「{facetDim === "region" ? "省市与来源" : "技术领域"}」汇总企业、获批与在途数（UTF-8 CSV 表格）
+                              按「{facetDim === "region" ? "所在省市 / 进口" : "技术领域"}」汇总企业、批准与在审公示数（UTF-8 CSV 表格）
                             </span>
                           </span>
                         </button>
@@ -1031,7 +1031,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
           {/* 风格 2：单句政务总起 + 三通道制度与进展对照三线表（常规 / 创新 / 优先，点行切通道、点数字直筛名录） */}
           <div className="grid gap-3.5 border-t-2 border-t-brand-navy pt-4">
             <p className="body text-ink" data-testid="reg-core-bulletin">
-              国家药监局医疗装备注册实行常规审批与创新、优先两类特殊通道并行管理，本页监测各通道获批与在审进展。
+              国家药监局医疗装备注册实行常规注册与创新特别审查、优先审批并行管理，本页监测各通道批准与审评进展。
             </p>
 
             <div className="overflow-x-auto">
@@ -1046,13 +1046,13 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       审批通道
                     </th>
                     <th scope="col" className="px-3 py-2 text-left">
-                      使用范围
+                      适用范围
                     </th>
                     <th scope="col" className="w-32 px-3 py-2 text-right whitespace-nowrap">
                       已批准上市（个）
                     </th>
                     <th scope="col" className="w-32 px-3 py-2 text-right whitespace-nowrap">
-                      附审评报告（份）
+                      公开审评报告（份）
                     </th>
                     <th scope="col" className="w-28 px-3 py-2 text-right whitespace-nowrap">
                       审评中（项）
@@ -1356,7 +1356,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                     />
                     <Input
                       type="search"
-                      aria-label="按产品名、申报企业、证号或受理号检索"
+                      aria-label="按产品名称、注册人、注册证编号或受理号检索"
                       value={localQuery}
                       onCompositionStart={() => {
                         isComposingRef.current = true;
@@ -1376,7 +1376,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           commitQueryImmediate(localQuery);
                         }
                       }}
-                      placeholder="检索产品名、企业、证号或受理号…"
+                      placeholder="检索产品名称、注册人、注册证编号或受理号…"
                       className="h-8 pl-8 body-sm md:h-8"
                     />
                   </div>
@@ -1396,11 +1396,11 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           });
                         }}
                       >
-                        <SelectTrigger size="sm" aria-label="审评阶段">
+                        <SelectTrigger size="sm" aria-label="审评状态">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={ALL_VALUE}>全部阶段</SelectItem>
+                          <SelectItem value={ALL_VALUE}>全部状态</SelectItem>
                           {stageFilterOptions.map((o) => (
                             <SelectItem key={o.value} value={o.value}>
                               {o.label}
@@ -1413,7 +1413,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                   )}
 
                   {!isRegularOnly && (
-                    <div className="w-36">
+                    <div className="w-40">
                       <Select
                         value={applyYearParam || ALL_VALUE}
                         onValueChange={(val) => {
@@ -1425,7 +1425,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={ALL_VALUE}>全部申请/公示年</SelectItem>
+                          <SelectItem value={ALL_VALUE}>全部申请/公示年度</SelectItem>
                           {applyYearOptions.map((y) => (
                             <SelectItem key={y.year} value={String(y.year)}>
                               {y.year} 年
@@ -1437,7 +1437,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                     </div>
                   )}
 
-                  <div className="w-32">
+                  <div className="w-36">
                     <Select
                       value={approvalYearParam || ALL_VALUE}
                       onValueChange={(val) => {
@@ -1445,11 +1445,11 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                         void setParams({ approval_year: val === ALL_VALUE ? null : val, id: null, page: null });
                       }}
                     >
-                      <SelectTrigger size="sm" aria-label="获批年度">
+                      <SelectTrigger size="sm" aria-label="批准年度">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={ALL_VALUE}>全部获批年</SelectItem>
+                        <SelectItem value={ALL_VALUE}>全部批准年度</SelectItem>
                         {approvalYearOptions.map((y) => (
                           <SelectItem key={y.year} value={String(y.year)}>
                             {y.year} 年
@@ -1469,7 +1469,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                           void setParams({ has_review_report: checked === true ? "1" : null, id: null, page: null });
                         }}
                       />
-                      <span>仅看附审评报告</span>
+                      <span>仅看公开审评报告</span>
                     </label>
                   )}
                 </div>
@@ -1539,7 +1539,7 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                       <thead>
                         <tr className="border-b border-border-strong bg-surface-sunken caption text-ink-muted">
                           <th scope="col" className="w-24 px-4 py-2.5 text-left font-semibold whitespace-nowrap">
-                            阶段
+                            状态
                           </th>
                           <th scope="col" className="px-4 py-2.5 text-left font-semibold">
                             产品名称
@@ -1548,16 +1548,16 @@ function RegistrationWorkspace({ activeChannel }: { activeChannel: RegChannelFil
                             技术领域
                           </th>
                           <th scope="col" className="w-40 px-4 py-2.5 text-left font-semibold whitespace-nowrap">
-                            申报企业
+                            注册人 / 申请人
                           </th>
                           <th scope="col" className="w-28 px-4 py-2.5 text-left font-semibold whitespace-nowrap">
-                            地区 / 来源
+                            所在地 / 进口
                           </th>
-                          <th scope="col" className="w-28 px-4 py-2.5 text-left font-semibold whitespace-nowrap">
-                            关键日期
+                          <th scope="col" className="w-32 px-4 py-2.5 text-left font-semibold whitespace-nowrap">
+                            批准 / 公示日期
                           </th>
                           <th scope="col" className="w-20 px-4 py-2.5 text-right font-semibold whitespace-nowrap">
-                            详细
+                            操作
                           </th>
                         </tr>
                       </thead>

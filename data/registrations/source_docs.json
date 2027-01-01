@@ -1059,21 +1059,33 @@
   {
     "doc_id": "doc:nmpa-reg:国械注准20223061555",
     "doc_type": "nmpa_reg_cert",
-    "title": "国家药监局关于批准注册172个医疗器械产品公告（2022年11月）（2022年第121号）（含开立 EU-10 内窥镜用超声诊断设备）",
+    "title": "2022年12月08日医疗器械批准证明文件送达信息发布（深圳开立内窥镜用超声诊断设备 EU-10）",
     "source_org": "NMPA",
-    "source_url": "https://www.nmpa.gov.cn/directory/web/nmpa/xxgk/ggtg/ylqxggtg/ylqxpzhzhcchpgg/20221230090048194.html",
-    "source_sha256": "f0e4966239a5f56f2eee97fcad69c370b3ff597cde4b5ae5415a1e376ee5adcf",
-    "published_date": "2022-12-30",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20221208155257195.html",
+    "published_date": "2022-12-08",
     "page_count": null,
     "excerpt_page": null,
-    "excerpt_text": "深圳开立生物医疗科技股份有限公司「内窥镜用超声诊断设备」（型号规格：EU-10，注册证编号：国械注准20223061555）于 2022-11-24 获国家药监局常规第三类医疗器械注册批准。国产首台同时覆盖消化道（食管、胃、十二指肠、直肠、结肠）与支气管腔内超声成像检查的第三类超声内镜诊断主机。",
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「内窥镜用超声诊断设备」（型号规格：EU-10、EU-10 Pro、EU-25、EU-25 Pro，受理号：CQD2201942，注册证编号：国械注准20223061555）于 2022-12-06 获国家药监局常规第三类医疗器械注册批准，2026-02-03 获准变更注册（CQX2501251），有效期至 2027-12-05，证照状态：有效。",
     "parsed_json": {
       "reg_no": "国械注准20223061555",
-      "model_spec": "EU-10",
+      "acceptance_no": "CQD2201942",
+      "model_spec": "EU-10、EU-10 Pro、EU-25、EU-25 Pro",
       "product_name": "内窥镜用超声诊断设备",
       "applicant_name": "深圳开立生物医疗科技股份有限公司",
-      "approval_date": "2022-11-24",
+      "approval_date": "2022-12-06",
+      "valid_until": "2027-12-05",
+      "cert_status": "有效",
       "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局《2026年02月04日医疗器械批准证明文件送达信息》（变更注册 CQX2501251）",
+          "url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260204153441169.html"
+        },
+        {
+          "label": "国家药监局 UDID 官方详情（EU-10 · UDI-DI 06945868607753）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0694586860775320230412060526185"
+        }
+      ],
       "product_image": {
         "url": "/images/products/reg-sonoscape-eu10.png",
         "caption": "开立医疗 EU-10 内窥镜用超声微探头诊断主机",
@@ -1083,7 +1095,8 @@
       }
     },
     "parser_version": "v1",
-    "fetched_at": "2026-12-09T04:30:00.000Z"
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "7a5d70be37b2517ecc16e1ead5c7bea9f014010329b95200e945859afd477999"
   },
   {
     "doc_id": "doc:nmpa-reg:国械注准20253220056",
@@ -1200,5 +1213,380 @@
     },
     "parser_version": "v1",
     "fetched_at": "2026-12-09T04:30:00.000Z"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20263062544",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年12月16日医疗器械批准证明文件送达信息（深圳开立超声电子支气管内窥镜 EB-UC5S）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20261216163101177.html",
+    "published_date": "2026-12-16",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「超声电子支气管内窥镜」（型号规格：EB-UC5S，受理号：CQZ2502235，注册证编号：国械注准20263062544）于 2026-12-15 获国家药监局常规第三类医疗器械注册批准，有效期至 2031-12-14，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20263062544",
+      "acceptance_no": "CQZ2502235",
+      "model_spec": "EB-UC5S",
+      "product_name": "超声电子支气管内窥镜",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2026-12-15",
+      "valid_until": "2031-12-14",
+      "cert_status": "有效",
+      "channel": "regular"
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "37ad0be658715330262eaf34c3f2629a83f827996ea5528435cccd3cb269e51f"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20263061738",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年08月18日医疗器械批准证明文件送达信息（深圳开立彩色多普勒超声诊断系统 Autra RS 系列）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260818152038180.html",
+    "published_date": "2026-08-18",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「彩色多普勒超声诊断系统」（型号规格：Autra RS 等 45 个型号，受理号：CQZ2502046，注册证编号：国械注准20263061738）于 2026-08-17 获国家药监局常规第三类医疗器械注册批准，有效期至 2031-08-16，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20263061738",
+      "acceptance_no": "CQZ2502046",
+      "model_spec": "Autra RS 等 45 个型号（含 Autra 90 / 85 / 70 / 65 系列）",
+      "product_name": "彩色多普勒超声诊断系统",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2026-08-17",
+      "valid_until": "2031-08-16",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（Autra RS · UDI-DI 06945868613396）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=069458686133962026090403112657"
+        }
+      ],
+      "product_image": {
+        "url": "/images/products/reg-sonoscape-autra.png",
+        "caption": "开立医疗 Autra 系列等 2026 年获批三类彩色多普勒超声诊断系统新品发布图",
+        "source_label": "开立医疗（SonoScape）中国官方网站新闻中心",
+        "source_url": "https://www.sonoscape.com.cn/media-center/sonoscape-news/211",
+        "model_spec": "Autra RS 系列"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "c364c0289541789eaeb00eb968943abdd4c31eea2bf3642550f378093b979515"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20263061168",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年06月03日医疗器械批准证明文件送达信息（深圳开立超声电子支气管内窥镜 EB-UC5）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260603130334171.html",
+    "published_date": "2026-06-03",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「超声电子支气管内窥镜」（型号规格：EB-UC5，受理号：CQZ2501271，注册证编号：国械注准20263061168）于 2026-06-02 获国家药监局常规第三类医疗器械注册批准，有效期至 2031-06-01，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20263061168",
+      "acceptance_no": "CQZ2501271",
+      "model_spec": "EB-UC5",
+      "product_name": "超声电子支气管内窥镜",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2026-06-02",
+      "valid_until": "2031-06-01",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（EB-UC5 · UDI-DI 06945868610074）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0694586861007420260604040320722"
+        }
+      ],
+      "product_image": {
+        "url": "/images/products/reg-sonoscape-eb-uc5.png",
+        "caption": "开立医疗 EB-UC5 超声电子支气管内窥镜（EBUS）",
+        "source_label": "开立医疗（SonoScape）官方网站产品页",
+        "source_url": "https://www.sonoscape.com/en/products/endoscopy/pulmonology/2026/1230/557.html",
+        "model_spec": "EB-UC5"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "95498955eb6b9feb759b4d98d1dbc1f375e05dca2b9e45694d729b732ecd61d6"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20263060730",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年04月10日医疗器械批准证明文件送达信息（深圳开立超声电子上消化道内窥镜 EG-UC6T-U）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260410160637191.html",
+    "published_date": "2026-04-10",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「超声电子上消化道内窥镜」（型号规格：EG-UC6T-U，受理号：CQZ2500912，注册证编号：国械注准20263060730）于 2026-04-09 获国家药监局常规第三类医疗器械注册批准，有效期至 2031-04-08，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20263060730",
+      "acceptance_no": "CQZ2500912",
+      "model_spec": "EG-UC6T-U",
+      "product_name": "超声电子上消化道内窥镜",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2026-04-09",
+      "valid_until": "2031-04-08",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（EG-UC6T-U · UDI-DI 06945868611156）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0694586861115620260507091950925"
+        }
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "70672cd4b9f000e7b6860b4fc73356131c4633a3d6a489cfb262e21f48ec1e46"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20263060417",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年02月27日医疗器械批准证明文件送达信息（深圳开立内窥镜用超声诊断设备 U8 系列）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260227155204146.html",
+    "published_date": "2026-02-27",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「内窥镜用超声诊断设备」（型号规格：U8 Exp、U8、U8 Pro、U7 Exp、U7、U7 Pro、U6 Exp、U6、U6 Pro，受理号：CQZ2501020，注册证编号：国械注准20263060417）于 2026-02-26 获国家药监局常规第三类医疗器械注册批准，有效期至 2031-02-25，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20263060417",
+      "acceptance_no": "CQZ2501020",
+      "model_spec": "U8 Exp、U8、U8 Pro、U7 Exp、U7、U7 Pro、U6 Exp、U6、U6 Pro",
+      "product_name": "内窥镜用超声诊断设备",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2026-02-26",
+      "valid_until": "2031-02-25",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（U8 Exp · UDI-DI 06945868612559）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0694586861255920260302032911519"
+        }
+      ],
+      "product_image": {
+        "url": "/images/products/reg-sonoscape-u8-exp.png",
+        "caption": "开立医疗 U8 Exp 模块化超声内镜诊断设备（2026 德国红点设计奖获奖机型）",
+        "source_label": "开立医疗（SonoScape）中国官方网站新闻中心",
+        "source_url": "https://www.sonoscape.com.cn/media-center/sonoscape-news/212",
+        "model_spec": "U8 Exp"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "a676dd407d1b2121736d051347ee1aa77fb128cc157cabab04dbba2aba0d7cb7"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20253061696",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2025年08月26日医疗器械批准证明文件送达信息（开立武汉内窥镜用超声诊断设备 EU-20 系列）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20250826153202198.html",
+    "published_date": "2025-08-26",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "开立生物医疗科技（武汉）有限公司（深圳开立医疗全资子公司）「内窥镜用超声诊断设备」（型号规格：EU-20、EU-20 Exp、EU-20 Pro、EU-20S、EU-12、EU-11、EU-10S，受理号：CQZ2401755，注册证编号：国械注准20253061696）于 2025-08-25 获国家药监局常规第三类医疗器械注册批准，有效期至 2030-08-24，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20253061696",
+      "acceptance_no": "CQZ2401755",
+      "model_spec": "EU-20、EU-20 Exp、EU-20 Pro、EU-20S、EU-12、EU-11、EU-10S",
+      "product_name": "内窥镜用超声诊断设备",
+      "applicant_name": "开立生物医疗科技（武汉）有限公司",
+      "approval_date": "2025-08-25",
+      "valid_until": "2030-08-24",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（EU-20 · UDI-DI 06976724270217）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=069767242702172026060505084162"
+        }
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "964d08a55b0b26c14582f87e5143372969bd5f23c57d850d220893deb401ed94"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20253061203",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2025年06月23日医疗器械批准证明文件送达信息（深圳开立腹腔镜超声探头 LAP8 系列）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20250623133633106.html",
+    "published_date": "2025-06-23",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「腹腔镜超声探头」（型号规格：LAP8C、LAP8C1、LAP8L，受理号：CQZ2401357，注册证编号：国械注准20253061203）于 2025-06-20 获国家药监局常规第三类医疗器械注册批准，有效期至 2030-06-19，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20253061203",
+      "acceptance_no": "CQZ2401357",
+      "model_spec": "LAP8C、LAP8C1、LAP8L（含 H05/H06/G53/H07/G55/H08 规格）",
+      "product_name": "腹腔镜超声探头",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2025-06-20",
+      "valid_until": "2030-06-19",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（LAP8C · UDI-DI 06945868609771）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=069458686097712025122511592076"
+        }
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "374750808e4ba8721f3f87692d60d9649a2732853bfab42ddb3ee4c1f312da72"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20233060850",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2023年12月22日医疗器械批准证明文件送达信息发布（上海爱声消化道内窥镜用超声探头 UM-2420 / UM-2412）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20231222144121170.html",
+    "published_date": "2023-12-22",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "上海爱声生物医疗科技有限公司（深圳开立医疗全资子公司）「消化道内窥镜用超声探头」（型号规格：UM-2412、UM-2420，受理号：CQD2302906，注册证编号：国械注准20233060850）于 2023-12-18 获国家药监局常规第三类医疗器械注册批准，2025-12-03 获准变更注册（CQX2501086），有效期至 2028-12-17，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20233060850",
+      "acceptance_no": "CQD2302906",
+      "model_spec": "UM-2412、UM-2420",
+      "product_name": "消化道内窥镜用超声探头",
+      "applicant_name": "上海爱声生物医疗科技有限公司",
+      "approval_date": "2023-12-18",
+      "valid_until": "2028-12-17",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局《2025年12月04日医疗器械批准证明文件送达信息》（变更注册 CQX2501086）",
+          "url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20251204162345191.html"
+        },
+        {
+          "label": "国家药监局 UDID 官方详情（UM-2420 · UDI-DI 06973614991016）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697361499101620230626060956931"
+        }
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "5161adfaf6f3656d7b3a51203f1283ae355310fc968bae5195cd8e5d0c2d7c19"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20233060454",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2023年12月12日医疗器械批准证明文件送达信息发布（上海爱声支气管内窥镜用超声探头 UM-1720）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20231212142716117.html",
+    "published_date": "2023-12-12",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "上海爱声生物医疗科技有限公司（深圳开立医疗全资子公司）「支气管内窥镜用超声探头」（型号规格：UM-1720，受理号：CQD2302814，注册证编号：国械注准20233060454）于 2023-12-08 获国家药监局常规第三类医疗器械注册批准，有效期至 2028-12-07，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20233060454",
+      "acceptance_no": "CQD2302814",
+      "model_spec": "UM-1720",
+      "product_name": "支气管内窥镜用超声探头",
+      "applicant_name": "上海爱声生物医疗科技有限公司",
+      "approval_date": "2023-12-08",
+      "valid_until": "2028-12-07",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（UM-1720 · UDI-DI 06973614991023）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0697361499102320230605093447680"
+        }
+      ]
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "147ef1b490722d31605e75a0a6ede52b8a3535fd2d7dde16f6f15271b7ab845f"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20223061120",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2025年09月04日医疗器械批准证明文件送达信息（深圳开立超声电子上消化道内窥镜 EG-UC5T 变更注册）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20250904105134190.html",
+    "published_date": "2025-09-04",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「超声电子上消化道内窥镜」（型号规格：EG-UC5T，注册证编号：国械注准20223061120）首次批准日期 2022-08-26，2025-09-01 获准变更注册（受理号：CQX2401704），有效期至 2027-08-25，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20223061120",
+      "acceptance_no": "CQX2401704",
+      "model_spec": "EG-UC5T",
+      "product_name": "超声电子上消化道内窥镜",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2022-08-26",
+      "valid_until": "2027-08-25",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（EG-UC5T · UDI-DI 06945868606589）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0694586860658920230412060929535"
+        }
+      ],
+      "product_image": {
+        "url": "/images/products/reg-sonoscape-eg-uc5t.png",
+        "caption": "开立医疗 EG-UC5T 凸阵超声电子上消化道内窥镜",
+        "source_label": "开立医疗（SonoScape）中国官方网站产品页",
+        "source_url": "https://www.sonoscape.com.cn/products/endoscopy/endoscopic-ultrasound/57",
+        "model_spec": "EG-UC5T"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "eb38b3f1c119a24a10b8fca4f9dc57b85e6ba17d8ffd3fe8c38c940dac06ef31"
+  },
+  {
+    "doc_id": "doc:nmpa-reg:国械注准20213060598",
+    "doc_type": "nmpa_reg_cert",
+    "title": "2026年03月24日医疗器械批准证明文件送达信息（深圳开立超声电子上消化道内窥镜 EG-UR5 延续注册）",
+    "source_org": "NMPA",
+    "source_url": "https://www.nmpa.gov.cn/zwfw/sdxx/sdxxylqx/qxpjfb/20260324162712145.html",
+    "published_date": "2026-03-24",
+    "page_count": null,
+    "excerpt_page": null,
+    "excerpt_text": "深圳开立生物医疗科技股份有限公司「超声电子上消化道内窥镜」（型号规格：EG-UR5，注册证编号：国械注准20213060598）于 2021-08-05 首次批准，2026-03-23 获国家药监局延续注册批准（受理号：CQY2600187），有效期至 2031-08-04，证照状态：有效。",
+    "parsed_json": {
+      "reg_no": "国械注准20213060598",
+      "acceptance_no": "CQY2600187",
+      "model_spec": "EG-UR5",
+      "product_name": "超声电子上消化道内窥镜",
+      "applicant_name": "深圳开立生物医疗科技股份有限公司",
+      "approval_date": "2021-08-05",
+      "renewal_date": "2026-03-23",
+      "valid_until": "2031-08-04",
+      "cert_status": "有效",
+      "channel": "regular",
+      "extra_official_links": [
+        {
+          "label": "国家药监局 UDID 官方详情（EG-UR5 · UDI-DI 06945868603472）",
+          "url": "https://udi.nmpa.gov.cn/showDetailCX.html?deviceRecordKey=0694586860347220211018115544256"
+        }
+      ],
+      "product_image": {
+        "url": "/images/products/reg-sonoscape-eg-ur5.png",
+        "caption": "开立医疗 EG-UR5 360° 环阵超声电子上消化道内窥镜",
+        "source_label": "开立医疗（SonoScape）中国官方网站产品页",
+        "source_url": "https://www.sonoscape.com.cn/products/endoscopy/endoscopic-ultrasound/56",
+        "model_spec": "EG-UR5"
+      }
+    },
+    "parser_version": "v1",
+    "fetched_at": "2027-01-01T00:00:00.000Z",
+    "source_sha256": "53972aa02d0c253c27897f3d8e791f360d117940029cc27976204613b22d3503"
   }
 ]

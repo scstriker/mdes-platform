@@ -782,17 +782,17 @@ describe("TDD Seam 1 · Slice 5: 权威真实种子数据基线与磁盘 JSON �
       withdrawn: 0,
     });
     expect(summary.priority.with_review_report).toBeGreaterThanOrEqual(1);
-    expect(summary.regular.total).toBe(14);
+    expect(summary.regular.total).toBe(25);
     expect(summary.regular.by_stage).toEqual({
       publicized: 0,
       under_review: 0,
-      approved: 14,
+      approved: 25,
       withdrawn: 0,
     });
-    expect(summary.all.total).toBe(41);
-    expect(summary.all.domestic_count + summary.all.import_count).toBe(41);
+    expect(summary.all.total).toBe(52);
+    expect(summary.all.domestic_count + summary.all.import_count).toBe(52);
     expect(summary.all.import_count).toBe(5);
-    expect(summary.all.domestic_count).toBe(36);
+    expect(summary.all.domestic_count).toBe(47);
     expect(summary.priority.import_count).toBe(3);
     expect(summary.regular.import_count).toBe(2);
     expect(summary.innovation.import_count).toBe(0);
@@ -821,6 +821,21 @@ describe("TDD Seam 1 · Slice 5: 权威真实种子数据基线与磁盘 JSON �
       "/images/products/innov-tingsheng-4d-ice.png",
     );
     expect(extractProductImageFromDocs("innov:2026-19-chuangxin", docById.get("doc:cmde-pub:innov-2026-19"))).toBeNull();
+    // 核验开立医疗 12 张三类注册证（含子公司上海爱声 2 张、开立武汉 1 张）及官方真源实拍图提取
+    const sonoscapeRegular = REG_SEED_SPECIAL_REVIEWS.filter(
+      (r) => r.channel_type === "regular" && r.enterprise_slug === "sonoscape",
+    );
+    expect(sonoscapeRegular).toHaveLength(12);
+    expect(extractProductImageFromDocs("regular:国械注准20263061168", docById.get("doc:nmpa-reg:国械注准20263061168"))?.url).toBe(
+      "/images/products/reg-sonoscape-eb-uc5.png",
+    );
+    expect(extractProductImageFromDocs("regular:国械注准20263060417", docById.get("doc:nmpa-reg:国械注准20263060417"))?.url).toBe(
+      "/images/products/reg-sonoscape-u8-exp.png",
+    );
+    expect(extractProductImageFromDocs("regular:国械注准20263061738", docById.get("doc:nmpa-reg:国械注准20263061738"))?.url).toBe(
+      "/images/products/reg-sonoscape-autra.png",
+    );
+    expect(extractProductImageFromDocs("regular:国械注准20263062544", docById.get("doc:nmpa-reg:国械注准20263062544"))).toBeNull();
 
     expect(summary.udi.total).toBe(5);
     expect(summary.udi.distinct_reg_nos).toBe(5);

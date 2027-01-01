@@ -179,11 +179,11 @@ describe("TDD Seam 3 · Batch 3: 0011 迁移、reg-store 自举与幂等重放",
       };
 
       const afterFirstSeed = snapshotState();
-      expect(afterFirstSeed.docCount).toBe(45);
+      expect(afterFirstSeed.docCount).toBe(56);
       expect(afterFirstSeed.innovCount).toBe(15);
       expect(afterFirstSeed.priorityCount).toBe(12);
       expect(afterFirstSeed.udiCount).toBe(5);
-      expect(afterFirstSeed.ftsCount).toBe(46);
+      expect(afterFirstSeed.ftsCount).toBe(57);
       // D6：绝不向 catalog_record 双写投影
       expect(afterFirstSeed.catalogCount).toBe(0);
 
@@ -265,11 +265,11 @@ describe("TDD Seam 3 · Batch 3: 0011 迁移、reg-store 自举与幂等重放",
     expect(summary1.mode).toBe("dry-run");
     expect(summary1.applied).toBe(false);
     expect(summary1.counts).toEqual({
-      source_docs: 45,
-      special_reviews: 41,
+      source_docs: 56,
+      special_reviews: 52,
       innovation: 15,
       priority: 12,
-      regular: 14,
+      regular: 25,
       udi_items: 5,
       review_report_pdf_total: 7,
     });
@@ -311,10 +311,10 @@ describe("TDD Seam 3 · Batch 3: 0011 迁移、reg-store 自举与幂等重放",
           (db.prepare("SELECT COUNT(*) AS cnt FROM reg_search_fts").get() as { cnt: number }).cnt,
         ),
       };
-      expect(firstRun.docs).toHaveLength(45);
-      expect(firstRun.reviews).toBe(41);
+      expect(firstRun.docs).toHaveLength(56);
+      expect(firstRun.reviews).toBe(52);
       expect(firstRun.udi).toBe(5);
-      expect(firstRun.fts).toBe(46);
+      expect(firstRun.fts).toBe(57);
 
       // 第二次重放
       db.exec(sqlText1);
@@ -439,7 +439,7 @@ describe("TDD Seam 3 · Batch 3: 0011 迁移、reg-store 自举与幂等重放",
            (SELECT COUNT(*) FROM reg_udi_item) AS udi,
            (SELECT COUNT(*) FROM reg_search_fts) AS fts`,
       );
-      expect(firstCounts[0]).toEqual({ docs: 45, reviews: 41, udi: 5, fts: 46 });
+      expect(firstCounts[0]).toEqual({ docs: 56, reviews: 52, udi: 5, fts: 57 });
 
       // 二次幂等重放
       await h.sql(statements);

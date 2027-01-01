@@ -69,12 +69,30 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     expect(uihBody.items.some((i) => i.id === "innov:2022-CQZ2200057")).toBe(true);
     expect(uihBody.items.some((i) => i.id === "regular:国械注准20213060700")).toBe(true);
 
-    // 常规通道筛选：14 条跨领域真实第三类注册证均为已获批
+    // 常规通道筛选：25 条跨领域真实第三类注册证均为已获批（含开立医疗及子公司 12 张）
     const regRes = await h.request("/api/registrations/special-reviews?channel=regular");
     expect(regRes.status).toBe(200);
     const regBody = (await regRes.json()) as RegSpecialReviewListResponse;
-    expect(regBody.total).toBe(14);
+    expect(regBody.total).toBe(25);
     expect(regBody.items.every((i) => i.channel_type === "regular" && i.review_stage === "approved")).toBe(true);
+
+    // 核验开立医疗及其子公司（上海爱声、武汉开立）通过「开立」与受理号/型号精确召回
+    const qKailiRes = await h.request(`/api/registrations/special-reviews?q=${encodeURIComponent("开立")}`);
+    expect(qKailiRes.status).toBe(200);
+    const qKailiBody = (await qKailiRes.json()) as RegSpecialReviewListResponse;
+    expect(qKailiBody.total).toBe(13);
+    expect(qKailiBody.items.some((i) => i.reg_no === "国械注准20233060850")).toBe(true);
+    expect(qKailiBody.items.some((i) => i.reg_no === "国械注准20253061696")).toBe(true);
+
+    const qAutraRes = await h.request("/api/registrations/special-reviews?q=CQZ2502046");
+    expect(qAutraRes.status).toBe(200);
+    const qAutraBody = (await qAutraRes.json()) as RegSpecialReviewListResponse;
+    expect(qAutraBody.items[0]?.reg_no).toBe("国械注准20263061738");
+
+    const qEbuc5sRes = await h.request("/api/registrations/special-reviews?q=EB-UC5S");
+    expect(qEbuc5sRes.status).toBe(200);
+    const qEbuc5sBody = (await qEbuc5sRes.json()) as RegSpecialReviewListResponse;
+    expect(qEbuc5sBody.items[0]?.reg_no).toBe("国械注准20263062544");
 
     const pdfRes = await h.request("/api/registrations/special-reviews?has_review_report=true");
     expect(pdfRes.status).toBe(200);
@@ -85,7 +103,7 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const noPdfRes = await h.request("/api/registrations/special-reviews?has_review_report=0");
     expect(noPdfRes.status).toBe(200);
     const noPdfBody = (await noPdfRes.json()) as RegSpecialReviewListResponse;
-    expect(noPdfBody.total).toBe(34);
+    expect(noPdfBody.total).toBe(45);
     expect(noPdfBody.items.every((i) => i.review_report_summary === null)).toBe(true);
 
     const qBciRes = await h.request(`/api/registrations/special-reviews?q=${encodeURIComponent("脑机接口")}`);
@@ -126,15 +144,15 @@ describe("TDD Seam 2 · Batch 4: Worker /api/registrations/* 与 /api/search 并
     const priorityApprovalSum = summary.priority.by_approval_year.reduce((acc, row) => acc + row.count, 0);
     expect(priorityApprovalSum).toBe(3);
 
-    expect(summary.regular.total).toBe(14);
+    expect(summary.regular.total).toBe(25);
     expect(summary.regular.by_stage).toEqual({
       publicized: 0,
       under_review: 0,
-      approved: 14,
+      approved: 25,
       withdrawn: 0,
     });
     const regularApprovalSum = summary.regular.by_approval_year.reduce((acc, row) => acc + row.count, 0);
-    expect(regularApprovalSum).toBe(14);
+    expect(regularApprovalSum).toBe(25);
 
     expect(summary.review_report_pdf_total).toBe(7);
     expect(summary.udi.total).toBe(5);

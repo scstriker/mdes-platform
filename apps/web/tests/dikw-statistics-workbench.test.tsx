@@ -648,7 +648,7 @@ describe("Phase 4 统计成果库极简公报骨架（零卡片 · 零复述 · 
     const galleryText = stripTags(galleryHtml);
     expect(galleryHtml).not.toContain("container-itei");
     expect(galleryText).toContain("产品图鉴");
-    expect(galleryText).toContain("32 款");
+    expect(galleryText).toContain("37 款");
     expect(galleryHtml).toContain("/images/products/");
 
     // 5. specification（机型图/名/获批日直嵌 thead 且不重复证号、无主机型/对照机型、带仅看差异项）

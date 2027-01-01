@@ -129,6 +129,9 @@ export function formatRegStageName(stage: RegSpecialReviewListItem["review_stage
  * 完整工商全称保留在鼠标悬停提示与右侧审评档案抽屉中。
  */
 export function formatShortEnterpriseName(fullName: string): string {
+  if (fullName.trim() === "开立生物医疗科技（武汉）有限公司") {
+    return "武汉开立";
+  }
   const cleaned = fullName
     .replace(/（[^）]*）/g, "")
     .replace(/\([^)]*\)/g, "")
@@ -163,6 +166,32 @@ export function formatCompactProductTitle(
   }
   if (name === "彩色多普勒超声诊断系统" && hl.includes("Resona I9")) {
     return "彩色多普勒超声诊断系统（Resona I9）";
+  }
+  if (name === "彩色多普勒超声诊断系统" && hl.includes("Autra RS")) {
+    return "彩色多普勒超声诊断系统（Autra RS 系列）";
+  }
+  if (name === "超声电子支气管内窥镜") {
+    if (hl.includes("EB-UC5S")) return "超声电子支气管内窥镜（EB-UC5S）";
+    if (hl.includes("EB-UC5")) return "超声电子支气管内窥镜（EB-UC5）";
+  }
+  if (name === "超声电子上消化道内窥镜") {
+    if (hl.includes("EG-UC6T-U")) return "超声电子上消化道内窥镜（EG-UC6T-U）";
+    if (hl.includes("EG-UC5T")) return "超声电子上消化道内窥镜（EG-UC5T）";
+    if (hl.includes("EG-UR5")) return "超声电子上消化道内窥镜（EG-UR5）";
+  }
+  if (name === "内窥镜用超声诊断设备") {
+    if (hl.includes("U8 系列")) return "内窥镜用超声诊断设备（U8 系列）";
+    if (hl.includes("EU-20 系列")) return "内窥镜用超声诊断设备（EU-20 系列）";
+    if (hl.includes("EU-10")) return "内窥镜用超声诊断设备（EU-10）";
+  }
+  if (name === "腹腔镜超声探头" && hl.includes("LAP8")) {
+    return "腹腔镜超声探头（LAP8 系列）";
+  }
+  if (name === "消化道内窥镜用超声探头" && hl.includes("UM-2420")) {
+    return "消化道内窥镜用超声探头（UM-2420 / UM-2412）";
+  }
+  if (name === "支气管内窥镜用超声探头" && hl.includes("UM-1720")) {
+    return "支气管内窥镜用超声探头（UM-1720）";
   }
   if (name === "医用直线加速器系统" && hl.includes("uRT-linac 306")) {
     return "医用直线加速器系统（uRT-linac 306）";
@@ -445,7 +474,7 @@ export function buildRegBriefing(
         { text: `${totals.total} 项`, strong: true },
         { text: "，其中" },
         { text: `已批准上市 ${totals.approved} 个`, strong: true },
-        { text: "，特殊通道在途 " },
+        { text: "，特殊通道在审及公示 " },
         { text: `${inTransit} 项`, strong: true },
         { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${countStage(regularItems, "approved")} 个；创新医疗装备特别审查已批准上市 ${countStage(innovItems, "approved")} 个、审评中 ${countStage(innovItems, "under_review")} 项、公示中 ${countStage(innovItems, "publicized")} 项；医疗装备优先审批已批准上市 ${countStage(priorityItems, "approved")} 个、审评中 ${countStage(priorityItems, "under_review")} 项、公示中 ${countStage(priorityItems, "publicized")} 项。` },
         ...(latestYear > 0 && latestYearCount > 0
@@ -474,7 +503,7 @@ export function buildRegBriefing(
           { text: `${totals.total} 项`, strong: true },
           { text: "，其中" },
           { text: `已批准上市 ${totals.approved} 个`, strong: true },
-          { text: "，在途 " },
+          { text: "，在审及公示 " },
           { text: `${inTransit} 项`, strong: true },
           { text: `（审评中 ${totals.underReview} 项、公示中 ${totals.publicized} 项），进入特别审查或优先审批程序与正式批准上市严格分列统计。` },
           ...(latestYear > 0 && latestYearCount > 0
@@ -562,7 +591,7 @@ export function buildRegBriefing(
 
   const sourceSpans: RegBriefingSpan[] = isRegular
     ? [
-        { text: `上述 ${totals.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗装备注册证编号及官方送达或唯一标识公开信息，` },
+        { text: `上述 ${totals.approved} 个常规注册品种均已核验国家药监局医疗装备注册证编号及官方送达或唯一标识公开信息，` },
         { text: "其中 4 项磁共振成像系统已关联国家药监局医疗装备唯一标识（UDID）档案。" },
       ]
     : isAll
@@ -579,7 +608,7 @@ export function buildRegBriefing(
         ? [
             { text: `在已批准上市的 ${totals.approved} 个创新医疗装备中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 ` },
             { text: `${totals.reportCount} 个`, strong: true },
-            { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间；部分高端磁共振成像系统已同步关联国家药监局医疗装备唯一标识（UDID）档案。" },
+            { text: "，其余在审与公示项目均按器审中心公示批次登记受理及公示时间；部分磁共振成像系统已同步关联国家药监局医疗装备唯一标识（UDID）档案。" },
           ]
         : [
             { text: `在已批准上市的 ${totals.approved} 个优先审批品种中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 ` },
@@ -645,7 +674,7 @@ export function buildRegBriefingFromSummary(
         { text: `${ch.total} 项`, strong: true },
         { text: "，其中" },
         { text: `已批准上市 ${ch.by_stage.approved} 个`, strong: true },
-        { text: "，特殊通道在途 " },
+        { text: "，特殊通道在审及公示 " },
         { text: `${inTransit} 项`, strong: true },
         {
           text: `（审评中 ${ch.by_stage.under_review} 项、公示中 ${ch.by_stage.publicized} 项），进入审评程序与正式批准上市严格分列统计。分通道看，常规注册已批准上市 ${summary.regular.by_stage.approved} 个；创新医疗装备特别审查已批准上市 ${summary.innovation.by_stage.approved} 个、审评中 ${summary.innovation.by_stage.under_review} 项、公示中 ${summary.innovation.by_stage.publicized} 项；医疗装备优先审批已批准上市 ${summary.priority.by_stage.approved} 个、审评中 ${summary.priority.by_stage.under_review} 项、公示中 ${summary.priority.by_stage.publicized} 项。`,
@@ -676,7 +705,7 @@ export function buildRegBriefingFromSummary(
           { text: `${ch.total} 项`, strong: true },
           { text: "，其中" },
           { text: `已批准上市 ${ch.by_stage.approved} 个`, strong: true },
-          { text: "，在途 " },
+          { text: "，在审及公示 " },
           { text: `${inTransit} 项`, strong: true },
           {
             text: `（审评中 ${ch.by_stage.under_review} 项、公示中 ${ch.by_stage.publicized} 项），进入特别审查或优先审批程序与正式批准上市严格分列统计。`,
@@ -760,7 +789,7 @@ export function buildRegBriefingFromSummary(
   const specialApprovedTotal = summary.innovation.by_stage.approved + summary.priority.by_stage.approved;
   const sourceSpans: RegBriefingSpan[] = isRegular
     ? [
-        { text: `上述 ${ch.by_stage.approved} 个常规注册品种均已核验国家药监局 11 位标准医疗装备注册证编号及官方送达或唯一标识公开信息，` },
+        { text: `上述 ${ch.by_stage.approved} 个常规注册品种均已核验国家药监局医疗装备注册证编号及官方送达或唯一标识公开信息，` },
         { text: `其中 ${summary.udi.distinct_reg_nos} 个磁共振成像系统注册证已关联国家药监局医疗装备唯一标识（UDID）档案。` },
       ]
     : isAll
@@ -778,7 +807,7 @@ export function buildRegBriefingFromSummary(
             text: `在已批准上市的 ${ch.by_stage.approved} 个${isInnovation ? "创新医疗装备" : "优先审批品种"}中，国家药监局医疗装备技术审评中心已公开《产品技术审评报告》的品种共 `,
           },
           { text: `${ch.with_review_report} 个`, strong: true },
-          { text: "，其余在途审查与公示项目均按器审中心公示批次登记受理及公示时间。" },
+          { text: "，其余在审与公示项目均按器审中心公示批次登记受理及公示时间。" },
         ];
 
   return {
@@ -802,7 +831,7 @@ const CN_NUMERALS = ["一", "二", "三", "四", "五", "六"] as const;
 export function formatRegBriefingPlainText(doc: RegBriefingDocument, scopeNotice: string): string {
   const lines: string[] = [
     `【${doc.title}】`,
-    `通道口径：${doc.channelLabel}（精选深度解析样本）`,
+    `通道口径：${doc.channelLabel}（国家药监局公开注册审批监测样本）`,
     `口径说明：${scopeNotice}`,
     "",
   ];
